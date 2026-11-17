@@ -1,0 +1,252 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+
+@custom-variant dark (&:is(.dark *));
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --font-sans: var(--font-manrope), var(--font-myanmar), 'Pyidaungsu', -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-mono: var(--font-geist-mono);
+  --font-heading: var(--font-outfit), var(--font-myanmar), 'Pyidaungsu', -apple-system, BlinkMacSystemFont, sans-serif;
+  --color-success: var(--success);
+  --color-success-foreground: var(--success-foreground);
+  --color-warning: var(--warning);
+  --color-warning-foreground: var(--warning-foreground);
+  --color-info: var(--info);
+  --color-info-foreground: var(--info-foreground);
+  --color-sidebar-ring: var(--sidebar-ring);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar: var(--sidebar);
+  --color-chart-5: var(--chart-5);
+  --color-chart-4: var(--chart-4);
+  --color-chart-3: var(--chart-3);
+  --color-chart-2: var(--chart-2);
+  --color-chart-1: var(--chart-1);
+  --color-ring: var(--ring);
+  --color-input: var(--input);
+  --color-border: var(--border);
+  --color-destructive: var(--destructive);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent: var(--accent);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-muted: var(--muted);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary: var(--secondary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary: var(--primary);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-popover: var(--popover);
+  --color-card-foreground: var(--card-foreground);
+  --color-card: var(--card);
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.34);
+  --radius-2xl: calc(var(--radius) * 1.67);
+  --radius-3xl: calc(var(--radius) * 2);
+  --radius-4xl: calc(var(--radius) * 2.67);
+}
+
+/* Palette shared with the HR employee PWA (electric blue + slate). */
+:root {
+  --radius: 0.375rem;
+  --background: #f6f8fc;
+  --foreground: #0f172a;
+  --card: #ffffff;
+  --card-foreground: #0f172a;
+  --popover: #ffffff;
+  --popover-foreground: #0f172a;
+  --primary: #2f6bff;
+  --primary-foreground: #ffffff;
+  --secondary: #eef2f7;
+  --secondary-foreground: #1e293b;
+  --muted: #f1f5f9;
+  --muted-foreground: #64748b;
+  --accent: #e8f0ff;
+  --accent-foreground: #1e4fd6;
+  --destructive: #d92d20;
+  --success: #079455;
+  --success-foreground: #ffffff;
+  --warning: #dc6803;
+  --warning-foreground: #ffffff;
+  --info: #1570ef;
+  --info-foreground: #ffffff;
+  --border: #e2e8f0;
+  --input: #d5dce6;
+  --ring: #2f6bff;
+  --chart-1: #2f6bff;
+  --chart-2: #12b76a;
+  --chart-3: #f79009;
+  --chart-4: #7a5af8;
+  --chart-5: #0ba5ec;
+  --sidebar: #ffffff;
+  --sidebar-foreground: #334155;
+  --sidebar-primary: #2f6bff;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #f1f5f9;
+  --sidebar-accent-foreground: #0f172a;
+  --sidebar-border: #e2e8f0;
+  --sidebar-ring: #2f6bff;
+}
+
+.dark {
+  color-scheme: dark;
+  --background: #0a0f1c;
+  --foreground: #e2e8f0;
+  --card: #111827;
+  --card-foreground: #e2e8f0;
+  --popover: #111827;
+  --popover-foreground: #e2e8f0;
+  --primary: #4d84ff;
+  --primary-foreground: #ffffff;
+  --secondary: #1e293b;
+  --secondary-foreground: #e2e8f0;
+  --muted: #1a2335;
+  --muted-foreground: #94a3b8;
+  --accent: #172554;
+  --accent-foreground: #bfd3ff;
+  --destructive: #f97066;
+  --success: #32d583;
+  --success-foreground: #052e16;
+  --warning: #fdb022;
+  --warning-foreground: #451a03;
+  --info: #53b1fd;
+  --info-foreground: #082f49;
+  --border: #243042;
+  --input: #334155;
+  --ring: #4d84ff;
+  --chart-1: #4d84ff;
+  --chart-2: #32d583;
+  --chart-3: #fdb022;
+  --chart-4: #9b8afb;
+  --chart-5: #36bffa;
+  --sidebar: #0d1424;
+  --sidebar-foreground: #cbd5e1;
+  --sidebar-primary: #4d84ff;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #1a2335;
+  --sidebar-accent-foreground: #f1f5f9;
+  --sidebar-border: #1f2937;
+  --sidebar-ring: #4d84ff;
+
+  /*
+   * Many pages use light palette tints (bg-*-50/100, border-*-200,
+   * text-*-700/800) without dark: variants. In dark mode these shades
+   * become translucent tints and light text so those pages stay readable.
+   */
+  --color-amber-50: color-mix(in oklab, oklch(76.9% 0.188 70.08) 10%, transparent);
+  --color-amber-100: color-mix(in oklab, oklch(76.9% 0.188 70.08) 16%, transparent);
+  --color-amber-200: color-mix(in oklab, oklch(76.9% 0.188 70.08) 26%, transparent);
+  --color-amber-700: oklch(87.9% 0.169 91.605);
+  --color-amber-800: oklch(92.4% 0.12 95.746);
+  --color-yellow-50: color-mix(in oklab, oklch(79.5% 0.184 86.047) 10%, transparent);
+  --color-yellow-100: color-mix(in oklab, oklch(79.5% 0.184 86.047) 16%, transparent);
+  --color-yellow-200: color-mix(in oklab, oklch(79.5% 0.184 86.047) 26%, transparent);
+  --color-yellow-700: oklch(90.5% 0.182 98.111);
+  --color-yellow-800: oklch(94.5% 0.129 101.54);
+  --color-orange-50: color-mix(in oklab, oklch(70.5% 0.213 47.604) 10%, transparent);
+  --color-orange-100: color-mix(in oklab, oklch(70.5% 0.213 47.604) 16%, transparent);
+  --color-orange-200: color-mix(in oklab, oklch(70.5% 0.213 47.604) 26%, transparent);
+  --color-orange-700: oklch(83.7% 0.128 66.29);
+  --color-orange-800: oklch(90.1% 0.076 70.697);
+  --color-green-50: color-mix(in oklab, oklch(72.3% 0.219 149.579) 10%, transparent);
+  --color-green-100: color-mix(in oklab, oklch(72.3% 0.219 149.579) 16%, transparent);
+  --color-green-200: color-mix(in oklab, oklch(72.3% 0.219 149.579) 26%, transparent);
+  --color-green-700: oklch(87.1% 0.15 154.449);
+  --color-green-800: oklch(92.5% 0.084 155.995);
+  --color-emerald-50: color-mix(in oklab, oklch(69.6% 0.17 162.48) 10%, transparent);
+  --color-emerald-100: color-mix(in oklab, oklch(69.6% 0.17 162.48) 16%, transparent);
+  --color-emerald-200: color-mix(in oklab, oklch(69.6% 0.17 162.48) 26%, transparent);
+  --color-emerald-700: oklch(84.5% 0.143 164.978);
+  --color-emerald-800: oklch(90.5% 0.093 164.15);
+  --color-red-50: color-mix(in oklab, oklch(63.7% 0.237 25.331) 10%, transparent);
+  --color-red-100: color-mix(in oklab, oklch(63.7% 0.237 25.331) 16%, transparent);
+  --color-red-200: color-mix(in oklab, oklch(63.7% 0.237 25.331) 26%, transparent);
+  --color-red-700: oklch(80.8% 0.114 19.571);
+  --color-red-800: oklch(88.5% 0.062 18.334);
+  --color-rose-50: color-mix(in oklab, oklch(64.5% 0.246 16.439) 10%, transparent);
+  --color-rose-100: color-mix(in oklab, oklch(64.5% 0.246 16.439) 16%, transparent);
+  --color-rose-200: color-mix(in oklab, oklch(64.5% 0.246 16.439) 26%, transparent);
+  --color-rose-700: oklch(81% 0.117 11.638);
+  --color-rose-800: oklch(89.2% 0.058 10.001);
+  --color-blue-50: color-mix(in oklab, oklch(62.3% 0.214 259.815) 10%, transparent);
+  --color-blue-100: color-mix(in oklab, oklch(62.3% 0.214 259.815) 16%, transparent);
+  --color-blue-200: color-mix(in oklab, oklch(62.3% 0.214 259.815) 26%, transparent);
+  --color-blue-700: oklch(80.9% 0.105 251.813);
+  --color-blue-800: oklch(88.2% 0.059 254.128);
+  --color-indigo-50: color-mix(in oklab, oklch(58.5% 0.233 277.117) 10%, transparent);
+  --color-indigo-100: color-mix(in oklab, oklch(58.5% 0.233 277.117) 16%, transparent);
+  --color-indigo-200: color-mix(in oklab, oklch(58.5% 0.233 277.117) 26%, transparent);
+  --color-indigo-700: oklch(78.5% 0.115 274.713);
+  --color-indigo-800: oklch(87% 0.065 274.039);
+  --color-purple-50: color-mix(in oklab, oklch(62.7% 0.265 303.9) 10%, transparent);
+  --color-purple-100: color-mix(in oklab, oklch(62.7% 0.265 303.9) 16%, transparent);
+  --color-purple-200: color-mix(in oklab, oklch(62.7% 0.265 303.9) 26%, transparent);
+  --color-purple-700: oklch(82.7% 0.119 306.383);
+  --color-purple-800: oklch(90.2% 0.063 306.703);
+  --color-gray-50: color-mix(in oklab, oklch(55.1% 0.027 264.364) 10%, transparent);
+  --color-gray-100: color-mix(in oklab, oklch(55.1% 0.027 264.364) 16%, transparent);
+  --color-gray-200: color-mix(in oklab, oklch(55.1% 0.027 264.364) 26%, transparent);
+  --color-gray-700: oklch(87.2% 0.01 258.338);
+  --color-gray-800: oklch(92.8% 0.006 264.531);
+  --color-stone-50: color-mix(in oklab, oklch(55.3% 0.013 58.071) 10%, transparent);
+  --color-stone-100: color-mix(in oklab, oklch(55.3% 0.013 58.071) 16%, transparent);
+  --color-stone-200: color-mix(in oklab, oklch(55.3% 0.013 58.071) 26%, transparent);
+  --color-stone-700: oklch(86.9% 0.005 56.366);
+  --color-stone-800: oklch(92.3% 0.003 48.717);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  body {
+    @apply bg-background text-foreground antialiased;
+  }
+  html {
+    @apply font-sans scroll-smooth;
+  }
+  h1, h2, h3, h4 {
+    font-family: var(--font-heading);
+    letter-spacing: -0.01em;
+  }
+  td, th {
+    font-variant-numeric: tabular-nums;
+  }
+
+  ::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: color-mix(in oklab, var(--muted-foreground) 35%, transparent);
+    border: 2px solid transparent;
+    background-clip: padding-box;
+    border-radius: 9999px;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background-color: color-mix(in oklab, var(--muted-foreground) 60%, transparent);
+  }
+
+  input[type="text"], input[type="number"], input[type="email"], input[type="password"], input[type="time"], input[type="date"], select, textarea {
+    @apply transition-[border-color,box-shadow] duration-150;
+  }
+  input[type="text"]:focus, input[type="number"]:focus, input[type="email"]:focus, input[type="password"]:focus, input[type="time"]:focus, input[type="date"]:focus, select:focus, textarea:focus {
+    @apply border-primary ring-3 ring-primary/15;
+  }
+
+  /* Native select dropdowns follow theme colors (dark mode popup fix) */
+  option {
+    @apply bg-popover text-popover-foreground;
+  }
+}
