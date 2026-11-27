@@ -5,6 +5,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { NativeSelect } from "@/components/ui/native-select";
+import { SearchableSelect } from "@/components/ui/searchable-select";
 import { cn } from "@/lib/utils";
 import type { StockItem, StockItemInput } from "@/modules/fa-sr/types";
 import {
@@ -14,6 +15,7 @@ import {
   MYANMAR_REGIONS,
   parseAddress,
   type AddressParts,
+  type NamedPlace,
 } from "@/modules/fa-sr/myanmar-locations";
 
 const DIAMOND_NEW_RETURN = ["Diamond New", "Diamond Return"] as const;
@@ -232,6 +234,33 @@ function NumberInput({
   );
 }
 
+/** Build searchable options with Burmese + English keywords (e.g. Mag → Magway). */
+function placeOptions(
+  places: readonly NamedPlace[],
+  blankLabel: string,
+  legacy?: { value: string; known: boolean },
+) {
+  const options = [
+    { value: "", label: blankLabel, searchKeywords: "clear none blank" },
+    ...places.map((p) => {
+      const english = p.label.match(/\(([^)]+)\)/)?.[1] ?? "";
+      return {
+        value: p.value,
+        label: p.label,
+        searchKeywords: `${p.value} ${english}`.trim(),
+      };
+    }),
+  ];
+  if (legacy && legacy.value && !legacy.known) {
+    options.splice(1, 0, {
+      value: legacy.value,
+      label: `${legacy.value} (current)`,
+      searchKeywords: legacy.value,
+    });
+  }
+  return options;
+}
+
 function AddressFields({
   address,
   onChange,
@@ -255,11 +284,16 @@ function AddressFields({
     <div className="space-y-3">
       <div className="grid gap-3 sm:grid-cols-2">
         <Field label="Region / State (optional)">
-          <NativeSelect
-            className="h-9 bg-card"
+          <SearchableSelect
             value={parts.region}
-            onChange={(e) => {
-              const region = e.target.value;
+            placeholder="Select region / state…"
+            searchPlaceholder="Search region (မြန်မာ / English)…"
+            options={placeOptions(
+              MYANMAR_REGIONS,
+              "Select region / state…",
+              { value: parts.region, known: regionKnown },
+            )}
+            onChange={(region) => {
               const nextTownships = getTownshipsForRegion(region);
               const townshipStillValid =
                 !!parts.township && nextTownships.some((t) => t.value === parts.township);
@@ -273,25 +307,20 @@ function AddressFields({
                 city: cityStillValid ? parts.city : "",
               });
             }}
-          >
-            <option value="">Select region / state…</option>
-            {!regionKnown && parts.region && (
-              <option value={parts.region}>{parts.region} (current)</option>
-            )}
-            {MYANMAR_REGIONS.map((r) => (
-              <option key={r.value} value={r.value}>
-                {r.label}
-              </option>
-            ))}
-          </NativeSelect>
+          />
         </Field>
         <Field label="Township (optional)">
-          <NativeSelect
-            className="h-9 bg-card"
+          <SearchableSelect
             value={parts.township}
             disabled={!parts.region}
-            onChange={(e) => {
-              const township = e.target.value;
+            placeholder={parts.region ? "Select township…" : "Select region first…"}
+            searchPlaceholder="Search township (မြန်မာ / English)…"
+            options={placeOptions(
+              townships,
+              parts.region ? "Select township…" : "Select region first…",
+              { value: parts.township, known: townshipKnown },
+            )}
+            onChange={(township) => {
               const nextCities = getCitiesForTownship(township);
               const cityStillValid =
                 !!parts.city && nextCities.some((c) => c.value === parts.city);
@@ -300,41 +329,23 @@ function AddressFields({
                 city: cityStillValid ? parts.city : "",
               });
             }}
-          >
-            <option value="">
-              {parts.region ? "Select township…" : "Select region first…"}
-            </option>
-            {!townshipKnown && parts.township && (
-              <option value={parts.township}>{parts.township} (current)</option>
-            )}
-            {townships.map((t) => (
-              <option key={t.value} value={t.value}>
-                {t.label}
-              </option>
-            ))}
-          </NativeSelect>
+          />
         </Field>
       </div>
       <div className="grid gap-3 sm:grid-cols-2">
         <Field label="City (optional)">
-          <NativeSelect
-            className="h-9 bg-card"
+          <SearchableSelect
             value={parts.city}
             disabled={!parts.township}
-            onChange={(e) => update({ city: e.target.value })}
-          >
-            <option value="">
-              {parts.township ? "Select city…" : "Select township first…"}
-            </option>
-            {!cityKnown && parts.city && (
-              <option value={parts.city}>{parts.city} (current)</option>
+            placeholder={parts.township ? "Select city…" : "Select township first…"}
+            searchPlaceholder="Search city (မြန်မာ / English)…"
+            options={placeOptions(
+              cities,
+              parts.township ? "Select city…" : "Select township first…",
+              { value: parts.city, known: cityKnown },
             )}
-            {cities.map((c) => (
-              <option key={c.value} value={c.value}>
-                {c.label}
-              </option>
-            ))}
-          </NativeSelect>
+            onChange={(city) => update({ city })}
+          />
         </Field>
         <Field label="Address detail (optional)">
           <TextInput
@@ -350,7 +361,7 @@ function AddressFields({
         </p>
       ) : (
         <p className="text-[11px] text-muted-foreground">
-          Region → Township → City cascade. Leave any blank — saved as one address sentence.
+          Region → Township → City cascade. Type to search in Burmese or English.
         </p>
       )}
     </div>

@@ -23,12 +23,16 @@ export function useApi<T>(endpoint: string | null): UseApiState<T> {
   const requestIdRef = useRef(0);
   const [prevEndpoint, setPrevEndpoint] = useState(endpoint);
 
-  // Clear stale rows from the previous endpoint during render (not in an
-  // effect) so they can't render under new filter/param state.
+  // Hard-reset only when the resource path changes (e.g. stock type).
+  // Query-param changes (search/page) keep rows visible for type-to-search.
   if (prevEndpoint !== endpoint) {
+    const prevPath = prevEndpoint?.split("?")[0] ?? null;
+    const nextPath = endpoint?.split("?")[0] ?? null;
     setPrevEndpoint(endpoint);
-    setData(null);
-    hasLoadedRef.current = false;
+    if (prevPath !== nextPath) {
+      setData(null);
+      hasLoadedRef.current = false;
+    }
   }
 
   const fetchData = useCallback(async () => {
@@ -57,7 +61,6 @@ export function useApi<T>(endpoint: string | null): UseApiState<T> {
   }, [endpoint]);
 
   useEffect(() => {
-    hasLoadedRef.current = false;
     fetchData();
   }, [fetchData]);
 

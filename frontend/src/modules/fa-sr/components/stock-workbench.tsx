@@ -105,8 +105,8 @@ export function StockWorkbench({
   stockLabel: string;
   available: boolean;
 }) {
-  const [search, setSearch] = useState("");
   const [draftSearch, setDraftSearch] = useState("");
+  const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editing, setEditing] = useState<StockItem | null>(null);
@@ -131,6 +131,17 @@ export function StockWorkbench({
     setForm(empty);
     setFormBaseline(serializeStockForm(empty));
   }, [stockKey]);
+
+  // Type-to-search: debounce draft → applied search query (keep input mounted).
+  useEffect(() => {
+    const next = draftSearch.trim();
+    const timer = window.setTimeout(() => setSearch(next), 350);
+    return () => window.clearTimeout(timer);
+  }, [draftSearch]);
+
+  useEffect(() => {
+    setPage(1);
+  }, [search]);
 
   const { data, loading, initialLoading, refetch } = useStockItems(
     available ? stockKey : null,
@@ -263,22 +274,13 @@ export function StockWorkbench({
                 onChange={(e) => setDraftSearch(e.target.value)}
                 onKeyDown={(e) => {
                   if (e.key === "Enter") {
+                    const next = draftSearch.trim();
                     setPage(1);
-                    setSearch(draftSearch.trim());
+                    setSearch(next);
                   }
                 }}
                 className="sm:w-56"
               />
-              <Button
-                variant="outline"
-                onClick={() => {
-                  setPage(1);
-                  setSearch(draftSearch.trim());
-                }}
-                disabled={loading}
-              >
-                Search
-              </Button>
               <NativeSelect
                 className="h-9 w-[5.5rem] bg-card"
                 value={exportFormat}

@@ -165,7 +165,10 @@ export const SearchableSelect = React.forwardRef<
       return options.filter((opt) => {
         const label = typeof opt.label === "string" ? opt.label : "";
         const haystack = `${label} ${opt.searchKeywords ?? ""}`.toLowerCase();
-        return haystack.includes(q);
+        if (haystack.startsWith(q) || haystack.includes(q)) return true;
+        // Match token starts (e.g. "Mag" → "မကွေး (Magway)", Burmese prefixes).
+        const tokens = haystack.split(/[\s/()\[\].,_\-–—]+/).filter(Boolean);
+        return tokens.some((token) => token.startsWith(q));
       });
     }, [options, query]);
 
