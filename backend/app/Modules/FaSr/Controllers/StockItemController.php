@@ -34,6 +34,10 @@ class StockItemController extends Controller
             ->where('organization_id', $this->context->organizationId())
             ->where('stock_type', $stock);
 
+        if ($request->filled('branch')) {
+            $query->where('branch', trim((string) $request->query('branch')));
+        }
+
         if ($request->filled('search')) {
             $search = trim((string) $request->query('search'));
             $query->where(function ($q) use ($search) {
@@ -46,15 +50,25 @@ class StockItemController extends Controller
             });
         }
 
-        $valueColumn = $this->closingValueColumn($stock);
-        $qtyColumn = $stock === 'ac' ? 'gs_gram' : 'closing_qty'; // AC: Purchase Gram
+        $openingColumn = $stock === 'ac' ? 'w_gram' : 'opening';
+        $closingColumn = $stock === 'ac' ? 'gs_gram' : 'closing_qty';
         $summary = [
             'total_items' => (clone $query)->count(),
-            'closing_qty' => (float) ((clone $query)->sum($qtyColumn) ?? 0),
-            'closing_value' => (float) ((clone $query)->sum($valueColumn) ?? 0),
-            'value_field' => $valueColumn,
-            'qty_field' => $qtyColumn,
+            'opening_qty' => (float) ((clone $query)->sum($openingColumn) ?? 0),
+            'closing_qty' => (float) ((clone $query)->sum($closingColumn) ?? 0),
         ];
+
+        $availableBranches = StockItem::query()
+            ->where('organization_id', $this->context->organizationId())
+            ->where('stock_type', $stock)
+            ->whereNotNull('branch')
+            ->where('branch', '!=', '')
+            ->where('branch', '!=', '-')
+            ->distinct()
+            ->orderBy('branch')
+            ->pluck('branch')
+            ->values()
+            ->all();
 
         $perPage = min(100, max(10, (int) $request->query('per_page', 25)));
         $paginator = $query
@@ -64,6 +78,7 @@ class StockItemController extends Controller
 
         $payload = $paginator->toArray();
         $payload['summary'] = $summary;
+        $payload['available_branches'] = $availableBranches;
 
         return response()->json([
             'success' => true,
@@ -87,7 +102,7 @@ class StockItemController extends Controller
     {
         $this->assertStock($stock, requireAvailable: true);
 
-        $validated = $this->validatePayload($request);
+        $validated = $this->applyInventoryOutClosing($this->validatePayload($request));
 
         $item = StockItem::create([
             ...$validated,
@@ -108,6 +123,10 @@ class StockItemController extends Controller
 
         $item = $this->findItem($stock, $id);
         $validated = $this->validatePayload($request, partial: true);
+        $inventoryOut = array_key_exists('inventory_out', $validated)
+            ? $validated['inventory_out']
+            : $item->inventory_out;
+        $validated = $this->applyInventoryOutClosing($validated, $inventoryOut);
         $item->update($validated);
 
         return response()->json([
@@ -203,15 +222,24 @@ class StockItemController extends Controller
         }
     }
 
-    /** Column used as inventory value for summary cards. */
-    private function closingValueColumn(string $stock): string
+    /**
+     * Inventory Out = 1 (sold) → Closing Qty / Gram / Amount must be zero balance.
+     *
+     * @param  array<string, mixed>  $data
+     * @return array<string, mixed>
+     */
+    private function applyInventoryOutClosing(array $data, mixed $inventoryOut = null): array
     {
-        return match ($stock) {
-            'platinum' => 'pt_amount',
-            'gold', 'gold_shan_shan' => 'purchase_amount',
-            'ac' => 'w_gram', // Opening Gram total
-            default => 'closing_amount',
-        };
+        $out = $inventoryOut ?? ($data['inventory_out'] ?? null);
+        if ((float) ($out ?? 0) !== 1.0) {
+            return $data;
+        }
+
+        $data['closing_qty'] = 0;
+        $data['closing_gram'] = 0;
+        $data['closing_amount'] = 0;
+
+        return $data;
     }
 
     private function validatePayload(Request $request, bool $partial = false): array
@@ -282,6 +310,17 @@ class StockItemController extends Controller
             'nrc_no' => ['nullable', 'string', 'max:80'],
             'phone_number' => ['nullable', 'string', 'max:60'],
             'address' => ['nullable', 'string', 'max:500'],
+            'transaction_type' => ['nullable', 'string', 'max:80'],
+            'sale_prefix' => ['nullable', 'string', 'max:80'],
+            'sale_name' => ['nullable', 'string', 'max:180'],
+            'on_off' => ['nullable', 'string', 'max:40'],
+            'change_percent' => ['nullable', 'numeric'],
+            'return_percent' => ['nullable', 'numeric'],
+            'ready_to_sale_amount' => ['nullable', 'numeric'],
+            'amount_different' => ['nullable', 'numeric'],
+            'discount' => ['nullable', 'numeric'],
+            'sale_note' => ['nullable', 'string'],
+            'old_new' => ['nullable', 'string', 'max:40'],
             'closing_qty' => ['nullable', 'numeric'],
             'closing_gram' => ['nullable', 'numeric'],
             'pt_amount' => ['nullable', 'numeric'],

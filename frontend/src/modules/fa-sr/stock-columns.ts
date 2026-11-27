@@ -4,6 +4,21 @@ export type ColumnType = "text" | "date" | "number" | "money";
 
 export type StockColumn = { key: keyof StockItem; label: string; type: ColumnType };
 
+/** Sale extras — placed after Address (labels match source Excel spelling). */
+const SALE_EXTRA_COLUMNS: StockColumn[] = [
+  { key: "transaction_type", label: "Transcaction Type", type: "text" },
+  { key: "sale_prefix", label: "Prefix", type: "text" },
+  { key: "sale_name", label: "Sale Name", type: "text" },
+  { key: "on_off", label: "On/Off", type: "text" },
+  { key: "change_percent", label: "Change (%)", type: "number" },
+  { key: "return_percent", label: "Return (%)", type: "number" },
+  { key: "ready_to_sale_amount", label: "Ready To Sale Amount", type: "money" },
+  { key: "amount_different", label: "Amount Different", type: "money" },
+  { key: "discount", label: "Disscount", type: "money" },
+  { key: "sale_note", label: "မှတ်ချက်", type: "text" },
+  { key: "old_new", label: "Old/New", type: "text" },
+];
+
 const DIAMOND_COLUMNS: StockColumn[] = [
   { key: "register_date", label: "Register Date", type: "date" },
   { key: "item_code", label: "Item Code", type: "text" },
@@ -34,6 +49,7 @@ const DIAMOND_COLUMNS: StockColumn[] = [
   { key: "nrc_no", label: "NRC No.", type: "text" },
   { key: "phone_number", label: "Phone Number", type: "text" },
   { key: "address", label: "Address", type: "text" },
+  ...SALE_EXTRA_COLUMNS,
   { key: "closing_qty", label: "Closing Qty", type: "number" },
   { key: "closing_amount", label: "Closing Amount", type: "money" },
   { key: "remark", label: "Remark", type: "text" },
@@ -92,6 +108,7 @@ const GOLD_COLUMNS: StockColumn[] = [
   { key: "nrc_no", label: "NRC No.", type: "text" },
   { key: "phone_number", label: "Phone Number", type: "text" },
   { key: "address", label: "Address", type: "text" },
+  ...SALE_EXTRA_COLUMNS,
   { key: "closing_qty", label: "Closing Qty", type: "number" },
   { key: "closing_gram", label: "Closing Gram", type: "number" },
   { key: "purchase_supplier", label: "Purchase Supplier/Internal Goldsmith", type: "text" },
@@ -148,6 +165,7 @@ const GOLD_SHAN_SHAN_COLUMNS: StockColumn[] = [
   { key: "nrc_no", label: "NRC No.", type: "text" },
   { key: "phone_number", label: "Phone Number", type: "text" },
   { key: "address", label: "Address", type: "text" },
+  ...SALE_EXTRA_COLUMNS,
   { key: "closing_qty", label: "Closing Qty", type: "number" },
   { key: "closing_gram", label: "Closing Gram", type: "number" },
   { key: "purchase_supplier", label: "Purchase Supplier/Internal Goldsmith", type: "text" },
@@ -182,6 +200,7 @@ const PLATINUM_COLUMNS: StockColumn[] = [
   { key: "nrc_no", label: "NRC No.", type: "text" },
   { key: "phone_number", label: "Phone Number", type: "text" },
   { key: "address", label: "Address", type: "text" },
+  ...SALE_EXTRA_COLUMNS,
   { key: "closing_qty", label: "Closing Qty", type: "number" },
   { key: "closing_gram", label: "Closing Gram", type: "number" },
   { key: "pt_amount", label: "PT Amount", type: "money" },
@@ -212,6 +231,8 @@ const AC_COLUMNS: StockColumn[] = [
   { key: "customer_name", label: "Customer Name", type: "text" },
   { key: "phone_number", label: "Contact No", type: "text" },
   { key: "nrc_no", label: "NRC", type: "text" },
+  { key: "address", label: "Address", type: "text" },
+  ...SALE_EXTRA_COLUMNS,
 ];
 
 export function getStockColumns(stockKey: string): StockColumn[] {

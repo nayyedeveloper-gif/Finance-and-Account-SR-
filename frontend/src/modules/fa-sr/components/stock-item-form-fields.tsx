@@ -42,6 +42,30 @@ const GOLD_BRANCHES = [
   { label: "Internal Purchase - Gold Smith", prefix: "Inter Pur;GS" },
 ] as const;
 
+/** Jewellery item categories (shared across Diamond / Gold / Platinum). */
+const ITEM_CATEGORY_OPTIONS = [
+  { value: "လက်စွပ်", label: "လက်စွပ် (Ring)", searchKeywords: "ring lat swun" },
+  { value: "လက်ကောက်", label: "လက်ကောက် (Bracelet)", searchKeywords: "bracelet bangle lat kauk" },
+  { value: "ဆွဲကြိုး", label: "ဆွဲကြိုး (Necklace / Chain)", searchKeywords: "necklace chain swe kyo" },
+  { value: "နားကပ်", label: "နားကပ် (Earring)", searchKeywords: "earring na kat" },
+  { value: "ဆွဲသီး", label: "ဆွဲသီး (Pendant)", searchKeywords: "pendant swe thee" },
+  { value: "ပင်ထိုး", label: "ပင်ထိုး (Brooch / Pin)", searchKeywords: "brooch pin pin htoe" },
+  { value: "နာရီ", label: "နာရီ (Watch)", searchKeywords: "watch na yi" },
+  { value: "ချိန်သီး", label: "ချိန်သီး (Anklet)", searchKeywords: "anklet chain thee" },
+  { value: "ဆံထိုး", label: "ဆံထိုး (Hairpin)", searchKeywords: "hairpin san htoe" },
+  { value: "အခြား", label: "အခြား (Other)", searchKeywords: "other misc" },
+] as const;
+
+/** Known branch labels for filter dropdowns (per stock type). */
+export function getStockBranchLabels(stockKey: string): string[] {
+  if (stockKey === "platinum") return PLATINUM_BRANCHES.map((b) => b.label);
+  if (stockKey === "gold" || stockKey === "gold_shan_shan") {
+    return GOLD_BRANCHES.map((b) => b.label);
+  }
+  if (stockKey === "diamond") return DIAMOND_BRANCHES.map((b) => b.label);
+  return [];
+}
+
 const NUMBER_NO_SPIN =
   "[appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none";
 
@@ -68,17 +92,59 @@ function clearCustomerDetails(form: StockItemInput): StockItemInput {
     nrc_no: "-",
     phone_number: "-",
     address: "-",
+    transaction_type: "-",
+    sale_prefix: "-",
+    sale_name: "-",
+    on_off: "-",
+    change_percent: null,
+    return_percent: null,
+    ready_to_sale_amount: null,
+    amount_different: null,
+    discount: null,
+    sale_note: "-",
+    old_new: "-",
   };
 }
 
-/** Opening + Purchase − Inventory Out; amount from ready/original price. */
+const ON_OFF_OPTIONS = [
+  { value: "On", label: "On" },
+  { value: "Off", label: "Off" },
+] as const;
+
+const OLD_NEW_OPTIONS = [
+  { value: "Old", label: "Old" },
+  { value: "New", label: "New" },
+] as const;
+
+/**
+ * When Inventory Out = 1 (sold), Closing Qty / Amount must be zero balance.
+ * Otherwise: Opening + Purchase − Inventory Out; amount from ready/original price.
+ */
 export function withDiamondLedger(form: StockItemInput): StockItemInput {
+  if (n(form.inventory_out) === 1) {
+    return {
+      ...form,
+      closing_qty: 0,
+      closing_amount: 0,
+    };
+  }
   const closingQty = n(form.opening) + n(form.purchase) - n(form.inventory_out);
   const unit = n(form.ready_to_sale_price) || n(form.original_price);
   return {
     ...form,
     closing_qty: closingQty,
     closing_amount: closingQty * unit,
+  };
+}
+
+/** Gold / Platinum: Inventory Out = 1 → Closing Qty / Gram / Amount = 0. */
+export function withSoldClosingBalance(form: StockItemInput): StockItemInput {
+  if (n(form.inventory_out) !== 1) return form;
+  return {
+    ...form,
+    closing_qty: 0,
+    closing_gram: 0,
+    closing_amount: 0,
   };
 }
 
@@ -368,6 +434,157 @@ function AddressFields({
   );
 }
 
+function SaleExtraFields({
+  form,
+  setForm,
+  sold,
+}: {
+  form: StockItemInput;
+  setForm: (next: StockItemInput) => void;
+  sold: boolean;
+}) {
+  const setText = (key: keyof StockItemInput, value: string) => {
+    setForm({ ...form, [key]: value === "" ? null : value });
+  };
+  const setNum = (key: keyof StockItemInput, value: string) => {
+    setForm({ ...form, [key]: value === "" ? null : Number(value) });
+  };
+
+  return (
+    <div className="space-y-3">
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <Field label="Transcaction Type" muted={!sold}>
+          <TextInput
+            value={asText(form.transaction_type)}
+            readOnly={!sold}
+            onChange={(v) => setText("transaction_type", v)}
+          />
+        </Field>
+        <Field label="Prefix" muted={!sold}>
+          <TextInput
+            value={asText(form.sale_prefix)}
+            readOnly={!sold}
+            onChange={(v) => setText("sale_prefix", v)}
+          />
+        </Field>
+        <Field label="Sale Name" muted={!sold}>
+          <TextInput
+            value={asText(form.sale_name)}
+            readOnly={!sold}
+            onChange={(v) => setText("sale_name", v)}
+          />
+        </Field>
+        <Field label="On/Off" muted={!sold}>
+          {sold ? (
+            <SegmentedPills
+              name="on_off"
+              options={ON_OFF_OPTIONS}
+              value={form.on_off}
+              onChange={(v) => setForm({ ...form, on_off: v })}
+            />
+          ) : (
+            <TextInput value={asText(form.on_off) || "-"} readOnly />
+          )}
+        </Field>
+      </div>
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <Field label="Change (%)" muted={!sold}>
+          <NumberInput
+            value={asText(form.change_percent)}
+            readOnly={!sold}
+            onChange={(v) => setNum("change_percent", v)}
+          />
+        </Field>
+        <Field label="Return (%)" muted={!sold}>
+          <NumberInput
+            value={asText(form.return_percent)}
+            readOnly={!sold}
+            onChange={(v) => setNum("return_percent", v)}
+          />
+        </Field>
+        <Field label="Ready To Sale Amount" muted={!sold}>
+          <NumberInput
+            value={asText(form.ready_to_sale_amount)}
+            readOnly={!sold}
+            onChange={(v) => setNum("ready_to_sale_amount", v)}
+          />
+        </Field>
+        <Field label="Amount Different" muted={!sold}>
+          <NumberInput
+            value={asText(form.amount_different)}
+            readOnly={!sold}
+            onChange={(v) => setNum("amount_different", v)}
+          />
+        </Field>
+      </div>
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        <Field label="Disscount" muted={!sold}>
+          <NumberInput
+            value={asText(form.discount)}
+            readOnly={!sold}
+            onChange={(v) => setNum("discount", v)}
+          />
+        </Field>
+        <Field label="မှတ်ချက်" muted={!sold}>
+          <TextInput
+            value={asText(form.sale_note)}
+            readOnly={!sold}
+            onChange={(v) => setText("sale_note", v)}
+          />
+        </Field>
+        <Field label="Old/New" muted={!sold}>
+          {sold ? (
+            <SegmentedPills
+              name="old_new"
+              options={OLD_NEW_OPTIONS}
+              value={form.old_new}
+              onChange={(v) => setForm({ ...form, old_new: v })}
+            />
+          ) : (
+            <TextInput value={asText(form.old_new) || "-"} readOnly />
+          )}
+        </Field>
+      </div>
+    </div>
+  );
+}
+
+function ItemCategorySelect({
+  value,
+  onChange,
+}: {
+  value: string | null | undefined;
+  onChange: (next: string | null) => void;
+}) {
+  const current = value?.trim() ?? "";
+  const known = ITEM_CATEGORY_OPTIONS.some((o) => o.value === current);
+  const options = [
+    { value: "", label: "Select item category…", searchKeywords: "clear none blank" },
+    ...ITEM_CATEGORY_OPTIONS.map((o) => ({
+      value: o.value,
+      label: o.label,
+      searchKeywords: `${o.value} ${o.searchKeywords}`,
+    })),
+  ];
+  if (current && !known) {
+    options.splice(1, 0, {
+      value: current,
+      label: `${current} (current)`,
+      searchKeywords: current,
+    });
+  }
+
+  return (
+    <SearchableSelect
+      value={current}
+      placeholder="Select item category…"
+      searchPlaceholder="Search category (မြန်မာ / English)…"
+      options={options}
+      onChange={(v) => onChange(v === "" ? null : v)}
+    />
+  );
+}
+
 function BranchFields({
   form,
   setForm,
@@ -472,9 +689,9 @@ function DiamondForm({
 
         <div className="grid gap-3 sm:grid-cols-3">
           <Field label="Item Category">
-            <TextInput
-              value={asText(form.item_category)}
-              onChange={(v) => setText("item_category", v)}
+            <ItemCategorySelect
+              value={form.item_category}
+              onChange={(next) => setForm({ ...form, item_category: next })}
             />
           </Field>
           <Field label="Item Type">
@@ -631,6 +848,11 @@ function DiamondForm({
             <NumberInput value={asText(form.closing_amount)} readOnly />
           </Field>
         </div>
+        {isInventorySold(form) && (
+          <p className="text-[11px] text-muted-foreground">
+            Inventory Out = 1 → Closing Qty / Amount are zero balance.
+          </p>
+        )}
       </SectionCard>
 
       <SectionCard title="Branch, Voucher & Party Details">
@@ -691,6 +913,7 @@ function DiamondForm({
             <TextInput value={asText(form.address) || "-"} readOnly />
           </Field>
         )}
+        <SaleExtraFields form={form} setForm={setForm} sold={isInventorySold(form)} />
       </SectionCard>
 
       <SectionCard title="Notes">
@@ -771,9 +994,9 @@ function GenericSectionedForm({
 
         <div className="grid gap-3 sm:grid-cols-3">
           <Field label={categoryLabel}>
-            <TextInput
-              value={asText(form.item_category)}
-              onChange={(v) => setText("item_category", v)}
+            <ItemCategorySelect
+              value={form.item_category}
+              onChange={(next) => setForm({ ...form, item_category: next })}
             />
           </Field>
           {(isPlatinum || !isGoldFamily) && (
@@ -1007,21 +1230,28 @@ function GenericSectionedForm({
                   ...form,
                   inventory_out: v === "" ? null : Number(v),
                 };
-                setForm(n(next.inventory_out) === 1 ? next : clearCustomerDetails(next));
+                const withClosing = withSoldClosingBalance(next);
+                setForm(
+                  n(withClosing.inventory_out) === 1
+                    ? withClosing
+                    : clearCustomerDetails(withClosing),
+                );
               }}
             />
           </Field>
-          <Field label="Closing Qty">
+          <Field label="Closing Qty" muted={isInventorySold(form)}>
             <NumberInput
               value={asText(form.closing_qty)}
+              readOnly={isInventorySold(form)}
               onChange={(v) => setNum("closing_qty", v)}
             />
           </Field>
           {isPlatinum ? (
             <>
-              <Field label="Closing Gram">
+              <Field label="Closing Gram" muted={isInventorySold(form)}>
                 <NumberInput
                   value={asText(form.closing_gram)}
+                  readOnly={isInventorySold(form)}
                   onChange={(v) => setNum("closing_gram", v)}
                 />
               </Field>
@@ -1033,14 +1263,20 @@ function GenericSectionedForm({
               </Field>
             </>
           ) : (
-            <Field label="Closing Gram">
+            <Field label="Closing Gram" muted={isInventorySold(form)}>
               <NumberInput
                 value={asText(form.closing_gram)}
+                readOnly={isInventorySold(form)}
                 onChange={(v) => setNum("closing_gram", v)}
               />
             </Field>
           )}
         </div>
+        {isInventorySold(form) && (
+          <p className="text-[11px] text-muted-foreground">
+            Inventory Out = 1 → Closing Qty / Gram / Amount are zero balance.
+          </p>
+        )}
       </SectionCard>
 
       <SectionCard title="Branch, Voucher & Party Details">
@@ -1101,6 +1337,7 @@ function GenericSectionedForm({
             <TextInput value={asText(form.address) || "-"} readOnly />
           </Field>
         )}
+        <SaleExtraFields form={form} setForm={setForm} sold={isInventorySold(form)} />
         {isGoldFamily && (
           <Field label="Purchase Supplier/Internal Goldsmith">
             <SegmentedPills
@@ -1243,6 +1480,18 @@ function AcForm({
                     customer_name: "-",
                     phone_number: "-",
                     nrc_no: "-",
+                    address: "-",
+                    transaction_type: "-",
+                    sale_prefix: "-",
+                    sale_name: "-",
+                    on_off: "-",
+                    change_percent: null,
+                    return_percent: null,
+                    ready_to_sale_amount: null,
+                    amount_different: null,
+                    discount: null,
+                    sale_note: "-",
+                    old_new: "-",
                   });
                   return;
                 }
@@ -1285,6 +1534,17 @@ function AcForm({
             />
           </Field>
         </div>
+        {sold ? (
+          <AddressFields
+            address={form.address}
+            onChange={(next) => setForm({ ...form, address: next })}
+          />
+        ) : (
+          <Field label="Address" muted>
+            <TextInput value={asText(form.address) || "-"} readOnly />
+          </Field>
+        )}
+        <SaleExtraFields form={form} setForm={setForm} sold={sold} />
       </SectionCard>
     </div>
   );
@@ -1403,6 +1663,17 @@ export function emptyStockItemForm(): StockItemInput {
     nrc_no: null,
     phone_number: null,
     address: null,
+    transaction_type: null,
+    sale_prefix: null,
+    sale_name: null,
+    on_off: null,
+    change_percent: null,
+    return_percent: null,
+    ready_to_sale_amount: null,
+    amount_different: null,
+    discount: null,
+    sale_note: null,
+    old_new: null,
     closing_qty: null,
     closing_gram: null,
     pt_amount: null,
@@ -1428,7 +1699,8 @@ export function stockItemToForm(item: StockItem): StockItemInput {
   next.gs_date = item.gs_date ? String(item.gs_date).slice(0, 10) : null;
   next.sale_date = item.sale_date ? String(item.sale_date).slice(0, 10) : null;
   if (!next.gender_wear) next.gender_wear = "-";
-  if (n(next.inventory_out) !== 1) {
+  // Jewellery: Inventory Out = 1; AC: Inventory Out Date (sale_date) set
+  if (n(next.inventory_out) !== 1 && !next.sale_date) {
     return clearCustomerDetails(next);
   }
   return next;

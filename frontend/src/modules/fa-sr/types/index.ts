@@ -71,6 +71,17 @@ export interface StockItem {
   nrc_no?: string | null;
   phone_number?: string | null;
   address?: string | null;
+  transaction_type?: string | null;
+  sale_prefix?: string | null;
+  sale_name?: string | null;
+  on_off?: string | null;
+  change_percent?: number | null;
+  return_percent?: number | null;
+  ready_to_sale_amount?: number | null;
+  amount_different?: number | null;
+  discount?: number | null;
+  sale_note?: string | null;
+  old_new?: string | null;
   closing_qty?: number | null;
   closing_gram?: number | null;
   pt_amount?: number | null;
@@ -91,10 +102,8 @@ export type StockItemInput = Omit<
 
 export interface StockSummary {
   total_items: number;
+  opening_qty: number;
   closing_qty: number;
-  closing_value: number;
-  value_field?: string;
-  qty_field?: string;
 }
 
 export interface PaginatedStockItems {
@@ -104,4 +113,5 @@ export interface PaginatedStockItems {
   per_page: number;
   total: number;
   summary?: StockSummary;
+  available_branches?: string[];
 }

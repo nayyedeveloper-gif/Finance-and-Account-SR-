@@ -237,11 +237,22 @@ class StockImportExportService
                     'nrc_no' => $this->str($r[26] ?? null),
                     'phone_number' => $this->str($r[27] ?? null),
                     'address' => $this->str($r[28] ?? null),
-                    'closing_qty' => $this->num($r[29] ?? null),
-                    'closing_amount' => $this->num($r[30] ?? null),
-                    'remark' => $this->str($r[31] ?? null),
-                    'dial_box_fee' => $this->num($r[32] ?? null),
-                    'gender_wear' => $this->str($r[33] ?? null) ?? '-',
+                    'transaction_type' => $this->str($r[29] ?? null),
+                    'sale_prefix' => $this->str($r[30] ?? null),
+                    'sale_name' => $this->str($r[31] ?? null),
+                    'on_off' => $this->str($r[32] ?? null),
+                    'change_percent' => $this->num($r[33] ?? null),
+                    'return_percent' => $this->num($r[34] ?? null),
+                    'ready_to_sale_amount' => $this->num($r[35] ?? null),
+                    'amount_different' => $this->num($r[36] ?? null),
+                    'discount' => $this->num($r[37] ?? null),
+                    'sale_note' => $this->str($r[38] ?? null),
+                    'old_new' => $this->str($r[39] ?? null),
+                    'closing_qty' => $this->num($r[40] ?? null),
+                    'closing_amount' => $this->num($r[41] ?? null),
+                    'remark' => $this->str($r[42] ?? null),
+                    'dial_box_fee' => $this->num($r[43] ?? null),
+                    'gender_wear' => $this->str($r[44] ?? null) ?? '-',
                 ])
             );
             $imported++;
@@ -320,12 +331,23 @@ class StockImportExportService
                     'nrc_no' => $this->str($r[46] ?? null),
                     'phone_number' => $this->str($r[47] ?? null),
                     'address' => $this->str($r[48] ?? null),
-                    'closing_qty' => $this->num($r[49] ?? null),
-                    'closing_gram' => $this->num($r[50] ?? null),
-                    'purchase_supplier' => $this->str($r[51] ?? null),
-                    'gs_date' => $this->toDate($r[52] ?? null),
-                    'remark' => $this->str($r[53] ?? null),
-                    'gender_wear' => $this->str($r[61] ?? null) ?? '-',
+                    'transaction_type' => $this->str($r[49] ?? null),
+                    'sale_prefix' => $this->str($r[50] ?? null),
+                    'sale_name' => $this->str($r[51] ?? null),
+                    'on_off' => $this->str($r[52] ?? null),
+                    'change_percent' => $this->num($r[53] ?? null),
+                    'return_percent' => $this->num($r[54] ?? null),
+                    'ready_to_sale_amount' => $this->num($r[55] ?? null),
+                    'amount_different' => $this->num($r[56] ?? null),
+                    'discount' => $this->num($r[57] ?? null),
+                    'sale_note' => $this->str($r[58] ?? null),
+                    'old_new' => $this->str($r[59] ?? null),
+                    'closing_qty' => $this->num($r[60] ?? null),
+                    'closing_gram' => $this->num($r[61] ?? null),
+                    'purchase_supplier' => $this->str($r[62] ?? null),
+                    'gs_date' => $this->toDate($r[63] ?? null),
+                    'remark' => $this->str($r[64] ?? null),
+                    'gender_wear' => $this->str($r[72] ?? null) ?? '-',
                 ])
             );
             $imported++;
@@ -401,12 +423,23 @@ class StockImportExportService
                     'nrc_no' => $this->str($r[43] ?? null),
                     'phone_number' => $this->str($r[44] ?? null),
                     'address' => $this->str($r[45] ?? null),
-                    'closing_qty' => $this->num($r[46] ?? null),
-                    'closing_gram' => $this->num($r[47] ?? null),
-                    'purchase_supplier' => $this->str($r[48] ?? null),
-                    'gs_date' => $this->toDate($r[49] ?? null),
-                    'remark' => $this->str($r[50] ?? null),
-                    'gender_wear' => $this->str($r[58] ?? null) ?? '-',
+                    'transaction_type' => $this->str($r[46] ?? null),
+                    'sale_prefix' => $this->str($r[47] ?? null),
+                    'sale_name' => $this->str($r[48] ?? null),
+                    'on_off' => $this->str($r[49] ?? null),
+                    'change_percent' => $this->num($r[50] ?? null),
+                    'return_percent' => $this->num($r[51] ?? null),
+                    'ready_to_sale_amount' => $this->num($r[52] ?? null),
+                    'amount_different' => $this->num($r[53] ?? null),
+                    'discount' => $this->num($r[54] ?? null),
+                    'sale_note' => $this->str($r[55] ?? null),
+                    'old_new' => $this->str($r[56] ?? null),
+                    'closing_qty' => $this->num($r[57] ?? null),
+                    'closing_gram' => $this->num($r[58] ?? null),
+                    'purchase_supplier' => $this->str($r[59] ?? null),
+                    'gs_date' => $this->toDate($r[60] ?? null),
+                    'remark' => $this->str($r[61] ?? null),
+                    'gender_wear' => $this->str($r[69] ?? null) ?? '-',
                 ])
             );
             $imported++;
@@ -430,7 +463,7 @@ class StockImportExportService
                 continue;
             }
 
-            $newReturn = $this->str($r[2] ?? null) ?? $this->str($r[30] ?? null);
+            $newReturn = $this->str($r[2] ?? null) ?? $this->str($r[41] ?? null);
 
             StockItem::updateOrCreate(
                 [
@@ -462,14 +495,25 @@ class StockImportExportService
                     'nrc_no' => $this->str($r[21] ?? null),
                     'phone_number' => $this->str($r[22] ?? null),
                     'address' => $this->str($r[23] ?? null),
-                    'closing_qty' => $this->num($r[24] ?? null),
-                    'closing_gram' => $this->num($r[25] ?? null),
-                    'pt_amount' => $this->num($r[26] ?? null),
-                    'density' => $this->str($r[27] ?? null),
-                    'remark' => $this->str($r[28] ?? null),
-                    'gs_date' => $this->toDate($r[29] ?? null),
-                    'purchase_supplier' => $this->str($r[31] ?? null),
-                    'gender_wear' => $this->str($r[32] ?? null) ?? '-',
+                    'transaction_type' => $this->str($r[24] ?? null),
+                    'sale_prefix' => $this->str($r[25] ?? null),
+                    'sale_name' => $this->str($r[26] ?? null),
+                    'on_off' => $this->str($r[27] ?? null),
+                    'change_percent' => $this->num($r[28] ?? null),
+                    'return_percent' => $this->num($r[29] ?? null),
+                    'ready_to_sale_amount' => $this->num($r[30] ?? null),
+                    'amount_different' => $this->num($r[31] ?? null),
+                    'discount' => $this->num($r[32] ?? null),
+                    'sale_note' => $this->str($r[33] ?? null),
+                    'old_new' => $this->str($r[34] ?? null),
+                    'closing_qty' => $this->num($r[35] ?? null),
+                    'closing_gram' => $this->num($r[36] ?? null),
+                    'pt_amount' => $this->num($r[37] ?? null),
+                    'density' => $this->str($r[38] ?? null),
+                    'remark' => $this->str($r[39] ?? null),
+                    'gs_date' => $this->toDate($r[40] ?? null),
+                    'purchase_supplier' => $this->str($r[42] ?? null),
+                    'gender_wear' => $this->str($r[43] ?? null) ?? '-',
                 ])
             );
             $imported++;
@@ -511,6 +555,13 @@ class StockImportExportService
             : (float) ($attrs['inventory_out'] ?? 0) === 1.0;
 
         if ($sold) {
+            if (! $acMode) {
+                // Inventory Out = 1 → Closing Qty / Gram / Amount zero balance
+                $attrs['closing_qty'] = 0;
+                $attrs['closing_gram'] = 0;
+                $attrs['closing_amount'] = 0;
+            }
+
             return $attrs;
         }
 
@@ -522,6 +573,17 @@ class StockImportExportService
         $attrs['nrc_no'] = '-';
         $attrs['phone_number'] = '-';
         $attrs['address'] = '-';
+        $attrs['transaction_type'] = '-';
+        $attrs['sale_prefix'] = '-';
+        $attrs['sale_name'] = '-';
+        $attrs['on_off'] = '-';
+        $attrs['change_percent'] = null;
+        $attrs['return_percent'] = null;
+        $attrs['ready_to_sale_amount'] = null;
+        $attrs['amount_different'] = null;
+        $attrs['discount'] = null;
+        $attrs['sale_note'] = '-';
+        $attrs['old_new'] = '-';
 
         return $attrs;
     }
@@ -542,6 +604,7 @@ class StockImportExportService
             'ws_k', 'ws_p', 'ws_y', 'ws_gram', 'sa_k', 'sa_p', 'sa_y', 'sa_gram',
             'sa2_k', 'sa2_p', 'sa2_y', 'sa2_gram', 'goldsmith_fee', 'lakka_fee', 'sales_fee',
             'purchase_gold_price', 'purchase_amount',
+            'change_percent', 'return_percent', 'ready_to_sale_amount', 'amount_different', 'discount',
         ];
         if (in_array($key, $numericKeys, true)) {
             return $this->num($raw);
@@ -636,6 +699,17 @@ class StockImportExportService
             $itemCode = $saleInvoice
                 ?? ('AC-'.$purchaseDate.'-'.$purchaseVr.'-'.$i);
 
+            // Export/example template (no blank col A): indices match acColumns().
+            // Legacy office sheet uses col B as first data col — keep older NRC-only layout if Address header missing.
+            $hasAddressHeader = false;
+            $headerRow = $rows[$headerIdx] ?? [];
+            foreach ($headerRow as $cell) {
+                if (strcasecmp(trim((string) $cell), 'Address') === 0) {
+                    $hasAddressHeader = true;
+                    break;
+                }
+            }
+
             $attrs = $this->withCustomerGate([
                 'register_date' => $purchaseDate,
                 'purchase_vr' => $purchaseVr,
@@ -654,6 +728,18 @@ class StockImportExportService
                 'customer_name' => $this->str($r[15] ?? null),
                 'phone_number' => $this->str($r[16] ?? null),
                 'nrc_no' => $this->str($r[17] ?? null),
+                'address' => $hasAddressHeader ? $this->str($r[18] ?? null) : null,
+                'transaction_type' => $hasAddressHeader ? $this->str($r[19] ?? null) : null,
+                'sale_prefix' => $hasAddressHeader ? $this->str($r[20] ?? null) : null,
+                'sale_name' => $hasAddressHeader ? $this->str($r[21] ?? null) : null,
+                'on_off' => $hasAddressHeader ? $this->str($r[22] ?? null) : null,
+                'change_percent' => $hasAddressHeader ? $this->num($r[23] ?? null) : null,
+                'return_percent' => $hasAddressHeader ? $this->num($r[24] ?? null) : null,
+                'ready_to_sale_amount' => $hasAddressHeader ? $this->num($r[25] ?? null) : null,
+                'amount_different' => $hasAddressHeader ? $this->num($r[26] ?? null) : null,
+                'discount' => $hasAddressHeader ? $this->num($r[27] ?? null) : null,
+                'sale_note' => $hasAddressHeader ? $this->str($r[28] ?? null) : null,
+                'old_new' => $hasAddressHeader ? $this->str($r[29] ?? null) : null,
                 'new_return' => 'AC',
                 'gender_wear' => '-',
             ], acMode: true);
@@ -670,6 +756,24 @@ class StockImportExportService
         }
 
         return $imported;
+    }
+
+    /** @return list<array{key: string, label: string}> */
+    private function saleExtraColumns(): array
+    {
+        return [
+            ['key' => 'transaction_type', 'label' => 'Transcaction Type'],
+            ['key' => 'sale_prefix', 'label' => 'Prefix'],
+            ['key' => 'sale_name', 'label' => 'Sale Name'],
+            ['key' => 'on_off', 'label' => 'On/Off'],
+            ['key' => 'change_percent', 'label' => 'Change (%)'],
+            ['key' => 'return_percent', 'label' => 'Return (%)'],
+            ['key' => 'ready_to_sale_amount', 'label' => 'Ready To Sale Amount'],
+            ['key' => 'amount_different', 'label' => 'Amount Different'],
+            ['key' => 'discount', 'label' => 'Disscount'],
+            ['key' => 'sale_note', 'label' => 'မှတ်ချက်'],
+            ['key' => 'old_new', 'label' => 'Old/New'],
+        ];
     }
 
     /** @return list<array{key: string, label: string}> */
@@ -705,6 +809,7 @@ class StockImportExportService
             ['key' => 'nrc_no', 'label' => 'NRC No.'],
             ['key' => 'phone_number', 'label' => 'Phone Number'],
             ['key' => 'address', 'label' => 'Address'],
+            ...$this->saleExtraColumns(),
             ['key' => 'closing_qty', 'label' => 'Closing Qty'],
             ['key' => 'closing_amount', 'label' => 'Closing Amount'],
             ['key' => 'remark', 'label' => 'Remark'],
@@ -766,6 +871,7 @@ class StockImportExportService
             ['key' => 'nrc_no', 'label' => 'NRC No.'],
             ['key' => 'phone_number', 'label' => 'Phone Number'],
             ['key' => 'address', 'label' => 'Address'],
+            ...$this->saleExtraColumns(),
             ['key' => 'closing_qty', 'label' => 'Closing Qty'],
             ['key' => 'closing_gram', 'label' => 'Closing Gram'],
             ['key' => 'purchase_supplier', 'label' => 'Purchase Supplier/Internal Goldsmith'],
@@ -822,6 +928,7 @@ class StockImportExportService
             ['key' => 'nrc_no', 'label' => 'NRC No.'],
             ['key' => 'phone_number', 'label' => 'Phone Number'],
             ['key' => 'address', 'label' => 'Address'],
+            ...$this->saleExtraColumns(),
             ['key' => 'closing_qty', 'label' => 'Closing Qty'],
             ['key' => 'closing_gram', 'label' => 'Closing Gram'],
             ['key' => 'pt_amount', 'label' => 'PT Amount'],
@@ -855,6 +962,8 @@ class StockImportExportService
             ['key' => 'customer_name', 'label' => 'Customer Name'],
             ['key' => 'phone_number', 'label' => 'Contact No'],
             ['key' => 'nrc_no', 'label' => 'NRC'],
+            ['key' => 'address', 'label' => 'Address'],
+            ...$this->saleExtraColumns(),
         ];
     }
 }

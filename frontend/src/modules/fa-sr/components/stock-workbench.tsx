@@ -14,6 +14,7 @@ import {
   stockItemHeaderPills,
   stockItemToForm,
   withDiamondLedger,
+  withSoldClosingBalance,
 } from "@/modules/fa-sr/components/stock-item-form-fields";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -60,7 +61,11 @@ function formatNum(value: number | null | undefined): string {
 }
 
 function formatCell(row: StockItem, col: StockColumn): string {
-  const value = row[col.key];
+  // Inventory Out = 1 → Closing Qty / Gram / Amount always display as zero balance
+  const sold = Number(row.inventory_out) === 1;
+  const closingKeys = new Set(["closing_qty", "closing_gram", "closing_amount"]);
+  const value =
+    sold && closingKeys.has(String(col.key)) ? 0 : row[col.key];
   if (col.type === "date") {
     return value ? formatDate(String(value)) : "—";
   }
@@ -100,10 +105,14 @@ export function StockWorkbench({
   stockKey,
   stockLabel,
   available,
+  branchFilter = "",
+  onBranchesLoaded,
 }: {
   stockKey: string;
   stockLabel: string;
   available: boolean;
+  branchFilter?: string;
+  onBranchesLoaded?: (branches: string[]) => void;
 }) {
   const [draftSearch, setDraftSearch] = useState("");
   const [search, setSearch] = useState("");
@@ -141,12 +150,17 @@ export function StockWorkbench({
 
   useEffect(() => {
     setPage(1);
-  }, [search]);
+  }, [search, branchFilter]);
 
   const { data, loading, initialLoading, refetch } = useStockItems(
     available ? stockKey : null,
-    { search, page, perPage: 25 },
+    { search, branch: branchFilter || undefined, page, perPage: 25 },
   );
+
+  useEffect(() => {
+    if (!onBranchesLoaded) return;
+    onBranchesLoaded(data?.available_branches ?? []);
+  }, [data?.available_branches, onBranchesLoaded]);
   const { createItem, updateItem, deleteItem, loading: mutating } = useStockItemMutations(stockKey);
   const { exportStock, importStock, busy: ioBusy } = useStockImportExport(stockKey);
 
@@ -156,8 +170,11 @@ export function StockWorkbench({
   const headerPills = stockItemHeaderPills(form);
   const exampleFormat = exampleFormatFile(stockKey);
 
-  const prepareForm = (next: StockItemInput) =>
-    stockKey === "diamond" ? withDiamondLedger(next) : next;
+  const prepareForm = (next: StockItemInput) => {
+    if (stockKey === "diamond") return withDiamondLedger(next);
+    if (stockKey === "ac") return next;
+    return withSoldClosingBalance(next);
+  };
 
   const openCreate = () => {
     const next = prepareForm(emptyStockItemForm());
@@ -177,7 +194,7 @@ export function StockWorkbench({
 
   const handleSubmit = async () => {
     if (!form.item_code?.trim()) return;
-    const payload = { ...form, item_code: form.item_code.trim() };
+    const payload = prepareForm({ ...form, item_code: form.item_code.trim() });
     const result = editing
       ? await updateItem(editing.id, payload)
       : await createItem(payload);
@@ -228,8 +245,8 @@ export function StockWorkbench({
 
   const summary = data?.summary;
   const totalItems = summary?.total_items ?? data?.total ?? 0;
+  const openingQty = summary?.opening_qty ?? 0;
   const closingQty = summary?.closing_qty ?? 0;
-  const closingValue = summary?.closing_value ?? 0;
 
   return (
     <div className="space-y-4">
@@ -241,19 +258,15 @@ export function StockWorkbench({
           </p>
         </div>
         <div className="rounded-lg border bg-card px-4 py-3">
-          <p className="text-xs text-muted-foreground">
-            {stockKey === "ac" ? "Purchase Gram" : "Closing Qty"}
-          </p>
+          <p className="text-xs text-muted-foreground">Opening Qty</p>
           <p className="mt-1 text-2xl font-semibold tracking-tight tabular-nums">
-            {formatNum(closingQty)}
+            {formatNum(openingQty)}
           </p>
         </div>
         <div className="rounded-lg border bg-card px-4 py-3">
-          <p className="text-xs text-muted-foreground">
-            {stockKey === "ac" ? "Opening Gram" : "Closing Value (MMK)"}
-          </p>
+          <p className="text-xs text-muted-foreground">Closing Qty</p>
           <p className="mt-1 text-2xl font-semibold tracking-tight tabular-nums">
-            {stockKey === "ac" ? formatNum(closingValue) : formatMoney(closingValue)}
+            {formatNum(closingQty)}
           </p>
         </div>
       </div>

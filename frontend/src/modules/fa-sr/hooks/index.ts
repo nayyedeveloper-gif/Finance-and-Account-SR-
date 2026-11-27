@@ -91,10 +91,11 @@ export function useStockImportExport(stock: string) {
 
 export function useStockItems(
   stock: string | null,
-  params: { search?: string; page?: number; perPage?: number },
+  params: { search?: string; branch?: string; page?: number; perPage?: number },
 ) {
   const qs = new URLSearchParams();
   if (params.search) qs.set("search", params.search);
+  if (params.branch) qs.set("branch", params.branch);
   if (params.page) qs.set("page", String(params.page));
   if (params.perPage) qs.set("per_page", String(params.perPage));
   const query = qs.toString();
