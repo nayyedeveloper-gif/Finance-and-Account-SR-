@@ -74,6 +74,28 @@ function formatCell(row: StockItem, col: StockColumn): string {
   return String(value);
 }
 
+function exampleFormatFile(stockKey: string): { href: string; filename: string } {
+  const filename = (() => {
+    switch (stockKey) {
+      case "gold":
+        return "Example Gold Stock Inventory.xlsx";
+      case "gold_shan_shan":
+        return "Example Gold (Shan Shan) Stock Inventory.xlsx";
+      case "platinum":
+        return "Example Platinum Stock Inventory.xlsx";
+      case "ac":
+        return "Example AC Stock Inventory.xlsx";
+      default:
+        return "Example Diamond Stock Inventory.xlsx";
+    }
+  })();
+
+  return {
+    filename,
+    href: `/fa-sr/${encodeURIComponent(filename)}`,
+  };
+}
+
 export function StockWorkbench({
   stockKey,
   stockLabel,
@@ -121,6 +143,7 @@ export function StockWorkbench({
   const rows = data?.data ?? [];
   const isDirty = serializeStockForm(form) !== formBaseline;
   const headerPills = stockItemHeaderPills(form);
+  const exampleFormat = exampleFormatFile(stockKey);
 
   const prepareForm = (next: StockItemInput) =>
     stockKey === "diamond" ? withDiamondLedger(next) : next;
@@ -207,15 +230,19 @@ export function StockWorkbench({
           </p>
         </div>
         <div className="rounded-lg border bg-card px-4 py-3">
-          <p className="text-xs text-muted-foreground">Closing Qty</p>
+          <p className="text-xs text-muted-foreground">
+            {stockKey === "ac" ? "Purchase Gram" : "Closing Qty"}
+          </p>
           <p className="mt-1 text-2xl font-semibold tracking-tight tabular-nums">
             {formatNum(closingQty)}
           </p>
         </div>
         <div className="rounded-lg border bg-card px-4 py-3">
-          <p className="text-xs text-muted-foreground">Closing Value (MMK)</p>
+          <p className="text-xs text-muted-foreground">
+            {stockKey === "ac" ? "Opening Gram" : "Closing Value (MMK)"}
+          </p>
           <p className="mt-1 text-2xl font-semibold tracking-tight tabular-nums">
-            {formatMoney(closingValue)}
+            {stockKey === "ac" ? formatNum(closingValue) : formatMoney(closingValue)}
           </p>
         </div>
       </div>
@@ -506,15 +533,16 @@ export function StockWorkbench({
           <div className="space-y-3">
             <div className="rounded-lg border bg-muted/30 px-3 py-3">
               <p className="text-sm text-foreground">
-                Please use this Excel format when importing your data.
+                Please use the {stockLabel} Excel format when importing your data.
+                Each stock type has its own columns.
               </p>
               <a
-                href="/fa-sr/Example%20Format.xlsx"
-                download="Example Format.xlsx"
+                href={exampleFormat.href}
+                download={exampleFormat.filename}
                 className="mt-2 inline-flex items-center gap-1.5 text-sm font-medium text-primary underline-offset-4 hover:underline"
               >
                 <Download className="h-3.5 w-3.5" />
-                Download Example Format.xlsx
+                Download {exampleFormat.filename}
               </a>
             </div>
             <input

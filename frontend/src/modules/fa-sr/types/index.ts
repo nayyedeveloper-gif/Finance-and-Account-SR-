@@ -66,6 +66,7 @@ export interface StockItem {
   inventory_out?: number | null;
   sale_date?: string | null;
   voucher_no?: string | null;
+  purchase_vr?: string | null;
   customer_name?: string | null;
   nrc_no?: string | null;
   phone_number?: string | null;
@@ -93,6 +94,7 @@ export interface StockSummary {
   closing_qty: number;
   closing_value: number;
   value_field?: string;
+  qty_field?: string;
 }
 
 export interface PaginatedStockItems {

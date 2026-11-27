@@ -12,7 +12,7 @@ final class StockTypes
             ['key' => 'gold', 'label' => 'Gold Stock', 'available' => true],
             ['key' => 'gold_shan_shan', 'label' => 'Gold (Shan Shan) Stock', 'available' => true],
             ['key' => 'platinum', 'label' => 'Platinum Stock', 'available' => true],
-            ['key' => 'ac', 'label' => 'AC Stock', 'available' => false],
+            ['key' => 'ac', 'label' => 'AC Stock', 'available' => true],
             ['key' => 'accessories', 'label' => 'Accessories & Promotion Gift Stock', 'available' => false],
         ];
     }

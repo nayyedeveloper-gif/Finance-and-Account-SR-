@@ -47,11 +47,13 @@ class StockItemController extends Controller
         }
 
         $valueColumn = $this->closingValueColumn($stock);
+        $qtyColumn = $stock === 'ac' ? 'gs_gram' : 'closing_qty'; // AC: Purchase Gram
         $summary = [
             'total_items' => (clone $query)->count(),
-            'closing_qty' => (float) ((clone $query)->sum('closing_qty') ?? 0),
+            'closing_qty' => (float) ((clone $query)->sum($qtyColumn) ?? 0),
             'closing_value' => (float) ((clone $query)->sum($valueColumn) ?? 0),
             'value_field' => $valueColumn,
+            'qty_field' => $qtyColumn,
         ];
 
         $perPage = min(100, max(10, (int) $request->query('per_page', 25)));
@@ -207,6 +209,7 @@ class StockItemController extends Controller
         return match ($stock) {
             'platinum' => 'pt_amount',
             'gold', 'gold_shan_shan' => 'purchase_amount',
+            'ac' => 'w_gram', // Opening Gram total
             default => 'closing_amount',
         };
     }
@@ -274,6 +277,7 @@ class StockItemController extends Controller
             'inventory_out' => ['nullable', 'numeric'],
             'sale_date' => ['nullable', 'date'],
             'voucher_no' => ['nullable', 'string', 'max:80'],
+            'purchase_vr' => ['nullable', 'string', 'max:80'],
             'customer_name' => ['nullable', 'string', 'max:180'],
             'nrc_no' => ['nullable', 'string', 'max:80'],
             'phone_number' => ['nullable', 'string', 'max:60'],

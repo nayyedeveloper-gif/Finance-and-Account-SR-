@@ -192,9 +192,32 @@ const PLATINUM_COLUMNS: StockColumn[] = [
   { key: "gender_wear", label: "ကျားဝတ်/မဝတ် ခွဲရန်", type: "text" },
 ];
 
+/** AC အပိုင်း / ဖြတ်စ ledger columns */
+const AC_COLUMNS: StockColumn[] = [
+  { key: "register_date", label: "Purchase Date", type: "date" },
+  { key: "purchase_vr", label: "Purchase VR", type: "text" },
+  { key: "item_name", label: "Descriptions", type: "text" },
+  { key: "purchase_supplier", label: "Supplier Name", type: "text" },
+  { key: "w_k", label: "Opening K", type: "number" },
+  { key: "w_p", label: "Opening P", type: "number" },
+  { key: "w_y", label: "Opening Y", type: "number" },
+  { key: "w_gram", label: "Opening Gram", type: "number" },
+  { key: "gs_k", label: "Purchase K", type: "number" },
+  { key: "gs_p", label: "Purchase P", type: "number" },
+  { key: "gs_y", label: "Purchase Y", type: "number" },
+  { key: "gs_gram", label: "Purchase Gram", type: "number" },
+  { key: "sale_date", label: "Inventory Out Date", type: "date" },
+  { key: "voucher_no", label: "Sale Invoice No", type: "text" },
+  { key: "item_code", label: "Item Code", type: "text" },
+  { key: "customer_name", label: "Customer Name", type: "text" },
+  { key: "phone_number", label: "Contact No", type: "text" },
+  { key: "nrc_no", label: "NRC", type: "text" },
+];
+
 export function getStockColumns(stockKey: string): StockColumn[] {
   if (stockKey === "platinum") return PLATINUM_COLUMNS;
   if (stockKey === "gold_shan_shan") return GOLD_SHAN_SHAN_COLUMNS;
   if (stockKey === "gold") return GOLD_COLUMNS;
+  if (stockKey === "ac") return AC_COLUMNS;
   return DIAMOND_COLUMNS;
 }

@@ -59,6 +59,7 @@ class StockItem extends Model
         'inventory_out',
         'sale_date',
         'voucher_no',
+        'purchase_vr',
         'customer_name',
         'nrc_no',
         'phone_number',

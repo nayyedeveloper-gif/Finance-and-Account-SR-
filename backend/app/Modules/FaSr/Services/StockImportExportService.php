@@ -19,6 +19,7 @@ class StockImportExportService
             'platinum' => $this->platinumColumns(),
             'gold' => $this->goldColumns(),
             'gold_shan_shan' => $this->goldShanShanColumns(),
+            'ac' => $this->acColumns(),
             default => $this->diamondColumns(),
         };
     }
@@ -29,6 +30,7 @@ class StockImportExportService
             'platinum' => 'Platinum Stock Inventory',
             'gold' => 'Gold Stock Inventory',
             'gold_shan_shan' => 'Gold (Shan Shan) Stock Inventory',
+            'ac' => 'AC Stock Inventory',
             default => 'Diamond Stock Inventory',
         };
 
@@ -89,7 +91,8 @@ class StockImportExportService
         }
 
         $sheet = IOFactory::load($path)->getActiveSheet();
-        $rows = $sheet->toArray(null, true, false, false);
+        // AC workbook stores Gram as formulas — need calculated values.
+        $rows = $sheet->toArray(null, true, $stock === 'ac', false);
 
         if ($this->looksLikeExportFormat($rows, $stock)) {
             $imported = $this->importExportFormat($stock, $organizationId, $rows);
@@ -101,6 +104,7 @@ class StockImportExportService
             'platinum' => $this->importPlatinumOffice($organizationId, $rows),
             'gold' => $this->importGoldOffice($organizationId, $rows),
             'gold_shan_shan' => $this->importGoldShanShanOffice($organizationId, $rows),
+            'ac' => $this->importAcOffice($organizationId, $rows),
             default => $this->importDiamondOffice($organizationId, $rows),
         };
 
@@ -493,19 +497,27 @@ class StockImportExportService
     }
 
     /**
-     * Customer / sale fields are only meaningful when Inventory Out = 1.
+     * Customer / sale fields:
+     * - jewellery stocks: only when Inventory Out = 1
+     * - AC ledger: only when Inventory Out Date (sale_date) is set
      *
      * @param  array<string, mixed>  $attrs
      * @return array<string, mixed>
      */
-    private function withCustomerGate(array $attrs): array
+    private function withCustomerGate(array $attrs, bool $acMode = false): array
     {
-        if ((float) ($attrs['inventory_out'] ?? 0) === 1.0) {
+        $sold = $acMode
+            ? ! empty($attrs['sale_date'])
+            : (float) ($attrs['inventory_out'] ?? 0) === 1.0;
+
+        if ($sold) {
             return $attrs;
         }
 
-        $attrs['sale_date'] = null;
-        $attrs['voucher_no'] = '-';
+        if (! $acMode) {
+            $attrs['sale_date'] = null;
+        }
+        $attrs['voucher_no'] = $acMode ? ($attrs['voucher_no'] ?? '-') : '-';
         $attrs['customer_name'] = '-';
         $attrs['nrc_no'] = '-';
         $attrs['phone_number'] = '-';
@@ -580,13 +592,84 @@ class StockImportExportService
             return null;
         }
         if (is_string($value)) {
-            $value = str_replace([',', ' '], '', $value);
+            $trimmed = trim($value);
+            if ($trimmed === '-' || $trimmed === '—' || $trimmed === '') {
+                return null;
+            }
+            $value = str_replace([',', ' '], '', $trimmed);
         }
         if (! is_numeric($value)) {
             return null;
         }
 
         return (float) $value;
+    }
+
+    /**
+     * @param  array<int, array<int, mixed>>  $rows
+     */
+    private function importAcOffice(string $organizationId, array $rows): int
+    {
+        $headerIdx = null;
+        foreach ($rows as $idx => $row) {
+            $cell = trim((string) ($row[1] ?? $row[0] ?? ''));
+            if (strcasecmp($cell, 'Purchase Date') === 0) {
+                $headerIdx = $idx;
+                break;
+            }
+        }
+        if ($headerIdx === null) {
+            return 0;
+        }
+
+        $imported = 0;
+        for ($i = $headerIdx + 1; $i < count($rows); $i++) {
+            $r = $rows[$i] ?? [];
+            // Office sheet uses column B as first data col (index 1).
+            $purchaseVr = $this->str($r[2] ?? null);
+            $saleInvoice = $this->str($r[14] ?? null);
+            $purchaseDate = $this->toDate($r[1] ?? null);
+            if ($purchaseVr === null && $saleInvoice === null && $purchaseDate === null) {
+                continue;
+            }
+
+            $itemCode = $saleInvoice
+                ?? ('AC-'.$purchaseDate.'-'.$purchaseVr.'-'.$i);
+
+            $attrs = $this->withCustomerGate([
+                'register_date' => $purchaseDate,
+                'purchase_vr' => $purchaseVr,
+                'item_name' => $this->str($r[3] ?? null),
+                'purchase_supplier' => $this->str($r[4] ?? null),
+                'w_k' => $this->num($r[5] ?? null),
+                'w_p' => $this->num($r[6] ?? null),
+                'w_y' => $this->num($r[7] ?? null),
+                'w_gram' => $this->num($r[8] ?? null),
+                'gs_k' => $this->num($r[9] ?? null),
+                'gs_p' => $this->num($r[10] ?? null),
+                'gs_y' => $this->num($r[11] ?? null),
+                'gs_gram' => $this->num($r[12] ?? null),
+                'sale_date' => $this->toDate($r[13] ?? null),
+                'voucher_no' => $saleInvoice,
+                'customer_name' => $this->str($r[15] ?? null),
+                'phone_number' => $this->str($r[16] ?? null),
+                'nrc_no' => $this->str($r[17] ?? null),
+                'new_return' => 'AC',
+                'gender_wear' => '-',
+            ], acMode: true);
+
+            StockItem::updateOrCreate(
+                [
+                    'organization_id' => $organizationId,
+                    'stock_type' => 'ac',
+                    'item_code' => $itemCode,
+                ],
+                $attrs
+            );
+            $imported++;
+        }
+
+        return $imported;
     }
 
     /** @return list<array{key: string, label: string}> */
@@ -747,6 +830,31 @@ class StockImportExportService
             ['key' => 'gs_date', 'label' => 'GS Date'],
             ['key' => 'purchase_supplier', 'label' => 'Purchase Supplier/Internal Goldsmith'],
             ['key' => 'gender_wear', 'label' => 'ကျားဝတ်/မဝတ် ခွဲရန်'],
+        ];
+    }
+
+    /** @return list<array{key: string, label: string}> */
+    private function acColumns(): array
+    {
+        return [
+            ['key' => 'register_date', 'label' => 'Purchase Date'],
+            ['key' => 'purchase_vr', 'label' => 'Purchase VR'],
+            ['key' => 'item_name', 'label' => 'Descriptions'],
+            ['key' => 'purchase_supplier', 'label' => 'Supplier Name'],
+            ['key' => 'w_k', 'label' => 'Opening K'],
+            ['key' => 'w_p', 'label' => 'Opening P'],
+            ['key' => 'w_y', 'label' => 'Opening Y'],
+            ['key' => 'w_gram', 'label' => 'Opening Gram'],
+            ['key' => 'gs_k', 'label' => 'Purchase K'],
+            ['key' => 'gs_p', 'label' => 'Purchase P'],
+            ['key' => 'gs_y', 'label' => 'Purchase Y'],
+            ['key' => 'gs_gram', 'label' => 'Purchase Gram'],
+            ['key' => 'sale_date', 'label' => 'Inventory Out Date'],
+            ['key' => 'voucher_no', 'label' => 'Sale Invoice No'],
+            ['key' => 'item_code', 'label' => 'Item Code'],
+            ['key' => 'customer_name', 'label' => 'Customer Name'],
+            ['key' => 'phone_number', 'label' => 'Contact No'],
+            ['key' => 'nrc_no', 'label' => 'NRC'],
         ];
     }
 }

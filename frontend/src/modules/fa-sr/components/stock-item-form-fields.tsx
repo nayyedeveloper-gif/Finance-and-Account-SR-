@@ -1037,6 +1037,161 @@ function GenericSectionedForm({
   );
 }
 
+function AcForm({
+  form,
+  setForm,
+  isEditing,
+}: {
+  form: StockItemInput;
+  setForm: (next: StockItemInput) => void;
+  isEditing: boolean;
+}) {
+  const sold = !!form.sale_date;
+
+  const setText = (key: keyof StockItemInput, value: string) => {
+    setForm({ ...form, [key]: value === "" ? null : value });
+  };
+  const setNum = (key: keyof StockItemInput, value: string) => {
+    setForm({ ...form, [key]: value === "" ? null : Number(value) });
+  };
+
+  return (
+    <div className="space-y-4">
+      <SectionCard title="Purchase">
+        <div className="grid gap-3 sm:grid-cols-3">
+          <Field label="Purchase Date">
+            <DateInput
+              value={asText(form.register_date)}
+              onChange={(v) => setText("register_date", v)}
+            />
+          </Field>
+          <Field label="Purchase VR">
+            <TextInput
+              value={asText(form.purchase_vr)}
+              onChange={(v) => setText("purchase_vr", v)}
+            />
+          </Field>
+          <Field label="Item Code *">
+            <TextInput
+              value={asText(form.item_code)}
+              readOnly={isEditing}
+              onChange={(v) => setText("item_code", v)}
+            />
+          </Field>
+        </div>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <Field label="Descriptions">
+            <TextInput
+              value={asText(form.item_name)}
+              onChange={(v) => setText("item_name", v)}
+            />
+          </Field>
+          <Field label="Supplier Name">
+            <TextInput
+              value={asText(form.purchase_supplier)}
+              onChange={(v) => setText("purchase_supplier", v)}
+            />
+          </Field>
+        </div>
+      </SectionCard>
+
+      <SectionCard title="Opening Weight">
+        <div className="grid gap-3 sm:grid-cols-4">
+          <Field label="Opening K">
+            <NumberInput value={asText(form.w_k)} onChange={(v) => setNum("w_k", v)} />
+          </Field>
+          <Field label="Opening P">
+            <NumberInput value={asText(form.w_p)} onChange={(v) => setNum("w_p", v)} />
+          </Field>
+          <Field label="Opening Y">
+            <NumberInput value={asText(form.w_y)} onChange={(v) => setNum("w_y", v)} />
+          </Field>
+          <Field label="Opening Gram">
+            <NumberInput value={asText(form.w_gram)} onChange={(v) => setNum("w_gram", v)} suffix="g" />
+          </Field>
+        </div>
+      </SectionCard>
+
+      <SectionCard title="Purchase Weight">
+        <div className="grid gap-3 sm:grid-cols-4">
+          <Field label="Purchase K">
+            <NumberInput value={asText(form.gs_k)} onChange={(v) => setNum("gs_k", v)} />
+          </Field>
+          <Field label="Purchase P">
+            <NumberInput value={asText(form.gs_p)} onChange={(v) => setNum("gs_p", v)} />
+          </Field>
+          <Field label="Purchase Y">
+            <NumberInput value={asText(form.gs_y)} onChange={(v) => setNum("gs_y", v)} />
+          </Field>
+          <Field label="Purchase Gram">
+            <NumberInput value={asText(form.gs_gram)} onChange={(v) => setNum("gs_gram", v)} suffix="g" />
+          </Field>
+        </div>
+      </SectionCard>
+
+      <SectionCard title="Sale / Inventory Out">
+        <div className="grid gap-3 sm:grid-cols-2">
+          <Field label="Inventory Out Date">
+            <DateInput
+              value={asText(form.sale_date)}
+              onChange={(v) => {
+                const next: StockItemInput = {
+                  ...form,
+                  sale_date: v === "" ? null : v,
+                };
+                if (!next.sale_date) {
+                  setForm({
+                    ...next,
+                    customer_name: "-",
+                    phone_number: "-",
+                    nrc_no: "-",
+                  });
+                  return;
+                }
+                setForm(next);
+              }}
+            />
+          </Field>
+          <Field label="Sale Invoice No">
+            <TextInput
+              value={asText(form.voucher_no)}
+              onChange={(v) => setText("voucher_no", v)}
+            />
+          </Field>
+        </div>
+        {!sold && (
+          <p className="text-[11px] text-muted-foreground">
+            Customer details unlock only when Inventory Out Date is set. Otherwise shown as -.
+          </p>
+        )}
+        <div className="grid gap-3 sm:grid-cols-3">
+          <Field label="Customer Name" muted={!sold}>
+            <TextInput
+              value={asText(form.customer_name)}
+              readOnly={!sold}
+              onChange={(v) => setText("customer_name", v)}
+            />
+          </Field>
+          <Field label="Contact No" muted={!sold}>
+            <TextInput
+              value={asText(form.phone_number)}
+              readOnly={!sold}
+              onChange={(v) => setText("phone_number", v)}
+            />
+          </Field>
+          <Field label="NRC" muted={!sold}>
+            <TextInput
+              value={asText(form.nrc_no)}
+              readOnly={!sold}
+              onChange={(v) => setText("nrc_no", v)}
+            />
+          </Field>
+        </div>
+      </SectionCard>
+    </div>
+  );
+}
+
 export function StockItemFormFields({
   stockKey,
   form,
@@ -1050,6 +1205,9 @@ export function StockItemFormFields({
 }) {
   if (stockKey === "diamond") {
     return <DiamondForm form={form} setForm={setForm} isEditing={isEditing} />;
+  }
+  if (stockKey === "ac") {
+    return <AcForm form={form} setForm={setForm} isEditing={isEditing} />;
   }
 
   return (
@@ -1142,6 +1300,7 @@ export function emptyStockItemForm(): StockItemInput {
     inventory_out: null,
     sale_date: null,
     voucher_no: null,
+    purchase_vr: null,
     customer_name: null,
     nrc_no: null,
     phone_number: null,
