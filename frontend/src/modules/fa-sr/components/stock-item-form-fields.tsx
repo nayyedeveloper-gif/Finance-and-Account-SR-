@@ -118,16 +118,16 @@ function Field({
   );
 }
 
-function SegmentedPills<T extends string>({
+function SegmentedPills({
   name,
   options,
   value,
   onChange,
 }: {
   name: string;
-  options: readonly { value: T; label: string }[] | readonly T[];
+  options: readonly { value: string; label: string }[] | readonly string[];
   value: string | null | undefined;
-  onChange: (next: T) => void;
+  onChange: (next: string) => void;
 }) {
   const normalized = options.map((opt) =>
     typeof opt === "string" ? { value: opt, label: opt } : opt,
@@ -143,7 +143,7 @@ function SegmentedPills<T extends string>({
             key={option.value}
             id={id}
             type="button"
-            onClick={() => onChange(option.value as T)}
+            onClick={() => onChange(option.value)}
             className={cn(
               "rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors",
               active
@@ -1417,19 +1417,21 @@ export function emptyStockItemForm(): StockItemInput {
 
 export function stockItemToForm(item: StockItem): StockItemInput {
   const base = emptyStockItemForm();
+  const next = { ...base } as StockItemInput;
   (Object.keys(base) as (keyof StockItemInput)[]).forEach((key) => {
-    base[key] = (item[key] as StockItemInput[typeof key]) ?? null;
+    const value = item[key as keyof StockItem];
+    (next as Record<string, unknown>)[key] = value ?? null;
   });
-  base.item_code = item.item_code ?? "";
-  base.register_date = item.register_date ? String(item.register_date).slice(0, 10) : null;
-  base.goldsmith_date = item.goldsmith_date ? String(item.goldsmith_date).slice(0, 10) : null;
-  base.gs_date = item.gs_date ? String(item.gs_date).slice(0, 10) : null;
-  base.sale_date = item.sale_date ? String(item.sale_date).slice(0, 10) : null;
-  if (!base.gender_wear) base.gender_wear = "-";
-  if (n(base.inventory_out) !== 1) {
-    return clearCustomerDetails(base);
+  next.item_code = item.item_code ?? "";
+  next.register_date = item.register_date ? String(item.register_date).slice(0, 10) : null;
+  next.goldsmith_date = item.goldsmith_date ? String(item.goldsmith_date).slice(0, 10) : null;
+  next.gs_date = item.gs_date ? String(item.gs_date).slice(0, 10) : null;
+  next.sale_date = item.sale_date ? String(item.sale_date).slice(0, 10) : null;
+  if (!next.gender_wear) next.gender_wear = "-";
+  if (n(next.inventory_out) !== 1) {
+    return clearCustomerDetails(next);
   }
-  return base;
+  return next;
 }
 
 export function serializeStockForm(form: StockItemInput): string {
