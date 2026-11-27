@@ -281,7 +281,7 @@ class StockItemController extends Controller
             'customer_name' => ['nullable', 'string', 'max:180'],
             'nrc_no' => ['nullable', 'string', 'max:80'],
             'phone_number' => ['nullable', 'string', 'max:60'],
-            'address' => ['nullable', 'string', 'max:255'],
+            'address' => ['nullable', 'string', 'max:500'],
             'closing_qty' => ['nullable', 'numeric'],
             'closing_gram' => ['nullable', 'numeric'],
             'pt_amount' => ['nullable', 'numeric'],

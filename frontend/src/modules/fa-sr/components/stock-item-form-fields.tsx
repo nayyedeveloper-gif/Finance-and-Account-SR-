@@ -9,14 +9,17 @@ import { cn } from "@/lib/utils";
 import type { StockItem, StockItemInput } from "@/modules/fa-sr/types";
 import {
   composeAddress,
-  MYANMAR_CITIES,
+  getCitiesForTownship,
+  getTownshipsForRegion,
+  MYANMAR_REGIONS,
   parseAddress,
-  YANGON_TOWNSHIPS,
+  type AddressParts,
 } from "@/modules/fa-sr/myanmar-locations";
 
 const DIAMOND_NEW_RETURN = ["Diamond New", "Diamond Return"] as const;
 const PLATINUM_NEW_RETURN = ["Platinum New", "Platinum Return"] as const;
 const GOLD_NEW_RETURN = ["Gold New", "Gold Return"] as const;
+const GOLD_SUPPLIER_OPTIONS = ["Purchase Supplier", "Internal Goldsmith"] as const;
 const STONE_TYPES = ["Diamond", "Gem"] as const;
 const GENDER_WEAR_OPTIONS = [
   { value: "ကျားဝတ်", label: "ကျားဝတ်" },
@@ -159,17 +162,20 @@ function TextInput({
   onChange,
   readOnly,
   required,
+  placeholder,
 }: {
   value: string;
   onChange?: (v: string) => void;
   readOnly?: boolean;
   required?: boolean;
+  placeholder?: string;
 }) {
   return (
     <Input
       value={value}
       readOnly={readOnly}
       required={required}
+      placeholder={placeholder}
       onChange={onChange ? (e) => onChange(e.target.value) : undefined}
       className={cn(readOnly && "bg-muted")}
     />
@@ -233,49 +239,120 @@ function AddressFields({
   address: string | null | undefined;
   onChange: (next: string | null) => void;
 }) {
-  const { location, detail } = parseAddress(address);
-  const knownValues = new Set([
-    ...YANGON_TOWNSHIPS.map((l) => l.value),
-    ...MYANMAR_CITIES.map((l) => l.value),
-  ]);
-  const isLegacy = !!location && !knownValues.has(location);
+  const parts = parseAddress(address);
+  const townships = getTownshipsForRegion(parts.region);
+  const cities = getCitiesForTownship(parts.township);
+  const townshipKnown = !parts.township || townships.some((t) => t.value === parts.township);
+  const cityKnown = !parts.city || cities.some((c) => c.value === parts.city);
+  const regionKnown = !parts.region || MYANMAR_REGIONS.some((r) => r.value === parts.region);
+  const composed = composeAddress(parts);
 
-  const update = (nextLocation: string, nextDetail: string) => {
-    onChange(composeAddress(nextLocation, nextDetail));
+  const update = (patch: Partial<AddressParts>) => {
+    onChange(composeAddress({ ...parts, ...patch }));
   };
 
   return (
-    <div className="grid gap-3 sm:grid-cols-2">
-      <Field label="Township / City">
-        <NativeSelect
-          className="h-9 bg-card"
-          value={location}
-          onChange={(e) => update(e.target.value, detail)}
-        >
-          <option value="">Select township / city…</option>
-          {isLegacy && <option value={location}>{location} (current)</option>}
-          <optgroup label="Yangon Townships">
-            {YANGON_TOWNSHIPS.map((l) => (
-              <option key={l.value} value={l.value}>
-                {l.label}
+    <div className="space-y-3">
+      <div className="grid gap-3 sm:grid-cols-2">
+        <Field label="Region / State (optional)">
+          <NativeSelect
+            className="h-9 bg-card"
+            value={parts.region}
+            onChange={(e) => {
+              const region = e.target.value;
+              const nextTownships = getTownshipsForRegion(region);
+              const townshipStillValid =
+                !!parts.township && nextTownships.some((t) => t.value === parts.township);
+              const nextTownship = townshipStillValid ? parts.township : "";
+              const nextCities = getCitiesForTownship(nextTownship);
+              const cityStillValid =
+                !!parts.city && nextCities.some((c) => c.value === parts.city);
+              update({
+                region,
+                township: nextTownship,
+                city: cityStillValid ? parts.city : "",
+              });
+            }}
+          >
+            <option value="">Select region / state…</option>
+            {!regionKnown && parts.region && (
+              <option value={parts.region}>{parts.region} (current)</option>
+            )}
+            {MYANMAR_REGIONS.map((r) => (
+              <option key={r.value} value={r.value}>
+                {r.label}
               </option>
             ))}
-          </optgroup>
-          <optgroup label="Other Cities">
-            {MYANMAR_CITIES.map((l) => (
-              <option key={l.value} value={l.value}>
-                {l.label}
+          </NativeSelect>
+        </Field>
+        <Field label="Township (optional)">
+          <NativeSelect
+            className="h-9 bg-card"
+            value={parts.township}
+            disabled={!parts.region}
+            onChange={(e) => {
+              const township = e.target.value;
+              const nextCities = getCitiesForTownship(township);
+              const cityStillValid =
+                !!parts.city && nextCities.some((c) => c.value === parts.city);
+              update({
+                township,
+                city: cityStillValid ? parts.city : "",
+              });
+            }}
+          >
+            <option value="">
+              {parts.region ? "Select township…" : "Select region first…"}
+            </option>
+            {!townshipKnown && parts.township && (
+              <option value={parts.township}>{parts.township} (current)</option>
+            )}
+            {townships.map((t) => (
+              <option key={t.value} value={t.value}>
+                {t.label}
               </option>
             ))}
-          </optgroup>
-        </NativeSelect>
-      </Field>
-      <Field label="Address detail (optional)">
-        <TextInput
-          value={detail}
-          onChange={(v) => update(location, v)}
-        />
-      </Field>
+          </NativeSelect>
+        </Field>
+      </div>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <Field label="City (optional)">
+          <NativeSelect
+            className="h-9 bg-card"
+            value={parts.city}
+            disabled={!parts.township}
+            onChange={(e) => update({ city: e.target.value })}
+          >
+            <option value="">
+              {parts.township ? "Select city…" : "Select township first…"}
+            </option>
+            {!cityKnown && parts.city && (
+              <option value={parts.city}>{parts.city} (current)</option>
+            )}
+            {cities.map((c) => (
+              <option key={c.value} value={c.value}>
+                {c.label}
+              </option>
+            ))}
+          </NativeSelect>
+        </Field>
+        <Field label="Address detail (optional)">
+          <TextInput
+            value={parts.detail}
+            onChange={(v) => update({ detail: v })}
+            placeholder="Street, building, ward…"
+          />
+        </Field>
+      </div>
+      {composed ? (
+        <p className="text-[11px] text-muted-foreground">
+          Address column: <span className="text-foreground">{composed}</span>
+        </p>
+      ) : (
+        <p className="text-[11px] text-muted-foreground">
+          Region → Township → City cascade. Leave any blank — saved as one address sentence.
+        </p>
+      )}
     </div>
   );
 }
@@ -599,7 +676,7 @@ function DiamondForm({
             onChange={(next) => setForm({ ...form, address: next })}
           />
         ) : (
-          <Field label="Township / City" muted>
+          <Field label="Address" muted>
             <TextInput value={asText(form.address) || "-"} readOnly />
           </Field>
         )}
@@ -1009,11 +1086,21 @@ function GenericSectionedForm({
             onChange={(next) => setForm({ ...form, address: next })}
           />
         ) : (
-          <Field label="Township / City" muted>
+          <Field label="Address" muted>
             <TextInput value={asText(form.address) || "-"} readOnly />
           </Field>
         )}
-        {(isGoldFamily || isPlatinum) && (
+        {isGoldFamily && (
+          <Field label="Purchase Supplier/Internal Goldsmith">
+            <SegmentedPills
+              name="purchase_supplier"
+              options={GOLD_SUPPLIER_OPTIONS}
+              value={form.purchase_supplier}
+              onChange={(v) => setForm({ ...form, purchase_supplier: v })}
+            />
+          </Field>
+        )}
+        {isPlatinum && (
           <Field label="Purchase Supplier/Internal Goldsmith">
             <TextInput
               value={asText(form.purchase_supplier)}
