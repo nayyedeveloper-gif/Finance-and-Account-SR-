@@ -1,4 +1,11 @@
-# modulepj — 29ERP Module Workbench
+# Finance-and-Account-SR-
+
+F&A (SR) showroom stock module on the **29ERP module workbench** —
+Diamond, Gold, Gold (Shan Shan), and Platinum inventory with import/export.
+
+---
+
+## Workbench notes
 
 Module dev တစ်ယောက်ချင်းစီအတွက် **standalone runnable workbench** —
 main project (29ERP) ရဲ့ platform skeleton ပါ၊ business modules မပါ။

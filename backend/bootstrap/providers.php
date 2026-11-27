@@ -5,6 +5,7 @@ use App\Modules\Core\CoreServiceProvider;
 use App\Modules\Auth\AuthServiceProvider;
 use App\Modules\Audit\AuditServiceProvider;
 use App\Modules\Settings\SettingsServiceProvider;
+use App\Modules\FaSr\FaSrServiceProvider;
 
 // Workbench provider list — platform modules only.
 // Add your module's ServiceProvider here when building
@@ -15,4 +16,5 @@ return [
     AuthServiceProvider::class,
     AuditServiceProvider::class,
     SettingsServiceProvider::class,
+    FaSrServiceProvider::class,
 ];

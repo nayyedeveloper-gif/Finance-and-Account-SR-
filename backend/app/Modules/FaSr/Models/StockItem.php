@@ -1,0 +1,113 @@
+<?php
+
+namespace App\Modules\FaSr\Models;
+
+use App\Support\HasUuid;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\SoftDeletes;
+
+class StockItem extends Model
+{
+    use HasUuid;
+    use SoftDeletes;
+
+    protected $table = 'fa_sr_stock_items';
+
+    protected $fillable = [
+        'organization_id',
+        'stock_type',
+        'register_date',
+        'item_code',
+        'goldsmith_date',
+        'item_category',
+        'item_name',
+        'diamond_gem',
+        'new_return',
+        'smith_name',
+        'original_density',
+        'density',
+        'gem_pieces',
+        'gem_value',
+        'item_type',
+        'colour',
+        'every_long_string_ring',
+        'dia_qty',
+        'gems_qty',
+        'diamond_carat',
+        'gems_carat',
+        'gram',
+        'repair',
+        'repair_finish_gram',
+        'w_k', 'w_p', 'w_y', 'w_gram',
+        'gs_k', 'gs_p', 'gs_y', 'gs_gram',
+        'ws_k', 'ws_p', 'ws_y', 'ws_gram',
+        'sa_k', 'sa_p', 'sa_y', 'sa_gram',
+        'sa2_k', 'sa2_p', 'sa2_y', 'sa2_gram',
+        'goldsmith_fee',
+        'lakka_fee',
+        'sales_fee',
+        'purchase_gold_price',
+        'purchase_amount',
+        'original_price',
+        'gia_price',
+        'ready_to_sale_price',
+        'branch',
+        'branch_prefix',
+        'rang',
+        'opening',
+        'purchase',
+        'inventory_out',
+        'sale_date',
+        'voucher_no',
+        'customer_name',
+        'nrc_no',
+        'phone_number',
+        'address',
+        'closing_qty',
+        'closing_gram',
+        'pt_amount',
+        'closing_amount',
+        'purchase_supplier',
+        'gs_date',
+        'remark',
+        'dial_box_fee',
+        'gender_wear',
+    ];
+
+    protected $casts = [
+        'register_date' => 'date:Y-m-d',
+        'goldsmith_date' => 'date:Y-m-d',
+        'gs_date' => 'date:Y-m-d',
+        'sale_date' => 'date:Y-m-d',
+        'dia_qty' => 'float',
+        'gems_qty' => 'float',
+        'diamond_carat' => 'float',
+        'gems_carat' => 'float',
+        'gem_pieces' => 'float',
+        'gem_value' => 'float',
+        'gram' => 'float',
+        'repair' => 'float',
+        'repair_finish_gram' => 'float',
+        'w_k' => 'float', 'w_p' => 'float', 'w_y' => 'float', 'w_gram' => 'float',
+        'gs_k' => 'float', 'gs_p' => 'float', 'gs_y' => 'float', 'gs_gram' => 'float',
+        'ws_k' => 'float', 'ws_p' => 'float', 'ws_y' => 'float', 'ws_gram' => 'float',
+        'sa_k' => 'float', 'sa_p' => 'float', 'sa_y' => 'float', 'sa_gram' => 'float',
+        'sa2_k' => 'float', 'sa2_p' => 'float', 'sa2_y' => 'float', 'sa2_gram' => 'float',
+        'goldsmith_fee' => 'float',
+        'lakka_fee' => 'float',
+        'sales_fee' => 'float',
+        'purchase_gold_price' => 'float',
+        'purchase_amount' => 'float',
+        'original_price' => 'float',
+        'gia_price' => 'float',
+        'ready_to_sale_price' => 'float',
+        'opening' => 'float',
+        'purchase' => 'float',
+        'inventory_out' => 'float',
+        'closing_qty' => 'float',
+        'closing_gram' => 'float',
+        'pt_amount' => 'float',
+        'closing_amount' => 'float',
+        'dial_box_fee' => 'float',
+    ];
+}
