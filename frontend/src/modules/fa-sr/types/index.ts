@@ -1,117 +1,393 @@
-export interface StockType {
-  key: string;
-  label: string;
-  available: boolean;
-}
-
-export interface StockItem {
+/** Diamond Inventory sheet A–AC (formulas S, U, AB, AC computed). */
+export interface FaSrDiamondInventory {
   id: string;
   organization_id: string;
-  stock_type: string;
+  sort_order: number;
   register_date?: string | null;
-  item_code: string;
   goldsmith_date?: string | null;
+  item_code?: string | null;
+  item_group?: string | null;
+  item_type?: string | null;
   item_category?: string | null;
   item_name?: string | null;
-  diamond_gem?: string | null;
-  new_return?: string | null;
-  smith_name?: string | null;
-  original_density?: string | null;
   density?: string | null;
-  gem_pieces?: number | null;
-  gem_value?: number | null;
+  density_prefix?: string | null;
+  production_type?: string | null;
+  smith_name?: string | null;
+  every_long_string_ring?: string | null;
+  diamond_qty?: number | null;
+  gem_qty?: number | null;
+  diamond_carat?: number | null;
+  gem_carat?: number | null;
+  total_gram?: number | null;
+  original_price?: number | null;
+  /** Excel S = SUMIFS(GIA Price by Item Code) */
+  gia_price?: number | null;
+  adjustment?: number | null;
+  /** Excel U = R + S + T */
+  ready_to_sale_price?: number | null;
+  internal_purchase?: string | null;
+  opening_qty?: number | null;
+  purchase_qty?: number | null;
+  out_of_date?: string | null;
+  out_qty?: number | null;
+  out_type?: string | null;
+  /** Excel AB = W + X − Z */
+  closing_qty?: number | null;
+  /** Excel AC = AB * U */
+  closing_amount?: number | null;
+  created_at?: string;
+  updated_at?: string;
+}
+
+export type FaSrDiamondInventoryInput = Omit<
+  FaSrDiamondInventory,
+  | "id"
+  | "organization_id"
+  | "gia_price"
+  | "ready_to_sale_price"
+  | "closing_qty"
+  | "closing_amount"
+  | "created_at"
+  | "updated_at"
+>;
+
+export interface FaSrDiamondInventoryLookup {
+  item_code: string;
+  found_in_item_master?: boolean;
+  item_group?: string | null;
   item_type?: string | null;
-  colour?: string | null;
+  item_category?: string | null;
+  item_name?: string | null;
+  density?: string | null;
+  density_prefix?: string | null;
+  production_type?: string | null;
+  smith_name?: string | null;
+  every_long_string_ring?: string | null;
+  diamond_qty?: number | null;
+  gem_qty?: number | null;
+  diamond_carat?: number | null;
+  gem_carat?: number | null;
+  total_gram?: number | null;
+  original_price?: number | null;
+  gia_price?: number | null;
+}
+
+export interface FaSrBranch {
+  id: string;
+  organization_id: string;
+  code?: string | null;
+  name: string;
+  mtl_shop_no?: string | null;
+  address?: string | null;
+  township?: string | null;
+  license_form_1a?: string | null;
+  license_form_2a?: string | null;
+  license_form_4a?: string | null;
+  is_head_office?: boolean;
+  status?: string | null;
+  created_at?: string;
+  updated_at?: string;
+}
+
+export interface FaSrBranchInput {
+  name: string;
+  mtl_shop_no: string;
+  address: string;
+  township: string;
+  license_form_1a?: string | null;
+  license_form_2a?: string | null;
+  license_form_4a?: string | null;
+}
+
+export interface FaSrItemCategory {
+  id: string;
+  organization_id: string;
+  name: string;
+  created_at?: string;
+  updated_at?: string;
+}
+
+export interface FaSrItemCategoryInput {
+  name: string;
+}
+
+export interface FaSrItemType {
+  id: string;
+  organization_id: string;
+  name: string;
+  created_at?: string;
+  updated_at?: string;
+}
+
+export interface FaSrItemTypeInput {
+  name: string;
+}
+
+export interface FaSrItemGroup {
+  id: string;
+  organization_id: string;
+  name: string;
+  created_at?: string;
+  updated_at?: string;
+}
+
+export interface FaSrItemGroupInput {
+  name: string;
+}
+
+/** Item Master — identity + physical specs keyed by unique item_code */
+export interface FaSrItemMaster {
+  id: string;
+  organization_id: string;
+  item_code: string;
+  item_group?: string | null;
+  item_type?: string | null;
+  item_category?: string | null;
+  item_name?: string | null;
+  density?: string | null;
+  density_prefix?: string | null;
+  production_type?: string | null;
+  smith_name?: string | null;
   every_long_string_ring?: string | null;
   dia_qty?: number | null;
   gems_qty?: number | null;
   diamond_carat?: number | null;
   gems_carat?: number | null;
-  gram?: number | null;
-  repair?: number | null;
-  repair_finish_gram?: number | null;
-  w_k?: number | null;
-  w_p?: number | null;
-  w_y?: number | null;
-  w_gram?: number | null;
-  gs_k?: number | null;
-  gs_p?: number | null;
-  gs_y?: number | null;
-  gs_gram?: number | null;
-  ws_k?: number | null;
-  ws_p?: number | null;
-  ws_y?: number | null;
-  ws_gram?: number | null;
-  sa_k?: number | null;
-  sa_p?: number | null;
-  sa_y?: number | null;
-  sa_gram?: number | null;
-  sa2_k?: number | null;
-  sa2_p?: number | null;
-  sa2_y?: number | null;
-  sa2_gram?: number | null;
-  goldsmith_fee?: number | null;
-  lakka_fee?: number | null;
-  sales_fee?: number | null;
-  purchase_gold_price?: number | null;
-  purchase_amount?: number | null;
+  total_gram?: number | null;
+  /** Excel Original Price → GIA ဘေးစိန်ဖိုး */
   original_price?: number | null;
-  gia_price?: number | null;
+  /** Diamond Adjustment Original Amount */
   ready_to_sale_price?: number | null;
-  branch?: string | null;
-  branch_prefix?: string | null;
-  rang?: string | null;
-  opening?: number | null;
-  purchase?: number | null;
-  inventory_out?: number | null;
-  sale_date?: string | null;
-  voucher_no?: string | null;
-  purchase_vr?: string | null;
-  customer_name?: string | null;
-  nrc_no?: string | null;
-  phone_number?: string | null;
-  address?: string | null;
-  transaction_type?: string | null;
-  sale_prefix?: string | null;
-  sale_name?: string | null;
-  on_off?: string | null;
-  change_percent?: number | null;
-  return_percent?: number | null;
-  ready_to_sale_amount?: number | null;
-  amount_different?: number | null;
-  discount?: number | null;
-  sale_note?: string | null;
-  old_new?: string | null;
-  closing_qty?: number | null;
-  closing_gram?: number | null;
-  pt_amount?: number | null;
-  closing_amount?: number | null;
-  purchase_supplier?: string | null;
-  gs_date?: string | null;
-  remark?: string | null;
-  dial_box_fee?: number | null;
-  gender_wear?: string | null;
   created_at?: string;
   updated_at?: string;
 }
 
-export type StockItemInput = Omit<
-  StockItem,
-  "id" | "organization_id" | "stock_type" | "created_at" | "updated_at"
+export type FaSrItemMasterInput = Omit<
+  FaSrItemMaster,
+  "id" | "organization_id" | "created_at" | "updated_at"
 >;
 
-export interface StockSummary {
-  total_items: number;
-  opening_qty: number;
-  closing_qty: number;
+export interface FaSrProductionType {
+  id: string;
+  organization_id: string;
+  name: string;
+  created_at?: string;
+  updated_at?: string;
 }
 
-export interface PaginatedStockItems {
-  data: StockItem[];
-  current_page: number;
-  last_page: number;
-  per_page: number;
-  total: number;
-  summary?: StockSummary;
-  available_branches?: string[];
+export interface FaSrProductionTypeInput {
+  name: string;
+}
+
+export interface FaSrColorType {
+  id: string;
+  organization_id: string;
+  name: string;
+  created_at?: string;
+  updated_at?: string;
+}
+
+export interface FaSrColorTypeInput {
+  name: string;
+}
+
+export interface FaSrDensity {
+  id: string;
+  organization_id: string;
+  name: string;
+  prefix: string;
+  created_at?: string;
+  updated_at?: string;
+}
+
+export interface FaSrDensityInput {
+  name: string;
+  prefix: string;
+}
+
+/** Excel GIA Detail — lookup from Diamond Inventory by Item Code */
+export interface FaSrGiaPriceLookup {
+  item_code: string;
+  item_category?: string | null;
+  total_gram?: number | null;
+  side_diamond_value?: number | null;
+}
+
+export interface FaSrGiaPriceCard {
+  id?: string;
+  sort_order?: number;
+  gia_card_qty?: number | null;
+  gia_date?: string | null;
+  gia_report_number?: string | null;
+  carat_weight?: number | null;
+  colour_grade?: string | null;
+  clarity_grade?: string | null;
+  cut_grade?: string | null;
+  rapaport_dia_price?: number | null;
+  dollar_price?: number | null;
+  pe16_price?: number | null;
+  gold_value_minus?: number | null;
+  other_plus?: number | null;
+  /** Excel F = TotalGram / cardCount */
+  gram?: number | null;
+  /** Excel O = N * 100 */
+  dia_price_calculate?: number | null;
+  /** Excel Q = J * O * P */
+  gia_diamond_value?: number | null;
+  /** Excel R = J / 5 */
+  diamond_gram?: number | null;
+  /** Excel S = F − R */
+  gold_gram?: number | null;
+  /** Excel U = (T / 20) * 16 */
+  pe12_price?: number | null;
+  /** Excel V = U / 16.329 */
+  gram_price?: number | null;
+  /** Excel W = S * V */
+  gold_value?: number | null;
+}
+
+export interface FaSrGiaPrice {
+  id: string;
+  organization_id: string;
+  sort_order: number;
+  register_date?: string | null;
+  item_code?: string | null;
+  item_category?: string | null;
+  qty?: number | null;
+  total_gram?: number | null;
+  side_diamond_value?: number | null;
+  cards: FaSrGiaPriceCard[];
+  /**
+   * Excel AA = Σ(Q + W − X + Z); X = −W so gold is applied twice via W − X.
+   * ဘေးစိန်ဖိုး (Y) is display-only, not in Price.
+   * Diamond Inventory GIA Price = SUMIFS of this field by Item Code.
+   */
+  price?: number | null;
+  created_at?: string;
+  updated_at?: string;
+}
+
+export type FaSrGiaPriceInput = {
+  sort_order?: number;
+  register_date?: string | null;
+  item_code?: string | null;
+  item_category?: string | null;
+  qty?: number | null;
+  total_gram?: number | null;
+  side_diamond_value?: number | null;
+  cards: Array<
+    Omit<
+      FaSrGiaPriceCard,
+      | "gram"
+      | "dia_price_calculate"
+      | "gia_diamond_value"
+      | "diamond_gram"
+      | "gold_gram"
+      | "pe12_price"
+      | "gram_price"
+      | "gold_value"
+    >
+  >;
+};
+
+export interface FaSrDiamondAdjustmentLookup {
+  item_code: string;
+  item_category?: string | null;
+  original_diamond_qty?: number | null;
+  original_gem_qty?: number | null;
+  original_diamond_carat?: number | null;
+  original_gem_carat?: number | null;
+  original_total_gram?: number | null;
+  original_amount?: number | null;
+}
+
+export interface FaSrDiamondAdjustment {
+  id: string;
+  organization_id: string;
+  sort_order: number;
+  adjustment_date?: string | null;
+  repair_invoice?: string | null;
+  item_code?: string | null;
+  item_category?: string | null;
+  original_diamond_qty?: number | null;
+  original_gem_qty?: number | null;
+  original_diamond_carat?: number | null;
+  original_gem_carat?: number | null;
+  original_total_gram?: number | null;
+  original_amount?: number | null;
+  finish_diamond_qty?: number | null;
+  finish_gem_qty?: number | null;
+  finish_diamond_carat?: number | null;
+  finish_gem_carat?: number | null;
+  finish_total_gram?: number | null;
+  finish_amount?: number | null;
+  remark?: string | null;
+  /** Excel Q = K - E */
+  adj_diamond_qty?: number | null;
+  /** Excel R = L - F */
+  adj_gem_qty?: number | null;
+  /** Excel S = M - G */
+  adj_diamond_carat?: number | null;
+  /** Excel T = N - H */
+  adj_gem_carat?: number | null;
+  /** Excel U = O - I */
+  adj_total_gram?: number | null;
+  /** Excel V = P - J */
+  adj_amount?: number | null;
+  created_at?: string;
+  updated_at?: string;
+}
+
+export type FaSrDiamondAdjustmentInput = Omit<
+  FaSrDiamondAdjustment,
+  | "id"
+  | "organization_id"
+  | "adj_diamond_qty"
+  | "adj_gem_qty"
+  | "adj_diamond_carat"
+  | "adj_gem_carat"
+  | "adj_total_gram"
+  | "adj_amount"
+  | "created_at"
+  | "updated_at"
+>;
+
+export type FaSrLookupKind = "transaction-types";
+
+export interface FaSrSmithName {
+  id: string;
+  organization_id: string;
+  name: string;
+  phone_number?: string | null;
+  address?: string | null;
+  created_at?: string;
+  updated_at?: string;
+}
+
+export interface FaSrSmithNameInput {
+  name: string;
+  phone_number?: string | null;
+  address?: string | null;
+}
+
+export interface FaSrMasterLookup {
+  id: string;
+  organization_id: string;
+  kind: "transaction_type";
+  code: string;
+  name: string;
+  name_en?: string | null;
+  sort_order: number;
+  status: "active" | "inactive" | string;
+  created_at?: string;
+  updated_at?: string;
+}
+
+export interface FaSrMasterLookupInput {
+  code: string;
+  name: string;
+  name_en?: string | null;
+  sort_order: number;
+  status: "active" | "inactive";
 }

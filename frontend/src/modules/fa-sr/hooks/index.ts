@@ -3,77 +3,117 @@ import { api, ApiError } from "@/lib/api";
 import { getAuthToken } from "@/lib/auth-token";
 import { useApi, useApiMutation } from "@/lib/use-api";
 import type {
-  PaginatedStockItems,
-  StockItem,
-  StockItemInput,
-  StockType,
+  FaSrBranch,
+  FaSrBranchInput,
+  FaSrDensity,
+  FaSrDensityInput,
+  FaSrItemCategory,
+  FaSrItemCategoryInput,
+  FaSrItemType,
+  FaSrItemTypeInput,
+  FaSrItemGroup,
+  FaSrItemGroupInput,
+  FaSrItemMaster,
+  FaSrItemMasterInput,
+  FaSrProductionType,
+  FaSrProductionTypeInput,
+  FaSrColorType,
+  FaSrColorTypeInput,
+  FaSrSmithName,
+  FaSrSmithNameInput,
+  FaSrDiamondAdjustment,
+  FaSrDiamondAdjustmentInput,
+  FaSrDiamondAdjustmentLookup,
+  FaSrDiamondInventory,
+  FaSrDiamondInventoryInput,
+  FaSrDiamondInventoryLookup,
+  FaSrGiaPrice,
+  FaSrGiaPriceInput,
+  FaSrGiaPriceLookup,
+  FaSrLookupKind,
+  FaSrMasterLookup,
+  FaSrMasterLookupInput,
 } from "@/modules/fa-sr/types";
 import { toast } from "sonner";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8080/api/v1";
 
-export function useFaSrStocks() {
-  return useApi<StockType[]>("/fa-sr/stocks");
+type FileFormat = "xlsx" | "csv";
+
+async function saveDownloadedFile(res: Response, fallbackName: string) {
+  const cd = res.headers.get("content-disposition") || "";
+  const match = cd.match(/filename\*?=(?:UTF-8''|")?([^\";]+)"?/i);
+  const filename =
+    (match?.[1] ? decodeURIComponent(match[1]) : null) || fallbackName;
+  const blob = await res.blob();
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
 }
 
-export function useStockImportExport(stock: string) {
+function useMasterFileIo(path: string, fallbackName: string) {
   const [busy, setBusy] = useState(false);
 
-  const exportStock = useCallback(
-    async (format: "xlsx" | "csv") => {
+  const download = useCallback(
+    async (endpoint: string, filename: string, success: string) => {
       setBusy(true);
       try {
         const token = getAuthToken();
-        const res = await fetch(
-          `${API_URL}/fa-sr/stocks/${encodeURIComponent(stock)}/export?format=${format}`,
-          {
-            headers: {
-              Accept: format === "csv" ? "text/csv" : "application/octet-stream",
-              ...(token ? { Authorization: `Bearer ${token}` } : {}),
-            },
-            cache: "no-store",
+        const res = await fetch(`${API_URL}${endpoint}`, {
+          headers: {
+            Accept: "application/octet-stream",
+            ...(token ? { Authorization: `Bearer ${token}` } : {}),
           },
-        );
+          cache: "no-store",
+        });
         if (!res.ok) {
           const data = await res.json().catch(() => null);
-          throw new Error(data?.message || "Export failed");
+          throw new Error(data?.message || `Download failed (${res.status})`);
         }
-        const cd = res.headers.get("content-disposition") || "";
-        const match = cd.match(/filename\*?=(?:UTF-8''|")?([^\";]+)"?/i);
-        const filename =
-          (match?.[1] ? decodeURIComponent(match[1]) : null) ||
-          `${stock}-export.${format}`;
-        const blob = await res.blob();
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement("a");
-        a.href = url;
-        a.download = filename;
-        document.body.appendChild(a);
-        a.click();
-        document.body.removeChild(a);
-        URL.revokeObjectURL(url);
-        toast.success(`Exported ${format.toUpperCase()}`);
+        await saveDownloadedFile(res, filename);
+        toast.success(success);
       } catch (e) {
-        toast.error(e instanceof Error ? e.message : "Export failed");
+        toast.error(e instanceof Error ? e.message : "Download failed");
       } finally {
         setBusy(false);
       }
     },
-    [stock],
+    [],
   );
 
-  const importStock = useCallback(
-    async (file: File, fresh = false) => {
+  const downloadTemplate = useCallback(
+    () => download(`${path}/template`, `${fallbackName}-template.xlsx`, "Template downloaded"),
+    [download, fallbackName, path],
+  );
+
+  const exportFile = useCallback(
+    (format: FileFormat, extraQuery: Record<string, string> = {}) => {
+      const qs = new URLSearchParams({ format, ...extraQuery });
+      return download(
+        `${path}/export?${qs.toString()}`,
+        `${fallbackName}.${format}`,
+        `Exported ${format.toUpperCase()}`,
+      );
+    },
+    [download, fallbackName, path],
+  );
+
+  const importFile = useCallback(
+    async (file: File, extraFields: Record<string, string> = {}) => {
       setBusy(true);
       try {
         const body = new FormData();
         body.append("file", file);
-        body.append("fresh", fresh ? "1" : "0");
-        const res = await api.post<{ imported: number; mode: string }>(
-          `/fa-sr/stocks/${encodeURIComponent(stock)}/import`,
-          body,
-        );
-        toast.success(res.message || `Imported ${res.data?.imported ?? 0} item(s)`);
+        for (const [key, value] of Object.entries(extraFields)) {
+          body.append(key, value);
+        }
+        const res = await api.post<{ imported: number; mode?: string }>(`${path}/import`, body);
+        toast.success(res.message || `Imported ${res.data?.imported ?? 0} row(s)`);
         return res.data;
       } catch (e) {
         const msg = e instanceof ApiError ? e.message : "Import failed";
@@ -83,51 +123,565 @@ export function useStockImportExport(stock: string) {
         setBusy(false);
       }
     },
-    [stock],
+    [path],
   );
 
-  return { exportStock, importStock, busy };
+  return { downloadTemplate, exportFile, importFile, busy };
 }
 
-export function useStockItems(
-  stock: string | null,
-  params: { search?: string; branch?: string; page?: number; perPage?: number },
-) {
+export function useFaSrBranches(params: { search?: string; active?: "all" | "yes" | "no" | string } = {}) {
+  const qs = new URLSearchParams();
+  if (params.search) qs.set("search", params.search);
+  if (params.active && params.active !== "all") qs.set("active", params.active);
+  const query = qs.toString();
+
+  return useApi<FaSrBranch[]>(`/fa-sr/branches${query ? `?${query}` : ""}`);
+}
+
+export function useFaSrBranchMutations() {
+  const { mutate, loading } = useApiMutation();
+
+  const createBranch = (input: FaSrBranchInput) =>
+    mutate<FaSrBranch>("/fa-sr/branches", "POST", input, "Branch created");
+
+  const updateBranch = (id: string, input: FaSrBranchInput) =>
+    mutate<FaSrBranch>(`/fa-sr/branches/${id}`, "PUT", input, "Branch updated");
+
+  const deleteBranch = (id: string) =>
+    mutate<void>(`/fa-sr/branches/${id}`, "DELETE", undefined, "Branch deleted");
+
+  return { createBranch, updateBranch, deleteBranch, loading };
+}
+
+export function useFaSrBranchImportExport() {
+  const { downloadTemplate, exportFile, importFile, busy } = useMasterFileIo(
+    "/fa-sr/branches",
+    "branches",
+  );
+
+  const importBranches = (file: File, replace = false) =>
+    importFile(file, { replace: replace ? "1" : "0" });
+
+  return {
+    downloadTemplate,
+    exportBranches: exportFile,
+    importBranches,
+    busy,
+  };
+}
+
+export function useFaSrItemCategories(params: { search?: string } = {}) {
+  const qs = new URLSearchParams();
+  if (params.search) qs.set("search", params.search);
+  const query = qs.toString();
+
+  return useApi<FaSrItemCategory[]>(`/fa-sr/item-categories${query ? `?${query}` : ""}`);
+}
+
+export function useFaSrItemCategoryMutations() {
+  const { mutate, loading } = useApiMutation();
+
+  const createCategory = (input: FaSrItemCategoryInput) =>
+    mutate<FaSrItemCategory>("/fa-sr/item-categories", "POST", input, "Item category created");
+
+  const updateCategory = (id: string, input: FaSrItemCategoryInput) =>
+    mutate<FaSrItemCategory>(`/fa-sr/item-categories/${id}`, "PUT", input, "Item category updated");
+
+  const deleteCategory = (id: string) =>
+    mutate<void>(`/fa-sr/item-categories/${id}`, "DELETE", undefined, "Item category deleted");
+
+  return { createCategory, updateCategory, deleteCategory, loading };
+}
+
+export function useFaSrItemCategoryImportExport() {
+  const { downloadTemplate, exportFile, importFile, busy } = useMasterFileIo(
+    "/fa-sr/item-categories",
+    "item-categories",
+  );
+
+  return {
+    downloadTemplate,
+    exportCategories: exportFile,
+    importCategories: importFile,
+    busy,
+  };
+}
+
+export function useFaSrItemTypes(params: { search?: string } = {}) {
+  const qs = new URLSearchParams();
+  if (params.search) qs.set("search", params.search);
+  const query = qs.toString();
+
+  return useApi<FaSrItemType[]>(`/fa-sr/item-types${query ? `?${query}` : ""}`);
+}
+
+export function useFaSrItemTypeMutations() {
+  const { mutate, loading } = useApiMutation();
+
+  const createItemType = (input: FaSrItemTypeInput) =>
+    mutate<FaSrItemType>("/fa-sr/item-types", "POST", input, "Item type created");
+
+  const updateItemType = (id: string, input: FaSrItemTypeInput) =>
+    mutate<FaSrItemType>(`/fa-sr/item-types/${id}`, "PUT", input, "Item type updated");
+
+  const deleteItemType = (id: string) =>
+    mutate<void>(`/fa-sr/item-types/${id}`, "DELETE", undefined, "Item type deleted");
+
+  return { createItemType, updateItemType, deleteItemType, loading };
+}
+
+export function useFaSrItemTypeImportExport() {
+  const { downloadTemplate, exportFile, importFile, busy } = useMasterFileIo(
+    "/fa-sr/item-types",
+    "item-types",
+  );
+
+  return {
+    downloadTemplate,
+    exportItemTypes: exportFile,
+    importItemTypes: importFile,
+    busy,
+  };
+}
+
+export function useFaSrItemGroups(params: { search?: string } = {}) {
+  const qs = new URLSearchParams();
+  if (params.search) qs.set("search", params.search);
+  const query = qs.toString();
+
+  return useApi<FaSrItemGroup[]>(`/fa-sr/item-groups${query ? `?${query}` : ""}`);
+}
+
+export function useFaSrItemGroupMutations() {
+  const { mutate, loading } = useApiMutation();
+
+  const createItemGroup = (input: FaSrItemGroupInput) =>
+    mutate<FaSrItemGroup>("/fa-sr/item-groups", "POST", input, "Item group created");
+
+  const updateItemGroup = (id: string, input: FaSrItemGroupInput) =>
+    mutate<FaSrItemGroup>(`/fa-sr/item-groups/${id}`, "PUT", input, "Item group updated");
+
+  const deleteItemGroup = (id: string) =>
+    mutate<void>(`/fa-sr/item-groups/${id}`, "DELETE", undefined, "Item group deleted");
+
+  return { createItemGroup, updateItemGroup, deleteItemGroup, loading };
+}
+
+export function useFaSrItemGroupImportExport() {
+  const { downloadTemplate, exportFile, importFile, busy } = useMasterFileIo(
+    "/fa-sr/item-groups",
+    "item-groups",
+  );
+
+  return {
+    downloadTemplate,
+    exportItemGroups: exportFile,
+    importItemGroups: importFile,
+    busy,
+  };
+}
+
+export function useFaSrProductionTypes(params: { search?: string } = {}) {
+  const qs = new URLSearchParams();
+  if (params.search) qs.set("search", params.search);
+  const query = qs.toString();
+
+  return useApi<FaSrProductionType[]>(`/fa-sr/production-types${query ? `?${query}` : ""}`);
+}
+
+export function useFaSrProductionTypeMutations() {
+  const { mutate, loading } = useApiMutation();
+
+  const createProductionType = (input: FaSrProductionTypeInput) =>
+    mutate<FaSrProductionType>(
+      "/fa-sr/production-types",
+      "POST",
+      input,
+      "Production type created",
+    );
+
+  const updateProductionType = (id: string, input: FaSrProductionTypeInput) =>
+    mutate<FaSrProductionType>(
+      `/fa-sr/production-types/${id}`,
+      "PUT",
+      input,
+      "Production type updated",
+    );
+
+  const deleteProductionType = (id: string) =>
+    mutate<void>(
+      `/fa-sr/production-types/${id}`,
+      "DELETE",
+      undefined,
+      "Production type deleted",
+    );
+
+  return { createProductionType, updateProductionType, deleteProductionType, loading };
+}
+
+export function useFaSrProductionTypeImportExport() {
+  const { downloadTemplate, exportFile, importFile, busy } = useMasterFileIo(
+    "/fa-sr/production-types",
+    "production-types",
+  );
+
+  return {
+    downloadTemplate,
+    exportProductionTypes: exportFile,
+    importProductionTypes: importFile,
+    busy,
+  };
+}
+
+export function useFaSrColorTypes(params: { search?: string } = {}) {
+  const qs = new URLSearchParams();
+  if (params.search) qs.set("search", params.search);
+  const query = qs.toString();
+
+  return useApi<FaSrColorType[]>(`/fa-sr/color-types${query ? `?${query}` : ""}`);
+}
+
+export function useFaSrColorTypeMutations() {
+  const { mutate, loading } = useApiMutation();
+
+  const createColorType = (input: FaSrColorTypeInput) =>
+    mutate<FaSrColorType>("/fa-sr/color-types", "POST", input, "Color type created");
+
+  const updateColorType = (id: string, input: FaSrColorTypeInput) =>
+    mutate<FaSrColorType>(`/fa-sr/color-types/${id}`, "PUT", input, "Color type updated");
+
+  const deleteColorType = (id: string) =>
+    mutate<void>(`/fa-sr/color-types/${id}`, "DELETE", undefined, "Color type deleted");
+
+  return { createColorType, updateColorType, deleteColorType, loading };
+}
+
+export function useFaSrColorTypeImportExport() {
+  const { downloadTemplate, exportFile, importFile, busy } = useMasterFileIo(
+    "/fa-sr/color-types",
+    "color-types",
+  );
+
+  return {
+    downloadTemplate,
+    exportColorTypes: exportFile,
+    importColorTypes: importFile,
+    busy,
+  };
+}
+
+export function useFaSrItemMasters(params: { search?: string } = {}) {
+  const qs = new URLSearchParams();
+  if (params.search) qs.set("search", params.search);
+  const query = qs.toString();
+
+  return useApi<FaSrItemMaster[]>(`/fa-sr/item-masters${query ? `?${query}` : ""}`);
+}
+
+export function useFaSrItemMasterMutations() {
+  const { mutate, loading } = useApiMutation();
+
+  const createItemMaster = (input: FaSrItemMasterInput) =>
+    mutate<FaSrItemMaster>("/fa-sr/item-masters", "POST", input, "Item master created");
+
+  const updateItemMaster = (id: string, input: FaSrItemMasterInput) =>
+    mutate<FaSrItemMaster>(`/fa-sr/item-masters/${id}`, "PUT", input, "Item master updated");
+
+  const deleteItemMaster = (id: string) =>
+    mutate<void>(`/fa-sr/item-masters/${id}`, "DELETE", undefined, "Item master deleted");
+
+  return { createItemMaster, updateItemMaster, deleteItemMaster, loading };
+}
+
+export async function lookupItemMaster(
+  itemCode: string,
+): Promise<FaSrItemMaster | null> {
+  const code = itemCode.trim();
+  if (!code) return null;
+  try {
+    const res = await api.get<FaSrItemMaster | null>(
+      `/fa-sr/item-masters/lookup?item_code=${encodeURIComponent(code)}`,
+    );
+    return res.data ?? null;
+  } catch {
+    return null;
+  }
+}
+
+export function useFaSrItemMasterImportExport() {
+  const { downloadTemplate, exportFile, importFile, busy } = useMasterFileIo(
+    "/fa-sr/item-masters",
+    "item-masters",
+  );
+
+  return {
+    downloadTemplate,
+    exportItemMasters: exportFile,
+    importItemMasters: importFile,
+    busy,
+  };
+}
+
+export function useFaSrGiaPrices(params: { search?: string } = {}) {
+  const qs = new URLSearchParams();
+  if (params.search) qs.set("search", params.search);
+  const query = qs.toString();
+
+  return useApi<FaSrGiaPrice[]>(`/fa-sr/gia-prices${query ? `?${query}` : ""}`);
+}
+
+export function useFaSrGiaPriceMutations() {
+  const { mutate, loading } = useApiMutation();
+
+  const createGiaPrice = (input: Partial<FaSrGiaPriceInput>) =>
+    mutate<FaSrGiaPrice>("/fa-sr/gia-prices", "POST", input, "");
+
+  const updateGiaPrice = (id: string, input: Partial<FaSrGiaPriceInput>) =>
+    mutate<FaSrGiaPrice>(`/fa-sr/gia-prices/${id}`, "PUT", input, "");
+
+  const deleteGiaPrice = (id: string) =>
+    mutate<void>(`/fa-sr/gia-prices/${id}`, "DELETE", undefined, "Row deleted");
+
+  return { createGiaPrice, updateGiaPrice, deleteGiaPrice, loading };
+}
+
+export async function lookupGiaPriceInventory(
+  itemCode: string,
+): Promise<FaSrGiaPriceLookup | null> {
+  const code = itemCode.trim();
+  if (!code) return null;
+  try {
+    const res = await api.get<FaSrGiaPriceLookup | null>(
+      `/fa-sr/gia-prices/lookup?item_code=${encodeURIComponent(code)}`,
+    );
+    return res.data ?? null;
+  } catch {
+    return null;
+  }
+}
+
+export function useFaSrDiamondAdjustments(params: { search?: string } = {}) {
+  const qs = new URLSearchParams();
+  if (params.search) qs.set("search", params.search);
+  const query = qs.toString();
+
+  return useApi<FaSrDiamondAdjustment[]>(
+    `/fa-sr/diamond-adjustments${query ? `?${query}` : ""}`,
+  );
+}
+
+export function useFaSrDiamondAdjustmentMutations() {
+  const { mutate, loading } = useApiMutation();
+
+  const createAdjustment = (input: Partial<FaSrDiamondAdjustmentInput>) =>
+    mutate<FaSrDiamondAdjustment>("/fa-sr/diamond-adjustments", "POST", input, "");
+
+  const updateAdjustment = (id: string, input: Partial<FaSrDiamondAdjustmentInput>) =>
+    mutate<FaSrDiamondAdjustment>(`/fa-sr/diamond-adjustments/${id}`, "PUT", input, "");
+
+  const deleteAdjustment = (id: string) =>
+    mutate<void>(`/fa-sr/diamond-adjustments/${id}`, "DELETE", undefined, "Row deleted");
+
+  return { createAdjustment, updateAdjustment, deleteAdjustment, loading };
+}
+
+export function useFaSrDiamondAdjustmentImportExport() {
+  const { downloadTemplate, exportFile, importFile, busy } = useMasterFileIo(
+    "/fa-sr/diamond-adjustments",
+    "diamond-adjustment",
+  );
+
+  return {
+    downloadTemplate,
+    exportAdjustments: exportFile,
+    importAdjustments: importFile,
+    busy,
+  };
+}
+
+export async function lookupDiamondAdjustmentOriginal(
+  itemCode: string,
+): Promise<FaSrDiamondAdjustmentLookup | null> {
+  const code = itemCode.trim();
+  if (!code) return null;
+  try {
+    const res = await api.get<FaSrDiamondAdjustmentLookup | null>(
+      `/fa-sr/diamond-adjustments/lookup?item_code=${encodeURIComponent(code)}`,
+    );
+    return res.data ?? null;
+  } catch {
+    return null;
+  }
+}
+
+export function useFaSrDiamondInventories(params: { search?: string; branch?: string } = {}) {
   const qs = new URLSearchParams();
   if (params.search) qs.set("search", params.search);
   if (params.branch) qs.set("branch", params.branch);
-  if (params.page) qs.set("page", String(params.page));
-  if (params.perPage) qs.set("per_page", String(params.perPage));
   const query = qs.toString();
 
-  return useApi<PaginatedStockItems>(
-    stock
-      ? `/fa-sr/stocks/${encodeURIComponent(stock)}/items${query ? `?${query}` : ""}`
-      : null,
+  return useApi<FaSrDiamondInventory[]>(
+    `/fa-sr/diamond-inventories${query ? `?${query}` : ""}`,
   );
 }
 
-export function useStockItemMutations(stock: string) {
+export function useFaSrDiamondInventoryMutations() {
   const { mutate, loading } = useApiMutation();
 
-  const createItem = (input: StockItemInput) =>
-    mutate<StockItem>(`/fa-sr/stocks/${encodeURIComponent(stock)}/items`, "POST", input, "Created");
+  const createInventory = (input: Partial<FaSrDiamondInventoryInput>) =>
+    mutate<FaSrDiamondInventory>("/fa-sr/diamond-inventories", "POST", input, "");
 
-  const updateItem = (id: string, input: Partial<StockItemInput>) =>
-    mutate<StockItem>(
-      `/fa-sr/stocks/${encodeURIComponent(stock)}/items/${id}`,
-      "PUT",
-      input,
-      "Updated",
+  const updateInventory = (id: string, input: Partial<FaSrDiamondInventoryInput>) =>
+    mutate<FaSrDiamondInventory>(`/fa-sr/diamond-inventories/${id}`, "PUT", input, "");
+
+  const deleteInventory = (id: string) =>
+    mutate<void>(`/fa-sr/diamond-inventories/${id}`, "DELETE", undefined, "Row deleted");
+
+  return { createInventory, updateInventory, deleteInventory, loading };
+}
+
+export function useFaSrDiamondInventoryImportExport() {
+  const { downloadTemplate, exportFile, importFile, busy } = useMasterFileIo(
+    "/fa-sr/diamond-inventories",
+    "diamond-inventory",
+  );
+
+  return {
+    downloadTemplate,
+    exportInventories: exportFile,
+    importInventories: importFile,
+    busy,
+  };
+}
+
+export async function lookupDiamondInventoryItem(
+  itemCode: string,
+): Promise<FaSrDiamondInventoryLookup | null> {
+  const code = itemCode.trim();
+  if (!code) return null;
+  try {
+    const res = await api.get<FaSrDiamondInventoryLookup | null>(
+      `/fa-sr/diamond-inventories/lookup?item_code=${encodeURIComponent(code)}`,
     );
+    return res.data ?? null;
+  } catch {
+    return null;
+  }
+}
 
-  const deleteItem = (id: string) =>
-    mutate<void>(
-      `/fa-sr/stocks/${encodeURIComponent(stock)}/items/${id}`,
-      "DELETE",
-      undefined,
-      "Deleted",
-    );
+export function useFaSrSmithNames(params: { search?: string } = {}) {
+  const qs = new URLSearchParams();
+  if (params.search) qs.set("search", params.search);
+  const query = qs.toString();
 
-  return { createItem, updateItem, deleteItem, loading };
+  return useApi<FaSrSmithName[]>(`/fa-sr/smith-names${query ? `?${query}` : ""}`);
+}
+
+export function useFaSrSmithNameMutations() {
+  const { mutate, loading } = useApiMutation();
+
+  const createSmithName = (input: FaSrSmithNameInput) =>
+    mutate<FaSrSmithName>("/fa-sr/smith-names", "POST", input, "Smith name created");
+
+  const updateSmithName = (id: string, input: FaSrSmithNameInput) =>
+    mutate<FaSrSmithName>(`/fa-sr/smith-names/${id}`, "PUT", input, "Smith name updated");
+
+  const deleteSmithName = (id: string) =>
+    mutate<void>(`/fa-sr/smith-names/${id}`, "DELETE", undefined, "Smith name deleted");
+
+  return { createSmithName, updateSmithName, deleteSmithName, loading };
+}
+
+export function useFaSrSmithNameImportExport() {
+  const { downloadTemplate, exportFile, importFile, busy } = useMasterFileIo(
+    "/fa-sr/smith-names",
+    "smith-names",
+  );
+
+  return {
+    downloadTemplate,
+    exportSmithNames: exportFile,
+    importSmithNames: importFile,
+    busy,
+  };
+}
+
+export function useFaSrDensities(params: { search?: string } = {}) {
+  const qs = new URLSearchParams();
+  if (params.search) qs.set("search", params.search);
+  const query = qs.toString();
+
+  return useApi<FaSrDensity[]>(`/fa-sr/densities${query ? `?${query}` : ""}`);
+}
+
+export function useFaSrDensityMutations() {
+  const { mutate, loading } = useApiMutation();
+
+  const createDensity = (input: FaSrDensityInput) =>
+    mutate<FaSrDensity>("/fa-sr/densities", "POST", input, "Density created");
+
+  const updateDensity = (id: string, input: FaSrDensityInput) =>
+    mutate<FaSrDensity>(`/fa-sr/densities/${id}`, "PUT", input, "Density updated");
+
+  const deleteDensity = (id: string) =>
+    mutate<void>(`/fa-sr/densities/${id}`, "DELETE", undefined, "Density deleted");
+
+  return { createDensity, updateDensity, deleteDensity, loading };
+}
+
+export function useFaSrDensityImportExport() {
+  const { downloadTemplate, exportFile, importFile, busy } = useMasterFileIo(
+    "/fa-sr/densities",
+    "densities",
+  );
+
+  return {
+    downloadTemplate,
+    exportDensities: exportFile,
+    importDensities: importFile,
+    busy,
+  };
+}
+
+export function useFaSrMasterLookups(
+  kind: FaSrLookupKind,
+  params: { search?: string; active?: "all" | "yes" | "no" } = {},
+) {
+  const qs = new URLSearchParams();
+  if (params.search) qs.set("search", params.search);
+  if (params.active && params.active !== "all") qs.set("active", params.active);
+  const query = qs.toString();
+  const path = `/fa-sr/${encodeURIComponent(kind)}`;
+
+  return useApi<FaSrMasterLookup[]>(`${path}${query ? `?${query}` : ""}`);
+}
+
+export function useFaSrMasterLookupMutations(kind: FaSrLookupKind) {
+  const { mutate, loading } = useApiMutation();
+  const path = `/fa-sr/${encodeURIComponent(kind)}`;
+
+  const createLookup = (input: FaSrMasterLookupInput) =>
+    mutate<FaSrMasterLookup>(path, "POST", input, "Lookup created");
+
+  const updateLookup = (id: string, input: FaSrMasterLookupInput) =>
+    mutate<FaSrMasterLookup>(`${path}/${id}`, "PUT", input, "Lookup updated");
+
+  const deleteLookup = (id: string) =>
+    mutate<void>(`${path}/${id}`, "DELETE", undefined, "Lookup deleted");
+
+  return { createLookup, updateLookup, deleteLookup, loading };
+}
+
+export function useFaSrMasterLookupImportExport(kind: FaSrLookupKind, fallbackName: string) {
+  const { downloadTemplate, exportFile, importFile, busy } = useMasterFileIo(
+    `/fa-sr/${encodeURIComponent(kind)}`,
+    fallbackName,
+  );
+
+  return {
+    downloadTemplate,
+    exportLookups: exportFile,
+    importLookups: importFile,
+    busy,
+  };
 }

@@ -763,7 +763,6 @@ class StockImportExportService
     {
         return [
             ['key' => 'transaction_type', 'label' => 'Transcaction Type'],
-            ['key' => 'sale_prefix', 'label' => 'Prefix'],
             ['key' => 'sale_name', 'label' => 'Sale Name'],
             ['key' => 'on_off', 'label' => 'On/Off'],
             ['key' => 'change_percent', 'label' => 'Change (%)'],

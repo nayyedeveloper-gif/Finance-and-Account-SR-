@@ -39,6 +39,7 @@
     35 => 'App\\Modules\\Auth\\AuthServiceProvider',
     36 => 'App\\Modules\\Audit\\AuditServiceProvider',
     37 => 'App\\Modules\\Settings\\SettingsServiceProvider',
+    38 => 'App\\Modules\\FaSr\\FaSrServiceProvider',
   ),
   'eager' => 
   array (
@@ -64,6 +65,7 @@
     19 => 'App\\Modules\\Auth\\AuthServiceProvider',
     20 => 'App\\Modules\\Audit\\AuditServiceProvider',
     21 => 'App\\Modules\\Settings\\SettingsServiceProvider',
+    22 => 'App\\Modules\\FaSr\\FaSrServiceProvider',
   ),
   'deferred' => 
   array (

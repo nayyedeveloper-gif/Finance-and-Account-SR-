@@ -1,1 +1,1 @@
-export { StockWorkbench } from "./stock-workbench";
+export { DiamondInventoryWorkbench } from "./diamond-inventory-workbench";

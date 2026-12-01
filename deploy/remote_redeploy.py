@@ -21,20 +21,6 @@ subprocess.check_call(
 subprocess.check_call(["php8.4", "artisan", "config:cache"], cwd=str(backend))
 subprocess.check_call(["php8.4", "artisan", "route:cache"], cwd=str(backend))
 
-# Ensure sold closings are zero after sqlite sync
-zero = r"""<?php
-require 'vendor/autoload.php';
-$app = require 'bootstrap/app.php';
-$app->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap();
-$n = App\Modules\FaSr\Models\StockItem::query()
-    ->where('inventory_out', 1)
-    ->update(['closing_qty' => 0, 'closing_gram' => 0, 'closing_amount' => 0]);
-echo "sold_zeroed={$n}\n";
-echo 'stocks=' . App\Modules\FaSr\Models\StockItem::count() . "\n";
-"""
-Path("/tmp/fa_zero_sold.php").write_text(zero)
-subprocess.check_call(["php8.4", "/tmp/fa_zero_sold.php"], cwd=str(backend))
-
 print("=== frontend build ===")
 (frontend / ".env.production").write_text(f"NEXT_PUBLIC_API_URL={API_URL}\n")
 subprocess.check_call(["npm", "run", "build"], cwd=str(frontend))
@@ -57,13 +43,13 @@ with urllib.request.urlopen(req, timeout=20) as res:
     print("login", res.status)
 
 req2 = urllib.request.Request(
-    f"http://127.0.0.1:{PORT}/api/v1/fa-sr/stocks/diamond/items?page=1&per_page=5",
+    f"http://127.0.0.1:{PORT}/api/v1/fa-sr/diamond-inventories",
     headers={"Accept": "application/json", "Authorization": f"Bearer {token}"},
 )
 with urllib.request.urlopen(req2, timeout=20) as res2:
     data = json.loads(res2.read().decode())
-    summary = data.get("data", {}).get("summary", {})
-    print("diamond_items", res2.status, "summary", summary)
+    count = len(data.get("data") or [])
+    print("diamond_inventories", res2.status, "rows", count)
 
 print("READY", f"http://{IP}:{PORT}")
 print("LOGIN admin / password123")
