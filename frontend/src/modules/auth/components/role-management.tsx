@@ -11,6 +11,7 @@ import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { DeleteConfirmDialog } from "@/components/delete-confirm-dialog";
 import { Loader2, Plus, Pencil, Trash2, Lock } from "lucide-react";
 
 export function RoleManagement() {
@@ -22,6 +23,7 @@ export function RoleManagement() {
   const [permDialogOpen, setPermDialogOpen] = useState(false);
   const [editingRole, setEditingRole] = useState<Role | null>(null);
   const [selectedRole, setSelectedRole] = useState<Role | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<Role | null>(null);
   const [form, setForm] = useState({ name: "", display_name: "", description: "" });
   const [selectedPermIds, setSelectedPermIds] = useState<string[]>([]);
 
@@ -51,10 +53,13 @@ export function RoleManagement() {
     }
   };
 
-  const handleDelete = async (id: string) => {
-    if (!confirm("Delete this role?")) return;
-    const result = await deleteRole(id);
-    if (result) refetch();
+  const handleDelete = async () => {
+    if (!deleteTarget) return;
+    const result = await deleteRole(deleteTarget.id);
+    if (result) {
+      setDeleteTarget(null);
+      refetch();
+    }
   };
 
   const openPermissions = (role: Role) => {
@@ -128,7 +133,7 @@ export function RoleManagement() {
                     <Button variant="ghost" size="sm" onClick={() => openEdit(role)} disabled={role.is_system}>
                       <Pencil className="h-4 w-4" />
                     </Button>
-                    <Button variant="ghost" size="sm" onClick={() => handleDelete(role.id)} disabled={role.is_system}
+                    <Button variant="ghost" size="sm" onClick={() => setDeleteTarget(role)} disabled={role.is_system}
                       className="text-red-600 hover:text-red-700">
                       <Trash2 className="h-4 w-4" />
                     </Button>
@@ -204,6 +209,16 @@ export function RoleManagement() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <DeleteConfirmDialog
+        open={!!deleteTarget}
+        onOpenChange={(open) => {
+          if (!open) setDeleteTarget(null);
+        }}
+        label={deleteTarget?.display_name || deleteTarget?.name}
+        busy={mutating}
+        onConfirm={handleDelete}
+      />
     </div>
   );
 }

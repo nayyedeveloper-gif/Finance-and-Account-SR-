@@ -1,7 +1,5 @@
-"use client";
-
-import { ItemMasterWorkbench } from "@/modules/fa-sr/components/item-master";
+import { redirect } from "next/navigation";
 
 export default function FaSrItemMasterPage() {
-  return <ItemMasterWorkbench />;
+  redirect("/dashboard/fa-sr/stock/diamond");
 }

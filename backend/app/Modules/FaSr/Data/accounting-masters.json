@@ -1,0 +1,6075 @@
+{
+  "chart-of-accounts": [
+    {
+      "dr_cr": "Debit",
+      "statement": "Balance Sheet",
+      "account_type": "Cash",
+      "account_id": "1000",
+      "account_name": "Cash In Hand - MMK",
+      "cash_flow": null,
+      "remark": null
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "Balance Sheet",
+      "account_type": "Cash",
+      "account_id": "1001",
+      "account_name": "Cash In Hand - USD",
+      "cash_flow": "Purchase Currency",
+      "remark": null
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "Balance Sheet",
+      "account_type": "Cash",
+      "account_id": "1002",
+      "account_name": "Cash In Hand - Baht",
+      "cash_flow": "Purchase Currency",
+      "remark": null
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "Balance Sheet",
+      "account_type": "Cash",
+      "account_id": "1003",
+      "account_name": "Cash In Hand - Yuan",
+      "cash_flow": "Purchase Currency",
+      "remark": null
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "Balance Sheet",
+      "account_type": "Cash",
+      "account_id": "1004",
+      "account_name": "Cash In Hand - Singpore $",
+      "cash_flow": "Purchase Currency",
+      "remark": null
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "Balance Sheet",
+      "account_type": "Cash",
+      "account_id": "1005",
+      "account_name": "Cash In Hand - HK $",
+      "cash_flow": "Purchase Currency",
+      "remark": null
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "Balance Sheet",
+      "account_type": "Cash",
+      "account_id": "1006",
+      "account_name": "Cash In Hand - Rupee",
+      "cash_flow": "Purchase Currency",
+      "remark": null
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "Balance Sheet",
+      "account_type": "Cash",
+      "account_id": "1007",
+      "account_name": "Cash In Hand - Euro",
+      "cash_flow": "Purchase Currency",
+      "remark": null
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "Balance Sheet",
+      "account_type": "Cash",
+      "account_id": "1008",
+      "account_name": "Cash In Hand - Ringgit",
+      "cash_flow": "Purchase Currency",
+      "remark": null
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "Balance Sheet",
+      "account_type": "Cash",
+      "account_id": "1009",
+      "account_name": "Cash In Hand - Yen",
+      "cash_flow": "Purchase Currency",
+      "remark": null
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "Balance Sheet",
+      "account_type": "Cash",
+      "account_id": "1010",
+      "account_name": "Cash In Hand - Sterling Pound",
+      "cash_flow": "Purchase Currency",
+      "remark": null
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "Balance Sheet",
+      "account_type": "Cash",
+      "account_id": "1011",
+      "account_name": "Cash In Hand - Turkish Lira ( တူရဂီ )",
+      "cash_flow": "Purchase Currency",
+      "remark": null
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "Balance Sheet",
+      "account_type": "Cash",
+      "account_id": "1012",
+      "account_name": "Cash In Hand - Combodia Riel (KHR)",
+      "cash_flow": "Purchase Currency",
+      "remark": null
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "Balance Sheet",
+      "account_type": "Cash",
+      "account_id": "1013",
+      "account_name": "Cash In Hand - Egypt Pound (EGP)",
+      "cash_flow": "Purchase Currency",
+      "remark": null
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "Balance Sheet",
+      "account_type": "Cash",
+      "account_id": "1014",
+      "account_name": "Cash In Hand - Macanese Pataca (MOP)",
+      "cash_flow": "Purchase Currency",
+      "remark": null
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "Balance Sheet",
+      "account_type": "Cash",
+      "account_id": "1015",
+      "account_name": "Cash In Hand - Vietnam",
+      "cash_flow": "Purchase Currency",
+      "remark": null
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "Balance Sheet",
+      "account_type": "Bank",
+      "account_id": "1100",
+      "account_name": "Bank",
+      "cash_flow": null,
+      "remark": null
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "Balance Sheet",
+      "account_type": "Bank",
+      "account_id": "1101",
+      "account_name": "Currency",
+      "cash_flow": null,
+      "remark": null
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "Balance Sheet",
+      "account_type": "Bank",
+      "account_id": "1102",
+      "account_name": "Bank to Cash Change",
+      "cash_flow": null,
+      "remark": null
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "Balance Sheet",
+      "account_type": "Non Current Assets",
+      "account_id": "1300",
+      "account_name": "F.A-Land",
+      "cash_flow": "Non Current Assets",
+      "remark": null
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "Balance Sheet",
+      "account_type": "Non Current Assets",
+      "account_id": "1301",
+      "account_name": "F.A-Buliding",
+      "cash_flow": "Non Current Assets",
+      "remark": null
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "Balance Sheet",
+      "account_type": "Non Current Assets",
+      "account_id": "1302",
+      "account_name": "F.A-Motor Vehicle",
+      "cash_flow": "Non Current Assets",
+      "remark": null
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "Balance Sheet",
+      "account_type": "Non Current Assets",
+      "account_id": "1303",
+      "account_name": "F.A-Furniture & Fixture",
+      "cash_flow": "Non Current Assets",
+      "remark": null
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "Balance Sheet",
+      "account_type": "Non Current Assets",
+      "account_id": "1304",
+      "account_name": "F.A-Computer & Equipment",
+      "cash_flow": "Non Current Assets",
+      "remark": null
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "Balance Sheet",
+      "account_type": "Non Current Assets",
+      "account_id": "1305",
+      "account_name": "F.A-Office Equipment",
+      "cash_flow": "Non Current Assets",
+      "remark": null
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "Balance Sheet",
+      "account_type": "Non Current Assets",
+      "account_id": "1307",
+      "account_name": "F.A-Gold Machinery & Accessories",
+      "cash_flow": "Non Current Assets",
+      "remark": null
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "Balance Sheet",
+      "account_type": "Non Current Assets",
+      "account_id": "1308",
+      "account_name": "F.A-Camera & Accessories",
+      "cash_flow": "Non Current Assets",
+      "remark": null
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "Balance Sheet",
+      "account_type": "Non Current Assets",
+      "account_id": "1309",
+      "account_name": "F.A-Phone & Accessories",
+      "cash_flow": "Non Current Assets",
+      "remark": null
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "Balance Sheet",
+      "account_type": "Non Current Assets",
+      "account_id": "1310",
+      "account_name": "F.A-Air ConAir Cooler & Fan",
+      "cash_flow": "Non Current Assets",
+      "remark": null
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "Balance Sheet",
+      "account_type": "Non Current Assets",
+      "account_id": "1311",
+      "account_name": "F.A-Kitchen & Equipment",
+      "cash_flow": "Non Current Assets",
+      "remark": null
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "Balance Sheet",
+      "account_type": "Non Current Assets",
+      "account_id": "1312",
+      "account_name": "F.A-Software",
+      "cash_flow": "Non Current Assets",
+      "remark": null
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "Balance Sheet",
+      "account_type": "Non Current Assets",
+      "account_id": "1313",
+      "account_name": "F.A-Facebook Page",
+      "cash_flow": "Non Current Assets",
+      "remark": null
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "Balance Sheet",
+      "account_type": "Non Current Assets",
+      "account_id": "1314",
+      "account_name": "Goodwill",
+      "cash_flow": "Non Current Assets",
+      "remark": null
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "Balance Sheet",
+      "account_type": "Non Current Assets",
+      "account_id": "1315",
+      "account_name": "Deffered Expenditure",
+      "cash_flow": "Non Current Assets",
+      "remark": null
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "Balance Sheet",
+      "account_type": "Non Current Assets",
+      "account_id": "1316",
+      "account_name": "F.A-Mould",
+      "cash_flow": "Non Current Assets",
+      "remark": null
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "Balance Sheet",
+      "account_type": "Non Current Assets",
+      "account_id": "1317",
+      "account_name": "F.A-Electrical Equipment",
+      "cash_flow": "Non Current Assets",
+      "remark": null
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "Balance Sheet",
+      "account_type": "Non Current Assets",
+      "account_id": "1318",
+      "account_name": "Office Renovation",
+      "cash_flow": "Non Current Assets",
+      "remark": null
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "Balance Sheet",
+      "account_type": "Non Current Assets",
+      "account_id": "1319",
+      "account_name": "Hlaing Thar Yar Office Renovation",
+      "cash_flow": "Non Current Assets",
+      "remark": null
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "Balance Sheet",
+      "account_type": "Non Current Assets",
+      "account_id": "1322",
+      "account_name": "F.A-Elevator",
+      "cash_flow": "Non Current Assets",
+      "remark": null
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "Balance Sheet",
+      "account_type": "Non Current Assets",
+      "account_id": "1323",
+      "account_name": "Lathar Home Renovation",
+      "cash_flow": "Non Current Assets",
+      "remark": null
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "Balance Sheet",
+      "account_type": "Non Current Assets",
+      "account_id": "1324",
+      "account_name": "Shwe Taung Tan Renovation",
+      "cash_flow": "Non Current Assets",
+      "remark": null
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "Balance Sheet",
+      "account_type": "Non Current Assets",
+      "account_id": "1325",
+      "account_name": "F.A Sweing Machine",
+      "cash_flow": "Non Current Assets",
+      "remark": null
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "Balance Sheet",
+      "account_type": "Non Current Assets",
+      "account_id": "1326",
+      "account_name": "MDY 62 St Home Renovation",
+      "cash_flow": "Non Current Assets",
+      "remark": null
+    },
+    {
+      "dr_cr": "Credit",
+      "statement": "Balance Sheet",
+      "account_type": "Accumulated Depreciation",
+      "account_id": "1400",
+      "account_name": "Acc: Dep:-Land",
+      "cash_flow": null,
+      "remark": null
+    },
+    {
+      "dr_cr": "Credit",
+      "statement": "Balance Sheet",
+      "account_type": "Accumulated Depreciation",
+      "account_id": "1401",
+      "account_name": "Acc: Dep:-Buliding",
+      "cash_flow": null,
+      "remark": null
+    },
+    {
+      "dr_cr": "Credit",
+      "statement": "Balance Sheet",
+      "account_type": "Accumulated Depreciation",
+      "account_id": "1402",
+      "account_name": "Acc: Dep:-Motor Vehicle",
+      "cash_flow": null,
+      "remark": null
+    },
+    {
+      "dr_cr": "Credit",
+      "statement": "Balance Sheet",
+      "account_type": "Accumulated Depreciation",
+      "account_id": "1403",
+      "account_name": "Acc: Dep:-Furniture & Fixture",
+      "cash_flow": null,
+      "remark": null
+    },
+    {
+      "dr_cr": "Credit",
+      "statement": "Balance Sheet",
+      "account_type": "Accumulated Depreciation",
+      "account_id": "1404",
+      "account_name": "Acc: Dep:-Computer & Equipment",
+      "cash_flow": null,
+      "remark": null
+    },
+    {
+      "dr_cr": "Credit",
+      "statement": "Balance Sheet",
+      "account_type": "Accumulated Depreciation",
+      "account_id": "1405",
+      "account_name": "Acc: Dep:-Office Equipment",
+      "cash_flow": null,
+      "remark": null
+    },
+    {
+      "dr_cr": "Credit",
+      "statement": "Balance Sheet",
+      "account_type": "Accumulated Depreciation",
+      "account_id": "1406",
+      "account_name": "Acc: Dep:-Gold Machinery & Accessories",
+      "cash_flow": null,
+      "remark": null
+    },
+    {
+      "dr_cr": "Credit",
+      "statement": "Balance Sheet",
+      "account_type": "Accumulated Depreciation",
+      "account_id": "1407",
+      "account_name": "Acc: Dep:-Camera & Accessories",
+      "cash_flow": null,
+      "remark": null
+    },
+    {
+      "dr_cr": "Credit",
+      "statement": "Balance Sheet",
+      "account_type": "Accumulated Depreciation",
+      "account_id": "1408",
+      "account_name": "Acc: Dep:-Phone & Accessories",
+      "cash_flow": null,
+      "remark": null
+    },
+    {
+      "dr_cr": "Credit",
+      "statement": "Balance Sheet",
+      "account_type": "Accumulated Depreciation",
+      "account_id": "1409",
+      "account_name": "Acc: Dep:-Air ConAir Cooler & Fan",
+      "cash_flow": null,
+      "remark": null
+    },
+    {
+      "dr_cr": "Credit",
+      "statement": "Balance Sheet",
+      "account_type": "Accumulated Depreciation",
+      "account_id": "1410",
+      "account_name": "Acc: Dep:-Kitchen & Equipment",
+      "cash_flow": null,
+      "remark": null
+    },
+    {
+      "dr_cr": "Credit",
+      "statement": "Balance Sheet",
+      "account_type": "Accumulated Depreciation",
+      "account_id": "1411",
+      "account_name": "Acc: Dep:-Software",
+      "cash_flow": null,
+      "remark": null
+    },
+    {
+      "dr_cr": "Credit",
+      "statement": "Balance Sheet",
+      "account_type": "Accumulated Depreciation",
+      "account_id": "1412",
+      "account_name": "Acc: Dep:-Facebook Page",
+      "cash_flow": null,
+      "remark": null
+    },
+    {
+      "dr_cr": "Credit",
+      "statement": "Balance Sheet",
+      "account_type": "Accumulated Depreciation",
+      "account_id": "1413",
+      "account_name": "Acc: Dep:-Electrical Equipment",
+      "cash_flow": null,
+      "remark": null
+    },
+    {
+      "dr_cr": "Credit",
+      "statement": "Balance Sheet",
+      "account_type": "Accumulated Depreciation",
+      "account_id": "1414",
+      "account_name": "Acc: Dep:-Office Renovation",
+      "cash_flow": null,
+      "remark": null
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "P & L",
+      "account_type": "Inventory",
+      "account_id": "1500",
+      "account_name": "Inventory - Store",
+      "cash_flow": null,
+      "remark": null
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "P & L",
+      "account_type": "Inventory",
+      "account_id": "1501",
+      "account_name": "Inventory - Diamond (F.G)",
+      "cash_flow": null,
+      "remark": null
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "P & L",
+      "account_type": "Inventory",
+      "account_id": "1502",
+      "account_name": "Inventory - Gems",
+      "cash_flow": null,
+      "remark": null
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "P & L",
+      "account_type": "Inventory",
+      "account_id": "1503",
+      "account_name": "Inventory - PT (F.G)",
+      "cash_flow": null,
+      "remark": null
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "P & L",
+      "account_type": "Inventory",
+      "account_id": "1504",
+      "account_name": "Inventory - Gold (AC)",
+      "cash_flow": null,
+      "remark": null
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "P & L",
+      "account_type": "Inventory",
+      "account_id": "1505",
+      "account_name": "Inventory - Watch",
+      "cash_flow": null,
+      "remark": null
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "P & L",
+      "account_type": "Inventory",
+      "account_id": "1506",
+      "account_name": "Inventory - Gold (14.2P) (F.G)",
+      "cash_flow": null,
+      "remark": null
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "P & L",
+      "account_type": "Inventory",
+      "account_id": "1507",
+      "account_name": "Inventory - Gold (15P) (F.G)",
+      "cash_flow": null,
+      "remark": null
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "P & L",
+      "account_type": "Inventory",
+      "account_id": "1508",
+      "account_name": "Inventory - Gold (16P) (F.G)",
+      "cash_flow": null,
+      "remark": null
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "P & L",
+      "account_type": "Inventory",
+      "account_id": "1509",
+      "account_name": "Inventory - Gold (NK) (F.G)",
+      "cash_flow": null,
+      "remark": null
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "P & L",
+      "account_type": "Inventory",
+      "account_id": "1510",
+      "account_name": "Inventory - Return & Repair",
+      "cash_flow": null,
+      "remark": null
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "P & L",
+      "account_type": "Inventory",
+      "account_id": "1511",
+      "account_name": "Inventory - Copper Mould",
+      "cash_flow": null,
+      "remark": null
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "P & L",
+      "account_type": "Inventory",
+      "account_id": "1512",
+      "account_name": "Inventory - HK Mould",
+      "cash_flow": null,
+      "remark": null
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "P & L",
+      "account_type": "Inventory",
+      "account_id": "1513",
+      "account_name": "Inventory - Moissanite Diamond",
+      "cash_flow": null,
+      "remark": null
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "P & L",
+      "account_type": "Inventory",
+      "account_id": "1514",
+      "account_name": "Inventory - PT ဂျိတ်ခေါင်း",
+      "cash_flow": null,
+      "remark": null
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "P & L",
+      "account_type": "Inventory",
+      "account_id": "1515",
+      "account_name": "Inventory - Gold (RM)",
+      "cash_flow": null,
+      "remark": null
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "P & L",
+      "account_type": "Inventory",
+      "account_id": "1516",
+      "account_name": "Inventory - Diamond (RM)",
+      "cash_flow": null,
+      "remark": null
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "P & L",
+      "account_type": "Inventory",
+      "account_id": "1517",
+      "account_name": "Inventory - PT (RM)",
+      "cash_flow": null,
+      "remark": null
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "P & L",
+      "account_type": "Inventory",
+      "account_id": "1518",
+      "account_name": "Inventory Motor Vehical (29 Car Festival)",
+      "cash_flow": null,
+      "remark": null
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "P & L",
+      "account_type": "Inventory",
+      "account_id": "1519",
+      "account_name": "Inventory - Gold (12P) (F.G)",
+      "cash_flow": null,
+      "remark": null
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "P & L",
+      "account_type": "Inventory",
+      "account_id": "1520",
+      "account_name": "Inventory - Gold NK (SS)",
+      "cash_flow": null,
+      "remark": null
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "Balance Sheet",
+      "account_type": "Current Assets",
+      "account_id": "1600",
+      "account_name": "Trade Receivable",
+      "cash_flow": "Trade Receivable",
+      "remark": null
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "Balance Sheet",
+      "account_type": "Current Assets",
+      "account_id": "1601",
+      "account_name": "Current A/C - Shop(3)",
+      "cash_flow": "Current A/C - Shop(3)",
+      "remark": null
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "Balance Sheet",
+      "account_type": "Current Assets",
+      "account_id": "1602",
+      "account_name": "Current A/C - Shop(2)",
+      "cash_flow": "Current A/C - Shop(2)",
+      "remark": null
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "Balance Sheet",
+      "account_type": "Current Assets",
+      "account_id": "1603",
+      "account_name": "Current A/C - BGZ",
+      "cash_flow": null,
+      "remark": null
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "Balance Sheet",
+      "account_type": "Current Assets",
+      "account_id": "1604",
+      "account_name": "Current A/C - Shop(5)",
+      "cash_flow": "Current A/C - Shop(5)",
+      "remark": null
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "Balance Sheet",
+      "account_type": "Current Assets",
+      "account_id": "1605",
+      "account_name": "Current A/C - Shop(6)",
+      "cash_flow": "Current A/C - Shop(6)",
+      "remark": null
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "Balance Sheet",
+      "account_type": "Current Assets",
+      "account_id": "1606",
+      "account_name": "Suspense Account",
+      "cash_flow": null,
+      "remark": null
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "Balance Sheet",
+      "account_type": "Current Assets",
+      "account_id": "1607",
+      "account_name": "Receivable Installment sale",
+      "cash_flow": null,
+      "remark": null
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "Balance Sheet",
+      "account_type": "Current Assets",
+      "account_id": "1608",
+      "account_name": "Prepayment Expneses",
+      "cash_flow": null,
+      "remark": null
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "Balance Sheet",
+      "account_type": "Current Assets",
+      "account_id": "1609",
+      "account_name": "Advance Payment",
+      "cash_flow": "Advance Payment",
+      "remark": null
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "Balance Sheet",
+      "account_type": "Current Assets",
+      "account_id": "1610",
+      "account_name": "Advance for AC Purchasing",
+      "cash_flow": null,
+      "remark": null
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "Balance Sheet",
+      "account_type": "Current Assets",
+      "account_id": "1611",
+      "account_name": "Staff Loan",
+      "cash_flow": null,
+      "remark": null
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "Balance Sheet",
+      "account_type": "Current Assets",
+      "account_id": "1612",
+      "account_name": "Stamp Duty",
+      "cash_flow": "Stamp Duty",
+      "remark": null
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "Balance Sheet",
+      "account_type": "Current Assets",
+      "account_id": "1614",
+      "account_name": "Receivable from Goldsmith",
+      "cash_flow": null,
+      "remark": null
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "Balance Sheet",
+      "account_type": "Current Assets",
+      "account_id": "1615",
+      "account_name": "Receivable from Diamondsmith",
+      "cash_flow": null,
+      "remark": null
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "Balance Sheet",
+      "account_type": "Current Assets",
+      "account_id": "1616",
+      "account_name": "Loan receivable",
+      "cash_flow": null,
+      "remark": null
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "Balance Sheet",
+      "account_type": "Current Assets",
+      "account_id": "1617",
+      "account_name": "Other receivable",
+      "cash_flow": null,
+      "remark": null
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "Balance Sheet",
+      "account_type": "Current Assets",
+      "account_id": "1618",
+      "account_name": "Car Insurance",
+      "cash_flow": null,
+      "remark": null
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "Balance Sheet",
+      "account_type": "Current Assets",
+      "account_id": "1619",
+      "account_name": "Prepaid Rental Expenses",
+      "cash_flow": "Prepaid Rental Expenses",
+      "remark": null
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "Balance Sheet",
+      "account_type": "Current Assets",
+      "account_id": "1620",
+      "account_name": "Advance Salary",
+      "cash_flow": null,
+      "remark": null
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "Balance Sheet",
+      "account_type": "Current Assets",
+      "account_id": "1621",
+      "account_name": "Staff Careless",
+      "cash_flow": "Staff Careless",
+      "remark": null
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "Balance Sheet",
+      "account_type": "Current Assets",
+      "account_id": "1622",
+      "account_name": "Stock Transfer - Branch (ReturnChange & Repurchase)",
+      "cash_flow": null,
+      "remark": null
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "Balance Sheet",
+      "account_type": "Current Assets",
+      "account_id": "1623",
+      "account_name": "Testing Stock",
+      "cash_flow": null,
+      "remark": null
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "Balance Sheet",
+      "account_type": "Current Assets",
+      "account_id": "1624",
+      "account_name": "Current A/C - MDY(HO)",
+      "cash_flow": null,
+      "remark": null
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "Balance Sheet",
+      "account_type": "Current Assets",
+      "account_id": "1625",
+      "account_name": "Receivable Staff Meal Allowance",
+      "cash_flow": null,
+      "remark": null
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "Balance Sheet",
+      "account_type": "Current Assets",
+      "account_id": "1626",
+      "account_name": "Good Intransit",
+      "cash_flow": null,
+      "remark": null
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "Balance Sheet",
+      "account_type": "Current Assets",
+      "account_id": "1627",
+      "account_name": "Accrued Income",
+      "cash_flow": null,
+      "remark": null
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "Balance Sheet",
+      "account_type": "Current Assets",
+      "account_id": "1628",
+      "account_name": "Current A/C - Gems & Goldsmith",
+      "cash_flow": null,
+      "remark": null
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "Balance Sheet",
+      "account_type": "Current Assets",
+      "account_id": "1629",
+      "account_name": "Live Contract Bonus",
+      "cash_flow": null,
+      "remark": null
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "Balance Sheet",
+      "account_type": "Current Assets",
+      "account_id": "1630",
+      "account_name": "Contract Bonus",
+      "cash_flow": null,
+      "remark": null
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "Balance Sheet",
+      "account_type": "Current Assets",
+      "account_id": "1631",
+      "account_name": "Current A/C - Shop(7)",
+      "cash_flow": "Current A/C - Shop(7)",
+      "remark": null
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "Balance Sheet",
+      "account_type": "Current Assets",
+      "account_id": "1632",
+      "account_name": "Current A/C - Tour(2)",
+      "cash_flow": "Current A/C - Tour(2)",
+      "remark": null
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "Balance Sheet",
+      "account_type": "Current Assets",
+      "account_id": "1633",
+      "account_name": "Current A/C - Shop(8)",
+      "cash_flow": "Current A/C - Shop(8)",
+      "remark": null
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "Balance Sheet",
+      "account_type": "Current Assets",
+      "account_id": "1634",
+      "account_name": "Current A/C - Order SR",
+      "cash_flow": null,
+      "remark": null
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "Balance Sheet",
+      "account_type": "Current Assets",
+      "account_id": "1635",
+      "account_name": "Other Receivable(Collateral)",
+      "cash_flow": null,
+      "remark": null
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "Balance Sheet",
+      "account_type": "Current Assets",
+      "account_id": "1636",
+      "account_name": "Current A/C - YGN HO",
+      "cash_flow": "Current A/C - YGN HO",
+      "remark": null
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "Balance Sheet",
+      "account_type": "Current Assets",
+      "account_id": "1637",
+      "account_name": "Food Court",
+      "cash_flow": null,
+      "remark": null
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "Balance Sheet",
+      "account_type": "Current Assets",
+      "account_id": "1638",
+      "account_name": "Current A/C - Shop(9)",
+      "cash_flow": "Current A/C - Shop(9)",
+      "remark": null
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "Balance Sheet",
+      "account_type": "Current Assets",
+      "account_id": "1639",
+      "account_name": "Cash Transit",
+      "cash_flow": null,
+      "remark": null
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "Balance Sheet",
+      "account_type": "Current Assets",
+      "account_id": "1640",
+      "account_name": "Current A/C - Shop(10)",
+      "cash_flow": "Current A/C - Shop(10)",
+      "remark": null
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "Balance Sheet",
+      "account_type": "Current Assets",
+      "account_id": "1641",
+      "account_name": "Current A/C - Kitchen",
+      "cash_flow": null,
+      "remark": null
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "Balance Sheet",
+      "account_type": "Current Assets",
+      "account_id": "1642",
+      "account_name": "Current A/C - Owner",
+      "cash_flow": null,
+      "remark": null
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "Balance Sheet",
+      "account_type": "Current Assets",
+      "account_id": "1643",
+      "account_name": "Current A/C - Shop(1)",
+      "cash_flow": "Current A/C - Shop(1)",
+      "remark": null
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "Balance Sheet",
+      "account_type": "Current Assets",
+      "account_id": "1644",
+      "account_name": "Prepaid Income Tax",
+      "cash_flow": null,
+      "remark": null
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "Balance Sheet",
+      "account_type": "Current Assets",
+      "account_id": "1645",
+      "account_name": "Current A/C - Shop(4)",
+      "cash_flow": "Current A/C - Shop(4)",
+      "remark": null
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "Balance Sheet",
+      "account_type": "Current Assets",
+      "account_id": "1646",
+      "account_name": "Advance Supplier",
+      "cash_flow": null,
+      "remark": null
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "Balance Sheet",
+      "account_type": "Current Assets",
+      "account_id": "1647",
+      "account_name": "Current A/C - Director Office",
+      "cash_flow": null,
+      "remark": null
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "Balance Sheet",
+      "account_type": "Current Assets",
+      "account_id": "1648",
+      "account_name": "Other Receivable For Repair",
+      "cash_flow": null,
+      "remark": null
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "Balance Sheet",
+      "account_type": "Current Assets",
+      "account_id": "1650",
+      "account_name": "Current A/C - Sweing",
+      "cash_flow": null,
+      "remark": null
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "Balance Sheet",
+      "account_type": "Current Assets",
+      "account_id": "1651",
+      "account_name": "Current A/C - Fully Hall",
+      "cash_flow": null,
+      "remark": null
+    },
+    {
+      "dr_cr": "Credit",
+      "statement": "Balance Sheet",
+      "account_type": "Current Liabilities",
+      "account_id": "2000",
+      "account_name": "Trade Payable",
+      "cash_flow": "Other Payable",
+      "remark": null
+    },
+    {
+      "dr_cr": "Credit",
+      "statement": "Balance Sheet",
+      "account_type": "Current Liabilities",
+      "account_id": "2001",
+      "account_name": "Account Payable For Gold Trade Book",
+      "cash_flow": null,
+      "remark": null
+    },
+    {
+      "dr_cr": "Credit",
+      "statement": "Balance Sheet",
+      "account_type": "Current Liabilities",
+      "account_id": "2002",
+      "account_name": "Staff Deposit",
+      "cash_flow": null,
+      "remark": null
+    },
+    {
+      "dr_cr": "Credit",
+      "statement": "Balance Sheet",
+      "account_type": "Current Liabilities",
+      "account_id": "2003",
+      "account_name": "Sale Advance",
+      "cash_flow": "Sale Advance",
+      "remark": null
+    },
+    {
+      "dr_cr": "Credit",
+      "statement": "Balance Sheet",
+      "account_type": "Current Liabilities",
+      "account_id": "2004",
+      "account_name": "Prepayment (Cust)",
+      "cash_flow": null,
+      "remark": null
+    },
+    {
+      "dr_cr": "Credit",
+      "statement": "Balance Sheet",
+      "account_type": "Current Liabilities",
+      "account_id": "2005",
+      "account_name": "Loan interest Payable",
+      "cash_flow": null,
+      "remark": null
+    },
+    {
+      "dr_cr": "Credit",
+      "statement": "Balance Sheet",
+      "account_type": "Current Liabilities",
+      "account_id": "2006",
+      "account_name": "Accrued Salary",
+      "cash_flow": "Current Liabilities",
+      "remark": null
+    },
+    {
+      "dr_cr": "Credit",
+      "statement": "Balance Sheet",
+      "account_type": "Current Liabilities",
+      "account_id": "2007",
+      "account_name": "Payable - Max Energy",
+      "cash_flow": null,
+      "remark": null
+    },
+    {
+      "dr_cr": "Credit",
+      "statement": "Balance Sheet",
+      "account_type": "Current Liabilities",
+      "account_id": "2008",
+      "account_name": "HR Budget Payable",
+      "cash_flow": null,
+      "remark": null
+    },
+    {
+      "dr_cr": "Credit",
+      "statement": "Balance Sheet",
+      "account_type": "Current Liabilities",
+      "account_id": "2009",
+      "account_name": "Payable for Social Seurities Board",
+      "cash_flow": null,
+      "remark": null
+    },
+    {
+      "dr_cr": "Credit",
+      "statement": "Balance Sheet",
+      "account_type": "Current Liabilities",
+      "account_id": "2012",
+      "account_name": "Loan Payable",
+      "cash_flow": null,
+      "remark": null
+    },
+    {
+      "dr_cr": "Credit",
+      "statement": "Balance Sheet",
+      "account_type": "Current Liabilities",
+      "account_id": "2013",
+      "account_name": "Accrued Income Tax",
+      "cash_flow": null,
+      "remark": null
+    },
+    {
+      "dr_cr": "Credit",
+      "statement": "Balance Sheet",
+      "account_type": "Current Liabilities",
+      "account_id": "2014",
+      "account_name": "Payable Staff Fund",
+      "cash_flow": null,
+      "remark": null
+    },
+    {
+      "dr_cr": "Credit",
+      "statement": "Balance Sheet",
+      "account_type": "Current Liabilities",
+      "account_id": "2015",
+      "account_name": "BOD Salary Payable",
+      "cash_flow": null,
+      "remark": null
+    },
+    {
+      "dr_cr": "Credit",
+      "statement": "Balance Sheet",
+      "account_type": "Current Liabilities",
+      "account_id": "2016",
+      "account_name": "Accrued Expenses",
+      "cash_flow": null,
+      "remark": null
+    },
+    {
+      "dr_cr": "Credit",
+      "statement": "Balance Sheet",
+      "account_type": "Current Liabilities",
+      "account_id": "2017",
+      "account_name": "Trade Payable (Gold)",
+      "cash_flow": null,
+      "remark": null
+    },
+    {
+      "dr_cr": "Credit",
+      "statement": "Balance Sheet",
+      "account_type": "Current Liabilities",
+      "account_id": "2018",
+      "account_name": "Installment Advance",
+      "cash_flow": "Installment Advance",
+      "remark": null
+    },
+    {
+      "dr_cr": "Credit",
+      "statement": "Balance Sheet",
+      "account_type": "Current Liabilities",
+      "account_id": "2019",
+      "account_name": "Other Payable ( Stamp Duty )",
+      "cash_flow": "Other Payable",
+      "remark": null
+    },
+    {
+      "dr_cr": "Credit",
+      "statement": "Balance Sheet",
+      "account_type": "Current Liabilities",
+      "account_id": "2020",
+      "account_name": "Hire Purchase Payable (7R-2934)",
+      "cash_flow": null,
+      "remark": null
+    },
+    {
+      "dr_cr": "Credit",
+      "statement": "Balance Sheet",
+      "account_type": "Current Liabilities",
+      "account_id": "2021",
+      "account_name": "Hire Purchase Payable (6R-8823)",
+      "cash_flow": null,
+      "remark": null
+    },
+    {
+      "dr_cr": "Credit",
+      "statement": "Balance Sheet",
+      "account_type": "Current Liabilities",
+      "account_id": "2022",
+      "account_name": "Hire Purchase Payable (9R-4698)",
+      "cash_flow": null,
+      "remark": null
+    },
+    {
+      "dr_cr": "Credit",
+      "statement": "Balance Sheet",
+      "account_type": "Current Liabilities",
+      "account_id": "2023",
+      "account_name": "Hire Purchase Payable (7R-9493)",
+      "cash_flow": null,
+      "remark": null
+    },
+    {
+      "dr_cr": "Credit",
+      "statement": "Balance Sheet",
+      "account_type": "Current Liabilities",
+      "account_id": "2024",
+      "account_name": "Hire Purchase Payable (7R-8595)",
+      "cash_flow": null,
+      "remark": null
+    },
+    {
+      "dr_cr": "Credit",
+      "statement": "Balance Sheet",
+      "account_type": "Current Liabilities",
+      "account_id": "2025",
+      "account_name": "Hire Purchase Payable (1S-1721)",
+      "cash_flow": null,
+      "remark": null
+    },
+    {
+      "dr_cr": "Credit",
+      "statement": "Balance Sheet",
+      "account_type": "Current Liabilities",
+      "account_id": "2026",
+      "account_name": "Hire Purchase Payable (7R-3854)",
+      "cash_flow": null,
+      "remark": null
+    },
+    {
+      "dr_cr": "Credit",
+      "statement": "Balance Sheet",
+      "account_type": "Current Liabilities",
+      "account_id": "2027",
+      "account_name": "Hire Purchase Payable (7R-9514)",
+      "cash_flow": null,
+      "remark": null
+    },
+    {
+      "dr_cr": "Credit",
+      "statement": "Balance Sheet",
+      "account_type": "Current Liabilities",
+      "account_id": "2028",
+      "account_name": "Trade Payable - Diamond",
+      "cash_flow": null,
+      "remark": null
+    },
+    {
+      "dr_cr": "Credit",
+      "statement": "Balance Sheet",
+      "account_type": "Current Liabilities",
+      "account_id": "2029",
+      "account_name": "Trade Payable - Gem",
+      "cash_flow": null,
+      "remark": null
+    },
+    {
+      "dr_cr": "Credit",
+      "statement": "Balance Sheet",
+      "account_type": "Current Liabilities",
+      "account_id": "2030",
+      "account_name": "Trade Payable - PT",
+      "cash_flow": null,
+      "remark": null
+    },
+    {
+      "dr_cr": "Credit",
+      "statement": "Balance Sheet",
+      "account_type": "Current Liabilities",
+      "account_id": "2031",
+      "account_name": "Trade Payable - Gold",
+      "cash_flow": null,
+      "remark": null
+    },
+    {
+      "dr_cr": "Credit",
+      "statement": "Balance Sheet",
+      "account_type": "Current Liabilities",
+      "account_id": "2032",
+      "account_name": "Payable Gold",
+      "cash_flow": null,
+      "remark": null
+    },
+    {
+      "dr_cr": "Credit",
+      "statement": "Balance Sheet",
+      "account_type": "Current Liabilities",
+      "account_id": "2033",
+      "account_name": "Payable - Myat Myinttar Mon",
+      "cash_flow": null,
+      "remark": null
+    },
+    {
+      "dr_cr": "Credit",
+      "statement": "Balance Sheet",
+      "account_type": "Current Liabilities",
+      "account_id": "2034",
+      "account_name": "Account Payable For Gold",
+      "cash_flow": null,
+      "remark": null
+    },
+    {
+      "dr_cr": "Credit",
+      "statement": "Balance Sheet",
+      "account_type": "Current Liabilities",
+      "account_id": "2035",
+      "account_name": "Account Payable For Goldsmith",
+      "cash_flow": null,
+      "remark": null
+    },
+    {
+      "dr_cr": "Credit",
+      "statement": "Balance Sheet",
+      "account_type": "Current Liabilities",
+      "account_id": "2036",
+      "account_name": "Account Payable For Diamondsmith",
+      "cash_flow": null,
+      "remark": null
+    },
+    {
+      "dr_cr": "Credit",
+      "statement": "Balance Sheet",
+      "account_type": "Current Liabilities",
+      "account_id": "2037",
+      "account_name": "Sale Advance-DO",
+      "cash_flow": "Sale Advance-DO",
+      "remark": null
+    },
+    {
+      "dr_cr": "Credit",
+      "statement": "Balance Sheet",
+      "account_type": "Non Current Liabilities",
+      "account_id": "2100",
+      "account_name": "Long Term Loan-UAB Bank Loan",
+      "cash_flow": null,
+      "remark": null
+    },
+    {
+      "dr_cr": "Credit",
+      "statement": "Balance Sheet",
+      "account_type": "Equity",
+      "account_id": "3000",
+      "account_name": "Share Capital",
+      "cash_flow": null,
+      "remark": null
+    },
+    {
+      "dr_cr": "Credit",
+      "statement": "Balance Sheet",
+      "account_type": "Equity",
+      "account_id": "3001",
+      "account_name": "Opening Retained Earning",
+      "cash_flow": null,
+      "remark": null
+    },
+    {
+      "dr_cr": "Credit",
+      "statement": "Balance Sheet",
+      "account_type": "Equity",
+      "account_id": "3002",
+      "account_name": "Operating Reserve",
+      "cash_flow": null,
+      "remark": null
+    },
+    {
+      "dr_cr": "Credit",
+      "statement": "Balance Sheet",
+      "account_type": "Equity",
+      "account_id": "3003",
+      "account_name": "Owner's Withdraw",
+      "cash_flow": null,
+      "remark": null
+    },
+    {
+      "dr_cr": "Credit",
+      "statement": "Balance Sheet",
+      "account_type": "Equity",
+      "account_id": "3004",
+      "account_name": "Owner's Withdraw - Daughter Savings Gold",
+      "cash_flow": null,
+      "remark": null
+    },
+    {
+      "dr_cr": "Credit",
+      "statement": "Balance Sheet",
+      "account_type": "Equity",
+      "account_id": "3005",
+      "account_name": "Film Production",
+      "cash_flow": null,
+      "remark": null
+    },
+    {
+      "dr_cr": "Credit",
+      "statement": "P & L",
+      "account_type": "Sale",
+      "account_id": "4000",
+      "account_name": "Sale - Store",
+      "cash_flow": null,
+      "remark": null
+    },
+    {
+      "dr_cr": "Credit",
+      "statement": "P & L",
+      "account_type": "Sale",
+      "account_id": "4001",
+      "account_name": "Sale - Diamond (F.G)",
+      "cash_flow": "Sale income (Diamond)",
+      "remark": "အခွန်ဆောင်ထားသည့် အရောင်း (Sale)"
+    },
+    {
+      "dr_cr": "Credit",
+      "statement": "P & L",
+      "account_type": "Sale",
+      "account_id": "4002",
+      "account_name": "Sale - Gems",
+      "cash_flow": null,
+      "remark": "အခွန်ဆောင်ထားသည့် အရောင်း (Sale)"
+    },
+    {
+      "dr_cr": "Credit",
+      "statement": "P & L",
+      "account_type": "Sale",
+      "account_id": "4003",
+      "account_name": "Sale - PT",
+      "cash_flow": "Sale income (PT)",
+      "remark": "အခွန်ဆောင်ထားသည့် အရောင်း (Sale)"
+    },
+    {
+      "dr_cr": "Credit",
+      "statement": "P & L",
+      "account_type": "Sale",
+      "account_id": "4004",
+      "account_name": "Sale - Gold (AC)",
+      "cash_flow": "Sale income (AC)",
+      "remark": "အခွန်ဆောင်ထားသည့် အရောင်း (Sale)"
+    },
+    {
+      "dr_cr": "Credit",
+      "statement": "P & L",
+      "account_type": "Sale",
+      "account_id": "4005",
+      "account_name": "Sale - Watch",
+      "cash_flow": null,
+      "remark": null
+    },
+    {
+      "dr_cr": "Credit",
+      "statement": "P & L",
+      "account_type": "Sale",
+      "account_id": "4006",
+      "account_name": "Sale - Gold (14.2P)",
+      "cash_flow": "Sale income (Gold)",
+      "remark": "အခွန်ဆောင်ထားသည့် အရောင်း (Sale)"
+    },
+    {
+      "dr_cr": "Credit",
+      "statement": "P & L",
+      "account_type": "Sale",
+      "account_id": "4007",
+      "account_name": "Sale - Gold (15P)",
+      "cash_flow": "Sale income (Gold)",
+      "remark": "အခွန်ဆောင်ထားသည့် အရောင်း (Sale)"
+    },
+    {
+      "dr_cr": "Credit",
+      "statement": "P & L",
+      "account_type": "Sale",
+      "account_id": "4008",
+      "account_name": "Sale - Gold (16P)",
+      "cash_flow": "Sale income (Gold)",
+      "remark": "အခွန်ဆောင်ထားသည့် အရောင်း (Sale)"
+    },
+    {
+      "dr_cr": "Credit",
+      "statement": "P & L",
+      "account_type": "Sale",
+      "account_id": "4009",
+      "account_name": "Sale - Gold (NK)",
+      "cash_flow": "Sale income (Gold)",
+      "remark": "အခွန်ဆောင်ထားသည့် အရောင်း (Sale)"
+    },
+    {
+      "dr_cr": "Credit",
+      "statement": "P & L",
+      "account_type": "Sale",
+      "account_id": "4010",
+      "account_name": "Sale - Internal",
+      "cash_flow": null,
+      "remark": null
+    },
+    {
+      "dr_cr": "Credit",
+      "statement": "P & L",
+      "account_type": "Sale",
+      "account_id": "4011",
+      "account_name": "Sale - Gold (RM)",
+      "cash_flow": null,
+      "remark": null
+    },
+    {
+      "dr_cr": "Credit",
+      "statement": "P & L",
+      "account_type": "Sale",
+      "account_id": "4012",
+      "account_name": "Sale - Diamond (RM)",
+      "cash_flow": null,
+      "remark": null
+    },
+    {
+      "dr_cr": "Credit",
+      "statement": "P & L",
+      "account_type": "Sale",
+      "account_id": "4013",
+      "account_name": "Sale - HK Mould",
+      "cash_flow": null,
+      "remark": null
+    },
+    {
+      "dr_cr": "Credit",
+      "statement": "P & L",
+      "account_type": "Sale",
+      "account_id": "4014",
+      "account_name": "Sale - Moissanite Diamond",
+      "cash_flow": null,
+      "remark": null
+    },
+    {
+      "dr_cr": "Credit",
+      "statement": "P & L",
+      "account_type": "Sale",
+      "account_id": "4015",
+      "account_name": "Sale - PT ဂျိတ်ခေါင်း ( 18K )",
+      "cash_flow": "Income",
+      "remark": null
+    },
+    {
+      "dr_cr": "Credit",
+      "statement": "P & L",
+      "account_type": "Sale",
+      "account_id": "4016",
+      "account_name": "Sale - Copper Mould",
+      "cash_flow": null,
+      "remark": null
+    },
+    {
+      "dr_cr": "Credit",
+      "statement": "P & L",
+      "account_type": "Sale",
+      "account_id": "4017",
+      "account_name": "Sale - 3D Mould",
+      "cash_flow": null,
+      "remark": null
+    },
+    {
+      "dr_cr": "Credit",
+      "statement": "P & L",
+      "account_type": "Sale",
+      "account_id": "4018",
+      "account_name": "Sale - Food Court",
+      "cash_flow": null,
+      "remark": null
+    },
+    {
+      "dr_cr": "Credit",
+      "statement": "P & L",
+      "account_type": "Sale",
+      "account_id": "4019",
+      "account_name": "Sale Melt -Diamond",
+      "cash_flow": null,
+      "remark": null
+    },
+    {
+      "dr_cr": "Credit",
+      "statement": "P & L",
+      "account_type": "Sale",
+      "account_id": "4020",
+      "account_name": "Sale Melt -Gold",
+      "cash_flow": null,
+      "remark": null
+    },
+    {
+      "dr_cr": "Credit",
+      "statement": "P & L",
+      "account_type": "Sale",
+      "account_id": "4021",
+      "account_name": "Sale Melt - 18K",
+      "cash_flow": null,
+      "remark": null
+    },
+    {
+      "dr_cr": "Credit",
+      "statement": "P & L",
+      "account_type": "Sale",
+      "account_id": "4022",
+      "account_name": "Sale Recrecation-Diamond",
+      "cash_flow": null,
+      "remark": null
+    },
+    {
+      "dr_cr": "Credit",
+      "statement": "P & L",
+      "account_type": "Sale",
+      "account_id": "4023",
+      "account_name": "Sale Recrecation-Gold",
+      "cash_flow": null,
+      "remark": null
+    },
+    {
+      "dr_cr": "Credit",
+      "statement": "P & L",
+      "account_type": "Sale",
+      "account_id": "4024",
+      "account_name": "Sale Recrecation - 18K",
+      "cash_flow": null,
+      "remark": null
+    },
+    {
+      "dr_cr": "Credit",
+      "statement": "P & L",
+      "account_type": "Sale",
+      "account_id": "4025",
+      "account_name": "Sale-Gold(12P)",
+      "cash_flow": "Sale income (Gold)",
+      "remark": "အခွန်ဆောင်ထားသည့် အရောင်း (Sale)"
+    },
+    {
+      "dr_cr": "Credit",
+      "statement": "P & L",
+      "account_type": "Sale",
+      "account_id": "4026",
+      "account_name": "Sale Melt ( 2 ) - Gold (AC)",
+      "cash_flow": "Sale income (AC)",
+      "remark": "အခွန်မဆောင်ထားသည့် အရောင်း (No Tax)"
+    },
+    {
+      "dr_cr": "Credit",
+      "statement": "P & L",
+      "account_type": "Sale",
+      "account_id": "4027",
+      "account_name": "Sale Melt ( 2 ) - Gold (14.2P)",
+      "cash_flow": "Sale income (Gold)",
+      "remark": "အခွန်မဆောင်ထားသည့် အရောင်း (No Tax)"
+    },
+    {
+      "dr_cr": "Credit",
+      "statement": "P & L",
+      "account_type": "Sale",
+      "account_id": "4028",
+      "account_name": "Sale Melt ( 2 ) - Gold (15P)",
+      "cash_flow": "Sale income (Gold)",
+      "remark": "အခွန်မဆောင်ထားသည့် အရောင်း (No Tax)"
+    },
+    {
+      "dr_cr": "Credit",
+      "statement": "P & L",
+      "account_type": "Sale",
+      "account_id": "4029",
+      "account_name": "Sale Melt ( 2 ) - Gold (16P)",
+      "cash_flow": "Sale income (Gold)",
+      "remark": "အခွန်မဆောင်ထားသည့် အရောင်း (No Tax)"
+    },
+    {
+      "dr_cr": "Credit",
+      "statement": "P & L",
+      "account_type": "Sale",
+      "account_id": "4030",
+      "account_name": "Sale Melt ( 2 ) - Gold (NK)",
+      "cash_flow": "Sale income (Gold)",
+      "remark": "အခွန်မဆောင်ထားသည့် အရောင်း (No Tax)"
+    },
+    {
+      "dr_cr": "Credit",
+      "statement": "P & L",
+      "account_type": "Sale",
+      "account_id": "4031",
+      "account_name": "Sale Melt ( 2 ) - Gold(12P)",
+      "cash_flow": "Sale income (Gold)",
+      "remark": "အခွန်မဆောင်ထားသည့် အရောင်း (No Tax)"
+    },
+    {
+      "dr_cr": "Credit",
+      "statement": "P & L",
+      "account_type": "Sale",
+      "account_id": "4032",
+      "account_name": "Sale Melt ( 2 ) - Diamond",
+      "cash_flow": "Sale income (Diamond)",
+      "remark": "အခွန်မဆောင်ထားသည့် အရောင်း (No Tax)"
+    },
+    {
+      "dr_cr": "Credit",
+      "statement": "P & L",
+      "account_type": "Sale",
+      "account_id": "4033",
+      "account_name": "Sale Melt ( 2 ) - Gems",
+      "cash_flow": null,
+      "remark": "အခွန်မဆောင်ထားသည့် အရောင်း (No Tax)"
+    },
+    {
+      "dr_cr": "Credit",
+      "statement": "P & L",
+      "account_type": "Sale",
+      "account_id": "4034",
+      "account_name": "Sale Melt ( 2 ) - 18K",
+      "cash_flow": "Sale income (PT)",
+      "remark": "အခွန်မဆောင်ထားသည့် အရောင်း (No Tax)"
+    },
+    {
+      "dr_cr": "Credit",
+      "statement": "P & L",
+      "account_type": "Sale",
+      "account_id": "4035",
+      "account_name": "Sale -Gold NK (SS)",
+      "cash_flow": "Sale income (NK)SS",
+      "remark": "အခွန်ဆောင်ထားသည့် အရောင်း (Sale)"
+    },
+    {
+      "dr_cr": "Credit",
+      "statement": "P & L",
+      "account_type": "Sale",
+      "account_id": "4036",
+      "account_name": "Sale Melt (2) -Gold NK (SS)",
+      "cash_flow": "Sale income (NK)SS",
+      "remark": "အခွန်မဆောင်ထားသည့် အရောင်း (No Tax)"
+    },
+    {
+      "dr_cr": "Credit",
+      "statement": "P & L",
+      "account_type": "Sale",
+      "account_id": "4037",
+      "account_name": "Sale FOC",
+      "cash_flow": "Sale Other",
+      "remark": null
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "P & L",
+      "account_type": "Cost of Sales",
+      "account_id": "5000",
+      "account_name": "Purchase - Store",
+      "cash_flow": null,
+      "remark": null
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "P & L",
+      "account_type": "Cost of Sales",
+      "account_id": "5001",
+      "account_name": "Purchase - Diamond (F.G)",
+      "cash_flow": null,
+      "remark": null
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "P & L",
+      "account_type": "Cost of Sales",
+      "account_id": "5002",
+      "account_name": "Purchase - Gems",
+      "cash_flow": null,
+      "remark": null
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "P & L",
+      "account_type": "Cost of Sales",
+      "account_id": "5003",
+      "account_name": "Purchase - PT (F.G)",
+      "cash_flow": null,
+      "remark": null
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "P & L",
+      "account_type": "Cost of Sales",
+      "account_id": "5004",
+      "account_name": "Purchase - Gold (AC)",
+      "cash_flow": null,
+      "remark": null
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "P & L",
+      "account_type": "Cost of Sales",
+      "account_id": "5005",
+      "account_name": "Purchase - Watch",
+      "cash_flow": null,
+      "remark": null
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "P & L",
+      "account_type": "Cost of Sales",
+      "account_id": "5006",
+      "account_name": "Purchase - Gold (14.2P) (F.G)",
+      "cash_flow": null,
+      "remark": null
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "P & L",
+      "account_type": "Cost of Sales",
+      "account_id": "5007",
+      "account_name": "Purchase - Gold (15P) (F.G)",
+      "cash_flow": null,
+      "remark": null
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "P & L",
+      "account_type": "Cost of Sales",
+      "account_id": "5008",
+      "account_name": "Purchase - Gold (16P) (F.G)",
+      "cash_flow": null,
+      "remark": null
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "P & L",
+      "account_type": "Cost of Sales",
+      "account_id": "5009",
+      "account_name": "Purchase - Gold (NK) (F.G)",
+      "cash_flow": null,
+      "remark": null
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "P & L",
+      "account_type": "Cost of Sales",
+      "account_id": "5010",
+      "account_name": "Purchase - ReturnChange & Repurchase",
+      "cash_flow": null,
+      "remark": null
+    },
+    {
+      "dr_cr": "Credit",
+      "statement": "P & L",
+      "account_type": "Cost of Sales",
+      "account_id": "5011",
+      "account_name": "Transfer to Goldsmith - ReturnChange & Repurchase",
+      "cash_flow": null,
+      "remark": null
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "P & L",
+      "account_type": "Cost of Sales",
+      "account_id": "5012",
+      "account_name": "Purchase - Copper Mould",
+      "cash_flow": null,
+      "remark": null
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "P & L",
+      "account_type": "Cost of Sales",
+      "account_id": "5013",
+      "account_name": "Purchase - HK Mould",
+      "cash_flow": null,
+      "remark": null
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "P & L",
+      "account_type": "Cost of Sales",
+      "account_id": "5014",
+      "account_name": "Purchase - Moissanite Diamond",
+      "cash_flow": null,
+      "remark": null
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "P & L",
+      "account_type": "Cost of Sales",
+      "account_id": "5015",
+      "account_name": "Purchase - PT ဂျိတ်ခေါင်း",
+      "cash_flow": null,
+      "remark": null
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "P & L",
+      "account_type": "Cost of Sales",
+      "account_id": "5016",
+      "account_name": "Purchase - Gold (RM)",
+      "cash_flow": null,
+      "remark": null
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "P & L",
+      "account_type": "Cost of Sales",
+      "account_id": "5017",
+      "account_name": "Purchase - Diamond (RM)",
+      "cash_flow": null,
+      "remark": null
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "P & L",
+      "account_type": "Cost of Sales",
+      "account_id": "5018",
+      "account_name": "Purchase - PT (RM)",
+      "cash_flow": null,
+      "remark": null
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "P & L",
+      "account_type": "Cost of Sales",
+      "account_id": "5019",
+      "account_name": "Purchase - Internal",
+      "cash_flow": null,
+      "remark": null
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "P & L",
+      "account_type": "Cost of Sales",
+      "account_id": "5020",
+      "account_name": "Purchase - Diamond Return",
+      "cash_flow": "Sale Return (Diamond)",
+      "remark": "အခွန်ဆောင်ထားသည့် Return"
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "P & L",
+      "account_type": "Cost of Sales",
+      "account_id": "5021",
+      "account_name": "Purchase - Diamond Change",
+      "cash_flow": "Change (Diamond)",
+      "remark": "အခွန်ဆောင်ထားသည့် Return"
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "P & L",
+      "account_type": "Cost of Sales",
+      "account_id": "5022",
+      "account_name": "Purchase - Diamond Repurchase ( 2 )",
+      "cash_flow": "Diamond Repurchase",
+      "remark": "အပြင်ထည်အဝယ်"
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "P & L",
+      "account_type": "Cost of Sales",
+      "account_id": "5023",
+      "account_name": "Purchase - Platinum Return",
+      "cash_flow": "Sale Return (PT)",
+      "remark": "အခွန်ဆောင်ထားသည့် Return"
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "P & L",
+      "account_type": "Cost of Sales",
+      "account_id": "5024",
+      "account_name": "Purchase - Platinum Change",
+      "cash_flow": "Change (PT)",
+      "remark": "အခွန်ဆောင်ထားသည့် Return"
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "P & L",
+      "account_type": "Cost of Sales",
+      "account_id": "5025",
+      "account_name": "Purchase - Platinum Repurchase ( 2 )",
+      "cash_flow": "Platinum Repurchase",
+      "remark": "အပြင်ထည်အဝယ်"
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "P & L",
+      "account_type": "Cost of Sales",
+      "account_id": "5026",
+      "account_name": "Purchase - Gold Return",
+      "cash_flow": "Sale Return (Gold)",
+      "remark": "အခွန်ဆောင်ထားသည့် Return"
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "P & L",
+      "account_type": "Cost of Sales",
+      "account_id": "5027",
+      "account_name": "Purchase - Gold Repurchase ( 2 )",
+      "cash_flow": "Gold Repurchase",
+      "remark": "အပြင်ထည်အဝယ်"
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "P & L",
+      "account_type": "Cost of Sales",
+      "account_id": "5028",
+      "account_name": "Purchase - AC Return",
+      "cash_flow": "Sale Return (AC)",
+      "remark": "အခွန်ဆောင်ထားသည့် Return"
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "P & L",
+      "account_type": "Cost of Sales",
+      "account_id": "5029",
+      "account_name": "Purchase - AC Gold Repurchase ( 2 )",
+      "cash_flow": "AC Repurchase",
+      "remark": "အပြင်ထည်အဝယ်"
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "P & L",
+      "account_type": "Cost of Sales",
+      "account_id": "5030",
+      "account_name": "Purchase - Motor Vehical (29 Car Festival)",
+      "cash_flow": null,
+      "remark": null
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "P & L",
+      "account_type": "Cost of Sales",
+      "account_id": "5031",
+      "account_name": "Purchase - Gold(12P) (F.G)",
+      "cash_flow": null,
+      "remark": null
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "P & L",
+      "account_type": "Cost of sales",
+      "account_id": "5032",
+      "account_name": "Purchase - Gold Repurchase ( 1 )",
+      "cash_flow": "Sale Return (Gold)",
+      "remark": "အခွန်မဆောင်ထားသည့် Return (No Tax)"
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "P & L",
+      "account_type": "Cost of sales",
+      "account_id": "5033",
+      "account_name": "Purchase - Diamond Repurchase ( 1 )",
+      "cash_flow": "Sale Return (Diamond)",
+      "remark": "အခွန်မဆောင်ထားသည့် Return (No Tax)"
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "P & L",
+      "account_type": "Cost of sales",
+      "account_id": "5034",
+      "account_name": "Purchase - 18K Repurchase ( 1 )",
+      "cash_flow": "Sale Return (PT)",
+      "remark": "အခွန်မဆောင်ထားသည့် Return (No Tax)"
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "P & L",
+      "account_type": "Cost of sales",
+      "account_id": "5035",
+      "account_name": "Purchase - Gold AC Repurchase ( 1 )",
+      "cash_flow": "Sale Return (AC)",
+      "remark": "အခွန်မဆောင်ထားသည့် Return (No Tax)"
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "P & L",
+      "account_type": "Cost of sales",
+      "account_id": "5036",
+      "account_name": "Purchase - Gold (NK) (SS) (F.G)",
+      "cash_flow": null,
+      "remark": null
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "P & L",
+      "account_type": "Cost of sales",
+      "account_id": "5037",
+      "account_name": "Purchase - Gold (NK) (SS) (Return)",
+      "cash_flow": "Sale Return (NK) SS",
+      "remark": null
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "P & L",
+      "account_type": "Cost of Sales",
+      "account_id": "5100",
+      "account_name": "Repair & Polishing Charges - Gold",
+      "cash_flow": null,
+      "remark": null
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "P & L",
+      "account_type": "Cost of Sales",
+      "account_id": "5101",
+      "account_name": "Repair & Polishing Charges - Diamond",
+      "cash_flow": "Operating Expenses",
+      "remark": null
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "P & L",
+      "account_type": "Cost of Sales",
+      "account_id": "5102",
+      "account_name": "Nan Kyate Fees - Gold",
+      "cash_flow": null,
+      "remark": null
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "P & L",
+      "account_type": "Cost of Sales",
+      "account_id": "5103",
+      "account_name": "Nan Kyate Fees - Diamond",
+      "cash_flow": null,
+      "remark": null
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "P & L",
+      "account_type": "Cost of Sales",
+      "account_id": "5104",
+      "account_name": "Damage",
+      "cash_flow": null,
+      "remark": null
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "P & L",
+      "account_type": "Cost of Sales",
+      "account_id": "5105",
+      "account_name": "Return Melting -Diamond",
+      "cash_flow": null,
+      "remark": null
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "P & L",
+      "account_type": "Cost of Sales",
+      "account_id": "5106",
+      "account_name": "Return Melting -Gold",
+      "cash_flow": null,
+      "remark": null
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "P & L",
+      "account_type": "Cost of Sales",
+      "account_id": "5107",
+      "account_name": "Return Melting - 18K",
+      "cash_flow": null,
+      "remark": null
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "P & L",
+      "account_type": "Cost of Sales",
+      "account_id": "5108",
+      "account_name": "Return Recrecation-Diamond",
+      "cash_flow": null,
+      "remark": null
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "P & L",
+      "account_type": "Cost of Sales",
+      "account_id": "5109",
+      "account_name": "Return Recrecation-Gold",
+      "cash_flow": null,
+      "remark": null
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "P & L",
+      "account_type": "Cost of Sales",
+      "account_id": "5110",
+      "account_name": "Return Recrecation - 18K",
+      "cash_flow": null,
+      "remark": null
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "P & L",
+      "account_type": "Cost of Sales",
+      "account_id": "5111",
+      "account_name": "Return Sale Melt ( 2 ) - Gold (AC)",
+      "cash_flow": null,
+      "remark": null
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "P & L",
+      "account_type": "Cost of Sales",
+      "account_id": "5112",
+      "account_name": "Return Sale Melt ( 2 ) - Gold (14.2P)",
+      "cash_flow": null,
+      "remark": null
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "P & L",
+      "account_type": "Cost of Sales",
+      "account_id": "5113",
+      "account_name": "Return Sale Melt ( 2 ) - Gold (15P)",
+      "cash_flow": null,
+      "remark": null
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "P & L",
+      "account_type": "Cost of Sales",
+      "account_id": "5114",
+      "account_name": "Return Sale Melt ( 2 ) - Gold (16P)",
+      "cash_flow": null,
+      "remark": null
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "P & L",
+      "account_type": "Cost of Sales",
+      "account_id": "5115",
+      "account_name": "Return Sale Melt ( 2 ) - Gold (NK)",
+      "cash_flow": null,
+      "remark": null
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "P & L",
+      "account_type": "Cost of Sales",
+      "account_id": "5116",
+      "account_name": "Return Sale Melt ( 2 ) - Gold(12P)",
+      "cash_flow": null,
+      "remark": null
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "P & L",
+      "account_type": "Cost of Sales",
+      "account_id": "5117",
+      "account_name": "Return Sale Melt ( 2 ) - Diamond",
+      "cash_flow": null,
+      "remark": null
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "P & L",
+      "account_type": "Cost of Sales",
+      "account_id": "5118",
+      "account_name": "Return Sale Melt ( 2 ) - Gems",
+      "cash_flow": null,
+      "remark": null
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "P & L",
+      "account_type": "Cost of Sales",
+      "account_id": "5119",
+      "account_name": "Return Sale Melt ( 2 ) - 18K",
+      "cash_flow": null,
+      "remark": null
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "P & L",
+      "account_type": "Finance Cost",
+      "account_id": "6005",
+      "account_name": "Bank Charges",
+      "cash_flow": "Finance Cost",
+      "remark": "ဘဏ်ငွေလွဲခများ"
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "P & L",
+      "account_type": "Administrative Expenses",
+      "account_id": "6006",
+      "account_name": "Agency fee for HR",
+      "cash_flow": "Administrative Expenses",
+      "remark": "ဝန်ထမ်းခန့်အပ်ခြင်းအတွက် ဌားရမ်းသည့်စရိတ်"
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "P & L",
+      "account_type": "Administrative Expenses",
+      "account_id": "6007",
+      "account_name": "Donation & Present",
+      "cash_flow": "Administrative Expenses",
+      "remark": "အလှူတန်းနှင့် လက်ဆောင်ပစ္စည်းများဝယ်ခြင်း"
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "P & L",
+      "account_type": "Administrative Expenses",
+      "account_id": "6008",
+      "account_name": "Legal Cost",
+      "cash_flow": "Administrative Expenses",
+      "remark": "ရှေ့နေစရိတ်များ /တရားရုံးနှင့်ဆိုင်သော စရိတ်များ"
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "P & L",
+      "account_type": "Administrative Expenses",
+      "account_id": "6009",
+      "account_name": "Training Cost",
+      "cash_flow": "Administrative Expenses",
+      "remark": "သင်တန်းပေးအပ်ခြင်းအတွက် ကုန်ကျစရိတ်များ"
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "P & L",
+      "account_type": "Administrative Expenses",
+      "account_id": "6010",
+      "account_name": "Interview Expenses",
+      "cash_flow": "Administrative Expenses",
+      "remark": "အင်တာဗျုးဖြေသော ဝန်ထမ်းများအတွက် ကုန်ကျစရိတ်များ"
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "P & L",
+      "account_type": "Administrative Expenses",
+      "account_id": "6011",
+      "account_name": "Uniform Charges",
+      "cash_flow": "Administrative Expenses",
+      "remark": "Uniform နှင့် ပတ်သက်သော ကုန်ကျစရိတ်များ"
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "P & L",
+      "account_type": "Administrative Expenses",
+      "account_id": "6012",
+      "account_name": "Security Rental Cost",
+      "cash_flow": "Administrative Expenses",
+      "remark": "အပြင်မှ လုံခြုံရေးများဌားရမ်းခ"
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "P & L",
+      "account_type": "Administrative Expenses",
+      "account_id": "6013",
+      "account_name": "Security Accessories",
+      "cash_flow": "Administrative Expenses",
+      "remark": "လုံးခြူံရေးနှင့်ဆိုင်သော အသုံးအဆောင်ပစ္စည်းများဝယ်ယူခြင်း"
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "P & L",
+      "account_type": "Administrative Expenses",
+      "account_id": "6014",
+      "account_name": "Agency Fees",
+      "cash_flow": "Administrative Expenses",
+      "remark": "ဝန်ထမ်းခန့်အပ်ခြင်းအတွက် ဌားရမ်းသည့်စရိတ်"
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "P & L",
+      "account_type": "Administrative Expenses",
+      "account_id": "6015",
+      "account_name": "Car Insurance",
+      "cash_flow": "Administrative Expenses",
+      "remark": "ကားအာမခံကြေးအတွက် ကုန်ကျငွေ"
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "P & L",
+      "account_type": "Administrative Expenses",
+      "account_id": "6016",
+      "account_name": "Goverment Expenses",
+      "cash_flow": "Administrative Expenses",
+      "remark": "အစိုးရရုံးဌာနများသို့ ပေးရသော စရိတ် / Undartable Charges"
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "P & L",
+      "account_type": "Administrative Expenses",
+      "account_id": "6017",
+      "account_name": "Software Installation Charges",
+      "cash_flow": "Administrative Expenses",
+      "remark": "Software နှင့်ပတ်သက်ပြီး ပေးရသောစရိတ်များ"
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "P & L",
+      "account_type": "Administrative Expenses",
+      "account_id": "6018",
+      "account_name": "Licence Cost",
+      "cash_flow": "Administrative Expenses",
+      "remark": "လိုင်စင်နှင့်ပတ်သက်သော စရိတ်များ"
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "P & L",
+      "account_type": "Administrative Expenses",
+      "account_id": "6019",
+      "account_name": "Water Purifier Expenses",
+      "cash_flow": "Administrative Expenses",
+      "remark": "ရေသန့်စက်နှင့်ဆိုင်သော ကုန်ကျစရိတ်များ"
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "P & L",
+      "account_type": "Finance Cost",
+      "account_id": "6020",
+      "account_name": "Loan Processing Fees",
+      "cash_flow": "Finance Cost",
+      "remark": "ချေးငွေနှင့်ပတ်သက်ပြီး ကုန်ကျစရိတ်များ"
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "P & L",
+      "account_type": "Operating Expenses",
+      "account_id": "6021",
+      "account_name": "Pe Chu Rope Expenses",
+      "cash_flow": "Operating Expenses",
+      "remark": "ဖီချူးသီရန် ကြိုးနှင့် အခြားလိုအပ်သော ပစ္စည်းများဝယ်ယူခြင်း"
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "P & L",
+      "account_type": "Administrative Expenses",
+      "account_id": "6022",
+      "account_name": "Wages and Labour Charges",
+      "cash_flow": "Administrative Expenses",
+      "remark": "အလုပ်သမားခေါ်ယူခြင်းနင့် ပတ်သတ်သောစရိတ်များ"
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "P & L",
+      "account_type": "Administrative Expenses",
+      "account_id": "6023",
+      "account_name": "Fine & Penalty Expense",
+      "cash_flow": "Administrative Expenses",
+      "remark": "ဒဏ်ကြေးနှင့် ပြစ်ဒဏ်ကုန်ကျစရိတ်"
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "P & L",
+      "account_type": "Transportation Expenses",
+      "account_id": "6050",
+      "account_name": "Car Licence Cost",
+      "cash_flow": "Transportation Expenses",
+      "remark": "ကားလိုင်စင် အတွက် ကုန်ကျစရိတ်များ"
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "P & L",
+      "account_type": "Transportation Expenses",
+      "account_id": "6051",
+      "account_name": "Bus & Taxi Charges",
+      "cash_flow": "Transportation Expenses",
+      "remark": "Express ကားခ ၊ ဆိုင်ကယ် ကယ်ရီခ နှင့် Taxi ကားခ ၊ Bus ကားခ"
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "P & L",
+      "account_type": "Transportation Expenses",
+      "account_id": "6052",
+      "account_name": "Delivery Cost",
+      "cash_flow": "Transportation Expenses",
+      "remark": "ပစ္စည်းပို့ခ ၊ တန်ဆာခများအတွက် ကုန်ကျစရိတ်များ"
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "P & L",
+      "account_type": "Transportation Expenses",
+      "account_id": "6053",
+      "account_name": "Motor Vehicle Rental",
+      "cash_flow": "Transportation Expenses",
+      "remark": "ကားဌားရမ်းခ အတွက် ကုန်ကျစရိတ်များ"
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "P & L",
+      "account_type": "Transportation Expenses",
+      "account_id": "6054",
+      "account_name": "Car Parking and Toll Gate",
+      "cash_flow": "Transportation Expenses",
+      "remark": "ကားပါကင်ကြေး ၊ဂိတ်ကြေး"
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "P & L",
+      "account_type": "Transportation Expenses",
+      "account_id": "6055",
+      "account_name": "Cargo Charges",
+      "cash_flow": "Transportation Expenses",
+      "remark": "နိင်ငံခြား မှ/သို့ ပစ္စည်းပို့ခ"
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "P & L",
+      "account_type": "Transportation Expenses",
+      "account_id": "6056",
+      "account_name": "Flight Charges",
+      "cash_flow": "Transportation Expenses",
+      "remark": "လေယာဥ်လက်မှတ်ခများ"
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "P & L",
+      "account_type": "Transportation Expenses",
+      "account_id": "6057",
+      "account_name": "Travelling_Expenses",
+      "cash_flow": "Transportation Expenses",
+      "remark": null
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "P & L",
+      "account_type": "Travelling Expenses",
+      "account_id": "6080",
+      "account_name": "Oversea Cost",
+      "cash_flow": "Travelling Expenses",
+      "remark": null
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "P & L",
+      "account_type": "Travelling Expenses",
+      "account_id": "6081",
+      "account_name": "Passport,Visa Card & Other Card Cost",
+      "cash_flow": "Travelling Expenses",
+      "remark": null
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "P & L",
+      "account_type": "Marketing Expenses",
+      "account_id": "7000",
+      "account_name": "Promotion Expenses",
+      "cash_flow": "Marketing Expenses",
+      "remark": "Promotion ပေးခြင်း / လုပ်ငန်းစဥ်နှင့် ပတ်သက်ပြီး ကုန်ကျသောစရိတ်များ"
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "P & L",
+      "account_type": "Marketing Expenses",
+      "account_id": "7001",
+      "account_name": "Customer Present & Gift",
+      "cash_flow": "Marketing Expenses",
+      "remark": "Customer သို့ လက်ဆောင်ပစ္စည်းများပေးအပ်ခြင်းအတွက် ကုန်ကျစရိတ်"
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "P & L",
+      "account_type": "Marketing Expenses",
+      "account_id": "7002",
+      "account_name": "Customer Entertainment",
+      "cash_flow": "Marketing Expenses",
+      "remark": null
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "P & L",
+      "account_type": "Marketing Expenses",
+      "account_id": "7003",
+      "account_name": "Event Cost",
+      "cash_flow": "Marketing Expenses",
+      "remark": "ပွဲများ လုပ်ဆောင်ချိန်တွင် ကုန်ကျသည့်စရိတ်"
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "P & L",
+      "account_type": "Marketing Expenses",
+      "account_id": "7004",
+      "account_name": "Camera Lens Small & Accessories",
+      "cash_flow": "Marketing Expenses",
+      "remark": "Digital Marketing အတွက် Camera Lens Small & Accessories ကုန်ကျစရိတ်"
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "P & L",
+      "account_type": "Marketing Expenses",
+      "account_id": "7005",
+      "account_name": "Advertising Cost",
+      "cash_flow": "Marketing Expenses",
+      "remark": "ကြော်ငြာနှင့်ပတ်သက်ပြီး ကုန်ကျသောစရိတ်များ / Billboard များတပ်ဆင်ခြင်း"
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "P & L",
+      "account_type": "Marketing Expenses",
+      "account_id": "7006",
+      "account_name": "K pay Present & Gift",
+      "cash_flow": "Marketing Expenses",
+      "remark": "Customer များသို့ ဖုန်ဘေလ်ထည့်ပေးသည့်စရိတ်"
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "P & L",
+      "account_type": "Marketing Expenses",
+      "account_id": "7007",
+      "account_name": "Print and Stationary - Sale & Marketing",
+      "cash_flow": "Marketing Expenses",
+      "remark": "စာရေးကိရိယာများအတွက် ကုန်ကျစရိတ် - Sale & Marketing"
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "P & L",
+      "account_type": "Marketing Expenses",
+      "account_id": "7008",
+      "account_name": "29 Singer Expenses",
+      "cash_flow": "Marketing Expenses",
+      "remark": "အဆိုတော်များနှင့်ဆိုင်သော စရိတ်များအားလုံး"
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "P & L",
+      "account_type": "Sales Expenses",
+      "account_id": "7050",
+      "account_name": "Live Sale Staff Expenses",
+      "cash_flow": "Sales Expenses",
+      "remark": "Live Sale ဝန်ထမ်းများအတွက် ကုန်ကျစရိတ်"
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "P & L",
+      "account_type": "Sales Expenses",
+      "account_id": "7051",
+      "account_name": "Drinking Water & Coffee for Customer",
+      "cash_flow": "Sales Expenses",
+      "remark": "Customer များအား မုန့်ကျွေးခြင်း ၊ ကော်ဖီတိုက်ခြင်း ၊ အအေးတိုက်ခြင်း ၊ရေတိုက်ခြင်း"
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "P & L",
+      "account_type": "Marketing Expenses",
+      "account_id": "7052",
+      "account_name": "Facebook Boost Expenses",
+      "cash_flow": "Marketing Expenses",
+      "remark": "Facebook Boost အတွက် အသုံးပြုထားသော ကုန်ကျစရိတ်"
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "P & L",
+      "account_type": "Sales Expenses",
+      "account_id": "7053",
+      "account_name": "Cash back expense to customer",
+      "cash_flow": "Sales Expenses",
+      "remark": "Customer ထံသို့ Cash Back ပေးခြင်း / Return Promotion အမြတ်ပေးခြင်း စရိတ်များ"
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "P & L",
+      "account_type": "operating Expenses",
+      "account_id": "7054",
+      "account_name": "Operating Expenses (Gold/Diamond)",
+      "cash_flow": "Operating Expenses",
+      "remark": "အခေါက်ချွတ်ခ ၊ အပိုင်းလုံးခ ၊ စိန်စစ် ၊ ကျောက်စစ်"
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "P & L",
+      "account_type": "Sales Expenses",
+      "account_id": "7055",
+      "account_name": "Sale Target Bonus",
+      "cash_flow": "Sales Expenses",
+      "remark": "Sale Target ပြည့်ပါက ပေးသော Bonus"
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "P & L",
+      "account_type": "Sales Expenses",
+      "account_id": "7056",
+      "account_name": "Fuel Expenses - Motor Vehicle",
+      "cash_flow": "Sales Expenses",
+      "remark": "ကားဆီစရိတ်များ"
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "P & L",
+      "account_type": "Sales Expenses",
+      "account_id": "7057",
+      "account_name": "Postage Charges - Local",
+      "cash_flow": "Sales Expenses",
+      "remark": "Customer ထံသို့ ပစ္စည်းပို့ကုန်ကျစရိတ် (နိင်ငံတွင်း)"
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "P & L",
+      "account_type": "Sales Expenses",
+      "account_id": "7058",
+      "account_name": "Postage Charges - Foreign",
+      "cash_flow": "Sales Expenses",
+      "remark": "Customer ထံသို့ ပစ္စည်းပို့ကုန်ကျစရိတ် (နိင်ငံခြား)"
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "P & L",
+      "account_type": "Sales Expenses",
+      "account_id": "7059",
+      "account_name": "Repair & Maintenance - Motor Vehicle",
+      "cash_flow": "Sales Expenses",
+      "remark": "ကားပြင်ဆင်စရိတ်များ"
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "P & L",
+      "account_type": "Sales Expenses",
+      "account_id": "7060",
+      "account_name": "FOC Expenses",
+      "cash_flow": "Sales Expenses",
+      "remark": "Free of Cost (or) Free of Charge စရိတ်ငွေများ"
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "P & L",
+      "account_type": "Administrative Expenses",
+      "account_id": "7061",
+      "account_name": "Accommodation Expenses",
+      "cash_flow": "Administrative Expenses",
+      "remark": "တည်းခိုခန်းခ ၊ ဟိုတယ်ဌားခ"
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "P & L",
+      "account_type": "Sales Expenses",
+      "account_id": "7062",
+      "account_name": "Tax Surplus / Shortage",
+      "cash_flow": "Sales Expenses",
+      "remark": "အခွန် ပိုငွေ / လိုငွေ"
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "P & L",
+      "account_type": "Operating Expenses",
+      "account_id": "8000",
+      "account_name": "Office Use",
+      "cash_flow": "Operating Expenses",
+      "remark": "ပြင်ဆင်စရိတ်နှင့် ပတ်သက်ပြီး ငွေပမာဏနည်းသော အသုံးစရိတ်များ"
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "P & L",
+      "account_type": "Administrative Expenses",
+      "account_id": "8001",
+      "account_name": "Company Profile Fee",
+      "cash_flow": "Administrative Expenses",
+      "remark": "မြန်မာ/အင်္ဂလိပ် နှစ်ဘာသာ ဘာသာပြန်ခြင်း / Company Profile အတွက် ပေးရသော စရိတ်"
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "P & L",
+      "account_type": "Operating Expenses",
+      "account_id": "8002",
+      "account_name": "Electricity Meter Bill",
+      "cash_flow": "Operating Expenses",
+      "remark": "မီးအသုံးပြုခြင်းအတွက် ပေးရသော မီတာစရိတ်များ"
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "P & L",
+      "account_type": "Operating Expenses",
+      "account_id": "8003",
+      "account_name": "Drinking Water",
+      "cash_flow": "Operating Expenses",
+      "remark": "ဝန်ထမ်းများအတွက် ရေသန့်ဝယ်ခြင်း"
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "P & L",
+      "account_type": "Operating Expenses",
+      "account_id": "8004",
+      "account_name": "Phone Bill Expenses",
+      "cash_flow": "Operating Expenses",
+      "remark": "ဖုန်းဘေလ်စရိတ်များ"
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "P & L",
+      "account_type": "Operating Expenses",
+      "account_id": "8005",
+      "account_name": "Internet Bill Expenses",
+      "cash_flow": "Operating Expenses",
+      "remark": "အင်တာနက်အသုံးပြု စရိတ်"
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "P & L",
+      "account_type": "Operating Expenses",
+      "account_id": "8006",
+      "account_name": "Rental Expenses",
+      "cash_flow": "Operating Expenses",
+      "remark": "အိမ်ဌားရမ်းခ / အဆောင်အဦး ဆိုင်ဌားရမ်းခ"
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "P & L",
+      "account_type": "Operating Expenses",
+      "account_id": "8007",
+      "account_name": "Sewing Machine Accessories",
+      "cash_flow": "Operating Expenses",
+      "remark": "စက်ချုက်ခန်းနှင့်ဆိုင်သော အသုံးစရိတ်များ"
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "P & L",
+      "account_type": "Operating Expenses",
+      "account_id": "8008",
+      "account_name": "Showroom Other Expenses",
+      "cash_flow": "Operating Expenses",
+      "remark": null
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "P & L",
+      "account_type": "Operating Expenses",
+      "account_id": "8009",
+      "account_name": "R&M - Office Building",
+      "cash_flow": "Operating Expenses",
+      "remark": "အဆောင်အဦးပြင်ဆင်စရိတ်များ ရေတိုအသုံးပြူခြင်းများအတွက်"
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "P & L",
+      "account_type": "Operating Expenses",
+      "account_id": "8010",
+      "account_name": "R&M - Other Equipment",
+      "cash_flow": "Operating Expenses",
+      "remark": "ဂရမ်ချိန်စက်ပြင်ဆင်ခြင်း / Equipment ပစ္စည်းများ ပြင်ဆင်ခြင်းအတွက် ကုန်ကျစရိတ်"
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "P & L",
+      "account_type": "Operating Expenses",
+      "account_id": "8011",
+      "account_name": "R&M - Electrical Equipment",
+      "cash_flow": "Operating Expenses",
+      "remark": "မီးပစ္စည်းများနှင့်ဆိုင်သော ပြင်ဆင်စရိတ်များ"
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "P & L",
+      "account_type": "Operating Expenses",
+      "account_id": "8012",
+      "account_name": "R&M - Finture & Fitting",
+      "cash_flow": "Operating Expenses",
+      "remark": "ပရိဘောဂပစ္စည်းများနှင့် ဆိုင်သော ပြင်ဆင်စရိတ်များ"
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "P & L",
+      "account_type": "Operating Expenses",
+      "account_id": "8013",
+      "account_name": "R&M - Computer & Accessories",
+      "cash_flow": "Operating Expenses",
+      "remark": "ကွန်ပျူတာ / Printer စက် နှင့်ဆိုင်သော ပြင်ဆင်စရိတ်များ"
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "P & L",
+      "account_type": "Operating Expenses",
+      "account_id": "8014",
+      "account_name": "R&M - Generator",
+      "cash_flow": "Operating Expenses",
+      "remark": "စက်ပစ္စည်း ပြင်ဆင်စရိတ်များ"
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "P & L",
+      "account_type": "Operating Expenses",
+      "account_id": "8015",
+      "account_name": "Car Driver Licence for staff",
+      "cash_flow": "Operating Expenses",
+      "remark": "ယဥ်မောင်းလိုင်စင် အတွက် ကုန်ကျစရိတ်များ"
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "P & L",
+      "account_type": "Operating Expenses",
+      "account_id": "8016",
+      "account_name": "Cleaning Expenses",
+      "cash_flow": "Operating Expenses",
+      "remark": "သန့်ရှင်းရေနှင့်ဆိုင်သော ပစ္စည်းများ ဝယ်ယူခြင်း"
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "P & L",
+      "account_type": "Operating Expenses",
+      "account_id": "8017",
+      "account_name": "Print and Stationary",
+      "cash_flow": "Operating Expenses",
+      "remark": "စာရေးကိရိယာများအတွက် ကုန်ကျစရိတ်"
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "P & L",
+      "account_type": "Operating Expenses",
+      "account_id": "8018",
+      "account_name": "Petorl & Lubricant - Generator",
+      "cash_flow": "Operating Expenses",
+      "remark": "မီးစက်ဆီ ကုန်ကျစရိတ်"
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "P & L",
+      "account_type": "Operating Expenses",
+      "account_id": "8019",
+      "account_name": "Miscellaneous",
+      "cash_flow": "Operating Expenses",
+      "remark": "အထွေထွေ အသုံးပြုသော အသေးသုံး ကုန်ကျစရိတ်များ"
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "P & L",
+      "account_type": "Operating Expenses",
+      "account_id": "8020",
+      "account_name": "Office Utilities",
+      "cash_flow": "Operating Expenses",
+      "remark": "အစိုးရရုံးများသို့ပေးရသော စည်ပင်ခွန် ၊ ရေခွန် ၊မြေခွန်"
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "P & L",
+      "account_type": "Operating Expenses",
+      "account_id": "8021",
+      "account_name": "EV Car Battery Charging Exp",
+      "cash_flow": "Operating Expenses",
+      "remark": null
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "P & L",
+      "account_type": "Operating Expenses",
+      "account_id": "8022",
+      "account_name": "Abnormal Loss Expenses",
+      "cash_flow": "Operating Expenses",
+      "remark": null
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "P & L",
+      "account_type": "Operating Expenses",
+      "account_id": "8023",
+      "account_name": "Festival Expense",
+      "cash_flow": "Operating Expenses",
+      "remark": null
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "P & L",
+      "account_type": "Operating Expenses",
+      "account_id": "8024",
+      "account_name": "Make Up Material & Cosmitic",
+      "cash_flow": "Operating Expenses",
+      "remark": null
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "P & L",
+      "account_type": "Operating Expenses",
+      "account_id": "8025",
+      "account_name": "Earthquake",
+      "cash_flow": "Operating Expenses",
+      "remark": null
+    },
+    {
+      "dr_cr": "Credit",
+      "statement": "P & L",
+      "account_type": "Other Income",
+      "account_id": "8100",
+      "account_name": "Other Income",
+      "cash_flow": "Income",
+      "remark": null
+    },
+    {
+      "dr_cr": "Credit",
+      "statement": "P & L",
+      "account_type": "Other Income",
+      "account_id": "8101",
+      "account_name": "Bank Interest Income",
+      "cash_flow": "Income",
+      "remark": null
+    },
+    {
+      "dr_cr": "Credit",
+      "statement": "P & L",
+      "account_type": "Other Income",
+      "account_id": "8102",
+      "account_name": "Operating Income (Diamond Broke)",
+      "cash_flow": "Income",
+      "remark": null
+    },
+    {
+      "dr_cr": "Credit",
+      "statement": "P & L",
+      "account_type": "Other Income",
+      "account_id": "8103",
+      "account_name": "Pe Chu Rope income",
+      "cash_flow": "Income",
+      "remark": null
+    },
+    {
+      "dr_cr": "Credit",
+      "statement": "P & L",
+      "account_type": "Other Income",
+      "account_id": "8104",
+      "account_name": "Loan Interest Income",
+      "cash_flow": "Income",
+      "remark": null
+    },
+    {
+      "dr_cr": "Credit",
+      "statement": "P & L",
+      "account_type": "Other Income",
+      "account_id": "8105",
+      "account_name": "Cash surplus",
+      "cash_flow": "Income",
+      "remark": null
+    },
+    {
+      "dr_cr": "Credit",
+      "statement": "P & L",
+      "account_type": "Other Income",
+      "account_id": "8106",
+      "account_name": "Repare income from customer",
+      "cash_flow": "Income",
+      "remark": null
+    },
+    {
+      "dr_cr": "Credit",
+      "statement": "P & L",
+      "account_type": "Other Income",
+      "account_id": "8107",
+      "account_name": "Bank % from customer",
+      "cash_flow": "Income",
+      "remark": null
+    },
+    {
+      "dr_cr": "Credit",
+      "statement": "P & L",
+      "account_type": "Other Income",
+      "account_id": "8108",
+      "account_name": "Rental 3D Mould Income",
+      "cash_flow": "Income",
+      "remark": null
+    },
+    {
+      "dr_cr": "Credit",
+      "statement": "P & L",
+      "account_type": "Other Income",
+      "account_id": "8109",
+      "account_name": "Rental Copper Mould Income",
+      "cash_flow": "Income",
+      "remark": null
+    },
+    {
+      "dr_cr": "Credit",
+      "statement": "P & L",
+      "account_type": "Other Income",
+      "account_id": "8110",
+      "account_name": "Rental Wax Mould Income",
+      "cash_flow": "Income",
+      "remark": null
+    },
+    {
+      "dr_cr": "Credit",
+      "statement": "P & L",
+      "account_type": "Other Income",
+      "account_id": "8111",
+      "account_name": "Rental Income",
+      "cash_flow": "Income",
+      "remark": null
+    },
+    {
+      "dr_cr": "Credit",
+      "statement": "P & L",
+      "account_type": "Other Income",
+      "account_id": "8112",
+      "account_name": "Other Income for 29 Singer Contest Program",
+      "cash_flow": "Income",
+      "remark": null
+    },
+    {
+      "dr_cr": "Credit",
+      "statement": "P & L",
+      "account_type": "Other Income",
+      "account_id": "8113",
+      "account_name": "Other Income for External Gold Sale",
+      "cash_flow": "Income",
+      "remark": null
+    },
+    {
+      "dr_cr": "Credit",
+      "statement": "P & L",
+      "account_type": "Other Income",
+      "account_id": "8114",
+      "account_name": "Sewing Machine Income",
+      "cash_flow": "Income",
+      "remark": null
+    },
+    {
+      "dr_cr": "Credit",
+      "statement": "P & L",
+      "account_type": "Other Income",
+      "account_id": "8115",
+      "account_name": "Fully Hall Rental Service Income",
+      "cash_flow": "Income",
+      "remark": null
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "P & L",
+      "account_type": "Salaries and Allowance",
+      "account_id": "9000",
+      "account_name": "Management Salary",
+      "cash_flow": "Salaries and Allowance",
+      "remark": "BOD သို့ပေးသော လစာအတွက် ကုန်ကျစရိတ်"
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "P & L",
+      "account_type": "Salaries and Allowance",
+      "account_id": "9001",
+      "account_name": "Staff Salary",
+      "cash_flow": "Salaries and Allowance",
+      "remark": "ဝန်ထမ်းများအတွက် လစာပေးခြင်း ကုန်ကျစရိတ်"
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "P & L",
+      "account_type": "Salaries and Allowance",
+      "account_id": "9002",
+      "account_name": "Staff Bonus",
+      "cash_flow": "Salaries and Allowance",
+      "remark": "ဝန်ထမ်းများအတွက် Bonus ပေးခြင်း ကုန်ကျစရိတ်"
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "P & L",
+      "account_type": "Salaries and Allowance",
+      "account_id": "9003",
+      "account_name": "Consultant fees Expenses",
+      "cash_flow": "Salaries and Allowance",
+      "remark": "အကြံပေးဌားခြင်းအတွက် ကုန်ကျစရိတ်"
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "P & L",
+      "account_type": "Salaries and Allowance",
+      "account_id": "9004",
+      "account_name": "Lawyer Cost",
+      "cash_flow": "Salaries and Allowance",
+      "remark": "ရှေ့နေစရိတ်များ /တရားရုံးနှင့်ဆိုင်သော စရိတ်များ ( Legal Cost နှင့်တူသည် )"
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "P & L",
+      "account_type": "Salaries and Allowance",
+      "account_id": "9005",
+      "account_name": "Audit Fee",
+      "cash_flow": "Salaries and Allowance",
+      "remark": "စာရင်းစစ်ဌားခြင်းအတွက် ကုန်ကျစရိတ်"
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "P & L",
+      "account_type": "Salaries and Allowance",
+      "account_id": "9006",
+      "account_name": "3% SSB Expenses",
+      "cash_flow": "Salaries and Allowance",
+      "remark": "ဝန်ထမ်းများအတွက် SSB ဆောင်ရာတွင် ရုံးဘက်မှ ကျခံပေးရသည့် ကုန်ကျစရိတ်"
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "P & L",
+      "account_type": "Salaries and Allowance",
+      "account_id": "9007",
+      "account_name": "Insurance Charges",
+      "cash_flow": "Salaries and Allowance",
+      "remark": "အားမခံကြေးအတွက် ပေးရသည့် ကုန်ကျစရိတ်"
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "P & L",
+      "account_type": "Salaries and Allowance",
+      "account_id": "9008",
+      "account_name": "Staff - Birthday & Wedding Present",
+      "cash_flow": "Salaries and Allowance",
+      "remark": "ဝန်ထမ်းမွေးနေ့ပွဲနှင့် မင်္ဂလာဆောင်ပွဲများအတွက် ကုန်ကျစရိတ်"
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "P & L",
+      "account_type": "Salaries and Allowance",
+      "account_id": "9009",
+      "account_name": "Medical Care Expenses",
+      "cash_flow": "Salaries and Allowance",
+      "remark": "ဆေးဝါးပစ္စည်းများနှင့်ဆိုင်သော ကုန်ကျစရိတ်"
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "P & L",
+      "account_type": "Salaries and Allowance",
+      "account_id": "9010",
+      "account_name": "Staff Party Expenses",
+      "cash_flow": "Salaries and Allowance",
+      "remark": "ဝန်ထမ်းများအတွက် ပွဲများပြုလုပ်ပေးခြင်း ကုန်ကျစရိတ်"
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "P & L",
+      "account_type": "Salaries and Allowance",
+      "account_id": "9011",
+      "account_name": "Meal Allowance",
+      "cash_flow": "Salaries and Allowance",
+      "remark": "အစားအသောက်အတွက် ကုန်ကျစရိတ် / ဝန်ထမ်းများအတွက် ထမင်းဖိုးပေးခြင်း"
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "P & L",
+      "account_type": "Salaries and Allowance",
+      "account_id": "9100",
+      "account_name": "Ko Tuu Naing Expenses",
+      "cash_flow": null,
+      "remark": "ရုံးနှင့်မဆိုင်သော COA ခေါင်းစဥ်များဖြစ်ပါသည်"
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "P & L",
+      "account_type": "Salaries and Allowance",
+      "account_id": "9101",
+      "account_name": "Ma Ma Moh Expenses",
+      "cash_flow": null,
+      "remark": "ရုံးနှင့်မဆိုင်သော COA ခေါင်းစဥ်များဖြစ်ပါသည်"
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "P & L",
+      "account_type": "Salaries and Allowance",
+      "account_id": "9102",
+      "account_name": "Shan Shan Expenses",
+      "cash_flow": null,
+      "remark": "ရုံးနှင့်မဆိုင်သော COA ခေါင်းစဥ်များဖြစ်ပါသည်"
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "P & L",
+      "account_type": "Salaries and Allowance",
+      "account_id": "9103",
+      "account_name": "Po Pyae Shan Expenses",
+      "cash_flow": null,
+      "remark": "ရုံးနှင့်မဆိုင်သော COA ခေါင်းစဥ်များဖြစ်ပါသည်"
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "P & L",
+      "account_type": "Administrative Expenses",
+      "account_id": "9104",
+      "account_name": "Family Birthday Expenses",
+      "cash_flow": "Administrative Expenses",
+      "remark": "ရုံးနှင့်မဆိုင်သော COA ခေါင်းစဥ်များဖြစ်ပါသည်"
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "P & L",
+      "account_type": "Salaries and Allowance",
+      "account_id": "9105",
+      "account_name": "Family Donation Cost",
+      "cash_flow": null,
+      "remark": "ရုံးနှင့်မဆိုင်သော COA ခေါင်းစဥ်များဖြစ်ပါသည်"
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "P & L",
+      "account_type": "Salaries and Allowance",
+      "account_id": "9106",
+      "account_name": "Family Travelling Cost",
+      "cash_flow": null,
+      "remark": "ရုံးနှင့်မဆိုင်သော COA ခေါင်းစဥ်များဖြစ်ပါသည်"
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "P & L",
+      "account_type": "Salaries and Allowance",
+      "account_id": "9107",
+      "account_name": "Family Meal Expenses",
+      "cash_flow": null,
+      "remark": "ရုံးနှင့်မဆိုင်သော COA ခေါင်းစဥ်များဖြစ်ပါသည်"
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "P & L",
+      "account_type": "Salaries and Allowance",
+      "account_id": "9108",
+      "account_name": "Family Medical Cost",
+      "cash_flow": null,
+      "remark": "ရုံးနှင့်မဆိုင်သော COA ခေါင်းစဥ်များဖြစ်ပါသည်"
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "P & L",
+      "account_type": "Salaries and Allowance",
+      "account_id": "9109",
+      "account_name": "R&M - Kitchen",
+      "cash_flow": null,
+      "remark": "ရုံးနှင့်မဆိုင်သော COA ခေါင်းစဥ်များဖြစ်ပါသည်"
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "P & L",
+      "account_type": "Salaries and Allowance",
+      "account_id": "9110",
+      "account_name": "Kitchen Cost",
+      "cash_flow": null,
+      "remark": "ရုံးနှင့်မဆိုင်သော COA ခေါင်းစဥ်များဖြစ်ပါသည်"
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "P & L",
+      "account_type": "Salaries and Allowance",
+      "account_id": "9111",
+      "account_name": "Kitchen Accessories",
+      "cash_flow": null,
+      "remark": "ရုံးနှင့်မဆိုင်သော COA ခေါင်းစဥ်များဖြစ်ပါသည်"
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "P & L",
+      "account_type": "Salaries and Allowance",
+      "account_id": "9112",
+      "account_name": "Miscellaneous for Home",
+      "cash_flow": null,
+      "remark": "ရုံးနှင့်မဆိုင်သော COA ခေါင်းစဥ်များဖြစ်ပါသည်"
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "P & L",
+      "account_type": "Salaries and Allowance",
+      "account_id": "9113",
+      "account_name": "Golden City Cost",
+      "cash_flow": null,
+      "remark": "ရုံးနှင့်မဆိုင်သော COA ခေါင်းစဥ်များဖြစ်ပါသည်"
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "P & L",
+      "account_type": "Salaries and Allowance",
+      "account_id": "9114",
+      "account_name": "Delivery for Home",
+      "cash_flow": null,
+      "remark": "ရုံးနှင့်မဆိုင်သော COA ခေါင်းစဥ်များဖြစ်ပါသည်"
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "P & L",
+      "account_type": "Salaries and Allowance",
+      "account_id": "9115",
+      "account_name": "Phone Bill (Home)",
+      "cash_flow": null,
+      "remark": "ရုံးနှင့်မဆိုင်သော COA ခေါင်းစဥ်များဖြစ်ပါသည်"
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "P & L",
+      "account_type": "Salaries and Allowance",
+      "account_id": "9116",
+      "account_name": "R&M - Kitchen Accessories",
+      "cash_flow": null,
+      "remark": "ရုံးနှင့်မဆိုင်သော COA ခေါင်းစဥ်များဖြစ်ပါသည်"
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "P & L",
+      "account_type": "Salaries and Allowance",
+      "account_id": "9117",
+      "account_name": "Household Utilities",
+      "cash_flow": null,
+      "remark": "ရုံးနှင့်မဆိုင်သော COA ခေါင်းစဥ်များဖြစ်ပါသည်"
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "P & L",
+      "account_type": "Salaries and Allowance",
+      "account_id": "9118",
+      "account_name": "Housing Expenses",
+      "cash_flow": null,
+      "remark": "ရုံးနှင့်မဆိုင်သော COA ခေါင်းစဥ်များဖြစ်ပါသည်"
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "P & L",
+      "account_type": "Finance Cost",
+      "account_id": "9200",
+      "account_name": "Interest Expense",
+      "cash_flow": "Finance Cost",
+      "remark": null
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "P & L",
+      "account_type": "Finance Cost",
+      "account_id": "9201",
+      "account_name": "Bank to Cash Change %",
+      "cash_flow": "Finance Cost",
+      "remark": null
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "P & L",
+      "account_type": "Finance Cost",
+      "account_id": "9202",
+      "account_name": "Loan Expenses",
+      "cash_flow": "Finance Cost",
+      "remark": null
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "P & L",
+      "account_type": "Finance Cost",
+      "account_id": "9203",
+      "account_name": "Exg.Rate Gain/Loss",
+      "cash_flow": "Finance Cost",
+      "remark": null
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "P & L",
+      "account_type": "Finance Cost",
+      "account_id": "9204",
+      "account_name": "Gold Exg.Rate Gain/Loss",
+      "cash_flow": "Finance Cost",
+      "remark": null
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "P & L",
+      "account_type": "Depreciation Expenses",
+      "account_id": "9300",
+      "account_name": "Depreciation",
+      "cash_flow": null,
+      "remark": null
+    },
+    {
+      "dr_cr": "Debit",
+      "statement": "P & L",
+      "account_type": "Finance Cost",
+      "account_id": "9400",
+      "account_name": "Income Tax",
+      "cash_flow": "Finance Cost",
+      "remark": null
+    }
+  ],
+  "bank-accounts": [
+    {
+      "bank_code": "1030",
+      "bank_name": "K Pay",
+      "holder_name": "Moh Moh Swe",
+      "account_no": "099788292929",
+      "remark": null
+    },
+    {
+      "bank_code": "1031",
+      "bank_name": "KBZ",
+      "holder_name": "Moh Moh Swe",
+      "account_no": "04030102100308601",
+      "remark": null
+    },
+    {
+      "bank_code": "1032",
+      "bank_name": "KBZ(SP)",
+      "holder_name": "Moh Moh Swe",
+      "account_no": "07551102100308601",
+      "remark": null
+    },
+    {
+      "bank_code": "1033",
+      "bank_name": "AYA",
+      "holder_name": "Moh Moh Swe",
+      "account_no": "20020075901",
+      "remark": null
+    },
+    {
+      "bank_code": "1034",
+      "bank_name": "AYA(SP)",
+      "holder_name": "Moh Moh Swe",
+      "account_no": "40027567180",
+      "remark": null
+    },
+    {
+      "bank_code": "1035",
+      "bank_name": "CB",
+      "holder_name": "Moh Moh Swe",
+      "account_no": "148600500044636",
+      "remark": null
+    },
+    {
+      "bank_code": "1036",
+      "bank_name": "CB(SP)",
+      "holder_name": "Moh Moh Swe",
+      "account_no": "0131100900000768",
+      "remark": null
+    },
+    {
+      "bank_code": "1037",
+      "bank_name": "Yoma",
+      "holder_name": "Moh Moh Swe",
+      "account_no": "008344170000042",
+      "remark": null
+    },
+    {
+      "bank_code": "1038",
+      "bank_name": "UAB Pay",
+      "holder_name": "Moh Moh Swe",
+      "account_no": "09788292929",
+      "remark": null
+    },
+    {
+      "bank_code": "1039",
+      "bank_name": "UAB",
+      "holder_name": "Moh Moh Swe",
+      "account_no": "55070100001061",
+      "remark": null
+    },
+    {
+      "bank_code": "1040",
+      "bank_name": "UAB",
+      "holder_name": "Moh Moh Swe",
+      "account_no": "55010100002217",
+      "remark": null
+    },
+    {
+      "bank_code": "1041",
+      "bank_name": "UAB(SP)",
+      "holder_name": "Moh Moh Swe",
+      "account_no": "551060100001412",
+      "remark": null
+    },
+    {
+      "bank_code": "1042",
+      "bank_name": "MAB",
+      "holder_name": "Moh Moh Swe",
+      "account_no": "0760161076000307025",
+      "remark": null
+    },
+    {
+      "bank_code": "1043",
+      "bank_name": "MAB(SP)",
+      "holder_name": "Moh Moh Swe",
+      "account_no": "0760181076000307058",
+      "remark": null
+    },
+    {
+      "bank_code": "1044",
+      "bank_name": "UAB",
+      "holder_name": "Tuu Naing Tun and Moh Moh Swe",
+      "account_no": "221060100001973",
+      "remark": null
+    },
+    {
+      "bank_code": "1045",
+      "bank_name": "CB",
+      "holder_name": "Maw Maw Thein",
+      "account_no": "3600900018888",
+      "remark": null
+    },
+    {
+      "bank_code": "1046",
+      "bank_name": "CB(SP)",
+      "holder_name": "Maw Maw Thein",
+      "account_no": "3100900034417",
+      "remark": null
+    },
+    {
+      "bank_code": "1047",
+      "bank_name": "KBZ",
+      "holder_name": "Maw Maw Thein",
+      "account_no": "07513707502536401",
+      "remark": null
+    },
+    {
+      "bank_code": "1048",
+      "bank_name": "KBZ(SP)",
+      "holder_name": "Maw Maw Thein",
+      "account_no": "07551107502536401",
+      "remark": null
+    },
+    {
+      "bank_code": "1049",
+      "bank_name": "KBZ",
+      "holder_name": "Maw Maw Thein",
+      "account_no": "7530107502536401",
+      "remark": null
+    },
+    {
+      "bank_code": "1050",
+      "bank_name": "Yoma",
+      "holder_name": "Tin Htay",
+      "account_no": "008310138001386",
+      "remark": null
+    },
+    {
+      "bank_code": "1051",
+      "bank_name": "KBZ Normal",
+      "holder_name": "Tuu Naing Tun",
+      "account_no": "34930104001032401",
+      "remark": null
+    },
+    {
+      "bank_code": "1052",
+      "bank_name": "CB",
+      "holder_name": "Moh Moh Swe",
+      "account_no": "10100100041947",
+      "remark": null
+    },
+    {
+      "bank_code": "1053",
+      "bank_name": "UAB",
+      "holder_name": "Tuu Naing Tun",
+      "account_no": "55010100001777",
+      "remark": null
+    },
+    {
+      "bank_code": "1054",
+      "bank_name": "UAB(SP)",
+      "holder_name": "Tuu Naing Tun",
+      "account_no": "551060100001397",
+      "remark": null
+    },
+    {
+      "bank_code": "1055",
+      "bank_name": "UAB",
+      "holder_name": "Tuu Naing Tun+Moh Moh Swe",
+      "account_no": "78010100006506",
+      "remark": null
+    },
+    {
+      "bank_code": "1056",
+      "bank_name": "CB",
+      "holder_name": "Tuu Naing Tun",
+      "account_no": "173100100002313",
+      "remark": null
+    },
+    {
+      "bank_code": "1057",
+      "bank_name": "CB(SP)",
+      "holder_name": "Tuu Naing Tun",
+      "account_no": "173100900030279",
+      "remark": null
+    },
+    {
+      "bank_code": "1058",
+      "bank_name": "AYA",
+      "holder_name": "Tuu Naing Tun",
+      "account_no": "20013347203",
+      "remark": null
+    },
+    {
+      "bank_code": "1059",
+      "bank_name": "AYA",
+      "holder_name": "Tuu Naing Tun",
+      "account_no": "20002768254",
+      "remark": null
+    },
+    {
+      "bank_code": "1060",
+      "bank_name": "AYA",
+      "holder_name": "Tuu Naing Tun",
+      "account_no": "20012737609 / 211201010012849",
+      "remark": null
+    },
+    {
+      "bank_code": "1061",
+      "bank_name": "AYA",
+      "holder_name": "Tuu Naing Tun",
+      "account_no": "10004664520",
+      "remark": null
+    },
+    {
+      "bank_code": "1062",
+      "bank_name": "AYA",
+      "holder_name": "Tuu Naing Tun",
+      "account_no": "10000368470",
+      "remark": null
+    },
+    {
+      "bank_code": "1063",
+      "bank_name": "AYA",
+      "holder_name": "Tuu Naing Tun",
+      "account_no": "10001864654",
+      "remark": null
+    },
+    {
+      "bank_code": "1064",
+      "bank_name": "UAB",
+      "holder_name": "Tuu Naing Tun",
+      "account_no": "22010100007054",
+      "remark": null
+    },
+    {
+      "bank_code": "1065",
+      "bank_name": "KBZ(SP)",
+      "holder_name": "Tuu Naing Tun",
+      "account_no": "04010104001032401",
+      "remark": null
+    },
+    {
+      "bank_code": "1066",
+      "bank_name": "KBZ(SP)",
+      "holder_name": "Tuu Naing Tun",
+      "account_no": "34313704001032401",
+      "remark": null
+    },
+    {
+      "bank_code": "1067",
+      "bank_name": "KBZ",
+      "holder_name": "Tuu Naing Tun",
+      "account_no": "34351104001032401",
+      "remark": null
+    },
+    {
+      "bank_code": "1068",
+      "bank_name": "UAB(SP)",
+      "holder_name": "Tuu Naing Tun",
+      "account_no": "561060100002562",
+      "remark": null
+    },
+    {
+      "bank_code": "1069",
+      "bank_name": "UAB",
+      "holder_name": "Tuu Naing Tun",
+      "account_no": "56010100006863",
+      "remark": null
+    },
+    {
+      "bank_code": "1070",
+      "bank_name": "UAB",
+      "holder_name": "Tuu Naing Tun",
+      "account_no": "56070100004306",
+      "remark": null
+    },
+    {
+      "bank_code": "1071",
+      "bank_name": "CB",
+      "holder_name": "Tuu Naing Tun",
+      "account_no": "173600800000687",
+      "remark": null
+    },
+    {
+      "bank_code": "1072",
+      "bank_name": "CB(SP)",
+      "holder_name": "Tuu Naing Tun",
+      "account_no": "173100900032147",
+      "remark": null
+    },
+    {
+      "bank_code": "1073",
+      "bank_name": "UAB",
+      "holder_name": "Tuu Naing Tun+Moh Moh Swe",
+      "account_no": "20070100001386",
+      "remark": null
+    },
+    {
+      "bank_code": "1074",
+      "bank_name": "UAB",
+      "holder_name": "Tuu Naing Tun",
+      "account_no": "561060100002599",
+      "remark": null
+    },
+    {
+      "bank_code": "1075",
+      "bank_name": "CB",
+      "holder_name": "Ei Ei Phyo",
+      "account_no": "14860010003958",
+      "remark": null
+    },
+    {
+      "bank_code": "1076",
+      "bank_name": "CB",
+      "holder_name": "Ei Ei Phyo",
+      "account_no": "14860090003344",
+      "remark": null
+    },
+    {
+      "bank_code": "1077",
+      "bank_name": "AYA",
+      "holder_name": "Ei Ei Phyo",
+      "account_no": "20005525889",
+      "remark": null
+    },
+    {
+      "bank_code": "1078",
+      "bank_name": "AYA",
+      "holder_name": "Ei Ei Phyo",
+      "account_no": "40027957716",
+      "remark": null
+    },
+    {
+      "bank_code": "1079",
+      "bank_name": "Yoma",
+      "holder_name": "Ei Ei Phyo",
+      "account_no": "8310190001366",
+      "remark": null
+    },
+    {
+      "bank_code": "1080",
+      "bank_name": "Yoma",
+      "holder_name": "Ei Ei Phyo",
+      "account_no": "8945452001907",
+      "remark": null
+    },
+    {
+      "bank_code": "1081",
+      "bank_name": "K Pay",
+      "holder_name": "Ei Ei Phyo",
+      "account_no": "09981292929",
+      "remark": null
+    },
+    {
+      "bank_code": "1082",
+      "bank_name": "KBZ Normal",
+      "holder_name": "Ei Ei Phyo",
+      "account_no": "07530199928262501",
+      "remark": null
+    },
+    {
+      "bank_code": "1083",
+      "bank_name": "KBZ Special",
+      "holder_name": "Ei Ei Phyo",
+      "account_no": "07551199928262501",
+      "remark": null
+    },
+    {
+      "bank_code": "1084",
+      "bank_name": "UAB",
+      "holder_name": "Ei Ei Phyo",
+      "account_no": "55330100011539",
+      "remark": null
+    },
+    {
+      "bank_code": "1085",
+      "bank_name": "UAB",
+      "holder_name": "Ei Ei Phyo",
+      "account_no": "22010100005951",
+      "remark": null
+    },
+    {
+      "bank_code": "1086",
+      "bank_name": "UAB",
+      "holder_name": "Ei Ei Phyo",
+      "account_no": "221060100001681",
+      "remark": null
+    },
+    {
+      "bank_code": "1087",
+      "bank_name": "MAB",
+      "holder_name": "Ei Ei Phyo",
+      "account_no": "0760161076002182022",
+      "remark": null
+    },
+    {
+      "bank_code": "1088",
+      "bank_name": "MAB",
+      "holder_name": "Ei Ei Phyo",
+      "account_no": "0760181076002182011",
+      "remark": null
+    },
+    {
+      "bank_code": "1089",
+      "bank_name": "MCB",
+      "holder_name": "Ei Ei Phyo",
+      "account_no": "100160560002828",
+      "remark": null
+    },
+    {
+      "bank_code": "1090",
+      "bank_name": "KBZ",
+      "holder_name": "Ei Ei Phyo",
+      "account_no": "07513799928262501",
+      "remark": null
+    },
+    {
+      "bank_code": "1091",
+      "bank_name": "Yoma",
+      "holder_name": "Ei Ei Phyo",
+      "account_no": "111164000010",
+      "remark": null
+    },
+    {
+      "bank_code": "1092",
+      "bank_name": "Yoma",
+      "holder_name": "Ei Ei Phyo",
+      "account_no": "145443002630",
+      "remark": null
+    },
+    {
+      "bank_code": "1093",
+      "bank_name": "UAB",
+      "holder_name": "Ei Ei Phyo",
+      "account_no": "561060100002605",
+      "remark": null
+    },
+    {
+      "bank_code": "1094",
+      "bank_name": "K Pay",
+      "holder_name": "Yamin Tun",
+      "account_no": "09444032798",
+      "remark": null
+    },
+    {
+      "bank_code": "1095",
+      "bank_name": "KBZ Normal",
+      "holder_name": "Yamin Tun",
+      "account_no": "07510199914110401",
+      "remark": null
+    },
+    {
+      "bank_code": "1096",
+      "bank_name": "KBZ(SP)",
+      "holder_name": "Yamin Tun",
+      "account_no": "07513799914110401",
+      "remark": null
+    },
+    {
+      "bank_code": "1097",
+      "bank_name": "AYA",
+      "holder_name": "Yamin Tun",
+      "account_no": "20028006921",
+      "remark": null
+    },
+    {
+      "bank_code": "1098",
+      "bank_name": "AYA(SP)",
+      "holder_name": "Yamin Tun",
+      "account_no": "40028308072",
+      "remark": null
+    },
+    {
+      "bank_code": "1099",
+      "bank_name": "CB",
+      "holder_name": "Yamin Tun",
+      "account_no": "148600100043907",
+      "remark": null
+    },
+    {
+      "bank_code": "1110",
+      "bank_name": "CB Special",
+      "holder_name": "Yamin Tun",
+      "account_no": "14810090003263",
+      "remark": null
+    },
+    {
+      "bank_code": "1111",
+      "bank_name": "Yoma",
+      "holder_name": "Yamin Tun",
+      "account_no": "8344117000638",
+      "remark": null
+    },
+    {
+      "bank_code": "1112",
+      "bank_name": "Yoma",
+      "holder_name": "Yamin Tun",
+      "account_no": "8345460001221",
+      "remark": null
+    },
+    {
+      "bank_code": "1113",
+      "bank_name": "UAB",
+      "holder_name": "Yamin Tun",
+      "account_no": "22130100028344",
+      "remark": null
+    },
+    {
+      "bank_code": "1114",
+      "bank_name": "UAB",
+      "holder_name": "Yamin Tun",
+      "account_no": "221060100001663",
+      "remark": null
+    },
+    {
+      "bank_code": "1115",
+      "bank_name": "MAB",
+      "holder_name": "Yamin Tun",
+      "account_no": "0760161017014704010",
+      "remark": null
+    },
+    {
+      "bank_code": "1116",
+      "bank_name": "MAB",
+      "holder_name": "Yamin Tun",
+      "account_no": "760181017014704010",
+      "remark": null
+    },
+    {
+      "bank_code": "1117",
+      "bank_name": "K Pay",
+      "holder_name": "Myo Ko Ko Aung",
+      "account_no": "09787292929",
+      "remark": null
+    },
+    {
+      "bank_code": "1118",
+      "bank_name": "KBZ",
+      "holder_name": "Myo Ko Ko Aung",
+      "account_no": "07510199910270700",
+      "remark": null
+    },
+    {
+      "bank_code": "1119",
+      "bank_name": "KBZ(SP)",
+      "holder_name": "Myo Ko Ko Aung",
+      "account_no": "07551199910270700",
+      "remark": null
+    },
+    {
+      "bank_code": "1120",
+      "bank_name": "Yoma",
+      "holder_name": "Myo Ko Ko Aung",
+      "account_no": "8945452003465",
+      "remark": null
+    },
+    {
+      "bank_code": "1121",
+      "bank_name": "Yoma",
+      "holder_name": "Myo Ko Ko Aung",
+      "account_no": "8944160000521",
+      "remark": null
+    },
+    {
+      "bank_code": "1122",
+      "bank_name": "CB",
+      "holder_name": "Myo Ko Ko Aung",
+      "account_no": "173100900013207",
+      "remark": null
+    },
+    {
+      "bank_code": "1123",
+      "bank_name": "CB",
+      "holder_name": "Myo Ko Ko Aung",
+      "account_no": "173600800000647",
+      "remark": null
+    },
+    {
+      "bank_code": "1124",
+      "bank_name": "AYA",
+      "holder_name": "Myo Ko Ko Aung",
+      "account_no": "20029393646",
+      "remark": null
+    },
+    {
+      "bank_code": "1125",
+      "bank_name": "AYA",
+      "holder_name": "Myo Ko Ko Aung",
+      "account_no": "40029171828",
+      "remark": null
+    },
+    {
+      "bank_code": "1126",
+      "bank_name": "UAB",
+      "holder_name": "Myo Ko Ko Aung",
+      "account_no": "55430110000728",
+      "remark": null
+    },
+    {
+      "bank_code": "1127",
+      "bank_name": "UAB",
+      "holder_name": "Myo Ko Ko Aung",
+      "account_no": "55330100011713",
+      "remark": null
+    },
+    {
+      "bank_code": "1128",
+      "bank_name": "UAB",
+      "holder_name": "Myo Ko Ko Aung",
+      "account_no": "1330100007463",
+      "remark": null
+    },
+    {
+      "bank_code": "1129",
+      "bank_name": "MAB",
+      "holder_name": "Myo Ko Ko Aung",
+      "account_no": "0870181076001872018",
+      "remark": null
+    },
+    {
+      "bank_code": "1130",
+      "bank_name": "CB",
+      "holder_name": "Myo Ko Ko Aung",
+      "account_no": "173100900013218",
+      "remark": null
+    },
+    {
+      "bank_code": "1131",
+      "bank_name": "KBZ Special",
+      "holder_name": "Ba Hein",
+      "account_no": "07513707502322101",
+      "remark": null
+    },
+    {
+      "bank_code": "1132",
+      "bank_name": "KBZ Normal",
+      "holder_name": "Ba Hein",
+      "account_no": "07530107502322101",
+      "remark": null
+    },
+    {
+      "bank_code": "1133",
+      "bank_name": "K Pay",
+      "holder_name": "Ba Hein",
+      "account_no": "09773729129",
+      "remark": null
+    },
+    {
+      "bank_code": "1134",
+      "bank_name": "KBZ(SP)",
+      "holder_name": "Ba Hein",
+      "account_no": "07551107502322101",
+      "remark": null
+    },
+    {
+      "bank_code": "1135",
+      "bank_name": "CB(SP)",
+      "holder_name": "Ba Hein",
+      "account_no": "173100900028223",
+      "remark": null
+    },
+    {
+      "bank_code": "1136",
+      "bank_name": "CB",
+      "holder_name": "Ba Hein",
+      "account_no": "173600500070092",
+      "remark": null
+    },
+    {
+      "bank_code": "1137",
+      "bank_name": "Yoma",
+      "holder_name": "Ba Hein",
+      "account_no": "8911143011052",
+      "remark": null
+    },
+    {
+      "bank_code": "1138",
+      "bank_name": "UAB",
+      "holder_name": "Ba Hein",
+      "account_no": "56330100030430",
+      "remark": null
+    },
+    {
+      "bank_code": "1139",
+      "bank_name": "MAB",
+      "holder_name": "Ba Hein",
+      "account_no": "0870181087004245018",
+      "remark": null
+    },
+    {
+      "bank_code": "1140",
+      "bank_name": "AYA",
+      "holder_name": "Ba Hein",
+      "account_no": "20028740959",
+      "remark": null
+    },
+    {
+      "bank_code": "1141",
+      "bank_name": "AYA",
+      "holder_name": "Ba Hein",
+      "account_no": "10004646546",
+      "remark": null
+    },
+    {
+      "bank_code": "1142",
+      "bank_name": "AYA(SP)",
+      "holder_name": "Ba Hein",
+      "account_no": "40034051836",
+      "remark": null
+    },
+    {
+      "bank_code": "1143",
+      "bank_name": "AYA",
+      "holder_name": "Ba Hein",
+      "account_no": "20030242043",
+      "remark": null
+    },
+    {
+      "bank_code": "1144",
+      "bank_name": "UAB Pay",
+      "holder_name": "Ba Hein",
+      "account_no": "09773729129",
+      "remark": null
+    },
+    {
+      "bank_code": "1145",
+      "bank_name": "K Pay",
+      "holder_name": "Tin Htay",
+      "account_no": "09773729147",
+      "remark": null
+    },
+    {
+      "bank_code": "1146",
+      "bank_name": "KBZ Normal",
+      "holder_name": "Tin Htay",
+      "account_no": "07530107502321901",
+      "remark": null
+    },
+    {
+      "bank_code": "1147",
+      "bank_name": "KBZ(SP)",
+      "holder_name": "Tin Htay",
+      "account_no": "07551107502321901",
+      "remark": null
+    },
+    {
+      "bank_code": "1148",
+      "bank_name": "AYA",
+      "holder_name": "Tin Htay",
+      "account_no": "20028739728",
+      "remark": null
+    },
+    {
+      "bank_code": "1149",
+      "bank_name": "AYA(SP)",
+      "holder_name": "Tin Htay",
+      "account_no": "40034052936",
+      "remark": null
+    },
+    {
+      "bank_code": "1150",
+      "bank_name": "CB",
+      "holder_name": "Tin Htay",
+      "account_no": "173600500070165",
+      "remark": null
+    },
+    {
+      "bank_code": "1151",
+      "bank_name": "CB(SP)",
+      "holder_name": "Tin Htay",
+      "account_no": "173100900028363",
+      "remark": null
+    },
+    {
+      "bank_code": "1152",
+      "bank_name": "Yoma(SP)",
+      "holder_name": "Tin Htay",
+      "account_no": "8945476005886",
+      "remark": null
+    },
+    {
+      "bank_code": "1153",
+      "bank_name": "UAB(SP)",
+      "holder_name": "Tin Htay",
+      "account_no": "22330100026894",
+      "remark": null
+    },
+    {
+      "bank_code": "1154",
+      "bank_name": "UAB Pay",
+      "holder_name": "Tin Htay",
+      "account_no": "09773729147",
+      "remark": null
+    },
+    {
+      "bank_code": "1155",
+      "bank_name": "MAB(SP)",
+      "holder_name": "Tin Htay",
+      "account_no": "0870191087004247015",
+      "remark": null
+    },
+    {
+      "bank_code": "1156",
+      "bank_name": "KBZ(SP)",
+      "holder_name": "Myint Zaw Than",
+      "account_no": "07513707502519501",
+      "remark": null
+    },
+    {
+      "bank_code": "1157",
+      "bank_name": "KBZ(SP)",
+      "holder_name": "Myint Zaw Than",
+      "account_no": "07551107502519501",
+      "remark": null
+    },
+    {
+      "bank_code": "1158",
+      "bank_name": "KBZ",
+      "holder_name": "Myint Zaw Than",
+      "account_no": "07530107502519501",
+      "remark": null
+    },
+    {
+      "bank_code": "1159",
+      "bank_name": "AYA",
+      "holder_name": "Myint Zaw Than",
+      "account_no": "20030242139",
+      "remark": null
+    },
+    {
+      "bank_code": "1160",
+      "bank_name": "AYA(SP)",
+      "holder_name": "Myint Zaw Than",
+      "account_no": "40034052334",
+      "remark": null
+    },
+    {
+      "bank_code": "1161",
+      "bank_name": "CB",
+      "holder_name": "Myint Zaw Than",
+      "account_no": "173600500070114",
+      "remark": null
+    },
+    {
+      "bank_code": "1162",
+      "bank_name": "CB(SP)",
+      "holder_name": "Myint Zaw Than",
+      "account_no": "173100900028258",
+      "remark": null
+    },
+    {
+      "bank_code": "1163",
+      "bank_name": "Yoma",
+      "holder_name": "Myint Zaw Than",
+      "account_no": "8945417005885",
+      "remark": null
+    },
+    {
+      "bank_code": "1164",
+      "bank_name": "UAB",
+      "holder_name": "Myint Zaw Than",
+      "account_no": "56330100030447",
+      "remark": null
+    },
+    {
+      "bank_code": "1165",
+      "bank_name": "MAB",
+      "holder_name": "Myint Zaw Than",
+      "account_no": "0870191087004246012",
+      "remark": null
+    },
+    {
+      "bank_code": "1166",
+      "bank_name": "K Pay",
+      "holder_name": "Chan Min Htet",
+      "account_no": "09773729338",
+      "remark": null
+    },
+    {
+      "bank_code": "1167",
+      "bank_name": "KBZ",
+      "holder_name": "Chan Min Htet",
+      "account_no": "07530104001539101",
+      "remark": null
+    },
+    {
+      "bank_code": "1168",
+      "bank_name": "KBZ(SP)",
+      "holder_name": "Chan Min Htet",
+      "account_no": "09651104001539101",
+      "remark": null
+    },
+    {
+      "bank_code": "1169",
+      "bank_name": "K Pay",
+      "holder_name": "Ei EI Nyein",
+      "account_no": "09773729482",
+      "remark": null
+    },
+    {
+      "bank_code": "1170",
+      "bank_name": "KBZ",
+      "holder_name": "Ei EI Nyein",
+      "account_no": "07530107502322000",
+      "remark": null
+    },
+    {
+      "bank_code": "1171",
+      "bank_name": "K Pay",
+      "holder_name": "Aung Phyo",
+      "account_no": "09773729556",
+      "remark": null
+    },
+    {
+      "bank_code": "1172",
+      "bank_name": "KBZ Normal",
+      "holder_name": "Aung Phyo",
+      "account_no": "07530107502322201",
+      "remark": null
+    },
+    {
+      "bank_code": "1173",
+      "bank_name": "AYA",
+      "holder_name": "Aung Phyo",
+      "account_no": "20028738952",
+      "remark": null
+    },
+    {
+      "bank_code": "1174",
+      "bank_name": "K Pay",
+      "holder_name": "Saw Nan Aung",
+      "account_no": "09773729239",
+      "remark": null
+    },
+    {
+      "bank_code": "1175",
+      "bank_name": "KBZ",
+      "holder_name": "Saw Nan Aung",
+      "account_no": "34930134900221102",
+      "remark": null
+    },
+    {
+      "bank_code": "1176",
+      "bank_name": "K Pay",
+      "holder_name": "Zaw Htoi Aung",
+      "account_no": "09767158176",
+      "remark": null
+    },
+    {
+      "bank_code": "1177",
+      "bank_name": "KBZ",
+      "holder_name": "Zaw Htoi Aung",
+      "account_no": "07530107502325601",
+      "remark": null
+    },
+    {
+      "bank_code": "1178",
+      "bank_name": "AYA",
+      "holder_name": "Zaw Htoi Aung",
+      "account_no": "20028740216",
+      "remark": null
+    },
+    {
+      "bank_code": "1179",
+      "bank_name": "CB",
+      "holder_name": "Zaw Htoi Aung",
+      "account_no": "131600500080276",
+      "remark": null
+    },
+    {
+      "bank_code": "1180",
+      "bank_name": "K Pay",
+      "holder_name": "Thet Myo Htet",
+      "account_no": "09773729323",
+      "remark": null
+    },
+    {
+      "bank_code": "1181",
+      "bank_name": "KBZ",
+      "holder_name": "Thet Myo Htet",
+      "account_no": "07530134900221701",
+      "remark": null
+    },
+    {
+      "bank_code": "1182",
+      "bank_name": "KBZ",
+      "holder_name": "Yamin New",
+      "account_no": "07530125700327901",
+      "remark": null
+    },
+    {
+      "bank_code": "1183",
+      "bank_name": "K Pay",
+      "holder_name": "Yamin New",
+      "account_no": "09773729410",
+      "remark": null
+    },
+    {
+      "bank_code": "1184",
+      "bank_name": "K Pay",
+      "holder_name": "Myo Thiri Aung",
+      "account_no": "09773729370",
+      "remark": null
+    },
+    {
+      "bank_code": "1185",
+      "bank_name": "KBZ",
+      "holder_name": "Myo Thiri Aung",
+      "account_no": "07530107502322301",
+      "remark": null
+    },
+    {
+      "bank_code": "1186",
+      "bank_name": "Yoma Personal",
+      "holder_name": "Myo Thiri Aung",
+      "account_no": "2511163000319",
+      "remark": null
+    },
+    {
+      "bank_code": "1187",
+      "bank_name": "AYA",
+      "holder_name": "Myo Thiri Aung",
+      "account_no": "20028741059",
+      "remark": null
+    },
+    {
+      "bank_code": "1188",
+      "bank_name": "K Pay",
+      "holder_name": "U Kyaw Naing Zin",
+      "account_no": "09982292929",
+      "remark": null
+    },
+    {
+      "bank_code": "1189",
+      "bank_name": "K Pay",
+      "holder_name": "K Pay Scan",
+      "account_no": "09777292929",
+      "remark": null
+    },
+    {
+      "bank_code": "1190",
+      "bank_name": "KBZ",
+      "holder_name": "29 Royal Family Co.Ltd",
+      "account_no": "39510307502198301",
+      "remark": null
+    },
+    {
+      "bank_code": "1191",
+      "bank_name": "KBZ",
+      "holder_name": "29 Royal Family Co.Ltd",
+      "account_no": "07510307502198301",
+      "remark": null
+    },
+    {
+      "bank_code": "1192",
+      "bank_name": "KBZ",
+      "holder_name": "29 Royal Family Co.Ltd",
+      "account_no": "07550307502198301",
+      "remark": null
+    },
+    {
+      "bank_code": "1193",
+      "bank_name": "Yoma",
+      "holder_name": "29 Royal Family Co,ltd",
+      "account_no": "8345490000015",
+      "remark": null
+    },
+    {
+      "bank_code": "1194",
+      "bank_name": "UAB",
+      "holder_name": "29 Royal Family Co.,Ltd",
+      "account_no": "0251060100008520",
+      "remark": null
+    },
+    {
+      "bank_code": "1195",
+      "bank_name": "UAB",
+      "holder_name": "29 Royal Family Co.,Ltd",
+      "account_no": null,
+      "remark": null
+    },
+    {
+      "bank_code": "1196",
+      "bank_name": "UAB",
+      "holder_name": "Myint Thu Aung",
+      "account_no": "22130100034161",
+      "remark": null
+    },
+    {
+      "bank_code": "1197",
+      "bank_name": "KBZ",
+      "holder_name": "Joint",
+      "account_no": "34930204001032401",
+      "remark": null
+    },
+    {
+      "bank_code": "1198",
+      "bank_name": "K Pay",
+      "holder_name": "Aye Thet Mon",
+      "account_no": "09694320119",
+      "remark": null
+    },
+    {
+      "bank_code": "1199",
+      "bank_name": "KBZ",
+      "holder_name": "Aye Thet Mon",
+      "account_no": "07551199914110501",
+      "remark": null
+    },
+    {
+      "bank_code": "1200",
+      "bank_name": "AYA",
+      "holder_name": "Aye Thet Mon",
+      "account_no": "40034053133",
+      "remark": null
+    },
+    {
+      "bank_code": "1201",
+      "bank_name": "CB",
+      "holder_name": "Aye Thet Mon",
+      "account_no": "173600500070106",
+      "remark": null
+    },
+    {
+      "bank_code": "1202",
+      "bank_name": "CB",
+      "holder_name": "Aye Thet Mon",
+      "account_no": "173100900028231",
+      "remark": null
+    },
+    {
+      "bank_code": "1203",
+      "bank_name": "UAB",
+      "holder_name": "Aye Thet Mon",
+      "account_no": "221060100006215",
+      "remark": null
+    },
+    {
+      "bank_code": "1204",
+      "bank_name": "UAB",
+      "holder_name": "Aye Thet Mon",
+      "account_no": "22010100007627",
+      "remark": null
+    },
+    {
+      "bank_code": "1205",
+      "bank_name": "MAB",
+      "holder_name": "Aye Thet Mon",
+      "account_no": "0870181017010912018",
+      "remark": null
+    },
+    {
+      "bank_code": "1206",
+      "bank_name": "Yoma Personal",
+      "holder_name": "Ei Theint Theint Thu",
+      "account_no": "2511136000380",
+      "remark": null
+    },
+    {
+      "bank_code": "1207",
+      "bank_name": "KBZ",
+      "holder_name": "Thet Thet",
+      "account_no": "41513741500043201",
+      "remark": null
+    },
+    {
+      "bank_code": "1208",
+      "bank_name": "KBZ",
+      "holder_name": "Thet Thet",
+      "account_no": "41510141500043201",
+      "remark": null
+    },
+    {
+      "bank_code": "1209",
+      "bank_name": "KBZ",
+      "holder_name": "Win Thandar Zaw",
+      "account_no": "41513741500043801",
+      "remark": null
+    },
+    {
+      "bank_code": "1210",
+      "bank_name": "KBZ",
+      "holder_name": "Win Thandar Zaw",
+      "account_no": "41510141500043801",
+      "remark": null
+    },
+    {
+      "bank_code": "1211",
+      "bank_name": "KBZ",
+      "holder_name": "Myat Thuzar Tint",
+      "account_no": "41513741500043501",
+      "remark": null
+    },
+    {
+      "bank_code": "1212",
+      "bank_name": "KBZ",
+      "holder_name": "Myat Thuzar Tint",
+      "account_no": "41510141500043501",
+      "remark": null
+    },
+    {
+      "bank_code": "1213",
+      "bank_name": "KBZ",
+      "holder_name": "Thae Su Hlaing",
+      "account_no": "41513741500043101",
+      "remark": null
+    },
+    {
+      "bank_code": "1214",
+      "bank_name": "KBZ",
+      "holder_name": "Thae Su Hlaing",
+      "account_no": "41510141500043101",
+      "remark": null
+    },
+    {
+      "bank_code": "1215",
+      "bank_name": "KBZ",
+      "holder_name": "Khaing Thazin Win",
+      "account_no": "41513741500043301",
+      "remark": null
+    },
+    {
+      "bank_code": "1216",
+      "bank_name": "KBZ",
+      "holder_name": "Khaing Thazin Win",
+      "account_no": "41510141500043301",
+      "remark": null
+    },
+    {
+      "bank_code": "1217",
+      "bank_name": "KBZ(SP)",
+      "holder_name": "La Pyae Win",
+      "account_no": "41513734000177401",
+      "remark": null
+    },
+    {
+      "bank_code": "1218",
+      "bank_name": "KBZ",
+      "holder_name": "La Pyae Win",
+      "account_no": "41510134000177401",
+      "remark": null
+    },
+    {
+      "bank_code": "1219",
+      "bank_name": "KBZ",
+      "holder_name": "Tin Win Ko",
+      "account_no": "41513741500043401",
+      "remark": null
+    },
+    {
+      "bank_code": "1220",
+      "bank_name": "KBZ",
+      "holder_name": "Tin Win Ko",
+      "account_no": "41510141500043401",
+      "remark": null
+    },
+    {
+      "bank_code": "1221",
+      "bank_name": "CB",
+      "holder_name": "Khaing Thazin Win",
+      "account_no": "16100900018589",
+      "remark": null
+    },
+    {
+      "bank_code": "1222",
+      "bank_name": "CB",
+      "holder_name": "La Pyae Win",
+      "account_no": "16100900018608",
+      "remark": null
+    },
+    {
+      "bank_code": "1223",
+      "bank_name": "CB",
+      "holder_name": "La Pyae Win",
+      "account_no": "16600100176354",
+      "remark": null
+    },
+    {
+      "bank_code": "1224",
+      "bank_name": "CB",
+      "holder_name": "Myo Thandar Aung",
+      "account_no": "173100900031569",
+      "remark": null
+    },
+    {
+      "bank_code": "1225",
+      "bank_name": "CB",
+      "holder_name": "Win Thandar Zaw",
+      "account_no": "3100900034428",
+      "remark": null
+    },
+    {
+      "bank_code": "1226",
+      "bank_name": "CB",
+      "holder_name": "Win Thandar Zaw",
+      "account_no": "3600900018899",
+      "remark": null
+    },
+    {
+      "bank_code": "1227",
+      "bank_name": "CB",
+      "holder_name": "Thet Thet",
+      "account_no": "3600900018929",
+      "remark": null
+    },
+    {
+      "bank_code": "1228",
+      "bank_name": "CB",
+      "holder_name": "Thet Thet",
+      "account_no": "3100900034452",
+      "remark": null
+    },
+    {
+      "bank_code": "1229",
+      "bank_name": "CB",
+      "holder_name": "Myint Zaw Than",
+      "account_no": "173600500071021",
+      "remark": null
+    },
+    {
+      "bank_code": "1230",
+      "bank_name": "CB",
+      "holder_name": "Myat Thuzar Tint",
+      "account_no": "173100900031577",
+      "remark": null
+    },
+    {
+      "bank_code": "1231",
+      "bank_name": "CB",
+      "holder_name": "Tin Tin Htwe",
+      "account_no": "3600900018918",
+      "remark": null
+    },
+    {
+      "bank_code": "1232",
+      "bank_name": "CB",
+      "holder_name": "Tin Tin Htwe",
+      "account_no": "3100900034444",
+      "remark": null
+    },
+    {
+      "bank_code": "1233",
+      "bank_name": "CB",
+      "holder_name": "Thae Su Hlaing",
+      "account_no": "3600900018902",
+      "remark": null
+    },
+    {
+      "bank_code": "1234",
+      "bank_name": "CB",
+      "holder_name": "Thae Su Hlaing",
+      "account_no": "3100900034436",
+      "remark": null
+    },
+    {
+      "bank_code": "1235",
+      "bank_name": "KBZ",
+      "holder_name": "Myo Thandar Aung",
+      "account_no": "07551107502536701",
+      "remark": null
+    },
+    {
+      "bank_code": "1236",
+      "bank_name": "KBZ",
+      "holder_name": "Myo Thandar Aung",
+      "account_no": "07530107502536701",
+      "remark": null
+    },
+    {
+      "bank_code": "1237",
+      "bank_name": "CB",
+      "holder_name": "Khaing Thazin Win",
+      "account_no": "16600100176346",
+      "remark": null
+    },
+    {
+      "bank_code": "1238",
+      "bank_name": "AYA",
+      "holder_name": "Aye Thandar Aung",
+      "account_no": "40034543256",
+      "remark": null
+    },
+    {
+      "bank_code": "1239",
+      "bank_name": "AYA",
+      "holder_name": "Myo Thandar Aung",
+      "account_no": "20030277591",
+      "remark": null
+    },
+    {
+      "bank_code": "1240",
+      "bank_name": "AYA",
+      "holder_name": "Aye Thandar Aung",
+      "account_no": "10004680412",
+      "remark": null
+    },
+    {
+      "bank_code": "1241",
+      "bank_name": "AYA",
+      "holder_name": "Tun Win Ko",
+      "account_no": "20030277308",
+      "remark": null
+    },
+    {
+      "bank_code": "1242",
+      "bank_name": "AYA",
+      "holder_name": "Tun Win Ko",
+      "account_no": "40034538078",
+      "remark": null
+    },
+    {
+      "bank_code": "1243",
+      "bank_name": "AYA",
+      "holder_name": "Tun Win Ko",
+      "account_no": "10004680144",
+      "remark": null
+    },
+    {
+      "bank_code": "1244",
+      "bank_name": "CB",
+      "holder_name": "Tun Win Ko",
+      "account_no": "173600500071048",
+      "remark": null
+    },
+    {
+      "bank_code": "1245",
+      "bank_name": "CB",
+      "holder_name": "Tin Win Ko",
+      "account_no": "173100900031585",
+      "remark": null
+    },
+    {
+      "bank_code": "1246",
+      "bank_name": "KBZ",
+      "holder_name": "Tin Tin Htwe",
+      "account_no": "07530107502536601",
+      "remark": null
+    },
+    {
+      "bank_code": "1247",
+      "bank_name": "KBZ",
+      "holder_name": "Tin Tin Htwe",
+      "account_no": "07551107502536601",
+      "remark": null
+    },
+    {
+      "bank_code": "1248",
+      "bank_name": "KBZ",
+      "holder_name": "Tin Tin Htwe",
+      "account_no": "07513707502536601",
+      "remark": null
+    },
+    {
+      "bank_code": "1249",
+      "bank_name": "CB",
+      "holder_name": "Myo Thandar Aung",
+      "account_no": "173600500071037",
+      "remark": null
+    },
+    {
+      "bank_code": "1250",
+      "bank_name": "KBZ",
+      "holder_name": "Myo Thandar Aung",
+      "account_no": "07513707502536701",
+      "remark": null
+    },
+    {
+      "bank_code": "1251",
+      "bank_name": "CB",
+      "holder_name": "Nan Yu May",
+      "account_no": "0131100900055678",
+      "remark": null
+    },
+    {
+      "bank_code": "1252",
+      "bank_name": "Yoma",
+      "holder_name": "Myo Ko Ko Aung",
+      "account_no": "001810160003889",
+      "remark": null
+    },
+    {
+      "bank_code": "1253",
+      "bank_name": "Yoma",
+      "holder_name": "Myo Ko Ko Aung",
+      "account_no": "2511163000467",
+      "remark": null
+    },
+    {
+      "bank_code": "1255",
+      "bank_name": "Yoma",
+      "holder_name": "Ei Ei Phyo",
+      "account_no": "110275502518",
+      "remark": null
+    },
+    {
+      "bank_code": "1256",
+      "bank_name": "UAB",
+      "holder_name": "Ei Ei Phyo",
+      "account_no": "55106000001403",
+      "remark": null
+    },
+    {
+      "bank_code": "1257",
+      "bank_name": "AYA",
+      "holder_name": "Tuu Naing Tun",
+      "account_no": "211201010012849 / 20012737609",
+      "remark": null
+    },
+    {
+      "bank_code": "1258",
+      "bank_name": "KBZ",
+      "holder_name": "Kyaw Naing Zin",
+      "account_no": "22630199925156201",
+      "remark": null
+    },
+    {
+      "bank_code": "1259",
+      "bank_name": "CB Pay",
+      "holder_name": "Win Thandar Zaw",
+      "account_no": "9778430176",
+      "remark": null
+    },
+    {
+      "bank_code": "1260",
+      "bank_name": "UAB Personal",
+      "holder_name": "Win Thandar Zaw",
+      "account_no": "22330100027464",
+      "remark": null
+    },
+    {
+      "bank_code": "1261",
+      "bank_name": "CB Pay",
+      "holder_name": "Thet Thet",
+      "account_no": "9778429681",
+      "remark": null
+    },
+    {
+      "bank_code": "1262",
+      "bank_name": "CB Pay",
+      "holder_name": "La Pyae Win",
+      "account_no": "9786069718",
+      "remark": null
+    },
+    {
+      "bank_code": "1263",
+      "bank_name": "CB Pay",
+      "holder_name": "Myint Zaw Than",
+      "account_no": "9778430163",
+      "remark": null
+    },
+    {
+      "bank_code": "1264",
+      "bank_name": "UAB",
+      "holder_name": "Moh Moh Swe",
+      "account_no": "561060100002614",
+      "remark": null
+    },
+    {
+      "bank_code": "1265",
+      "bank_name": "UAB",
+      "holder_name": "Ei Ei Phyoe",
+      "account_no": "0551060100001403",
+      "remark": null
+    },
+    {
+      "bank_code": "1266",
+      "bank_name": "AYA",
+      "holder_name": "Daw Khin Sandar Myo",
+      "account_no": "105223010006482",
+      "remark": null
+    },
+    {
+      "bank_code": "1267",
+      "bank_name": "AYA",
+      "holder_name": "U Ye Htet Aung",
+      "account_no": "211201010044800",
+      "remark": null
+    },
+    {
+      "bank_code": "1268",
+      "bank_name": "AYA",
+      "holder_name": "Daw Ei Ei Nyein",
+      "account_no": "40035056395",
+      "remark": null
+    },
+    {
+      "bank_code": "1269",
+      "bank_name": "AYA",
+      "holder_name": "U Kyaw Naing Zin",
+      "account_no": "0211224010000865 / 40021758861",
+      "remark": null
+    },
+    {
+      "bank_code": "1270",
+      "bank_name": "AYA",
+      "holder_name": "U Kyaw Naing Zin",
+      "account_no": "40028303798",
+      "remark": null
+    },
+    {
+      "bank_code": "1271",
+      "bank_name": "UAB",
+      "holder_name": "29 Royal Family Col.,td",
+      "account_no": "55070100001870",
+      "remark": null
+    },
+    {
+      "bank_code": "1272",
+      "bank_name": "MOB",
+      "holder_name": "Moh Moh Swe",
+      "account_no": "36605100000523",
+      "remark": null
+    },
+    {
+      "bank_code": "1273",
+      "bank_name": "UAB",
+      "holder_name": "29 Jewellery",
+      "account_no": "22130100032167",
+      "remark": null
+    },
+    {
+      "bank_code": "1274",
+      "bank_name": "MOB",
+      "holder_name": "Tuu Naing Tun / Moh Moh Swe",
+      "account_no": "36605200000067",
+      "remark": null
+    },
+    {
+      "bank_code": "1275",
+      "bank_name": "CB",
+      "holder_name": "29 Royal Family Col.,td",
+      "account_no": "131600300000531",
+      "remark": null
+    },
+    {
+      "bank_code": "1276",
+      "bank_name": "CB",
+      "holder_name": "U Kyaw Naing Zin",
+      "account_no": "148600800001066",
+      "remark": null
+    },
+    {
+      "bank_code": "1277",
+      "bank_name": "CB",
+      "holder_name": "U Kyaw Naing Zin",
+      "account_no": "148100900003247",
+      "remark": null
+    },
+    {
+      "bank_code": "1278",
+      "bank_name": "KBZ",
+      "holder_name": "U Kyaw Naing Zin",
+      "account_no": "34950199925156201",
+      "remark": null
+    },
+    {
+      "bank_code": "1279",
+      "bank_name": "KBZ",
+      "holder_name": "Tuu Naing Tun",
+      "account_no": "04050104001032401",
+      "remark": null
+    },
+    {
+      "bank_code": "1280",
+      "bank_name": "KBZ",
+      "holder_name": "Moh Moh Swe",
+      "account_no": "04050102100308601",
+      "remark": null
+    },
+    {
+      "bank_code": "1281",
+      "bank_name": "Yoma",
+      "holder_name": "Moh Moh Swe",
+      "account_no": "145480002631",
+      "remark": null
+    },
+    {
+      "bank_code": "1282",
+      "bank_name": "Yoma",
+      "holder_name": "Tuu Naing Tun",
+      "account_no": "145490002633",
+      "remark": null
+    },
+    {
+      "bank_code": "1283",
+      "bank_name": "Yoma",
+      "holder_name": "Tuu Naing Tun / Moh Moh Swe",
+      "account_no": "8345108000006",
+      "remark": null
+    },
+    {
+      "bank_code": "1284",
+      "bank_name": "Yoma",
+      "holder_name": "29 Royal Family Col.,td",
+      "account_no": "8345180000039",
+      "remark": null
+    },
+    {
+      "bank_code": "1285",
+      "bank_name": "MAB",
+      "holder_name": "Moh Moh Swe",
+      "account_no": "0870181076000307029",
+      "remark": null
+    },
+    {
+      "bank_code": "1286",
+      "bank_name": "MAB",
+      "holder_name": "Mg Poe Pyae Shan",
+      "account_no": "0760167076001500178",
+      "remark": null
+    },
+    {
+      "bank_code": "1287",
+      "bank_name": "MAB",
+      "holder_name": "Ma Shwe Shan Shan",
+      "account_no": "0760167076000852240",
+      "remark": null
+    },
+    {
+      "bank_code": "1288",
+      "bank_name": "MAB",
+      "holder_name": "Tuu Naing Tun",
+      "account_no": "0760131076000377031",
+      "remark": null
+    },
+    {
+      "bank_code": "1289",
+      "bank_name": "MAB",
+      "holder_name": "Poe Pyae Shan / Moh Moh Swe",
+      "account_no": "076076001500 / 076076000307",
+      "remark": null
+    },
+    {
+      "bank_code": "1290",
+      "bank_name": "MAB",
+      "holder_name": "Ma Inngin Kyaw Kyaw / Daw Yamin Tun",
+      "account_no": "076076001499 / 076017014704",
+      "remark": null
+    },
+    {
+      "bank_code": "1291",
+      "bank_name": "MAB",
+      "holder_name": "Shwe Shan Shan / Moh Moh Swe",
+      "account_no": "076076000852 / 076076000307",
+      "remark": null
+    },
+    {
+      "bank_code": "1292",
+      "bank_name": "MAB",
+      "holder_name": "Tuu Naing Tun",
+      "account_no": "0760161076000377018",
+      "remark": null
+    },
+    {
+      "bank_code": "1293",
+      "bank_name": "MAB",
+      "holder_name": "Moh Moh Swe",
+      "account_no": "0760131076000307014",
+      "remark": null
+    },
+    {
+      "bank_code": "1294",
+      "bank_name": "MAB",
+      "holder_name": "U Kyaw Naing Zin",
+      "account_no": "0760131076001535014",
+      "remark": null
+    },
+    {
+      "bank_code": "1295",
+      "bank_name": "MCB",
+      "holder_name": "Tuu Naing Tun",
+      "account_no": "100160560002836",
+      "remark": null
+    },
+    {
+      "bank_code": "1296",
+      "bank_name": "MCB",
+      "holder_name": "Moh Moh Swe",
+      "account_no": "100160560002817",
+      "remark": null
+    },
+    {
+      "bank_code": "1297",
+      "bank_name": "AGD",
+      "holder_name": "Tuu Naing Tun",
+      "account_no": "3250302000162017",
+      "remark": null
+    },
+    {
+      "bank_code": "1298",
+      "bank_name": "A Bank",
+      "holder_name": "29 Royal Family Col.,td",
+      "account_no": "21011000003413",
+      "remark": null
+    },
+    {
+      "bank_code": "1299",
+      "bank_name": "A Bank",
+      "holder_name": "Tuu Naing Tun",
+      "account_no": "21011000003444",
+      "remark": null
+    },
+    {
+      "bank_code": "2201",
+      "bank_name": "A Bank Special",
+      "holder_name": "Moh Moh Swe",
+      "account_no": "21011000003437",
+      "remark": null
+    },
+    {
+      "bank_code": "2202",
+      "bank_name": "FDB Bank",
+      "holder_name": "Moh Moh Swe",
+      "account_no": "220129291117",
+      "remark": null
+    },
+    {
+      "bank_code": "2203",
+      "bank_name": "FDB Bank",
+      "holder_name": "Moh Moh Swe",
+      "account_no": "230129291114",
+      "remark": null
+    },
+    {
+      "bank_code": "2204",
+      "bank_name": "FDB Bank",
+      "holder_name": "U Kyaw Naing Zin",
+      "account_no": "230129294440",
+      "remark": null
+    },
+    {
+      "bank_code": "2205",
+      "bank_name": "FDB Bank",
+      "holder_name": "U Kyaw Naing Zin",
+      "account_no": "220129294442",
+      "remark": null
+    },
+    {
+      "bank_code": "2206",
+      "bank_name": "FDB Bank",
+      "holder_name": "Tuu Naing Tun",
+      "account_no": "220129290005",
+      "remark": null
+    },
+    {
+      "bank_code": "2207",
+      "bank_name": "FDB Bank",
+      "holder_name": "Tuu Naing Tun",
+      "account_no": "230129290002",
+      "remark": null
+    },
+    {
+      "bank_code": "2208",
+      "bank_name": "FDB Bank",
+      "holder_name": "Chan Min Htet",
+      "account_no": "230129296663",
+      "remark": null
+    },
+    {
+      "bank_code": "2209",
+      "bank_name": "FDB Bank",
+      "holder_name": "Daw Ei Ei Phyo",
+      "account_no": "220129292229",
+      "remark": null
+    },
+    {
+      "bank_code": "2210",
+      "bank_name": "FDB Bank",
+      "holder_name": "Daw Ei Ei Phyo",
+      "account_no": "230129292226",
+      "remark": null
+    },
+    {
+      "bank_code": "2211",
+      "bank_name": "FDB Bank",
+      "holder_name": "Chan Min Htet",
+      "account_no": "220129296666",
+      "remark": null
+    },
+    {
+      "bank_code": "2212",
+      "bank_name": "FDB Bank",
+      "holder_name": "Daw Aye Thet Mon",
+      "account_no": "230129295551",
+      "remark": null
+    },
+    {
+      "bank_code": "2213",
+      "bank_name": "FDB Bank",
+      "holder_name": "Daw Aye Thet Mon",
+      "account_no": "220129295554",
+      "remark": null
+    },
+    {
+      "bank_code": "2214",
+      "bank_name": "FDB Bank",
+      "holder_name": "Daw Yamin Tun",
+      "account_no": "230129293338",
+      "remark": null
+    },
+    {
+      "bank_code": "2215",
+      "bank_name": "FDB Bank",
+      "holder_name": "Daw Yamin Tun",
+      "account_no": "220129293330",
+      "remark": null
+    },
+    {
+      "bank_code": "2216",
+      "bank_name": "AYA",
+      "holder_name": "Moh Moh Swe",
+      "account_no": "211101010001343",
+      "remark": null
+    },
+    {
+      "bank_code": "2217",
+      "bank_name": "UAB",
+      "holder_name": "29 Royal Family Col.,td",
+      "account_no": "55010100004785",
+      "remark": null
+    },
+    {
+      "bank_code": "2218",
+      "bank_name": "UAB",
+      "holder_name": "29 Royal Family Col.,td",
+      "account_no": "55010100004020",
+      "remark": null
+    },
+    {
+      "bank_code": "2219",
+      "bank_name": "UAB",
+      "holder_name": "29 Royal Family Col.,td",
+      "account_no": "25010100022139",
+      "remark": null
+    },
+    {
+      "bank_code": "2220",
+      "bank_name": "UAB",
+      "holder_name": "Tuu Naing Tun+Moh Moh Swe",
+      "account_no": "78010100006490",
+      "remark": null
+    },
+    {
+      "bank_code": "2221",
+      "bank_name": "UAB Loan",
+      "holder_name": "Tuu Naing Tun+Moh Moh Swe",
+      "account_no": "22010100005852",
+      "remark": null
+    },
+    {
+      "bank_code": "2222",
+      "bank_name": "KBZ",
+      "holder_name": "Moh Moh Swe",
+      "account_no": "07513702100308601",
+      "remark": null
+    },
+    {
+      "bank_code": "2223",
+      "bank_name": "KBZ",
+      "holder_name": "Moh Moh Swe",
+      "account_no": "04010102100308601",
+      "remark": null
+    },
+    {
+      "bank_code": "2224",
+      "bank_name": "Yoma",
+      "holder_name": "Tuu Naing Tun / Moh Moh Swe",
+      "account_no": "8310288000005",
+      "remark": null
+    },
+    {
+      "bank_code": "2225",
+      "bank_name": "Yoma",
+      "holder_name": "29 Royal Family Col.,td",
+      "account_no": "8310290000086",
+      "remark": null
+    },
+    {
+      "bank_code": "2226",
+      "bank_name": "Yoma",
+      "holder_name": "Moh Moh Swe",
+      "account_no": "110290502520",
+      "remark": null
+    },
+    {
+      "bank_code": "2227",
+      "bank_name": "Yoma",
+      "holder_name": "Tuu Naing Tun",
+      "account_no": "111110000012",
+      "remark": null
+    },
+    {
+      "bank_code": "2228",
+      "bank_name": "Yoma",
+      "holder_name": "Moh Moh Swe",
+      "account_no": "111181000011",
+      "remark": null
+    },
+    {
+      "bank_code": "2229",
+      "bank_name": "Yoma",
+      "holder_name": "Daw Aye Thet Mon",
+      "account_no": "2511143000299",
+      "remark": null
+    },
+    {
+      "bank_code": "2230",
+      "bank_name": "A Bank",
+      "holder_name": "Tuu Naing Tun",
+      "account_no": "21010100008571",
+      "remark": null
+    },
+    {
+      "bank_code": "2231",
+      "bank_name": "A Bank",
+      "holder_name": "Daw Ei Ei Phyo",
+      "account_no": "21010100008557",
+      "remark": null
+    },
+    {
+      "bank_code": "2232",
+      "bank_name": "A Bank",
+      "holder_name": "Normal",
+      "account_no": "21010100008564",
+      "remark": null
+    },
+    {
+      "bank_code": "2233",
+      "bank_name": "A Bank",
+      "holder_name": "29 Royal Family Col.,td",
+      "account_no": "21010100008540",
+      "remark": null
+    },
+    {
+      "bank_code": "2234",
+      "bank_name": "CB USD",
+      "holder_name": "USD",
+      "account_no": "131101200002356",
+      "remark": null
+    },
+    {
+      "bank_code": "2235",
+      "bank_name": "CB Special",
+      "holder_name": "Special",
+      "account_no": "131100900000078",
+      "remark": null
+    },
+    {
+      "bank_code": "2236",
+      "bank_name": "CB Normal",
+      "holder_name": "Normal",
+      "account_no": "131100500001309",
+      "remark": null
+    },
+    {
+      "bank_code": "2309",
+      "bank_name": "UAB Pay",
+      "holder_name": "Myint Zaw Than",
+      "account_no": "09767158176",
+      "remark": null
+    },
+    {
+      "bank_code": "2310",
+      "bank_name": "Yoma",
+      "holder_name": "Yamin Tun",
+      "account_no": "008310170001389",
+      "remark": null
+    },
+    {
+      "bank_code": "2311",
+      "bank_name": "K Pay",
+      "holder_name": "Tuu Naing Tun",
+      "account_no": "09777292929",
+      "remark": null
+    },
+    {
+      "bank_code": "2312",
+      "bank_name": "AYA(SP)",
+      "holder_name": "Tuu Naing Tun",
+      "account_no": "40036514605",
+      "remark": null
+    },
+    {
+      "bank_code": "2313",
+      "bank_name": "Yoma(SP)",
+      "holder_name": "Tuu Naing Tun",
+      "account_no": "008945476006496",
+      "remark": null
+    },
+    {
+      "bank_code": "2314",
+      "bank_name": "Yoma",
+      "holder_name": "Tuu Naing Tun",
+      "account_no": "000310240500034",
+      "remark": null
+    },
+    {
+      "bank_code": "2315",
+      "bank_name": "UAB Pay",
+      "holder_name": "Myo Ko Ko Aung",
+      "account_no": "09776499749",
+      "remark": null
+    },
+    {
+      "bank_code": "2316",
+      "bank_name": "UAB Pay Plus",
+      "holder_name": "Moh Moh Swe",
+      "account_no": "09788292929",
+      "remark": null
+    },
+    {
+      "bank_code": "2317",
+      "bank_name": "UAB Pay",
+      "holder_name": "Yamin Tun",
+      "account_no": "09785980597",
+      "remark": null
+    },
+    {
+      "bank_code": "2318",
+      "bank_name": "UAB Pay",
+      "holder_name": "Tuu Naing Tun",
+      "account_no": "09777292929",
+      "remark": null
+    },
+    {
+      "bank_code": "2319",
+      "bank_name": "A Bank",
+      "holder_name": "Ei Ei Phyoe",
+      "account_no": "0021011000003420",
+      "remark": null
+    },
+    {
+      "bank_code": "2320",
+      "bank_name": "A Bank",
+      "holder_name": "Tuu Naing Tun",
+      "account_no": "0021011100069959",
+      "remark": null
+    },
+    {
+      "bank_code": "2321",
+      "bank_name": "A Bank",
+      "holder_name": "Moh Moh Swe",
+      "account_no": "0021011100069931",
+      "remark": null
+    },
+    {
+      "bank_code": "2322",
+      "bank_name": "A Bank",
+      "holder_name": "Ei Ei Phyoe",
+      "account_no": "0021011100069940",
+      "remark": null
+    },
+    {
+      "bank_code": "2323",
+      "bank_name": "A Bank",
+      "holder_name": "29 Royal Family Col.,td",
+      "account_no": "0021011100069922",
+      "remark": null
+    },
+    {
+      "bank_code": "2324",
+      "bank_name": "A Bank EUR",
+      "holder_name": "29 Royal Family Col.,td",
+      "account_no": "0021030100000939",
+      "remark": null
+    },
+    {
+      "bank_code": "2325",
+      "bank_name": "A Bank SGD",
+      "holder_name": "29 Royal Family Col.,td",
+      "account_no": "0021040100000813",
+      "remark": null
+    },
+    {
+      "bank_code": "2326",
+      "bank_name": "A Bank USD",
+      "holder_name": "29 Royal Family Col.,td",
+      "account_no": "0021020100042024",
+      "remark": null
+    },
+    {
+      "bank_code": "2327",
+      "bank_name": "A Bank Iconic",
+      "holder_name": "Tuu Naing Tun",
+      "account_no": "21011700054474",
+      "remark": null
+    },
+    {
+      "bank_code": "2328",
+      "bank_name": "UAB Loan",
+      "holder_name": "Tuu Naing Tun and Moh Moh Swe",
+      "account_no": "022010100008259",
+      "remark": null
+    },
+    {
+      "bank_code": "2329",
+      "bank_name": "A Bank MMQR",
+      "holder_name": "Moh Moh Swe",
+      "account_no": "09788292929",
+      "remark": null
+    },
+    {
+      "bank_code": "2330",
+      "bank_name": "UAB Loan",
+      "holder_name": "Tuu Naing Tun+Moh Moh Swe",
+      "account_no": "22010100008297",
+      "remark": null
+    },
+    {
+      "bank_code": "2331",
+      "bank_name": "UAB Loan",
+      "holder_name": "Moh Moh Swe",
+      "account_no": "22010100008280",
+      "remark": null
+    },
+    {
+      "bank_code": "2332",
+      "bank_name": "UAB Loan",
+      "holder_name": "Moh Moh Swe",
+      "account_no": "22010100008273",
+      "remark": null
+    },
+    {
+      "bank_code": "2333",
+      "bank_name": "A Bank",
+      "holder_name": "Tuu Naing Tun",
+      "account_no": "21011200072013",
+      "remark": null
+    },
+    {
+      "bank_code": "2334",
+      "bank_name": "A Bank",
+      "holder_name": "Tuu Naing Tun",
+      "account_no": "21010700018095",
+      "remark": null
+    },
+    {
+      "bank_code": "2335",
+      "bank_name": "A Bank",
+      "holder_name": "Tuu Naing Tun",
+      "account_no": "21010200066936",
+      "remark": null
+    },
+    {
+      "bank_code": "2336",
+      "bank_name": "A Bank",
+      "holder_name": "Tuu Naing Tun",
+      "account_no": "21010400001159",
+      "remark": null
+    },
+    {
+      "bank_code": "2337",
+      "bank_name": "UAB Bank",
+      "holder_name": "Tuu Naing Tun+Moh Moh Swe",
+      "account_no": "781060100009549",
+      "remark": null
+    },
+    {
+      "bank_code": "2338",
+      "bank_name": "UAB Bank",
+      "holder_name": "Tuu Naing Tun",
+      "account_no": "10010010067",
+      "remark": null
+    },
+    {
+      "bank_code": "2339",
+      "bank_name": "A Bank Current",
+      "holder_name": "Tuu Naing Tun",
+      "account_no": "20011100016277",
+      "remark": null
+    },
+    {
+      "bank_code": "2340",
+      "bank_name": "A Bank MMQR Link",
+      "holder_name": "Tuu Naing Tun",
+      "account_no": "20011000034131",
+      "remark": null
+    },
+    {
+      "bank_code": "2341",
+      "bank_name": "A Bank",
+      "holder_name": "Tuu Naing Tun+Moh Moh Swe",
+      "account_no": "17010100017628",
+      "remark": null
+    },
+    {
+      "bank_code": "2342",
+      "bank_name": "A Bank",
+      "holder_name": "Tuu Naing Tun",
+      "account_no": "21012000012807",
+      "remark": null
+    },
+    {
+      "bank_code": "2343",
+      "bank_name": "UAB Bank",
+      "holder_name": "Tuu Naing Tun",
+      "account_no": "12130100008417",
+      "remark": null
+    },
+    {
+      "bank_code": "2344",
+      "bank_name": "CB Credit Card",
+      "holder_name": "Tuu Naing Tun",
+      "account_no": "5162639000140465",
+      "remark": null
+    },
+    {
+      "bank_code": "2345",
+      "bank_name": "CB Credit Card",
+      "holder_name": "Moh Moh Swe",
+      "account_no": "5162639000275691",
+      "remark": null
+    },
+    {
+      "bank_code": "2346",
+      "bank_name": "A Bank",
+      "holder_name": "Moh Moh Swe",
+      "account_no": "21012000014957",
+      "remark": null
+    },
+    {
+      "bank_code": "2347",
+      "bank_name": "A Bank",
+      "holder_name": "Moh Moh Swe",
+      "account_no": "21011700075626",
+      "remark": null
+    },
+    {
+      "bank_code": "2349",
+      "bank_name": "KBZ",
+      "holder_name": "29 ROYAL FAMILY CO.,LTD",
+      "account_no": "07551307502198301",
+      "remark": null
+    },
+    {
+      "bank_code": "2350",
+      "bank_name": "KBZ",
+      "holder_name": "29 ROYAL FAMILY CO.,LTD",
+      "account_no": "0752606209836643",
+      "remark": null
+    },
+    {
+      "bank_code": "2351",
+      "bank_name": "CB-Current(Special)",
+      "holder_name": "29 ROYAL FAMILY CO.,LTD",
+      "account_no": "0173100900061786",
+      "remark": null
+    },
+    {
+      "bank_code": "2352",
+      "bank_name": "CB-Current(Special)",
+      "holder_name": "29 ROYAL FAMILY CO.,LTD",
+      "account_no": "0063100900021897",
+      "remark": null
+    },
+    {
+      "bank_code": "2353",
+      "bank_name": "K Pay MMQR",
+      "holder_name": "29 ROYAL FAMILY CO.,LTD",
+      "account_no": "09788292929",
+      "remark": null
+    },
+    {
+      "bank_code": "2354",
+      "bank_name": "AYA(SP)",
+      "holder_name": "29 ROYAL FAMILY CO.,LTD",
+      "account_no": "40040487920",
+      "remark": null
+    },
+    {
+      "bank_code": "2355",
+      "bank_name": "AYA MMQR",
+      "holder_name": "29 Jewellery",
+      "account_no": "09788292929",
+      "remark": null
+    },
+    {
+      "bank_code": "2356",
+      "bank_name": "CB MMQR",
+      "holder_name": "29 ROYAL FAMILY CO.,LTD",
+      "account_no": "2028102000998648",
+      "remark": null
+    },
+    {
+      "bank_code": "2362",
+      "bank_name": "MAB MMQR",
+      "holder_name": "29 ROYAL FAMILY CO.,LTD",
+      "account_no": "09-767158176",
+      "remark": null
+    },
+    {
+      "bank_code": "2363",
+      "bank_name": "A Bank-A+ Wallet",
+      "holder_name": "Moh Moh Swe",
+      "account_no": "09788292929",
+      "remark": null
+    },
+    {
+      "bank_code": "2364",
+      "bank_name": "A Bank-A+ Wallet",
+      "holder_name": "Tuu Naing Tun",
+      "account_no": "09777292929",
+      "remark": null
+    },
+    {
+      "bank_code": "2365",
+      "bank_name": "A Bank-A+ Wallet",
+      "holder_name": "Ei Ei Phyoe",
+      "account_no": "09444032798",
+      "remark": null
+    },
+    {
+      "bank_code": "2366",
+      "bank_name": "A Bank-A Bank Credit Card",
+      "holder_name": "Tuu Naing Tun",
+      "account_no": "4199-6000-9075-3203",
+      "remark": null
+    },
+    {
+      "bank_code": "2367",
+      "bank_name": "A Bank-A Bank Credit Card",
+      "holder_name": "Moh Moh Swe",
+      "account_no": "4199-6000-5018-5719",
+      "remark": null
+    },
+    {
+      "bank_code": "2368",
+      "bank_name": "A Bank-A Bank Credit Card",
+      "holder_name": "Ei Ei Phyoe",
+      "account_no": "4199-6000-5011-3182",
+      "remark": null
+    },
+    {
+      "bank_code": "2369",
+      "bank_name": "KBZ",
+      "holder_name": "Perfect Fit Co.,Ltd",
+      "account_no": "07513907502797601",
+      "remark": null
+    },
+    {
+      "bank_code": "2370",
+      "bank_name": "KBZ",
+      "holder_name": "Perfect Fit Co.,Ltd",
+      "account_no": "07551307502797601",
+      "remark": null
+    },
+    {
+      "bank_code": "2371",
+      "bank_name": "MTB",
+      "holder_name": "29 Royal Family Co.Ltd",
+      "account_no": "01701404017013849001",
+      "remark": null
+    },
+    {
+      "bank_code": "2372",
+      "bank_name": "UAB(SP)",
+      "holder_name": "Perfect Fit Co.,Ltd",
+      "account_no": "20011381080",
+      "remark": null
+    },
+    {
+      "bank_code": "2373",
+      "bank_name": "Yoma MMQR",
+      "holder_name": "29 Royal Family Co.Ltd",
+      "account_no": "09788292929",
+      "remark": null
+    }
+  ]
+}

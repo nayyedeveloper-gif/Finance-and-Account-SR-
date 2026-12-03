@@ -224,7 +224,6 @@ class ItemMasterController extends Controller
                 'original_price' => $this->nullableNum($row[15] ?? null),
                 'ready_to_sale_price' => $this->nullableNum($row[16] ?? null),
             ];
-
             $item = ItemMaster::firstOrNew([
                 'organization_id' => $orgId,
                 'item_code' => $code,

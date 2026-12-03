@@ -23,3 +23,7 @@ Homestead.json
 Homestead.yaml
 Thumbs.db
 erp_update/
+
+# Local runtime artifacts
+/storage/framework/views/
+/storage/app/*.bak-*

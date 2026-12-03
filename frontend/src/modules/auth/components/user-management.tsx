@@ -14,6 +14,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, Dialog
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { SearchableSelect } from "@/components/ui/searchable-select";
+import { DeleteConfirmDialog } from "@/components/delete-confirm-dialog";
 import { Loader2, Plus, Pencil, Trash2, Shield } from "lucide-react";
 
 export function UserManagement() {
@@ -25,6 +26,7 @@ export function UserManagement() {
 
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editingUser, setEditingUser] = useState<User | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<User | null>(null);
   const [form, setForm] = useState({
     name: "",
     email: "",
@@ -95,10 +97,13 @@ export function UserManagement() {
     }
   };
 
-  const handleDelete = async (id: string) => {
-    if (!confirm("Delete this user?")) return;
-    const result = await deleteUser(id);
-    if (result) refetch();
+  const handleDelete = async () => {
+    if (!deleteTarget) return;
+    const result = await deleteUser(deleteTarget.id);
+    if (result) {
+      setDeleteTarget(null);
+      refetch();
+    }
   };
 
   const toggleRole = (roleId: string) => {
@@ -216,7 +221,7 @@ export function UserManagement() {
                     <Button variant="ghost" size="sm" onClick={() => openEdit(user)}>
                       <Pencil className="h-4 w-4" />
                     </Button>
-                    <Button variant="ghost" size="sm" onClick={() => handleDelete(user.id)}
+                    <Button variant="ghost" size="sm" onClick={() => setDeleteTarget(user)}
                       className="text-red-600 hover:text-red-700">
                       <Trash2 className="h-4 w-4" />
                     </Button>
@@ -395,6 +400,16 @@ export function UserManagement() {
           </form>
         </DialogContent>
       </Dialog>
+
+      <DeleteConfirmDialog
+        open={!!deleteTarget}
+        onOpenChange={(open) => {
+          if (!open) setDeleteTarget(null);
+        }}
+        label={deleteTarget?.name || deleteTarget?.username || deleteTarget?.email}
+        busy={mutating}
+        onConfirm={handleDelete}
+      />
     </div>
   );
 }

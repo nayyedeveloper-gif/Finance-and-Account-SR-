@@ -34,8 +34,11 @@ class DiamondInventory extends Model
         'original_price',
         'adjustment',
         'internal_purchase',
+        'branch_id',
         'opening_qty',
         'purchase_qty',
+        'transfer_in_qty',
+        'transfer_out_qty',
         'out_of_date',
         'out_qty',
         'out_type',
@@ -55,6 +58,8 @@ class DiamondInventory extends Model
         'adjustment' => 'float',
         'opening_qty' => 'float',
         'purchase_qty' => 'float',
+        'transfer_in_qty' => 'float',
+        'transfer_out_qty' => 'float',
         'out_qty' => 'float',
     ];
 
@@ -71,6 +76,26 @@ class DiamondInventory extends Model
 
     /** @var float|null */
     protected $giaPriceOverride = null;
+
+    public function withAdjustment(?DiamondAdjustment $adjustment): self
+    {
+        if ($adjustment === null) {
+            return $this;
+        }
+
+        foreach (['diamond_qty', 'gem_qty', 'diamond_carat', 'gem_carat', 'total_gram'] as $field) {
+            $value = $adjustment->getAttribute('finish_'.$field);
+            if ($value !== null) {
+                $this->setAttribute($field, $value);
+            }
+        }
+
+        if ($adjustment->finish_amount !== null) {
+            $this->adjustment = $adjustment->adj_amount;
+        }
+
+        return $this;
+    }
 
     public function withGiaPrice(?float $sum): self
     {
@@ -100,17 +125,21 @@ class DiamondInventory extends Model
         return (float) ($r ?? 0) + (float) ($s ?? 0) + (float) ($t ?? 0);
     }
 
-    /** Excel AB = W + X − Z */
+    /** Current branch stock = opening + purchase − sale/out. */
     public function getClosingQtyAttribute(): ?float
     {
-        $w = $this->opening_qty;
-        $x = $this->purchase_qty;
-        $z = $this->out_qty;
-        if ($w === null && $x === null && $z === null) {
+        $values = [
+            $this->opening_qty,
+            $this->purchase_qty,
+            $this->out_qty,
+        ];
+        if (! array_filter($values, fn ($value) => $value !== null)) {
             return null;
         }
 
-        return (float) ($w ?? 0) + (float) ($x ?? 0) - (float) ($z ?? 0);
+        return (float) ($this->opening_qty ?? 0)
+            + (float) ($this->purchase_qty ?? 0)
+            - (float) ($this->out_qty ?? 0);
     }
 
     /** Excel AC = AB * U */
@@ -124,4 +153,4 @@ class DiamondInventory extends Model
 
         return (float) $ab * (float) $u;
     }
-};
+}

@@ -4,6 +4,7 @@ namespace App\Modules\FaSr;
 
 use App\Modules\Auth\Models\Module;
 use App\Modules\Auth\Models\Permission;
+use App\Modules\Auth\Models\Role;
 use App\Modules\Auth\Models\Section;
 use App\Modules\Core\Models\Organization;
 use App\Modules\ModuleServiceProvider;
@@ -74,12 +75,12 @@ class FaSrServiceProvider extends ModuleServiceProvider
 
                 foreach ($sec['actions'] as $action) {
                     $perm = Permission::firstOrCreate(
-                        ['name' => self::MODULE_KEY . ".{$secName}.{$action}"],
+                        ['name' => self::MODULE_KEY.".{$secName}.{$action}"],
                         [
                             'module' => self::MODULE_KEY,
                             'section_id' => $section->id,
                             'action' => $action,
-                            'display_name' => ucfirst($action) . ' ' . $sec['display'],
+                            'display_name' => ucfirst($action).' '.$sec['display'],
                             'is_system' => true,
                         ]
                     );
@@ -88,7 +89,7 @@ class FaSrServiceProvider extends ModuleServiceProvider
             }
 
             if (! empty($permIds)) {
-                $superAdmin = \App\Modules\Auth\Models\Role::where('organization_id', $org->id)
+                $superAdmin = Role::where('organization_id', $org->id)
                     ->where('name', 'Super Admin')
                     ->first();
                 $superAdmin?->permissions()->syncWithoutDetaching($permIds);

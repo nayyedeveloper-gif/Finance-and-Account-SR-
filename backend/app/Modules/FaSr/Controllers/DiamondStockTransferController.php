@@ -1,0 +1,209 @@
+<?php
+
+namespace App\Modules\FaSr\Controllers;
+
+use App\Modules\FaSr\Models\DiamondInventory;
+use App\Modules\FaSr\Models\StockMovement;
+use App\Support\OrganizationContext;
+use Illuminate\Http\Request;
+use Illuminate\Routing\Controller;
+use Illuminate\Support\Collection;
+
+class DiamondStockTransferController extends Controller
+{
+    public function __construct(private OrganizationContext $context) {}
+
+    /**
+     * Org-wide diamond transfer history: one paired row per transfer_group.
+     */
+    public function index(Request $request)
+    {
+        $orgId = $this->context->organizationId();
+        $movements = StockMovement::query()
+            ->where('organization_id', $orgId)
+            ->whereIn('movement_type', ['transfer_out', 'transfer_in'])
+            ->whereNotNull('transfer_group')
+            ->orderByDesc('movement_date')
+            ->orderByDesc('created_at')
+            ->get();
+
+        $groups = [];
+        foreach ($movements as $movement) {
+            $group = (string) $movement->transfer_group;
+            if ($group === '') {
+                continue;
+            }
+            $groups[$group] ??= [
+                'out' => null,
+                'in' => null,
+            ];
+            if ($movement->movement_type === 'transfer_out') {
+                $groups[$group]['out'] = $movement;
+            } else {
+                $groups[$group]['in'] = $movement;
+            }
+        }
+
+        $search = trim((string) $request->query('search', ''));
+        $branch = trim((string) $request->query('branch', ''));
+        $fromDate = trim((string) $request->query('from_date', ''));
+        $toDate = trim((string) $request->query('to_date', ''));
+
+        // A UUID branch param targets one physical branch — duplicate names must not merge.
+        $branchId = null;
+        $branchNameForId = null;
+        if ($branch !== '' && preg_match('/^[0-9a-fA-F-]{36}$/', $branch) === 1) {
+            $branchId = strtolower($branch);
+            $branchNameForId = \App\Modules\Core\Models\Branch::query()
+                ->where('organization_id', $orgId)
+                ->where('id', $branch)
+                ->value('name');
+        }
+
+        $rows = [];
+        foreach ($groups as $groupId => $pair) {
+            $out = $pair['out'];
+            $in = $pair['in'];
+            if ($out === null && $in === null) {
+                continue;
+            }
+
+            $fromBranch = $out?->branch
+                ?? (is_array($in?->meta) ? ($in->meta['source_branch'] ?? null) : null);
+            $toBranch = $in?->branch
+                ?? (is_array($out?->meta) ? ($out->meta['destination_branch'] ?? null) : null);
+            $primary = $out ?? $in;
+            $date = optional($primary->movement_date)?->format('Y-m-d')
+                ?? optional($in?->movement_date)?->format('Y-m-d')
+                ?? optional($out?->movement_date)?->format('Y-m-d');
+
+            $row = [
+                'transfer_group' => $groupId,
+                'movement_date' => $date,
+                'item_code' => $primary->item_code,
+                'quantity' => (float) ($primary->quantity ?? 1),
+                'from_branch' => $fromBranch !== null && $fromBranch !== '' ? (string) $fromBranch : null,
+                'to_branch' => $toBranch !== null && $toBranch !== '' ? (string) $toBranch : null,
+                'from_branch_id' => $out?->branch_id,
+                'to_branch_id' => $in?->branch_id,
+                'reference_no' => $primary->reference_no ?? $in?->reference_no ?? $out?->reference_no,
+                'notes' => $primary->notes ?? $in?->notes ?? $out?->notes,
+                'created_at' => optional($primary->created_at)?->toIso8601String(),
+            ];
+
+            if ($fromDate !== '' && ($row['movement_date'] === null || $row['movement_date'] < $fromDate)) {
+                continue;
+            }
+            if ($toDate !== '' && ($row['movement_date'] === null || $row['movement_date'] > $toDate)) {
+                continue;
+            }
+            if ($branch !== '') {
+                if ($branchId !== null) {
+                    $matchesBranch = in_array(strtolower((string) $row['from_branch_id']), [$branchId], true)
+                        || in_array(strtolower((string) $row['to_branch_id']), [$branchId], true);
+                    // Unlinked legacy rows join when their stored name matches this branch's name.
+                    if (! $matchesBranch && $branchNameForId !== null) {
+                        $matchesBranch = ($row['from_branch_id'] === null && strcasecmp((string) $row['from_branch'], (string) $branchNameForId) === 0)
+                            || ($row['to_branch_id'] === null && strcasecmp((string) $row['to_branch'], (string) $branchNameForId) === 0);
+                    }
+                } else {
+                    $matchesBranch = strcasecmp((string) $row['from_branch'], $branch) === 0
+                        || strcasecmp((string) $row['to_branch'], $branch) === 0;
+                }
+                if (! $matchesBranch) {
+                    continue;
+                }
+            }
+            if ($search !== '') {
+                $haystack = mb_strtolower(implode(' ', array_filter([
+                    $row['item_code'],
+                    $row['from_branch'],
+                    $row['to_branch'],
+                    $row['reference_no'],
+                    $row['notes'],
+                ])));
+                if (! str_contains($haystack, mb_strtolower($search))) {
+                    continue;
+                }
+            }
+
+            $rows[] = $row;
+        }
+
+        $statusByCode = $this->itemStatusesForCodes(
+            $orgId,
+            array_values(array_unique(array_filter(array_map(
+                fn (array $row) => trim((string) ($row['item_code'] ?? '')),
+                $rows,
+            )))),
+        );
+
+        foreach ($rows as &$row) {
+            $code = trim((string) ($row['item_code'] ?? ''));
+            $row['item_status'] = $statusByCode[$code] ?? 'deleted';
+        }
+        unset($row);
+
+        usort($rows, function (array $a, array $b) {
+            $dateCmp = strcmp((string) ($b['movement_date'] ?? ''), (string) ($a['movement_date'] ?? ''));
+            if ($dateCmp !== 0) {
+                return $dateCmp;
+            }
+
+            return strcmp((string) ($b['created_at'] ?? ''), (string) ($a['created_at'] ?? ''));
+        });
+
+        return response()->json(['success' => true, 'data' => array_values($rows)]);
+    }
+
+    /**
+     * @param  list<string>  $itemCodes
+     * @return array<string, 'in_stock'|'sold_out'|'deleted'>
+     */
+    private function itemStatusesForCodes(string $orgId, array $itemCodes): array
+    {
+        if ($itemCodes === []) {
+            return [];
+        }
+
+        /** @var Collection<string, Collection<int, DiamondInventory>> $grouped */
+        $grouped = DiamondInventory::query()
+            ->where('organization_id', $orgId)
+            ->whereIn('item_code', $itemCodes)
+            ->get()
+            ->groupBy(fn (DiamondInventory $row) => trim((string) ($row->item_code ?? '')));
+
+        $statuses = [];
+        foreach ($itemCodes as $code) {
+            $statuses[$code] = $this->statusForInventoryRows($grouped->get($code, collect()));
+        }
+
+        return $statuses;
+    }
+
+    /**
+     * @param  Collection<int, DiamondInventory>  $rows
+     * @return 'in_stock'|'sold_out'|'deleted'
+     */
+    private function statusForInventoryRows(Collection $rows): string
+    {
+        if ($rows->isEmpty()) {
+            return 'deleted';
+        }
+
+        foreach ($rows as $row) {
+            if ($row->closing_qty === null || (float) $row->closing_qty > 0) {
+                return 'in_stock';
+            }
+        }
+
+        foreach ($rows as $row) {
+            if ((float) ($row->out_qty ?? 0) > 0) {
+                return 'sold_out';
+            }
+        }
+
+        // Only transferred-out leftovers remain — treat as deleted for history coloring.
+        return 'deleted';
+    }
+}

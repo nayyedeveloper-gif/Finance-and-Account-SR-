@@ -130,6 +130,16 @@ class DiamondAdjustmentController extends Controller
         ]);
     }
 
+    public function show(string $id)
+    {
+        $row = $this->orgQuery()->findOrFail($id);
+
+        return response()->json([
+            'success' => true,
+            'data' => $row,
+        ]);
+    }
+
     public function store(Request $request)
     {
         $orgId = $this->context->organizationId();

@@ -80,6 +80,17 @@ class GiaPriceController extends Controller
         ]);
     }
 
+    public function show(string $id)
+    {
+        $row = $this->orgQuery()->findOrFail($id);
+        $this->hydrateCardParents($row);
+
+        return response()->json([
+            'success' => true,
+            'data' => $row,
+        ]);
+    }
+
     public function store(Request $request)
     {
         $orgId = $this->context->organizationId();
@@ -146,6 +157,7 @@ class GiaPriceController extends Controller
                         if ($existing) {
                             $existing->update($attrs);
                             $keptIds[] = $existing->id;
+
                             continue;
                         }
                     }

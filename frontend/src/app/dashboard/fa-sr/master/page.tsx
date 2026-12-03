@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { Building2, Factory, Gauge, Hammer, Palette, Tags, Workflow } from "lucide-react";
+import { BookOpen, Building2, Factory, Gauge, Hammer, Landmark, Palette, Tags, Workflow } from "lucide-react";
 import { useI18n } from "@/lib/i18n/i18n-store";
 
 const ITEMS = [
@@ -58,6 +58,18 @@ const ITEMS = [
     titleKey: "nav.faSrColorType",
     descKey: "faSr.colorTypeMasterDesc",
     icon: Palette,
+  },
+  {
+    href: "/dashboard/fa-sr/master/chart-of-accounts",
+    titleKey: "nav.faSrChartOfAccounts",
+    descKey: "faSr.chartOfAccountsDesc",
+    icon: BookOpen,
+  },
+  {
+    href: "/dashboard/fa-sr/master/bank-accounts",
+    titleKey: "nav.faSrBankAccounts",
+    descKey: "faSr.bankAccountsDesc",
+    icon: Landmark,
   },
 ] as const;
 

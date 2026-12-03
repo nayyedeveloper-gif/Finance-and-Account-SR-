@@ -27,8 +27,12 @@ export interface FaSrDiamondInventory {
   /** Excel U = R + S + T */
   ready_to_sale_price?: number | null;
   internal_purchase?: string | null;
+  /** Branch UUID — authoritative identity; internal_purchase mirrors its name. */
+  branch_id?: string | null;
   opening_qty?: number | null;
   purchase_qty?: number | null;
+  transfer_in_qty?: number | null;
+  transfer_out_qty?: number | null;
   out_of_date?: string | null;
   out_qty?: number | null;
   out_type?: string | null;
@@ -52,6 +56,58 @@ export type FaSrDiamondInventoryInput = Omit<
   | "updated_at"
 >;
 
+export interface FaSrInventoryTransferInput {
+  destination_branch_id?: string | null;
+  destination_branch?: string | null;
+  movement_date?: string | null;
+  reference_no?: string | null;
+  notes?: string | null;
+}
+
+export interface FaSrInventorySaleInput {
+  movement_date?: string | null;
+  out_type?: string | null;
+  reference_no?: string | null;
+  notes?: string | null;
+}
+
+export interface FaSrStockMovement {
+  id: string;
+  inventory_id?: string | null;
+  item_code: string;
+  branch?: string | null;
+  branch_id?: string | null;
+  movement_type: "purchase" | "sale" | "transfer_out" | "transfer_in" | "adjustment" | "opening_balance" | string;
+  quantity: number;
+  transfer_group?: string | null;
+  movement_date?: string | null;
+  reference_no?: string | null;
+  notes?: string | null;
+  meta?: Record<string, unknown> | null;
+  created_at?: string;
+}
+
+export type FaSrDiamondStockTransferItemStatus =
+  | "in_stock"
+  | "sold_out"
+  | "deleted";
+
+export interface FaSrDiamondStockTransfer {
+  transfer_group: string;
+  movement_date?: string | null;
+  item_code: string;
+  quantity: number;
+  from_branch?: string | null;
+  to_branch?: string | null;
+  from_branch_id?: string | null;
+  to_branch_id?: string | null;
+  reference_no?: string | null;
+  notes?: string | null;
+  created_at?: string | null;
+  /** Current stock state of the item code after transfers/sales/deletes. */
+  item_status?: FaSrDiamondStockTransferItemStatus;
+}
+
 export interface FaSrDiamondInventoryLookup {
   item_code: string;
   found_in_item_master?: boolean;
@@ -71,7 +127,38 @@ export interface FaSrDiamondInventoryLookup {
   total_gram?: number | null;
   original_price?: number | null;
   gia_price?: number | null;
+  adjustment?: number | null;
 }
+
+export type FaSrAccountingMasterKind = "chart-of-accounts" | "bank-accounts";
+
+export interface FaSrChartOfAccountInput {
+  dr_cr: string;
+  statement: string;
+  account_type: string;
+  account_id: string;
+  account_name: string;
+  cash_flow?: string | null;
+  remark?: string | null;
+}
+
+export interface FaSrBankAccountInput {
+  bank_code: string;
+  bank_name: string;
+  holder_name: string;
+  account_no?: string | null;
+  remark?: string | null;
+}
+
+export type FaSrAccountingMasterInput = Partial<FaSrChartOfAccountInput & FaSrBankAccountInput>;
+
+export type FaSrAccountingMaster = FaSrAccountingMasterInput & {
+  id: string;
+  organization_id: string;
+  sort_order: number;
+  created_at?: string;
+  updated_at?: string;
+};
 
 export interface FaSrBranch {
   id: string;

@@ -1,0 +1,437 @@
+<?php
+
+use App\Modules\Core\Models\Branch;
+use App\Modules\FaSr\Controllers\DiamondInventoryController;
+use App\Modules\FaSr\Controllers\DiamondStockTransferController;
+use App\Modules\FaSr\Models\DiamondAdjustment;
+use App\Modules\FaSr\Models\DiamondInventory;
+use App\Modules\FaSr\Models\ItemMaster;
+use App\Modules\FaSr\Models\StockMovement;
+use App\Support\OrganizationContext;
+use Illuminate\Contracts\Console\Kernel;
+use Illuminate\Http\Request;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
+use PHPUnit\Framework\TestCase;
+
+final class DiamondInventoryAdjustmentTest extends TestCase
+{
+    private DiamondInventoryController $controller;
+
+    private DiamondStockTransferController $transferHistory;
+
+    protected function setUp(): void
+    {
+        require_once __DIR__.'/../vendor/autoload.php';
+        $app = require __DIR__.'/../bootstrap/app.php';
+        $app->make(Kernel::class)->bootstrap();
+        config(['database.default' => 'sqlite', 'database.connections.sqlite.database' => ':memory:']);
+        DB::purge('sqlite');
+        (require __DIR__.'/../app/Modules/Core/Migrations/2025_01_01_000001_create_core_tables.php')->up();
+        (require __DIR__.'/../app/Modules/FaSr/Migrations/2026_11_30_000001_add_shop_license_fields_to_branches.php')->up();
+        foreach ([
+            '2026_12_01_000004_create_fa_sr_diamond_adjustments_table.php',
+            '2026_12_01_000006_create_fa_sr_gia_prices_tables.php',
+            '2026_12_01_000007_create_fa_sr_item_masters_table.php',
+            '2026_12_01_000008_add_prices_to_fa_sr_item_masters_table.php',
+            '2026_12_01_000009_create_fa_sr_diamond_inventories_table.php',
+            '2026_12_02_000011_add_fa_sr_item_movement_support.php',
+            '2026_12_03_000013_add_branch_id_to_fa_sr_item_tables.php',
+        ] as $migration) {
+            (require __DIR__.'/../app/Modules/FaSr/Migrations/'.$migration)->up();
+        }
+        // Test org rows are referenced by core branches; satisfy the FK once.
+        DB::table('organizations')->insert([
+            'id' => 'org-a',
+            'name' => 'Test Org',
+            'code' => 'ORG-A',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+        $context = new OrganizationContext;
+        $context->setOrganizationId('org-a');
+        $this->controller = new DiamondInventoryController($context);
+        $this->transferHistory = new DiamondStockTransferController($context);
+        foreach (['Main', 'Shan Shan'] as $branchName) {
+            Branch::create(['organization_id' => 'org-a', 'name' => $branchName, 'code' => $branchName, 'status' => 'active']);
+        }
+    }
+
+    protected function tearDown(): void
+    {
+        DB::disconnect('sqlite');
+        restore_error_handler();
+        restore_exception_handler();
+        parent::tearDown();
+    }
+
+    private function inventory(): DiamondInventory
+    {
+        return DiamondInventory::create([
+            'organization_id' => 'org-a', 'item_code' => 'MEE-10048262',
+            'diamond_qty' => 1, 'gem_qty' => 2, 'diamond_carat' => 0.3,
+            'gem_carat' => 0.4, 'total_gram' => 1.5,
+            'original_price' => 1000, 'adjustment' => 10, 'opening_qty' => 2,
+        ]);
+    }
+
+    private function adjustment(array $attributes = []): DiamondAdjustment
+    {
+        return DiamondAdjustment::create(array_replace([
+            'organization_id' => 'org-a', 'item_code' => 'MEE-10048262',
+            'adjustment_date' => '2026-12-01', 'original_amount' => 1000,
+            'finish_amount' => 1250.5, 'finish_diamond_qty' => 3,
+            'finish_gem_qty' => 0, 'finish_diamond_carat' => 0.75,
+            'finish_gem_carat' => 0.25, 'finish_total_gram' => 2.75,
+        ], $attributes));
+    }
+
+    private function rows(): array
+    {
+        return $this->controller->index(Request::create('/'))->getData(true)['data'];
+    }
+
+    public function test_latest_adjustment_updates_inventory_and_computed_prices(): void
+    {
+        $inventory = $this->inventory();
+        $latest = $this->adjustment();
+        $this->adjustment(['adjustment_date' => '2026-11-30', 'finish_total_gram' => 99]);
+        $this->adjustment(['organization_id' => 'org-b', 'adjustment_date' => '2027-01-01']);
+        $this->adjustment(['item_code' => 'OTHER', 'adjustment_date' => '2027-01-01']);
+        $row = $this->rows()[0];
+        self::assertEquals(3, $row['diamond_qty']);
+        self::assertEquals(0, $row['gem_qty']);
+        self::assertEquals(0.75, $row['diamond_carat']);
+        self::assertEquals(0.25, $row['gem_carat']);
+        self::assertEquals(2.75, $row['total_gram']);
+        self::assertEquals(250.5, $row['adjustment']);
+        self::assertEquals(1250.5, $row['ready_to_sale_price']);
+        self::assertEquals(2501, $row['closing_amount']);
+        self::assertEquals(1.5, $inventory->fresh()->total_gram);
+        $latest->update(['finish_total_gram' => 3.125]);
+        self::assertEquals(3.125, $this->rows()[0]['total_gram']);
+    }
+
+    public function test_blank_fields_preserve_inventory_and_deleting_adjustment_restores_baseline(): void
+    {
+        $this->inventory();
+        $adjustment = $this->adjustment(['finish_total_gram' => null, 'finish_amount' => null]);
+        self::assertEquals(1.5, $this->rows()[0]['total_gram']);
+        self::assertEquals(10, $this->rows()[0]['adjustment']);
+        $adjustment->delete();
+        self::assertEquals(1, $this->rows()[0]['diamond_qty']);
+        self::assertEquals(1010, $this->rows()[0]['ready_to_sale_price']);
+    }
+
+    public function test_lookup_and_export_use_adjusted_values(): void
+    {
+        $this->inventory();
+        $this->adjustment();
+        $lookup = $this->controller->lookup(Request::create('/', 'GET', ['item_code' => 'MEE-10048262']))->getData(true)['data'];
+        self::assertEquals(2.75, $lookup['total_gram']);
+        self::assertEquals(250.5, $lookup['adjustment']);
+        $response = $this->controller->export(Request::create('/', 'GET', ['format' => 'csv']));
+        ob_start();
+        $response->sendContent();
+        $csv = ob_get_clean();
+        $lines = explode("\n", trim($csv));
+        $headers = str_getcsv($lines[0], ',', '"', '');
+        self::assertSame('Out Of Date', $headers[24]);
+        self::assertSame('Purchase Qty', $headers[23]);
+        self::assertCount(29, $headers);
+        $row = str_getcsv($lines[1], ',', '"', '');
+        self::assertCount(29, $row);
+        self::assertEquals(2.75, (float) $row[16]);
+        self::assertEquals(250.5, (float) $row[19]);
+        self::assertEquals(1250.5, (float) $row[20]);
+    }
+
+    public function test_no_adjustment_keeps_manual_inventory_values(): void
+    {
+        $this->inventory();
+        $row = $this->rows()[0];
+        self::assertEquals(1.5, $row['total_gram']);
+        self::assertEquals(10, $row['adjustment']);
+    }
+
+    public function test_purchase_registers_item_master_inventory_and_movement_once(): void
+    {
+        $response = $this->controller->purchase(Request::create('/', 'POST', [
+            'item_code' => 'MEE-UNIT-1', 'item_category' => 'Ring', 'item_name' => 'Unit ring',
+            'total_gram' => 2.5, 'original_price' => 1000, 'internal_purchase' => 'Main',
+            'register_date' => '2026-12-02',
+        ]));
+        self::assertSame(201, $response->getStatusCode());
+        self::assertNotNull(ItemMaster::where('item_code', 'MEE-UNIT-1')->first());
+        $row = $response->getData(true)['data'];
+        self::assertEquals(0, $row['opening_qty']);
+        self::assertEquals(1, $row['purchase_qty']);
+        self::assertEquals(1, $row['closing_qty']);
+        self::assertSame('purchase', StockMovement::where('item_code', 'MEE-UNIT-1')->sole()->movement_type);
+    }
+
+    public function test_transfer_sets_destination_purchase_qty_and_keeps_history(): void
+    {
+        $purchase = $this->controller->purchase(Request::create('/', 'POST', [
+            'item_code' => 'MEE-TRF-1', 'internal_purchase' => 'Main', 'original_price' => 1000,
+            'register_date' => '2026-12-01',
+        ]))->getData(true)['data'];
+        $response = $this->controller->transfer(Request::create('/', 'POST', [
+            'destination_branch' => 'Shan Shan', 'movement_date' => '2026-12-02', 'reference_no' => 'TRF-1',
+        ]), $purchase['id'])->getData(true)['data'];
+        self::assertEquals(0, $response['source']['purchase_qty']);
+        self::assertEquals(0, $response['source']['closing_qty']);
+        self::assertEquals(1, $response['target']['purchase_qty']);
+        self::assertEquals(1, $response['target']['closing_qty']);
+        self::assertNull($response['target']['transfer_in_qty'] ?? null);
+        self::assertNull($response['source']['transfer_out_qty'] ?? null);
+        $movements = $this->controller->movements($response['target']['id'])->getData(true)['data'];
+        self::assertSame(['purchase', 'transfer_out', 'transfer_in'], array_column($movements, 'movement_type'));
+        self::assertSame('Shan Shan', $movements[1]['meta']['destination_branch']);
+        self::assertSame('Main', $movements[2]['meta']['source_branch']);
+        self::assertCount(1, array_unique(array_filter(array_column($movements, 'transfer_group'))));
+
+        $visibleRows = $this->rows();
+        self::assertCount(1, $visibleRows);
+        self::assertSame($response['target']['id'], $visibleRows[0]['id']);
+        // Transferred-out source rows stay hidden in All / Sold out views.
+        $allRows = $this->controller->index(Request::create('/', 'GET', ['stock_view' => 'all']))->getData(true)['data'];
+        self::assertCount(1, $allRows);
+        self::assertSame($response['target']['id'], $allRows[0]['id']);
+        self::assertCount(0, $this->controller->index(Request::create('/', 'GET', ['stock_view' => 'sold_out']))->getData(true)['data']);
+
+        $history = $this->transferHistory->index(Request::create('/'))->getData(true)['data'];
+        self::assertCount(1, $history);
+        self::assertSame('MEE-TRF-1', $history[0]['item_code']);
+        self::assertSame('Main', $history[0]['from_branch']);
+        self::assertSame('Shan Shan', $history[0]['to_branch']);
+        self::assertSame('TRF-1', $history[0]['reference_no']);
+        self::assertSame('2026-12-02', $history[0]['movement_date']);
+        self::assertEquals(1, $history[0]['quantity']);
+        self::assertSame($response['transfer_group'], $history[0]['transfer_group']);
+        self::assertSame('in_stock', $history[0]['item_status']);
+
+        $filtered = $this->transferHistory->index(Request::create('/', 'GET', [
+            'branch' => 'Shan Shan', 'search' => 'MEE-TRF', 'from_date' => '2026-12-02', 'to_date' => '2026-12-02',
+        ]))->getData(true)['data'];
+        self::assertCount(1, $filtered);
+        self::assertCount(0, $this->transferHistory->index(Request::create('/', 'GET', ['branch' => 'Other']))->getData(true)['data']);
+    }
+
+    public function test_inventory_import_registers_missing_item_master_and_folds_legacy_transfer_columns(): void
+    {
+        $headers = [
+            'Register Date', 'Goldsmith Date', 'Item Code', 'Item Group', 'Item Type', 'Item Category',
+            'Item Name', 'Density', 'Density Prefix', 'Production Type', 'Smith Name', 'Every long string/ring',
+            'Diamond Qty', 'Gem Qty', 'Diamond Carat', 'Gem Carat', 'Total Gram', 'Original Price', 'Adjustment',
+            'Internal Purchase', 'Opening Qty', 'Purchase Qty', 'Transfer In', 'Transfer Out', 'Out Of Date', 'Out Qty', 'Out Type',
+        ];
+        $values = [
+            '2026-12-01', '', 'MEE-IMP-1', 'Group', 'Type', 'Category', 'Imported ring', 'Density', '12',
+            'Production', 'Smith', '', 1, 2, 0.3, 0.4, 1.5, 1000, '', 'Main', 0, 0, 1, '', '', '', '',
+        ];
+        $path = tempnam(sys_get_temp_dir(), 'inventory-import-').'.csv';
+        $file = fopen($path, 'w');
+        fputcsv($file, $headers);
+        fputcsv($file, $values);
+        fclose($file);
+
+        try {
+            $response = $this->controller->import(Request::create('/', 'POST', [], [], [
+                'file' => new UploadedFile($path, 'inventory.csv', 'text/csv', null, true),
+            ]));
+            self::assertSame(1, $response->getData(true)['data']['imported']);
+        } finally {
+            @unlink($path);
+        }
+
+        $master = ItemMaster::where('item_code', 'MEE-IMP-1')->sole();
+        self::assertSame('Imported ring', $master->item_name);
+        self::assertEquals(1.5, $master->total_gram);
+        self::assertEquals(1000, $master->original_price);
+        $inventory = DiamondInventory::where('item_code', 'MEE-IMP-1')->sole();
+        self::assertEquals(1, $inventory->purchase_qty);
+        self::assertNull($inventory->transfer_in_qty);
+        self::assertEquals(1, $inventory->closing_qty);
+    }
+
+    public function test_active_physical_item_cannot_be_purchased_twice(): void
+    {
+        $payload = [
+            'item_code' => 'MEE-DUP-1', 'internal_purchase' => 'Main', 'original_price' => 1000,
+            'register_date' => '2026-12-01',
+        ];
+        $this->controller->purchase(Request::create('/', 'POST', $payload));
+
+        $this->expectException(ValidationException::class);
+        $this->controller->purchase(Request::create('/', 'POST', $payload));
+    }
+
+    public function test_edit_can_update_all_inventory_fields_after_movements(): void
+    {
+        $purchase = $this->controller->purchase(Request::create('/', 'POST', [
+            'item_code' => 'MEE-LOCK-1', 'internal_purchase' => 'Main', 'original_price' => 1000,
+            'item_name' => 'Before', 'register_date' => '2026-12-01',
+        ]))->getData(true)['data'];
+
+        $updated = $this->controller->update(Request::create('/', 'PUT', [
+            'item_code' => 'MEE-LOCK-1',
+            'internal_purchase' => 'Main',
+            'item_name' => 'After',
+            'opening_qty' => 0,
+            'purchase_qty' => 1,
+            'out_of_date' => null,
+            'out_qty' => null,
+            'out_type' => null,
+            'original_price' => 1500,
+        ]), $purchase['id'])->getData(true)['data'];
+        self::assertEquals(1500, $updated['original_price']);
+        self::assertSame('After', $updated['item_name']);
+        self::assertEquals(1, $updated['purchase_qty']);
+        self::assertEquals(1, $updated['closing_qty']);
+    }
+
+    public function test_deleting_inventory_removes_item_master_when_no_rows_remain(): void
+    {
+        $purchase = $this->controller->purchase(Request::create('/', 'POST', [
+            'item_code' => 'MEE-DEL-1', 'internal_purchase' => 'Main', 'original_price' => 1000,
+            'item_name' => 'Delete me', 'register_date' => '2026-12-01',
+        ]))->getData(true)['data'];
+        self::assertNotNull(ItemMaster::where('item_code', 'MEE-DEL-1')->first());
+        self::assertSame(1, StockMovement::where('item_code', 'MEE-DEL-1')->count());
+
+        $this->controller->destroy($purchase['id']);
+
+        self::assertNull(DiamondInventory::where('item_code', 'MEE-DEL-1')->first());
+        self::assertNull(ItemMaster::where('item_code', 'MEE-DEL-1')->first());
+        self::assertSame(0, StockMovement::where('item_code', 'MEE-DEL-1')->count());
+    }
+
+    public function test_deleting_one_transferred_row_keeps_item_master_while_other_row_exists(): void
+    {
+        $purchase = $this->controller->purchase(Request::create('/', 'POST', [
+            'item_code' => 'MEE-DEL-2', 'internal_purchase' => 'Main', 'original_price' => 1000,
+            'register_date' => '2026-12-01',
+        ]))->getData(true)['data'];
+        $transfer = $this->controller->transfer(Request::create('/', 'POST', [
+            'destination_branch' => 'Shan Shan',
+        ]), $purchase['id'])->getData(true)['data'];
+
+        $this->controller->destroy($transfer['source']['id']);
+
+        self::assertNotNull(ItemMaster::where('item_code', 'MEE-DEL-2')->first());
+        self::assertNotNull(DiamondInventory::find($transfer['target']['id']));
+
+        $this->controller->destroy($transfer['target']['id']);
+        self::assertNull(ItemMaster::where('item_code', 'MEE-DEL-2')->first());
+        self::assertNull(DiamondInventory::where('item_code', 'MEE-DEL-2')->first());
+    }
+
+    public function test_transfer_between_same_named_branches_uses_branch_id(): void
+    {
+        $tachileik = Branch::create([
+            'organization_id' => 'org-a', 'name' => 'ဆိုင်အမှတ်-၇', 'code' => 'S7-TCL', 'township' => 'တာချီလိတ်မြို့', 'status' => 'active',
+        ]);
+        $kengtung = Branch::create([
+            'organization_id' => 'org-a', 'name' => 'ဆိုင်အမှတ်-၇', 'code' => 'S7-KT', 'township' => 'ကျိုင်းတုံမြို့', 'status' => 'active',
+        ]);
+
+        // Purchase linked by UUID — the name alone is ambiguous and must not be guessed.
+        $purchase = $this->controller->purchase(Request::create('/', 'POST', [
+            'item_code' => 'MEE-DUP-1', 'branch_id' => $tachileik->id, 'original_price' => 1000,
+            'register_date' => '2026-12-01',
+        ]))->getData(true)['data'];
+        self::assertSame($tachileik->id, $purchase['branch_id']);
+        self::assertSame('ဆိုင်အမှတ်-၇', $purchase['internal_purchase']);
+
+        // Same-name transfer is allowed because identity is the UUID, not the string.
+        $response = $this->controller->transfer(Request::create('/', 'POST', [
+            'destination_branch_id' => $kengtung->id, 'movement_date' => '2026-12-03',
+        ]), $purchase['id'])->getData(true)['data'];
+        self::assertSame($kengtung->id, $response['target']['branch_id']);
+        self::assertEquals(0, $response['source']['closing_qty']);
+        self::assertEquals(1, $response['target']['closing_qty']);
+
+        $movements = $this->controller->movements($response['target']['id'])->getData(true)['data'];
+        self::assertSame($tachileik->id, $movements[1]['branch_id']);
+        self::assertSame($kengtung->id, $movements[2]['branch_id']);
+
+        // Transferring back to the truly identical branch is still blocked.
+        try {
+            $this->controller->transfer(Request::create('/', 'POST', [
+                'destination_branch_id' => $kengtung->id,
+            ]), $response['target']['id']);
+            self::fail('Same-branch transfer must be blocked.');
+        } catch (ValidationException $exception) {
+            self::assertArrayHasKey('destination_branch', $exception->errors());
+        }
+
+        // Ambiguous legacy name strings are never auto-resolved.
+        try {
+            $this->controller->purchase(Request::create('/', 'POST', [
+                'item_code' => 'MEE-DUP-2', 'internal_purchase' => 'ဆိုင်အမှတ်-၇',
+                'register_date' => '2026-12-01',
+            ]));
+            $row = DiamondInventory::where('item_code', 'MEE-DUP-2')->sole();
+            self::assertNull($row->branch_id);
+        } catch (ValidationException) {
+            self::fail('Unresolvable names should still save as legacy strings.');
+        }
+    }
+
+    public function test_branch_id_filter_includes_unlinked_legacy_rows_with_matching_name(): void
+    {
+        $main = Branch::where('organization_id', 'org-a')->where('name', 'Main')->sole();
+        $linked = $this->controller->purchase(Request::create('/', 'POST', [
+            'item_code' => 'MEE-FLT-1', 'branch_id' => $main->id, 'register_date' => '2026-12-01',
+        ]))->getData(true)['data'];
+        DiamondInventory::create([
+            'organization_id' => 'org-a', 'item_code' => 'MEE-FLT-LEGACY',
+            'internal_purchase' => 'Main', 'purchase_qty' => 1,
+        ]);
+        DiamondInventory::create([
+            'organization_id' => 'org-a', 'item_code' => 'MEE-FLT-OTHER',
+            'internal_purchase' => 'Shan Shan', 'purchase_qty' => 1,
+        ]);
+
+        $rows = $this->controller->index(Request::create('/', 'GET', ['branch_id' => $main->id]))
+            ->getData(true)['data'];
+        $codes = array_column($rows, 'item_code');
+        sort($codes);
+        self::assertSame(['MEE-FLT-1', 'MEE-FLT-LEGACY'], $codes);
+        self::assertSame($main->id, $linked['branch_id']);
+    }
+
+    public function test_sell_marks_item_out_hides_it_from_current_stock_and_keeps_history(): void
+    {
+        $purchase = $this->controller->purchase(Request::create('/', 'POST', [
+            'item_code' => 'MEE-SALE-1', 'internal_purchase' => 'Main', 'original_price' => 1000,
+            'register_date' => '2026-12-01',
+        ]))->getData(true)['data'];
+
+        $sold = $this->controller->sell(Request::create('/', 'POST', [
+            'movement_date' => '2026-12-03', 'out_type' => 'Sale', 'reference_no' => 'INV-1',
+        ]), $purchase['id'])->getData(true)['data'];
+
+        self::assertEquals(1, $sold['out_qty']);
+        self::assertEquals(0, $sold['closing_qty']);
+        self::assertSame('Sale', $sold['out_type']);
+        self::assertCount(0, $this->rows());
+        $soldRows = $this->controller->index(Request::create('/', 'GET', ['stock_view' => 'sold_out']))->getData(true)['data'];
+        self::assertCount(1, $soldRows);
+        self::assertSame($purchase['id'], $soldRows[0]['id']);
+        $allRows = $this->controller->index(Request::create('/', 'GET', ['stock_view' => 'all']))->getData(true)['data'];
+        self::assertCount(1, $allRows);
+        self::assertSame($purchase['id'], $allRows[0]['id']);
+        $movements = $this->controller->movements($purchase['id'])->getData(true)['data'];
+        self::assertSame(['purchase', 'sale'], array_column($movements, 'movement_type'));
+
+        try {
+            $this->controller->sell(Request::create('/', 'POST', []), $purchase['id']);
+            self::fail('A sold-out physical item must not be sold twice.');
+        } catch (ValidationException $exception) {
+            self::assertArrayHasKey('item_code', $exception->errors());
+        }
+    }
+}

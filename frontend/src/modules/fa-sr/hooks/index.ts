@@ -1,8 +1,11 @@
-import { useCallback, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { api, ApiError } from "@/lib/api";
 import { getAuthToken } from "@/lib/auth-token";
 import { useApi, useApiMutation } from "@/lib/use-api";
 import type {
+  FaSrAccountingMaster,
+  FaSrAccountingMasterInput,
+  FaSrAccountingMasterKind,
   FaSrBranch,
   FaSrBranchInput,
   FaSrDensity,
@@ -27,6 +30,10 @@ import type {
   FaSrDiamondInventory,
   FaSrDiamondInventoryInput,
   FaSrDiamondInventoryLookup,
+  FaSrInventoryTransferInput,
+  FaSrInventorySaleInput,
+  FaSrStockMovement,
+  FaSrDiamondStockTransfer,
   FaSrGiaPrice,
   FaSrGiaPriceInput,
   FaSrGiaPriceLookup,
@@ -168,6 +175,44 @@ export function useFaSrBranchImportExport() {
     importBranches,
     busy,
   };
+}
+
+export function useFaSrAccountingMasters(
+  kind: FaSrAccountingMasterKind,
+  params: {
+    search?: string;
+    dr_cr?: string;
+    statement?: string;
+    account_type?: string;
+    bank_name?: string;
+  } = {},
+) {
+  const qs = new URLSearchParams();
+  if (params.search) qs.set("search", params.search);
+  if (params.dr_cr) qs.set("dr_cr", params.dr_cr);
+  if (params.statement) qs.set("statement", params.statement);
+  if (params.account_type) qs.set("account_type", params.account_type);
+  if (params.bank_name) qs.set("bank_name", params.bank_name);
+  const query = qs.toString();
+
+  return useApi<FaSrAccountingMaster[]>(`/fa-sr/${kind}${query ? `?${query}` : ""}`);
+}
+
+export function useFaSrAccountingMasterMutations(kind: FaSrAccountingMasterKind) {
+  const { mutate, loading } = useApiMutation();
+  const path = `/fa-sr/${kind}`;
+  const createAccount = (input: FaSrAccountingMasterInput) =>
+    mutate<FaSrAccountingMaster>(path, "POST", input, "Account record created");
+  const updateAccount = (id: string, input: FaSrAccountingMasterInput) =>
+    mutate<FaSrAccountingMaster>(`${path}/${id}`, "PUT", input, "Account record updated");
+  const deleteAccount = (id: string) =>
+    mutate<void>(`${path}/${id}`, "DELETE", undefined, "Account record deleted");
+
+  return { createAccount, updateAccount, deleteAccount, loading };
+}
+
+export function useFaSrAccountingMasterImportExport(kind: FaSrAccountingMasterKind) {
+  return useMasterFileIo(`/fa-sr/${kind}`, kind);
 }
 
 export function useFaSrItemCategories(params: { search?: string } = {}) {
@@ -430,6 +475,10 @@ export function useFaSrGiaPrices(params: { search?: string } = {}) {
   return useApi<FaSrGiaPrice[]>(`/fa-sr/gia-prices${query ? `?${query}` : ""}`);
 }
 
+export function useFaSrGiaPrice(id: string | null | undefined) {
+  return useApi<FaSrGiaPrice>(id ? `/fa-sr/gia-prices/${id}` : null);
+}
+
 export function useFaSrGiaPriceMutations() {
   const { mutate, loading } = useApiMutation();
 
@@ -467,6 +516,12 @@ export function useFaSrDiamondAdjustments(params: { search?: string } = {}) {
 
   return useApi<FaSrDiamondAdjustment[]>(
     `/fa-sr/diamond-adjustments${query ? `?${query}` : ""}`,
+  );
+}
+
+export function useFaSrDiamondAdjustment(id: string | null | undefined) {
+  return useApi<FaSrDiamondAdjustment>(
+    id ? `/fa-sr/diamond-adjustments/${id}` : null,
   );
 }
 
@@ -514,15 +569,40 @@ export async function lookupDiamondAdjustmentOriginal(
   }
 }
 
-export function useFaSrDiamondInventories(params: { search?: string; branch?: string } = {}) {
+export function useFaSrDiamondInventories(
+  params: {
+    search?: string;
+    branch?: string;
+    branchId?: string;
+    stockView?: "all" | "in_stock" | "sold_out";
+  } = {},
+) {
   const qs = new URLSearchParams();
   if (params.search) qs.set("search", params.search);
   if (params.branch) qs.set("branch", params.branch);
+  if (params.branchId) qs.set("branch_id", params.branchId);
+  if (params.stockView && params.stockView !== "in_stock") {
+    qs.set("stock_view", params.stockView);
+  }
   const query = qs.toString();
 
   return useApi<FaSrDiamondInventory[]>(
     `/fa-sr/diamond-inventories${query ? `?${query}` : ""}`,
   );
+}
+
+/** Item codes currently present in Stock Inventory with closing qty > 0. */
+export function useInStockItemCodes() {
+  const { data: inventories } = useFaSrDiamondInventories({ stockView: "in_stock" });
+
+  return useMemo(() => {
+    const codes = new Set<string>();
+    for (const row of inventories ?? []) {
+      const code = row.item_code?.trim();
+      if (code) codes.add(code);
+    }
+    return codes;
+  }, [inventories]);
 }
 
 export function useFaSrDiamondInventoryMutations() {
@@ -531,13 +611,32 @@ export function useFaSrDiamondInventoryMutations() {
   const createInventory = (input: Partial<FaSrDiamondInventoryInput>) =>
     mutate<FaSrDiamondInventory>("/fa-sr/diamond-inventories", "POST", input, "");
 
+  const purchaseInventory = (input: Partial<FaSrDiamondInventoryInput>) =>
+    mutate<FaSrDiamondInventory>("/fa-sr/diamond-inventories/purchase", "POST", input, "Item registered and purchased");
+
+  const transferInventory = (id: string, input: FaSrInventoryTransferInput) =>
+    mutate<{ source: FaSrDiamondInventory; target: FaSrDiamondInventory; transfer_group: string }>(
+      `/fa-sr/diamond-inventories/${id}/transfer`,
+      "POST",
+      input,
+      "Item transferred",
+    );
+
+  const sellInventory = (id: string, input: FaSrInventorySaleInput) =>
+    mutate<FaSrDiamondInventory>(
+      `/fa-sr/diamond-inventories/${id}/sell`,
+      "POST",
+      input,
+      "Item marked as sold/out",
+    );
+
   const updateInventory = (id: string, input: Partial<FaSrDiamondInventoryInput>) =>
     mutate<FaSrDiamondInventory>(`/fa-sr/diamond-inventories/${id}`, "PUT", input, "");
 
   const deleteInventory = (id: string) =>
     mutate<void>(`/fa-sr/diamond-inventories/${id}`, "DELETE", undefined, "Row deleted");
 
-  return { createInventory, updateInventory, deleteInventory, loading };
+  return { createInventory, purchaseInventory, transferInventory, sellInventory, updateInventory, deleteInventory, loading };
 }
 
 export function useFaSrDiamondInventoryImportExport() {
@@ -552,6 +651,35 @@ export function useFaSrDiamondInventoryImportExport() {
     importInventories: importFile,
     busy,
   };
+}
+
+export async function getDiamondInventoryMovements(id: string): Promise<FaSrStockMovement[]> {
+  try {
+    const res = await api.get<FaSrStockMovement[]>(`/fa-sr/diamond-inventories/${id}/movements`);
+    return res.data ?? [];
+  } catch {
+    return [];
+  }
+}
+
+export function useFaSrDiamondStockTransfers(
+  params: {
+    search?: string;
+    branch?: string;
+    from_date?: string;
+    to_date?: string;
+  } = {},
+) {
+  const qs = new URLSearchParams();
+  if (params.search) qs.set("search", params.search);
+  if (params.branch) qs.set("branch", params.branch);
+  if (params.from_date) qs.set("from_date", params.from_date);
+  if (params.to_date) qs.set("to_date", params.to_date);
+  const query = qs.toString();
+
+  return useApi<FaSrDiamondStockTransfer[]>(
+    `/fa-sr/diamond-stock-transfers${query ? `?${query}` : ""}`,
+  );
 }
 
 export async function lookupDiamondInventoryItem(
