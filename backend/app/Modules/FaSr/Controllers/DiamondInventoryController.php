@@ -46,6 +46,7 @@ class DiamondInventoryController extends Controller
         'Original Price',
         'Adjustment',
         'Internal Purchase',
+        'Stock Branch',
         'Opening Qty',
         'Purchase Qty',
         'Out Of Date',
@@ -76,6 +77,7 @@ class DiamondInventoryController extends Controller
         'Adjustment',
         'Ready to Sale Price',
         'Internal Purchase',
+        'Stock Branch',
         'Opening Qty',
         'Purchase Qty',
         'Out Of Date',
@@ -96,20 +98,31 @@ class DiamondInventoryController extends Controller
         $adjustments = $this->latestAdjustments($rows->pluck('item_code')->all());
 
         $stockView = $this->stockViewMode($request);
+        $transferredIds = $this->transferredInventoryIds(
+            $rows->pluck('id')->all(),
+            in_array($stockView, ['all', 'transferred'], true),
+        );
         $data = $rows->map(function (DiamondInventory $row) use ($giaSums, $adjustments) {
             $code = trim((string) ($row->item_code ?? ''));
             $sum = $code !== '' ? ($giaSums[$code] ?? null) : null;
 
             return $row->withAdjustment($adjustments[$code] ?? null)->withGiaPrice($sum);
-        })->filter(fn (DiamondInventory $row) => $this->visibleInStockView($row, $stockView))->values();
+        })->filter(fn (DiamondInventory $row) => $this->visibleInStockView($row, $stockView, $transferredIds))->values();
 
         $branches = DiamondInventory::query()
             ->where('organization_id', $this->context->organizationId())
-            ->whereNotNull('internal_purchase')
-            ->where('internal_purchase', '!=', '')
-            ->distinct()
-            ->orderBy('internal_purchase')
-            ->pluck('internal_purchase')
+            ->where(function ($q) {
+                $q->where(function ($stock) {
+                    $stock->whereNotNull('stock_branch')->where('stock_branch', '!=', '');
+                })->orWhere(function ($purchase) {
+                    $purchase->whereNotNull('internal_purchase')->where('internal_purchase', '!=', '');
+                });
+            })
+            ->get(['stock_branch', 'internal_purchase'])
+            ->map(fn (DiamondInventory $row) => trim((string) ($row->stock_branch ?: $row->internal_purchase)))
+            ->filter()
+            ->unique()
+            ->sort()
             ->values();
 
         return response()->json([
@@ -192,6 +205,7 @@ class DiamondInventoryController extends Controller
         $orgId = $this->context->organizationId();
         $validated = $this->validatePayload($request);
         $validated = $this->syncBranchFields($orgId, $validated);
+        $validated = $this->syncStockBranchFields($orgId, $validated, true);
         $maxSort = (int) $this->orgQuery()->max('sort_order');
 
         $row = DiamondInventory::create([
@@ -212,7 +226,9 @@ class DiamondInventoryController extends Controller
         $row = $this->orgQuery()->findOrFail($id);
         $validated = $this->validatePayload($request);
         unset($validated['transfer_in_qty'], $validated['transfer_out_qty']);
-        $validated = $this->syncBranchFields($this->context->organizationId(), $validated);
+        $orgId = $this->context->organizationId();
+        $validated = $this->syncBranchFields($orgId, $validated);
+        $validated = $this->syncStockBranchFields($orgId, $validated, false);
         $row->update($validated);
 
         return response()->json([
@@ -236,9 +252,20 @@ class DiamondInventoryController extends Controller
 
             $row->delete();
 
-            // When no inventory rows remain for this physical item, remove the item code registry too.
+            // When no inventory rows remain for this physical item, remove every
+            // record tied to the item code: master registry, movements, adjustments, GIA prices.
             if ($code !== '' && ! $this->orgQuery()->where('item_code', $code)->exists()) {
                 ItemMaster::query()
+                    ->where('organization_id', $orgId)
+                    ->where('item_code', $code)
+                    ->delete();
+
+                DiamondAdjustment::query()
+                    ->where('organization_id', $orgId)
+                    ->where('item_code', $code)
+                    ->delete();
+
+                GiaPrice::query()
                     ->where('organization_id', $orgId)
                     ->where('item_code', $code)
                     ->delete();
@@ -271,6 +298,7 @@ class DiamondInventoryController extends Controller
         $orgId = $this->context->organizationId();
         $validated = $this->validatePayload($request);
         $validated = $this->syncBranchFields($orgId, $validated);
+        $validated = $this->syncStockBranchFields($orgId, $validated, true);
         if (trim((string) ($validated['internal_purchase'] ?? '')) === '') {
             throw ValidationException::withMessages(['internal_purchase' => ['Select a branch for this purchase.']]);
         }
@@ -357,8 +385,8 @@ class DiamondInventoryController extends Controller
                 'organization_id' => $orgId,
                 'inventory_id' => $row->id,
                 'item_code' => $code,
-                'branch' => $row->internal_purchase,
-                'branch_id' => $row->branch_id,
+                'branch' => $row->stock_branch ?: $row->internal_purchase,
+                'branch_id' => $row->stock_branch_id ?: $row->branch_id,
                 'movement_type' => 'purchase',
                 'quantity' => $purchaseQty,
                 'movement_date' => $row->register_date ?? now()->toDateString(),
@@ -391,10 +419,12 @@ class DiamondInventoryController extends Controller
         }
         $destination = $destBranch->name;
 
-        // Identity is the branch UUID; fall back to the legacy name only for unlinked rows.
-        $sameBranch = $source->branch_id
-            ? $source->branch_id === $destBranch->id
-            : strcasecmp(trim((string) $source->internal_purchase), $destBranch->name) === 0;
+        // Compare against current stock location (not original purchase branch).
+        $sourceStockId = $source->stock_branch_id ?: $source->branch_id;
+        $sourceStockName = trim((string) ($source->stock_branch ?: $source->internal_purchase));
+        $sameBranch = $sourceStockId
+            ? $sourceStockId === $destBranch->id
+            : strcasecmp($sourceStockName, $destBranch->name) === 0;
         if ($sameBranch) {
             throw ValidationException::withMessages(['destination_branch' => ['Choose a different destination branch.']]);
         }
@@ -402,7 +432,7 @@ class DiamondInventoryController extends Controller
             throw ValidationException::withMessages(['item_code' => ['Only in-stock physical items can be transferred.']]);
         }
 
-        return DB::transaction(function () use ($source, $destination, $destBranch, $data, $orgId) {
+        return DB::transaction(function () use ($source, $destination, $destBranch, $data, $orgId, $sourceStockId, $sourceStockName) {
             $source = $this->orgQuery()->whereKey($source->id)->lockForUpdate()->firstOrFail();
             if ((float) ($source->closing_qty ?? 0) < 1) {
                 throw ValidationException::withMessages(['item_code' => ['Only in-stock physical items can be transferred.']]);
@@ -410,12 +440,17 @@ class DiamondInventoryController extends Controller
 
             $date = $data['movement_date'] ?? now()->toDateString();
             $group = (string) Str::uuid();
+            $fromStock = $sourceStockName !== '' ? $sourceStockName : (string) $source->internal_purchase;
+            $fromStockId = $sourceStockId ?: $source->branch_id;
 
             // Clear source stock without transfer_in/out columns (closing = opening + purchase − out).
+            // Mark as transferred so stock-view / row tint can surface these leftovers.
             $source->opening_qty = 0;
             $source->purchase_qty = 0;
             $source->transfer_in_qty = null;
             $source->transfer_out_qty = null;
+            $source->out_of_date = $date;
+            $source->out_type = 'Transferred';
             $source->save();
 
             $maxSort = (int) $this->orgQuery()->max('sort_order');
@@ -425,14 +460,17 @@ class DiamondInventoryController extends Controller
                 'every_long_string_ring', 'diamond_qty', 'gem_qty', 'diamond_carat',
                 'gem_carat', 'total_gram', 'original_price', 'adjustment',
             ]);
+            // Internal Purchase stays frozen at the original buy; Stock Branch becomes the destination.
             $target = DiamondInventory::create([
                 ...$attrs,
                 'organization_id' => $orgId,
                 'sort_order' => $maxSort + 10,
                 'register_date' => $date,
                 'goldsmith_date' => $source->goldsmith_date,
-                'internal_purchase' => $destination,
-                'branch_id' => $destBranch->id,
+                'internal_purchase' => $source->internal_purchase,
+                'branch_id' => $source->branch_id,
+                'stock_branch' => $destination,
+                'stock_branch_id' => $destBranch->id,
                 'opening_qty' => 0,
                 'purchase_qty' => 1,
                 'transfer_in_qty' => null,
@@ -443,7 +481,7 @@ class DiamondInventoryController extends Controller
             ]);
 
             foreach ([
-                ['inventory_id' => $source->id, 'branch' => $source->internal_purchase, 'branch_id' => $source->branch_id, 'movement_type' => 'transfer_out'],
+                ['inventory_id' => $source->id, 'branch' => $fromStock, 'branch_id' => $fromStockId, 'movement_type' => 'transfer_out'],
                 ['inventory_id' => $target->id, 'branch' => $destination, 'branch_id' => $destBranch->id, 'movement_type' => 'transfer_in'],
             ] as $movement) {
                 StockMovement::create([
@@ -457,7 +495,7 @@ class DiamondInventoryController extends Controller
                     'notes' => $data['notes'] ?? null,
                     'meta' => $movement['movement_type'] === 'transfer_out'
                         ? ['destination_branch' => $destination]
-                        : ['source_branch' => $source->internal_purchase],
+                        : ['source_branch' => $fromStock],
                 ]);
             }
 
@@ -502,8 +540,8 @@ class DiamondInventoryController extends Controller
                 'organization_id' => $orgId,
                 'inventory_id' => $row->id,
                 'item_code' => $row->item_code,
-                'branch' => $row->internal_purchase,
-                'branch_id' => $row->branch_id,
+                'branch' => $row->stock_branch ?: $row->internal_purchase,
+                'branch_id' => $row->stock_branch_id ?: $row->branch_id,
                 'movement_type' => 'sale',
                 'quantity' => 1,
                 'movement_date' => $date,
@@ -558,6 +596,7 @@ class DiamondInventoryController extends Controller
                 969000,
                 '',
                 'ဆိုင်အမှတ်-၁',
+                'ဆိုင်အမှတ်-၁',
                 '',
                 1,
                 '',
@@ -579,12 +618,16 @@ class DiamondInventoryController extends Controller
         $adjustments = $this->latestAdjustments($rows->pluck('item_code')->all());
 
         $stockView = $this->stockViewMode($request);
+        $transferredIds = $this->transferredInventoryIds(
+            $rows->pluck('id')->all(),
+            in_array($stockView, ['all', 'transferred'], true),
+        );
         $data = [self::EXPORT_HEADERS];
         foreach ($rows as $row) {
             $code = trim((string) ($row->item_code ?? ''));
             $enriched = $row->withAdjustment($adjustments[$code] ?? null)
                 ->withGiaPrice($code !== '' ? ($giaSums[$code] ?? null) : null);
-            if (! $this->visibleInStockView($enriched, $stockView)) {
+            if (! $this->visibleInStockView($enriched, $stockView, $transferredIds)) {
                 continue;
             }
             $data[] = [
@@ -610,6 +653,7 @@ class DiamondInventoryController extends Controller
                 $enriched->adjustment,
                 $enriched->ready_to_sale_price,
                 $enriched->internal_purchase,
+                $enriched->stock_branch ?: $enriched->internal_purchase,
                 $enriched->opening_qty,
                 $enriched->purchase_qty,
                 optional($enriched->out_of_date)?->format('Y-m-d'),
@@ -676,12 +720,15 @@ class DiamondInventoryController extends Controller
                 'original_price' => $this->nullableNum($row[17] ?? null),
             ];
 
-            // Template: [18]=Adjustment, [19]=Internal Purchase …
-            // Export:   [18]=GIA Price, [19]=Adjustment, [20]=Ready, [21]=Internal …
+            // Template: [18]=Adjustment, [19]=Internal Purchase [, Stock Branch], Opening…
+            // Export:   [18]=GIA Price, [19]=Adjustment, [20]=Ready, [21]=Internal [, Stock], Opening…
             // Legacy files may still include Transfer In/Out — fold those into purchase/out.
             $headerProbe = trim((string) ($rows[0][18] ?? ''));
             $exportLayout = strcasecmp($headerProbe, 'GIA Price') === 0;
-            $transferHeaderIndex = $exportLayout ? 24 : 22;
+            $stockHeaderIndex = $exportLayout ? 22 : 20;
+            $hasStockBranchCol = strcasecmp(trim((string) ($rows[0][$stockHeaderIndex] ?? '')), 'Stock Branch') === 0;
+            $stockOffset = $hasStockBranchCol ? 1 : 0;
+            $transferHeaderIndex = ($exportLayout ? 24 : 22) + $stockOffset;
             $hasTransferColumns = strcasecmp(trim((string) ($rows[0][$transferHeaderIndex] ?? '')), 'Transfer In') === 0;
             $transferIn = null;
             $transferOut = null;
@@ -689,33 +736,42 @@ class DiamondInventoryController extends Controller
             if ($exportLayout) {
                 $attrs['adjustment'] = $this->nullableNum($row[19] ?? null);
                 $attrs['internal_purchase'] = $this->nullableStr($row[21] ?? null, 120);
-                $attrs['opening_qty'] = $this->nullableNum($row[22] ?? null);
-                $attrs['purchase_qty'] = $this->nullableNum($row[23] ?? null);
+                if ($hasStockBranchCol) {
+                    $attrs['stock_branch'] = $this->nullableStr($row[22] ?? null, 120);
+                }
+                $base = 22 + $stockOffset;
+                $attrs['opening_qty'] = $this->nullableNum($row[$base] ?? null);
+                $attrs['purchase_qty'] = $this->nullableNum($row[$base + 1] ?? null);
                 if ($hasTransferColumns) {
-                    $transferIn = $this->nullableNum($row[24] ?? null);
-                    $transferOut = $this->nullableNum($row[25] ?? null);
+                    $transferIn = $this->nullableNum($row[$base + 2] ?? null);
+                    $transferOut = $this->nullableNum($row[$base + 3] ?? null);
                 }
                 $offset = $hasTransferColumns ? 2 : 0;
-                $attrs['out_of_date'] = $this->nullableDate($row[24 + $offset] ?? null);
-                $attrs['out_qty'] = $this->nullableNum($row[25 + $offset] ?? null);
-                $attrs['out_type'] = $this->nullableStr($row[26 + $offset] ?? null, 120);
+                $attrs['out_of_date'] = $this->nullableDate($row[$base + 2 + $offset] ?? null);
+                $attrs['out_qty'] = $this->nullableNum($row[$base + 3 + $offset] ?? null);
+                $attrs['out_type'] = $this->nullableStr($row[$base + 4 + $offset] ?? null, 120);
             } else {
                 $attrs['adjustment'] = $this->nullableNum($row[18] ?? null);
                 $attrs['internal_purchase'] = $this->nullableStr($row[19] ?? null, 120);
-                $attrs['opening_qty'] = $this->nullableNum($row[20] ?? null);
-                $attrs['purchase_qty'] = $this->nullableNum($row[21] ?? null);
+                if ($hasStockBranchCol) {
+                    $attrs['stock_branch'] = $this->nullableStr($row[20] ?? null, 120);
+                }
+                $base = 20 + $stockOffset;
+                $attrs['opening_qty'] = $this->nullableNum($row[$base] ?? null);
+                $attrs['purchase_qty'] = $this->nullableNum($row[$base + 1] ?? null);
                 if ($hasTransferColumns) {
-                    $transferIn = $this->nullableNum($row[22] ?? null);
-                    $transferOut = $this->nullableNum($row[23] ?? null);
+                    $transferIn = $this->nullableNum($row[$base + 2] ?? null);
+                    $transferOut = $this->nullableNum($row[$base + 3] ?? null);
                 }
                 $offset = $hasTransferColumns ? 2 : 0;
-                $attrs['out_of_date'] = $this->nullableDate($row[22 + $offset] ?? null);
-                $attrs['out_qty'] = $this->nullableNum($row[23 + $offset] ?? null);
-                $attrs['out_type'] = $this->nullableStr($row[24 + $offset] ?? null, 120);
+                $attrs['out_of_date'] = $this->nullableDate($row[$base + 2 + $offset] ?? null);
+                $attrs['out_qty'] = $this->nullableNum($row[$base + 3 + $offset] ?? null);
+                $attrs['out_type'] = $this->nullableStr($row[$base + 4 + $offset] ?? null, 120);
             }
 
             // Link to a branch UUID only when the name is unambiguous in this org.
             $attrs = $this->syncBranchFields($orgId, $attrs);
+            $attrs = $this->syncStockBranchFields($orgId, $attrs, true);
 
             if ($transferIn !== null) {
                 $attrs['purchase_qty'] = (float) ($attrs['purchase_qty'] ?? 0) + (float) $transferIn;
@@ -797,16 +853,23 @@ class DiamondInventoryController extends Controller
                     ->orWhere('item_group', 'like', "%{$search}%")
                     ->orWhere('smith_name', 'like', "%{$search}%")
                     ->orWhere('internal_purchase', 'like', "%{$search}%")
+                    ->orWhere('stock_branch', 'like', "%{$search}%")
                     ->orWhere('out_type', 'like', "%{$search}%");
             });
         }
 
+        // Branch filter is by current stock location (where the item sits now).
         if ($request->filled('branch')) {
             $branch = trim((string) $request->query('branch'));
-            $query->where('internal_purchase', $branch);
+            $query->where(function ($q) use ($branch) {
+                $q->where('stock_branch', $branch)
+                    ->orWhere(function ($legacy) use ($branch) {
+                        $legacy->whereNull('stock_branch')->where('internal_purchase', $branch);
+                    });
+            });
         }
 
-        // UUID filter: linked rows match exactly; unlinked legacy rows fall back to the shared name.
+        // UUID filter: stock_branch_id first; fall back to purchase branch for pre-migration rows.
         if ($request->filled('branch_id')) {
             $branchId = trim((string) $request->query('branch_id'));
             $name = Branch::query()
@@ -814,12 +877,21 @@ class DiamondInventoryController extends Controller
                 ->where('id', $branchId)
                 ->value('name');
             $query->where(function ($q) use ($branchId, $name) {
-                $q->where('branch_id', $branchId);
-                if ($name) {
-                    $q->orWhere(function ($legacy) use ($name) {
-                        $legacy->whereNull('branch_id')->where('internal_purchase', $name);
+                $q->where('stock_branch_id', $branchId)
+                    ->orWhere(function ($legacy) use ($branchId, $name) {
+                        $legacy->whereNull('stock_branch_id')->where(function ($inner) use ($branchId, $name) {
+                            $inner->where('branch_id', $branchId);
+                            if ($name) {
+                                $inner->orWhere(function ($byName) use ($name) {
+                                    $byName->whereNull('branch_id')
+                                        ->where(function ($n) use ($name) {
+                                            $n->where('stock_branch', $name)
+                                                ->orWhere('internal_purchase', $name);
+                                        });
+                                });
+                            }
+                        });
                     });
-                }
             });
         }
 
@@ -855,7 +927,7 @@ class DiamondInventoryController extends Controller
         return $matches->count() === 1 ? $matches->first() : null;
     }
 
-    /** branch_id is authoritative; internal_purchase mirrors the canonical name. */
+    /** branch_id is authoritative; internal_purchase mirrors the canonical name (purchase origin). */
     private function syncBranchFields(string $orgId, array $attrs): array
     {
         $branch = $this->resolveBranch($orgId, $attrs['branch_id'] ?? null, $attrs['internal_purchase'] ?? null);
@@ -867,11 +939,38 @@ class DiamondInventoryController extends Controller
         return $attrs;
     }
 
-    /** all | in_stock | sold_out — transferred-out leftovers stay hidden in every mode. */
+    /**
+     * stock_branch_id is the current location. When $defaultFromPurchase is true and stock is unset,
+     * copy the purchase branch (new purchases / imports).
+     */
+    private function syncStockBranchFields(string $orgId, array $attrs, bool $defaultFromPurchase = false): array
+    {
+        $hasStockHint = trim((string) ($attrs['stock_branch_id'] ?? '')) !== ''
+            || trim((string) ($attrs['stock_branch'] ?? '')) !== '';
+
+        if ($hasStockHint) {
+            $branch = $this->resolveBranch($orgId, $attrs['stock_branch_id'] ?? null, $attrs['stock_branch'] ?? null);
+            if ($branch) {
+                $attrs['stock_branch_id'] = $branch->id;
+                $attrs['stock_branch'] = $branch->name;
+            }
+
+            return $attrs;
+        }
+
+        if ($defaultFromPurchase) {
+            $attrs['stock_branch_id'] = $attrs['branch_id'] ?? null;
+            $attrs['stock_branch'] = $attrs['internal_purchase'] ?? null;
+        }
+
+        return $attrs;
+    }
+
+    /** all | in_stock | sold_out | transferred */
     private function stockViewMode(Request $request): string
     {
         $mode = strtolower(trim((string) $request->query('stock_view', '')));
-        if (in_array($mode, ['all', 'in_stock', 'sold_out'], true)) {
+        if (in_array($mode, ['all', 'in_stock', 'sold_out', 'transferred'], true)) {
             return $mode;
         }
 
@@ -884,14 +983,48 @@ class DiamondInventoryController extends Controller
         return 'in_stock';
     }
 
-    private function visibleInStockView(DiamondInventory $row, string $mode): bool
+    /**
+     * Inventory ids that appear in transfer history (have a transfer_out movement).
+     *
+     * @param  list<string>  $ids
+     * @return array<string, bool>
+     */
+    private function transferredInventoryIds(array $ids, bool $needed): array
+    {
+        if (! $needed) {
+            return [];
+        }
+        $ids = array_values(array_unique(array_filter(array_map('strval', $ids))));
+        if ($ids === []) {
+            return [];
+        }
+
+        return StockMovement::query()
+            ->where('organization_id', $this->context->organizationId())
+            ->where('movement_type', 'transfer_out')
+            ->whereIn('inventory_id', $ids)
+            ->distinct()
+            ->pluck('inventory_id')
+            ->mapWithKeys(fn ($id) => [(string) $id => true])
+            ->all();
+    }
+
+    /**
+     * Zero-closing rows with out_qty > 0 are sold; transferred-out leftovers must have
+     * a transfer_out movement (i.e. appear in transfer history) to count as transferred.
+     *
+     * @param  array<string, bool>  $transferredIds
+     */
+    private function visibleInStockView(DiamondInventory $row, string $mode, array $transferredIds = []): bool
     {
         $inStock = $row->closing_qty === null || (float) $row->closing_qty > 0;
         $soldOut = ! $inStock && (float) ($row->out_qty ?? 0) > 0;
+        $transferred = ! $inStock && ! $soldOut && ($transferredIds[(string) $row->id] ?? false);
 
         return match ($mode) {
             'sold_out' => $soldOut,
-            'all' => $inStock || $soldOut,
+            'transferred' => $transferred,
+            'all' => $inStock || $soldOut || $transferred,
             default => $inStock,
         };
     }
@@ -999,6 +1132,8 @@ class DiamondInventoryController extends Controller
             'adjustment' => ['nullable', 'numeric'],
             'internal_purchase' => ['nullable', 'string', 'max:120'],
             'branch_id' => ['nullable', 'string', 'max:64'],
+            'stock_branch' => ['nullable', 'string', 'max:120'],
+            'stock_branch_id' => ['nullable', 'string', 'max:64'],
             'opening_qty' => ['nullable', 'numeric'],
             'purchase_qty' => ['nullable', 'numeric'],
             'transfer_in_qty' => ['nullable', 'numeric'],
@@ -1020,8 +1155,16 @@ class DiamondInventoryController extends Controller
             'smith_name',
             'every_long_string_ring',
             'internal_purchase',
+            'stock_branch',
             'out_type',
         ] as $key) {
+            if (array_key_exists($key, $validated)) {
+                $v = trim((string) ($validated[$key] ?? ''));
+                $validated[$key] = $v === '' ? null : $v;
+            }
+        }
+
+        foreach (['branch_id', 'stock_branch_id'] as $key) {
             if (array_key_exists($key, $validated)) {
                 $v = trim((string) ($validated[$key] ?? ''));
                 $validated[$key] = $v === '' ? null : $v;

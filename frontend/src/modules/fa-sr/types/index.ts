@@ -26,9 +26,14 @@ export interface FaSrDiamondInventory {
   adjustment?: number | null;
   /** Excel U = R + S + T */
   ready_to_sale_price?: number | null;
+  /** Original purchase branch name (frozen on transfer). */
   internal_purchase?: string | null;
-  /** Branch UUID — authoritative identity; internal_purchase mirrors its name. */
+  /** Purchase-branch UUID — mirrors internal_purchase. */
   branch_id?: string | null;
+  /** Current stock location name (updated on transfer). */
+  stock_branch?: string | null;
+  /** Current stock-location UUID — mirrors stock_branch. */
+  stock_branch_id?: string | null;
   opening_qty?: number | null;
   purchase_qty?: number | null;
   transfer_in_qty?: number | null;
@@ -106,6 +111,27 @@ export interface FaSrDiamondStockTransfer {
   created_at?: string | null;
   /** Current stock state of the item code after transfers/sales/deletes. */
   item_status?: FaSrDiamondStockTransferItemStatus;
+}
+
+export type FaSrPlatinumStockTransferItemStatus =
+  | "in_stock"
+  | "sold_out"
+  | "deleted";
+
+export interface FaSrPlatinumStockTransfer {
+  transfer_group: string;
+  movement_date?: string | null;
+  item_code: string;
+  quantity: number;
+  from_branch?: string | null;
+  to_branch?: string | null;
+  from_branch_id?: string | null;
+  to_branch_id?: string | null;
+  reference_no?: string | null;
+  notes?: string | null;
+  created_at?: string | null;
+  /** Current stock state of the item code after transfers/sales/deletes. */
+  item_status?: FaSrPlatinumStockTransferItemStatus;
 }
 
 export interface FaSrDiamondInventoryLookup {
@@ -436,6 +462,115 @@ export type FaSrDiamondAdjustmentInput = Omit<
   | "adj_gem_carat"
   | "adj_total_gram"
   | "adj_amount"
+  | "created_at"
+  | "updated_at"
+>;
+
+/** Platinum Inventory sheet A–Z (formulas P, R, Y, Z computed). */
+export interface FaSrPlatinumInventory {
+  id: string;
+  organization_id: string;
+  sort_order: number;
+  register_date?: string | null;
+  goldsmith_date?: string | null;
+  item_code?: string | null;
+  item_group?: string | null;
+  item_type?: string | null;
+  item_category?: string | null;
+  item_name?: string | null;
+  density?: string | null;
+  density_prefix?: string | null;
+  production_type?: string | null;
+  smith_name?: string | null;
+  colour_type?: string | null;
+  every_long_string_ring?: string | null;
+  original_gram?: number | null;
+  adjustment_gram?: number | null;
+  /** Excel P = N + O */
+  ready_to_sale_gram?: number | null;
+  gram_price?: number | null;
+  /** Excel R = Q * N */
+  purchase_amount?: number | null;
+  /** Original purchase branch name (frozen on transfer). */
+  internal_purchase?: string | null;
+  /** Purchase-branch UUID — mirrors internal_purchase. */
+  branch_id?: string | null;
+  /** Current stock location name (updated on transfer). */
+  stock_branch?: string | null;
+  /** Current stock-location UUID — mirrors stock_branch. */
+  stock_branch_id?: string | null;
+  opening_qty?: number | null;
+  purchase_qty?: number | null;
+  transfer_in_qty?: number | null;
+  transfer_out_qty?: number | null;
+  out_of_date?: string | null;
+  out_qty?: number | null;
+  out_type?: string | null;
+  /** Excel Y = T + U − W */
+  closing_qty?: number | null;
+  /** Excel Z = Y * P */
+  closing_gram?: number | null;
+  created_at?: string;
+  updated_at?: string;
+}
+
+export type FaSrPlatinumInventoryInput = Omit<
+  FaSrPlatinumInventory,
+  | "id"
+  | "organization_id"
+  | "ready_to_sale_gram"
+  | "purchase_amount"
+  | "closing_qty"
+  | "closing_gram"
+  | "created_at"
+  | "updated_at"
+>;
+
+export interface FaSrPlatinumInventoryLookup {
+  item_code: string;
+  found_in_item_master?: boolean;
+  item_group?: string | null;
+  item_type?: string | null;
+  item_category?: string | null;
+  item_name?: string | null;
+  density?: string | null;
+  density_prefix?: string | null;
+  production_type?: string | null;
+  smith_name?: string | null;
+  colour_type?: string | null;
+  every_long_string_ring?: string | null;
+  original_gram?: number | null;
+  adjustment_gram?: number | null;
+}
+
+export interface FaSrPlatinumAdjustmentLookup {
+  item_code: string;
+  item_category?: string | null;
+  original_gram?: number | null;
+}
+
+export interface FaSrPlatinumAdjustment {
+  id: string;
+  organization_id: string;
+  sort_order: number;
+  adjustment_date?: string | null;
+  repair_invoice?: string | null;
+  item_code?: string | null;
+  item_category?: string | null;
+  original_gram?: number | null;
+  finish_gram?: number | null;
+  /** Excel G = F − E */
+  adj_gram?: number | null;
+  remark?: string | null;
+  created_at?: string;
+  updated_at?: string;
+}
+
+export type FaSrPlatinumAdjustmentInput = Omit<
+  FaSrPlatinumAdjustment,
+  | "id"
+  | "organization_id"
+  | "adj_gram"
   | "created_at"
   | "updated_at"
 >;

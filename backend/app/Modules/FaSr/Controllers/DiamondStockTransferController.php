@@ -15,6 +15,7 @@ class DiamondStockTransferController extends Controller
 
     /**
      * Org-wide diamond transfer history: one paired row per transfer_group.
+     * Excludes movements confirmed to belong to platinum inventory rows.
      */
     public function index(Request $request)
     {
@@ -26,6 +27,23 @@ class DiamondStockTransferController extends Controller
             ->orderByDesc('movement_date')
             ->orderByDesc('created_at')
             ->get();
+
+        // fa_sr_stock_movements is shared with platinum. Diamond keeps its
+        // historical behavior of showing everything except confirmed platinum
+        // rows — orphaned movements (deleted inventory rows) predate platinum
+        // and must not disappear from diamond history.
+        $inventoryIds = $movements->pluck('inventory_id')->filter()->unique()->values();
+        $platinumIds = $inventoryIds->isEmpty()
+            ? []
+            : \App\Modules\FaSr\Models\PlatinumInventory::query()
+                ->where('organization_id', $orgId)
+                ->whereIn('id', $inventoryIds->all())
+                ->pluck('id')
+                ->all();
+        $platinumSet = array_fill_keys(array_map('strval', $platinumIds), true);
+        $movements = $movements
+            ->reject(fn (StockMovement $movement) => isset($platinumSet[(string) $movement->inventory_id]))
+            ->values();
 
         $groups = [];
         foreach ($movements as $movement) {

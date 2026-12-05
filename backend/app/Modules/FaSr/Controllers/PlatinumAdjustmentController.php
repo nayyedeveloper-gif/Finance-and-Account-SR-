@@ -1,0 +1,409 @@
+<?php
+
+namespace App\Modules\FaSr\Controllers;
+
+use App\Modules\FaSr\Models\ItemMaster;
+use App\Modules\FaSr\Models\PlatinumAdjustment;
+use App\Modules\FaSr\Models\PlatinumInventory;
+use App\Support\OrganizationContext;
+use Illuminate\Http\Request;
+use Illuminate\Routing\Controller;
+use PhpOffice\PhpSpreadsheet\IOFactory;
+use PhpOffice\PhpSpreadsheet\Shared\Date as ExcelDate;
+use PhpOffice\PhpSpreadsheet\Spreadsheet;
+use PhpOffice\PhpSpreadsheet\Writer\Csv as CsvWriter;
+use PhpOffice\PhpSpreadsheet\Writer\Xlsx as XlsxWriter;
+use Symfony\Component\HttpFoundation\StreamedResponse;
+
+class PlatinumAdjustmentController extends Controller
+{
+    /** Writable columns for template / import (computed Adjustment Gram is export-only). */
+    private const IMPORT_HEADERS = [
+        'Adjustment Date',
+        'Repair Invoice',
+        'Item Code',
+        'Item Category',
+        'Original Gram',
+        'Repair Finish Gram',
+        'Remark',
+    ];
+
+    private const EXPORT_HEADERS = [
+        'Adjustment Date',
+        'Repair Invoice',
+        'Item Code',
+        'Item Category',
+        'Original Gram',
+        'Repair Finish Gram',
+        'Adjustment Gram',
+        'Remark',
+    ];
+
+    public function __construct(private OrganizationContext $context) {}
+
+    public function index(Request $request)
+    {
+        $query = $this->orgQuery();
+
+        if ($request->filled('search')) {
+            $search = trim((string) $request->query('search'));
+            $query->where(function ($q) use ($search) {
+                $q->where('item_code', 'like', "%{$search}%")
+                    ->orWhere('repair_invoice', 'like', "%{$search}%")
+                    ->orWhere('item_category', 'like', "%{$search}%")
+                    ->orWhere('remark', 'like', "%{$search}%");
+            });
+        }
+
+        return response()->json([
+            'success' => true,
+            'data' => $query->get(),
+        ]);
+    }
+
+    /**
+     * Excel lookup: E = SUMIFS('Platinum Inventory'!N:N, 'Platinum Inventory'!C:C, ItemCode)
+     * Item Category falls back to the latest inventory row, then Item Master.
+     */
+    public function lookup(Request $request)
+    {
+        $code = trim((string) $request->query('item_code', ''));
+        if ($code === '') {
+            return response()->json([
+                'success' => true,
+                'data' => null,
+            ]);
+        }
+
+        $orgId = $this->context->organizationId();
+
+        $sum = (float) PlatinumInventory::query()
+            ->where('organization_id', $orgId)
+            ->where('item_code', $code)
+            ->sum('original_gram');
+
+        $latest = PlatinumInventory::query()
+            ->where('organization_id', $orgId)
+            ->where('item_code', $code)
+            ->orderByDesc('created_at')
+            ->first();
+
+        $master = ItemMaster::query()
+            ->where('organization_id', $orgId)
+            ->where('item_code', $code)
+            ->first();
+
+        if (! $latest && ! $master) {
+            return response()->json([
+                'success' => true,
+                'data' => null,
+                'message' => 'Item code not found in Platinum Inventory or Item Master',
+            ]);
+        }
+
+        return response()->json([
+            'success' => true,
+            'data' => [
+                'item_code' => $code,
+                'item_category' => $latest?->item_category ?? $master?->item_category,
+                'original_gram' => $sum > 0 ? $sum : ($latest?->original_gram ?? $master?->total_gram),
+            ],
+        ]);
+    }
+
+    public function show(string $id)
+    {
+        $row = $this->orgQuery()->findOrFail($id);
+
+        return response()->json([
+            'success' => true,
+            'data' => $row,
+        ]);
+    }
+
+    public function store(Request $request)
+    {
+        $orgId = $this->context->organizationId();
+        $validated = $this->validatePayload($request);
+        $maxSort = (int) $this->orgQuery()->max('sort_order');
+
+        $row = PlatinumAdjustment::create([
+            ...$validated,
+            'organization_id' => $orgId,
+            'sort_order' => $validated['sort_order'] ?? ($maxSort + 10),
+        ]);
+
+        return response()->json([
+            'success' => true,
+            'data' => $row->fresh(),
+            'message' => 'Adjustment row created',
+        ], 201);
+    }
+
+    public function update(Request $request, string $id)
+    {
+        $row = $this->orgQuery()->findOrFail($id);
+        $row->update($this->validatePayload($request));
+
+        return response()->json([
+            'success' => true,
+            'data' => $row->fresh(),
+            'message' => 'Adjustment row updated',
+        ]);
+    }
+
+    public function destroy(string $id)
+    {
+        $this->orgQuery()->findOrFail($id)->delete();
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Adjustment row deleted',
+        ]);
+    }
+
+    public function template(): StreamedResponse
+    {
+        return $this->streamSheet('Platinum Adjustment Template.xlsx', [
+            self::IMPORT_HEADERS,
+            [
+                '2026-12-05',
+                'RI-001',
+                'PLT-1001',
+                'လက်စွပ်',
+                5.5,
+                5.62,
+                '',
+            ],
+        ]);
+    }
+
+    public function export(Request $request): StreamedResponse
+    {
+        $format = strtolower((string) $request->query('format', 'xlsx'));
+        if (! in_array($format, ['xlsx', 'csv'], true)) {
+            abort(422, 'format must be xlsx or csv');
+        }
+
+        $query = $this->orgQuery();
+        if ($request->filled('search')) {
+            $search = trim((string) $request->query('search'));
+            $query->where(function ($q) use ($search) {
+                $q->where('item_code', 'like', "%{$search}%")
+                    ->orWhere('repair_invoice', 'like', "%{$search}%")
+                    ->orWhere('item_category', 'like', "%{$search}%")
+                    ->orWhere('remark', 'like', "%{$search}%");
+            });
+        }
+
+        $data = [self::EXPORT_HEADERS];
+        foreach ($query->get() as $row) {
+            $data[] = [
+                optional($row->adjustment_date)?->format('Y-m-d'),
+                $row->repair_invoice,
+                $row->item_code,
+                $row->item_category,
+                $row->original_gram,
+                $row->finish_gram,
+                $row->adj_gram,
+                $row->remark,
+            ];
+        }
+
+        return $this->streamSheet("Platinum Adjustment.{$format}", $data, $format);
+    }
+
+    public function import(Request $request)
+    {
+        $request->validate([
+            'file' => ['required', 'file', 'mimes:xlsx,xls,csv,txt', 'max:10240'],
+        ]);
+
+        $rows = IOFactory::load($request->file('file')->getRealPath())
+            ->getActiveSheet()
+            ->toArray(null, true, true, false);
+
+        $orgId = $this->context->organizationId();
+        $imported = 0;
+        $maxSort = (int) $this->orgQuery()->max('sort_order');
+
+        // Import layout: Remark at index 6. Export layout inserts Adjustment Gram at 6, Remark at 7.
+        $headerProbe = trim((string) ($rows[0][6] ?? ''));
+        $exportLayout = strcasecmp($headerProbe, 'Adjustment Gram') === 0;
+        $remarkIndex = $exportLayout ? 7 : 6;
+
+        foreach ($rows as $i => $row) {
+            $first = trim((string) ($row[0] ?? ''));
+            $code = trim((string) ($row[2] ?? ''));
+
+            if ($i === 0 && (
+                strcasecmp($first, 'Adjustment Date') === 0
+                || strcasecmp($code, 'Item Code') === 0
+            )) {
+                continue;
+            }
+
+            // Require at least item code or repair invoice or any finish value
+            $invoice = $this->nullableStr($row[1] ?? null, 120);
+            if ($code === '' && $invoice === null) {
+                continue;
+            }
+            if ($code !== '' && mb_strlen($code) > 120) {
+                continue;
+            }
+
+            $attrs = [
+                'adjustment_date' => $this->nullableDate($row[0] ?? null),
+                'repair_invoice' => $invoice,
+                'item_code' => $code === '' ? null : $code,
+                'item_category' => $this->nullableStr($row[3] ?? null, 120),
+                'original_gram' => $this->nullableNum($row[4] ?? null),
+                'finish_gram' => $this->nullableNum($row[5] ?? null),
+                'remark' => $this->nullableStr($row[$remarkIndex] ?? null, 500),
+            ];
+
+            // Fill Original Gram from Platinum Inventory (SUMIFS by Item Code) when blank
+            if ($attrs['item_code'] && $attrs['original_gram'] === null) {
+                $sum = (float) PlatinumInventory::query()
+                    ->where('organization_id', $orgId)
+                    ->where('item_code', $attrs['item_code'])
+                    ->sum('original_gram');
+                if ($sum > 0) {
+                    $attrs['original_gram'] = $sum;
+                }
+                if ($attrs['item_category'] === null) {
+                    $attrs['item_category'] = PlatinumInventory::query()
+                        ->where('organization_id', $orgId)
+                        ->where('item_code', $attrs['item_code'])
+                        ->orderByDesc('created_at')
+                        ->value('item_category');
+                }
+            }
+
+            $maxSort += 10;
+            PlatinumAdjustment::create([
+                ...$attrs,
+                'organization_id' => $orgId,
+                'sort_order' => $maxSort,
+            ]);
+            $imported++;
+        }
+
+        return response()->json([
+            'success' => true,
+            'data' => ['imported' => $imported],
+            'message' => "Imported {$imported} platinum adjustment row(s)",
+        ]);
+    }
+
+    private function orgQuery()
+    {
+        return PlatinumAdjustment::query()
+            ->where('organization_id', $this->context->organizationId())
+            ->orderBy('sort_order')
+            ->orderBy('created_at');
+    }
+
+    private function validatePayload(Request $request): array
+    {
+        $validated = $request->validate([
+            'sort_order' => ['nullable', 'integer', 'min:0', 'max:999999'],
+            'adjustment_date' => ['nullable', 'date'],
+            'repair_invoice' => ['nullable', 'string', 'max:120'],
+            'item_code' => ['nullable', 'string', 'max:120'],
+            'item_category' => ['nullable', 'string', 'max:120'],
+            'original_gram' => ['nullable', 'numeric'],
+            'finish_gram' => ['nullable', 'numeric'],
+            'remark' => ['nullable', 'string', 'max:500'],
+        ]);
+
+        foreach ([
+            'repair_invoice',
+            'item_code',
+            'item_category',
+            'remark',
+        ] as $key) {
+            if (array_key_exists($key, $validated)) {
+                $v = trim((string) ($validated[$key] ?? ''));
+                $validated[$key] = $v === '' ? null : $v;
+            }
+        }
+
+        return $validated;
+    }
+
+    private function nullableStr(mixed $raw, int $max): ?string
+    {
+        $v = trim((string) ($raw ?? ''));
+        if ($v === '') {
+            return null;
+        }
+
+        return mb_substr($v, 0, $max);
+    }
+
+    private function nullableNum(mixed $raw): ?float
+    {
+        if ($raw === null || $raw === '') {
+            return null;
+        }
+        if (is_string($raw)) {
+            $raw = str_replace(',', '', trim($raw));
+            if ($raw === '') {
+                return null;
+            }
+        }
+        if (! is_numeric($raw)) {
+            return null;
+        }
+
+        return (float) $raw;
+    }
+
+    private function nullableDate(mixed $raw): ?string
+    {
+        if ($raw === null || $raw === '') {
+            return null;
+        }
+        if (is_numeric($raw)) {
+            try {
+                return ExcelDate::excelToDateTimeObject((float) $raw)->format('Y-m-d');
+            } catch (\Throwable) {
+                return null;
+            }
+        }
+
+        $v = trim((string) $raw);
+        if ($v === '') {
+            return null;
+        }
+
+        $ts = strtotime($v);
+        if ($ts === false) {
+            return null;
+        }
+
+        return date('Y-m-d', $ts);
+    }
+
+    /** @param  list<list<mixed>>  $rows */
+    private function streamSheet(string $filename, array $rows, string $format = 'xlsx'): StreamedResponse
+    {
+        $spreadsheet = new Spreadsheet;
+        $sheet = $spreadsheet->getActiveSheet();
+        foreach ($rows as $r => $cols) {
+            foreach ($cols as $c => $value) {
+                $sheet->setCellValue([$c + 1, $r + 1], $value);
+            }
+        }
+        $writer = $format === 'csv' ? new CsvWriter($spreadsheet) : new XlsxWriter($spreadsheet);
+
+        return response()->streamDownload(function () use ($writer) {
+            $writer->save('php://output');
+        }, $filename, [
+            'Content-Type' => $format === 'csv'
+                ? 'text/csv'
+                : 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        ]);
+    }
+}

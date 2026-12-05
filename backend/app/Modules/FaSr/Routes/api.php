@@ -13,6 +13,9 @@ use App\Modules\FaSr\Controllers\ItemGroupController;
 use App\Modules\FaSr\Controllers\ItemMasterController;
 use App\Modules\FaSr\Controllers\ItemTypeController;
 use App\Modules\FaSr\Controllers\MasterLookupController;
+use App\Modules\FaSr\Controllers\PlatinumAdjustmentController;
+use App\Modules\FaSr\Controllers\PlatinumInventoryController;
+use App\Modules\FaSr\Controllers\PlatinumStockTransferController;
 use App\Modules\FaSr\Controllers\ProductionTypeController;
 use App\Modules\FaSr\Controllers\SmithNameController;
 use Illuminate\Support\Facades\Route;
@@ -231,6 +234,53 @@ Route::middleware(['auth:sanctum', 'org.context'])->prefix('fa-sr')->group(funct
         ->middleware('permission:fa_sr.diamond_stock.update');
     Route::delete('diamond-inventories/{id}', [DiamondInventoryController::class, 'destroy'])
         ->middleware('permission:fa_sr.diamond_stock.delete');
+
+    Route::get('platinum-adjustments', [PlatinumAdjustmentController::class, 'index'])
+        ->middleware('permission:fa_sr.platinum_stock.view');
+    Route::get('platinum-adjustments/export', [PlatinumAdjustmentController::class, 'export'])
+        ->middleware('permission:fa_sr.platinum_stock.view');
+    Route::get('platinum-adjustments/template', [PlatinumAdjustmentController::class, 'template'])
+        ->middleware('permission:fa_sr.platinum_stock.view');
+    Route::get('platinum-adjustments/lookup', [PlatinumAdjustmentController::class, 'lookup'])
+        ->middleware('permission:fa_sr.platinum_stock.view');
+    Route::get('platinum-adjustments/{id}', [PlatinumAdjustmentController::class, 'show'])
+        ->middleware('permission:fa_sr.platinum_stock.view');
+    Route::post('platinum-adjustments/import', [PlatinumAdjustmentController::class, 'import'])
+        ->middleware('permission:fa_sr.platinum_stock.create');
+    Route::post('platinum-adjustments', [PlatinumAdjustmentController::class, 'store'])
+        ->middleware('permission:fa_sr.platinum_stock.create');
+    Route::put('platinum-adjustments/{id}', [PlatinumAdjustmentController::class, 'update'])
+        ->middleware('permission:fa_sr.platinum_stock.update');
+    Route::delete('platinum-adjustments/{id}', [PlatinumAdjustmentController::class, 'destroy'])
+        ->middleware('permission:fa_sr.platinum_stock.delete');
+
+    Route::get('platinum-stock-transfers', [PlatinumStockTransferController::class, 'index'])
+        ->middleware('permission:fa_sr.platinum_stock.view');
+
+    Route::get('platinum-inventories', [PlatinumInventoryController::class, 'index'])
+        ->middleware('permission:fa_sr.platinum_stock.view');
+    Route::get('platinum-inventories/export', [PlatinumInventoryController::class, 'export'])
+        ->middleware('permission:fa_sr.platinum_stock.view');
+    Route::get('platinum-inventories/template', [PlatinumInventoryController::class, 'template'])
+        ->middleware('permission:fa_sr.platinum_stock.view');
+    Route::get('platinum-inventories/lookup', [PlatinumInventoryController::class, 'lookup'])
+        ->middleware('permission:fa_sr.platinum_stock.view');
+    Route::post('platinum-inventories/import', [PlatinumInventoryController::class, 'import'])
+        ->middleware('permission:fa_sr.platinum_stock.create');
+    Route::post('platinum-inventories/purchase', [PlatinumInventoryController::class, 'purchase'])
+        ->middleware('permission:fa_sr.platinum_stock.create');
+    Route::post('platinum-inventories/{id}/transfer', [PlatinumInventoryController::class, 'transfer'])
+        ->middleware('permission:fa_sr.platinum_stock.update');
+    Route::post('platinum-inventories/{id}/sell', [PlatinumInventoryController::class, 'sell'])
+        ->middleware('permission:fa_sr.platinum_stock.update');
+    Route::get('platinum-inventories/{id}/movements', [PlatinumInventoryController::class, 'movements'])
+        ->middleware('permission:fa_sr.platinum_stock.view');
+    Route::post('platinum-inventories', [PlatinumInventoryController::class, 'store'])
+        ->middleware('permission:fa_sr.platinum_stock.create');
+    Route::put('platinum-inventories/{id}', [PlatinumInventoryController::class, 'update'])
+        ->middleware('permission:fa_sr.platinum_stock.update');
+    Route::delete('platinum-inventories/{id}', [PlatinumInventoryController::class, 'destroy'])
+        ->middleware('permission:fa_sr.platinum_stock.delete');
 
     Route::prefix('{lookupType}')
         ->whereIn('lookupType', ['transaction-types'])

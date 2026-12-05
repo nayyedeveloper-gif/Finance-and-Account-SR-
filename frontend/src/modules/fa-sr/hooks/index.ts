@@ -40,6 +40,13 @@ import type {
   FaSrLookupKind,
   FaSrMasterLookup,
   FaSrMasterLookupInput,
+  FaSrPlatinumAdjustment,
+  FaSrPlatinumAdjustmentInput,
+  FaSrPlatinumAdjustmentLookup,
+  FaSrPlatinumInventory,
+  FaSrPlatinumInventoryInput,
+  FaSrPlatinumInventoryLookup,
+  FaSrPlatinumStockTransfer,
 } from "@/modules/fa-sr/types";
 import { toast } from "sonner";
 
@@ -574,7 +581,7 @@ export function useFaSrDiamondInventories(
     search?: string;
     branch?: string;
     branchId?: string;
-    stockView?: "all" | "in_stock" | "sold_out";
+    stockView?: "all" | "in_stock" | "sold_out" | "transferred";
   } = {},
 ) {
   const qs = new URLSearchParams();
@@ -690,6 +697,180 @@ export async function lookupDiamondInventoryItem(
   try {
     const res = await api.get<FaSrDiamondInventoryLookup | null>(
       `/fa-sr/diamond-inventories/lookup?item_code=${encodeURIComponent(code)}`,
+    );
+    return res.data ?? null;
+  } catch {
+    return null;
+  }
+}
+
+export function useFaSrPlatinumStockTransfers(
+  params: {
+    search?: string;
+    branch?: string;
+    from_date?: string;
+    to_date?: string;
+  } = {},
+) {
+  const qs = new URLSearchParams();
+  if (params.search) qs.set("search", params.search);
+  if (params.branch) qs.set("branch", params.branch);
+  if (params.from_date) qs.set("from_date", params.from_date);
+  if (params.to_date) qs.set("to_date", params.to_date);
+  const query = qs.toString();
+
+  return useApi<FaSrPlatinumStockTransfer[]>(
+    `/fa-sr/platinum-stock-transfers${query ? `?${query}` : ""}`,
+  );
+}
+
+export function useFaSrPlatinumAdjustments(params: { search?: string } = {}) {
+  const qs = new URLSearchParams();
+  if (params.search) qs.set("search", params.search);
+  const query = qs.toString();
+
+  return useApi<FaSrPlatinumAdjustment[]>(
+    `/fa-sr/platinum-adjustments${query ? `?${query}` : ""}`,
+  );
+}
+
+export function useFaSrPlatinumAdjustment(id: string | null | undefined) {
+  return useApi<FaSrPlatinumAdjustment>(
+    id ? `/fa-sr/platinum-adjustments/${id}` : null,
+  );
+}
+
+export function useFaSrPlatinumAdjustmentMutations() {
+  const { mutate, loading } = useApiMutation();
+
+  const createAdjustment = (input: Partial<FaSrPlatinumAdjustmentInput>) =>
+    mutate<FaSrPlatinumAdjustment>("/fa-sr/platinum-adjustments", "POST", input, "");
+
+  const updateAdjustment = (id: string, input: Partial<FaSrPlatinumAdjustmentInput>) =>
+    mutate<FaSrPlatinumAdjustment>(`/fa-sr/platinum-adjustments/${id}`, "PUT", input, "");
+
+  const deleteAdjustment = (id: string) =>
+    mutate<void>(`/fa-sr/platinum-adjustments/${id}`, "DELETE", undefined, "Row deleted");
+
+  return { createAdjustment, updateAdjustment, deleteAdjustment, loading };
+}
+
+export function useFaSrPlatinumAdjustmentImportExport() {
+  const { downloadTemplate, exportFile, importFile, busy } = useMasterFileIo(
+    "/fa-sr/platinum-adjustments",
+    "platinum-adjustment",
+  );
+
+  return {
+    downloadTemplate,
+    exportAdjustments: exportFile,
+    importAdjustments: importFile,
+    busy,
+  };
+}
+
+export async function lookupPlatinumAdjustmentOriginal(
+  itemCode: string,
+): Promise<FaSrPlatinumAdjustmentLookup | null> {
+  const code = itemCode.trim();
+  if (!code) return null;
+  try {
+    const res = await api.get<FaSrPlatinumAdjustmentLookup | null>(
+      `/fa-sr/platinum-adjustments/lookup?item_code=${encodeURIComponent(code)}`,
+    );
+    return res.data ?? null;
+  } catch {
+    return null;
+  }
+}
+
+export function useFaSrPlatinumInventories(
+  params: {
+    search?: string;
+    branch?: string;
+    branchId?: string;
+    stockView?: "all" | "in_stock" | "sold_out" | "transferred";
+  } = {},
+) {
+  const qs = new URLSearchParams();
+  if (params.search) qs.set("search", params.search);
+  if (params.branch) qs.set("branch", params.branch);
+  if (params.branchId) qs.set("branch_id", params.branchId);
+  if (params.stockView && params.stockView !== "in_stock") {
+    qs.set("stock_view", params.stockView);
+  }
+  const query = qs.toString();
+
+  return useApi<FaSrPlatinumInventory[]>(
+    `/fa-sr/platinum-inventories${query ? `?${query}` : ""}`,
+  );
+}
+
+export function useFaSrPlatinumInventoryMutations() {
+  const { mutate, loading } = useApiMutation();
+
+  const createInventory = (input: Partial<FaSrPlatinumInventoryInput>) =>
+    mutate<FaSrPlatinumInventory>("/fa-sr/platinum-inventories", "POST", input, "");
+
+  const purchaseInventory = (input: Partial<FaSrPlatinumInventoryInput>) =>
+    mutate<FaSrPlatinumInventory>("/fa-sr/platinum-inventories/purchase", "POST", input, "Item registered and purchased");
+
+  const transferInventory = (id: string, input: FaSrInventoryTransferInput) =>
+    mutate<{ source: FaSrPlatinumInventory; target: FaSrPlatinumInventory; transfer_group: string }>(
+      `/fa-sr/platinum-inventories/${id}/transfer`,
+      "POST",
+      input,
+      "Item transferred",
+    );
+
+  const sellInventory = (id: string, input: FaSrInventorySaleInput) =>
+    mutate<FaSrPlatinumInventory>(
+      `/fa-sr/platinum-inventories/${id}/sell`,
+      "POST",
+      input,
+      "Item marked as sold/out",
+    );
+
+  const updateInventory = (id: string, input: Partial<FaSrPlatinumInventoryInput>) =>
+    mutate<FaSrPlatinumInventory>(`/fa-sr/platinum-inventories/${id}`, "PUT", input, "");
+
+  const deleteInventory = (id: string) =>
+    mutate<void>(`/fa-sr/platinum-inventories/${id}`, "DELETE", undefined, "Row deleted");
+
+  return { createInventory, purchaseInventory, transferInventory, sellInventory, updateInventory, deleteInventory, loading };
+}
+
+export function useFaSrPlatinumInventoryImportExport() {
+  const { downloadTemplate, exportFile, importFile, busy } = useMasterFileIo(
+    "/fa-sr/platinum-inventories",
+    "platinum-inventory",
+  );
+
+  return {
+    downloadTemplate,
+    exportInventories: exportFile,
+    importInventories: importFile,
+    busy,
+  };
+}
+
+export async function getPlatinumInventoryMovements(id: string): Promise<FaSrStockMovement[]> {
+  try {
+    const res = await api.get<FaSrStockMovement[]>(`/fa-sr/platinum-inventories/${id}/movements`);
+    return res.data ?? [];
+  } catch {
+    return [];
+  }
+}
+
+export async function lookupPlatinumInventoryItem(
+  itemCode: string,
+): Promise<FaSrPlatinumInventoryLookup | null> {
+  const code = itemCode.trim();
+  if (!code) return null;
+  try {
+    const res = await api.get<FaSrPlatinumInventoryLookup | null>(
+      `/fa-sr/platinum-inventories/lookup?item_code=${encodeURIComponent(code)}`,
     );
     return res.data ?? null;
   } catch {

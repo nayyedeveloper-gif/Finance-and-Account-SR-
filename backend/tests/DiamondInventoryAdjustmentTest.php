@@ -5,6 +5,7 @@ use App\Modules\FaSr\Controllers\DiamondInventoryController;
 use App\Modules\FaSr\Controllers\DiamondStockTransferController;
 use App\Modules\FaSr\Models\DiamondAdjustment;
 use App\Modules\FaSr\Models\DiamondInventory;
+use App\Modules\FaSr\Models\GiaPrice;
 use App\Modules\FaSr\Models\ItemMaster;
 use App\Modules\FaSr\Models\StockMovement;
 use App\Support\OrganizationContext;
@@ -38,6 +39,7 @@ final class DiamondInventoryAdjustmentTest extends TestCase
             '2026_12_01_000009_create_fa_sr_diamond_inventories_table.php',
             '2026_12_02_000011_add_fa_sr_item_movement_support.php',
             '2026_12_03_000013_add_branch_id_to_fa_sr_item_tables.php',
+            '2026_12_03_000014_add_stock_branch_to_fa_sr_diamond_inventories.php',
         ] as $migration) {
             (require __DIR__.'/../app/Modules/FaSr/Migrations/'.$migration)->up();
         }
@@ -137,11 +139,12 @@ final class DiamondInventoryAdjustmentTest extends TestCase
         $csv = ob_get_clean();
         $lines = explode("\n", trim($csv));
         $headers = str_getcsv($lines[0], ',', '"', '');
-        self::assertSame('Out Of Date', $headers[24]);
-        self::assertSame('Purchase Qty', $headers[23]);
-        self::assertCount(29, $headers);
+        self::assertSame('Stock Branch', $headers[22]);
+        self::assertSame('Purchase Qty', $headers[24]);
+        self::assertSame('Out Of Date', $headers[25]);
+        self::assertCount(30, $headers);
         $row = str_getcsv($lines[1], ',', '"', '');
-        self::assertCount(29, $row);
+        self::assertCount(30, $row);
         self::assertEquals(2.75, (float) $row[16]);
         self::assertEquals(250.5, (float) $row[19]);
         self::assertEquals(1250.5, (float) $row[20]);
@@ -168,6 +171,8 @@ final class DiamondInventoryAdjustmentTest extends TestCase
         self::assertEquals(0, $row['opening_qty']);
         self::assertEquals(1, $row['purchase_qty']);
         self::assertEquals(1, $row['closing_qty']);
+        self::assertSame('Main', $row['internal_purchase']);
+        self::assertSame('Main', $row['stock_branch']);
         self::assertSame('purchase', StockMovement::where('item_code', 'MEE-UNIT-1')->sole()->movement_type);
     }
 
@@ -184,6 +189,10 @@ final class DiamondInventoryAdjustmentTest extends TestCase
         self::assertEquals(0, $response['source']['closing_qty']);
         self::assertEquals(1, $response['target']['purchase_qty']);
         self::assertEquals(1, $response['target']['closing_qty']);
+        // Internal Purchase stays at origin; Stock Branch moves to destination.
+        self::assertSame('Main', $response['target']['internal_purchase']);
+        self::assertSame('Shan Shan', $response['target']['stock_branch']);
+        self::assertSame('Main', $response['source']['internal_purchase']);
         self::assertNull($response['target']['transfer_in_qty'] ?? null);
         self::assertNull($response['source']['transfer_out_qty'] ?? null);
         $movements = $this->controller->movements($response['target']['id'])->getData(true)['data'];
@@ -195,10 +204,19 @@ final class DiamondInventoryAdjustmentTest extends TestCase
         $visibleRows = $this->rows();
         self::assertCount(1, $visibleRows);
         self::assertSame($response['target']['id'], $visibleRows[0]['id']);
-        // Transferred-out source rows stay hidden in All / Sold out views.
+        self::assertSame('Transferred', $response['source']['out_type']);
+
+        $transferredRows = $this->controller->index(Request::create('/', 'GET', ['stock_view' => 'transferred']))->getData(true)['data'];
+        self::assertCount(1, $transferredRows);
+        self::assertSame($response['source']['id'], $transferredRows[0]['id']);
+
         $allRows = $this->controller->index(Request::create('/', 'GET', ['stock_view' => 'all']))->getData(true)['data'];
-        self::assertCount(1, $allRows);
-        self::assertSame($response['target']['id'], $allRows[0]['id']);
+        self::assertCount(2, $allRows);
+        $allIds = array_column($allRows, 'id');
+        sort($allIds);
+        $expectedAll = [$response['source']['id'], $response['target']['id']];
+        sort($expectedAll);
+        self::assertSame($expectedAll, $allIds);
         self::assertCount(0, $this->controller->index(Request::create('/', 'GET', ['stock_view' => 'sold_out']))->getData(true)['data']);
 
         $history = $this->transferHistory->index(Request::create('/'))->getData(true)['data'];
@@ -298,6 +316,8 @@ final class DiamondInventoryAdjustmentTest extends TestCase
             'item_code' => 'MEE-DEL-1', 'internal_purchase' => 'Main', 'original_price' => 1000,
             'item_name' => 'Delete me', 'register_date' => '2026-12-01',
         ]))->getData(true)['data'];
+        DiamondAdjustment::create(['organization_id' => 'org-a', 'item_code' => 'MEE-DEL-1']);
+        GiaPrice::create(['organization_id' => 'org-a', 'item_code' => 'MEE-DEL-1']);
         self::assertNotNull(ItemMaster::where('item_code', 'MEE-DEL-1')->first());
         self::assertSame(1, StockMovement::where('item_code', 'MEE-DEL-1')->count());
 
@@ -305,6 +325,8 @@ final class DiamondInventoryAdjustmentTest extends TestCase
 
         self::assertNull(DiamondInventory::where('item_code', 'MEE-DEL-1')->first());
         self::assertNull(ItemMaster::where('item_code', 'MEE-DEL-1')->first());
+        self::assertNull(DiamondAdjustment::where('item_code', 'MEE-DEL-1')->first());
+        self::assertNull(GiaPrice::where('item_code', 'MEE-DEL-1')->first());
         self::assertSame(0, StockMovement::where('item_code', 'MEE-DEL-1')->count());
     }
 
@@ -343,13 +365,15 @@ final class DiamondInventoryAdjustmentTest extends TestCase
             'register_date' => '2026-12-01',
         ]))->getData(true)['data'];
         self::assertSame($tachileik->id, $purchase['branch_id']);
+        self::assertSame($tachileik->id, $purchase['stock_branch_id']);
         self::assertSame('ဆိုင်အမှတ်-၇', $purchase['internal_purchase']);
 
         // Same-name transfer is allowed because identity is the UUID, not the string.
         $response = $this->controller->transfer(Request::create('/', 'POST', [
             'destination_branch_id' => $kengtung->id, 'movement_date' => '2026-12-03',
         ]), $purchase['id'])->getData(true)['data'];
-        self::assertSame($kengtung->id, $response['target']['branch_id']);
+        self::assertSame($tachileik->id, $response['target']['branch_id']);
+        self::assertSame($kengtung->id, $response['target']['stock_branch_id']);
         self::assertEquals(0, $response['source']['closing_qty']);
         self::assertEquals(1, $response['target']['closing_qty']);
 
@@ -357,7 +381,7 @@ final class DiamondInventoryAdjustmentTest extends TestCase
         self::assertSame($tachileik->id, $movements[1]['branch_id']);
         self::assertSame($kengtung->id, $movements[2]['branch_id']);
 
-        // Transferring back to the truly identical branch is still blocked.
+        // Transferring back to the truly identical stock branch is still blocked.
         try {
             $this->controller->transfer(Request::create('/', 'POST', [
                 'destination_branch_id' => $kengtung->id,

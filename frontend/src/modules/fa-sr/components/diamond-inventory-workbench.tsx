@@ -150,6 +150,8 @@ function emptyDraft(sortOrder: number): DraftRow {
     adjustment: null,
     internal_purchase: null,
     branch_id: null,
+    stock_branch: null,
+    stock_branch_id: null,
     opening_qty: 0,
     purchase_qty: 1,
     out_of_date: null,
@@ -186,6 +188,8 @@ function fromApi(row: FaSrDiamondInventory, giaPrices?: FaSrGiaPrice[]): DraftRo
       adjustment: row.adjustment ?? null,
       internal_purchase: row.internal_purchase ?? null,
       branch_id: row.branch_id ?? null,
+      stock_branch: row.stock_branch ?? null,
+      stock_branch_id: row.stock_branch_id ?? null,
       opening_qty: row.opening_qty ?? null,
       purchase_qty: row.purchase_qty ?? null,
       out_of_date: row.out_of_date ?? null,
@@ -328,6 +332,8 @@ function payloadOf(row: DraftRow): Partial<FaSrDiamondInventoryInput> {
     adjustment: row.adjustment,
     internal_purchase: row.internal_purchase || null,
     branch_id: row.branch_id || null,
+    stock_branch: row.stock_branch || null,
+    stock_branch_id: row.stock_branch_id || null,
     opening_qty: row.opening_qty,
     purchase_qty: row.purchase_qty,
     out_of_date: row.out_of_date || null,
@@ -338,10 +344,10 @@ function payloadOf(row: DraftRow): Partial<FaSrDiamondInventoryInput> {
 
 const ACTIONS_COL_W = "w-[14rem] min-w-[14rem] max-w-[14rem]";
 const ACTIONS_STICKY_HEAD =
-  "sticky right-0 z-[30] border-l !bg-muted text-center text-xs uppercase tracking-wide " +
+  "sticky right-0 top-0 z-[50] border-l bg-muted text-center text-xs uppercase tracking-wide backdrop-blur-sm " +
   ACTIONS_COL_W;
 const ACTIONS_STICKY_CELL =
-  "sticky right-0 z-[20] border-l !bg-card p-1.5 group-hover:!bg-muted hover:!bg-muted " +
+  "sticky right-0 z-[10] border-l bg-background p-1.5 group-hover:bg-muted hover:bg-muted backdrop-blur-sm " +
   ACTIONS_COL_W;
 
 const INVENTORY_DIALOG_CONTENT = "flex max-h-[92dvh] w-[calc(100%-2rem)] flex-col gap-0 overflow-hidden p-0 sm:max-w-6xl";
@@ -398,6 +404,42 @@ function movementTypeLabel(movement: FaSrStockMovement): string {
   }
   return label;
 }
+
+type HistoryEventKind = "purchase" | "sale" | "transfer" | "adjustment" | "other";
+
+interface HistoryEvent {
+  key: string;
+  kind: HistoryEventKind;
+  label: string;
+  branch?: string | null;
+  fromBranch?: string | null;
+  toBranch?: string | null;
+  date?: string | null;
+  qty?: number | null;
+  reference?: string | null;
+  notes?: string | null;
+}
+
+function metaString(meta: Record<string, unknown> | null | undefined, key: string): string | null {
+  const value = meta?.[key];
+  return typeof value === "string" && value.trim() ? value : null;
+}
+
+function historyKind(movementType: string): HistoryEventKind {
+  if (movementType === "purchase" || movementType === "opening_balance") return "purchase";
+  if (movementType === "sale") return "sale";
+  if (movementType === "transfer_out" || movementType === "transfer_in") return "transfer";
+  if (movementType === "adjustment") return "adjustment";
+  return "other";
+}
+
+const HISTORY_KIND_STYLES: Record<HistoryEventKind, { badge: string; dot: string }> = {
+  purchase: { badge: "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300", dot: "bg-emerald-500" },
+  sale: { badge: "bg-red-500/15 text-red-700 dark:text-red-300", dot: "bg-red-500" },
+  transfer: { badge: "bg-blue-600/15 text-blue-700 dark:text-blue-300", dot: "bg-blue-500" },
+  adjustment: { badge: "bg-violet-500/15 text-violet-700 dark:text-violet-300", dot: "bg-violet-500" },
+  other: { badge: "bg-muted text-muted-foreground", dot: "bg-muted-foreground" },
+};
 
 function ReadonlyText({ value }: { value: string | null | undefined }) {
   return (
@@ -472,14 +514,14 @@ function masterNameOptions(
   return options;
 }
 
-const COL_COUNT = 30;
+const COL_COUNT = 31;
 
 export function DiamondInventoryWorkbench() {
   const { t } = useI18n();
   const [draftSearch, setDraftSearch] = useState("");
   const [search, setSearch] = useState("");
   const [branchKey, setBranchKey] = useState(ALL_BRANCHES);
-  const [stockView, setStockView] = useState<"all" | "in_stock" | "sold_out">("in_stock");
+  const [stockView, setStockView] = useState<"all" | "in_stock" | "sold_out" | "transferred">("all");
   const [lookingUp, setLookingUp] = useState<string | null>(null);
   const [viewRow, setViewRow] = useState<DraftRow | null>(null);
   const [editRow, setEditRow] = useState<DraftRow | null>(null);
@@ -583,9 +625,16 @@ export function DiamondInventoryWorkbench() {
       ? `${b.name} (${b.township})`
       : b.name;
 
-  const displayBranch = (row: DraftRow): string | null => {
+  const displayPurchaseBranch = (row: DraftRow): string | null => {
     const linked = row.branch_id ? branchById.get(row.branch_id) : undefined;
     return linked ? branchLabel(linked) : row.internal_purchase ?? null;
+  };
+
+  const displayStockBranch = (row: DraftRow): string | null => {
+    const linked = row.stock_branch_id ? branchById.get(row.stock_branch_id) : undefined;
+    if (linked) return branchLabel(linked);
+    if (row.stock_branch?.trim()) return row.stock_branch;
+    return displayPurchaseBranch(row);
   };
 
   const branchSelectOptions = useMemo(
@@ -817,6 +866,53 @@ export function DiamondInventoryWorkbench() {
       setHistoryLoading(false);
     }
   };
+
+  // Collapse paired transfer_out/transfer_in movements into single journey events.
+  const historyEvents = useMemo<HistoryEvent[]>(() => {
+    const pairs = new Map<string, { out?: FaSrStockMovement; in?: FaSrStockMovement }>();
+    const singles: FaSrStockMovement[] = [];
+    for (const m of movements) {
+      const isTransfer = m.movement_type === "transfer_out" || m.movement_type === "transfer_in";
+      if (isTransfer && m.transfer_group) {
+        const pair = pairs.get(m.transfer_group) ?? {};
+        if (m.movement_type === "transfer_out") pair.out = m;
+        else pair.in = m;
+        pairs.set(m.transfer_group, pair);
+      } else {
+        singles.push(m);
+      }
+    }
+
+    const events: HistoryEvent[] = singles.map((m) => ({
+      key: m.id,
+      kind: historyKind(m.movement_type),
+      label: movementTypeLabel(m),
+      branch: m.branch ?? null,
+      date: m.movement_date ?? null,
+      qty: m.quantity ?? null,
+      reference: m.reference_no ?? null,
+      notes: m.notes ?? null,
+    }));
+
+    for (const { out, in: inn } of pairs.values()) {
+      const from = out?.branch ?? metaString(inn?.meta, "source_branch");
+      const to = inn?.branch ?? metaString(out?.meta, "destination_branch");
+      const primary = out ?? inn;
+      events.push({
+        key: `transfer-${out?.id ?? inn?.id}`,
+        kind: "transfer",
+        label: "Branch transfer",
+        fromBranch: from ?? null,
+        toBranch: to ?? null,
+        date: primary?.movement_date ?? null,
+        qty: primary?.quantity ?? null,
+        reference: primary?.reference_no ?? null,
+        notes: primary?.notes ?? null,
+      });
+    }
+
+    return events.sort((a, b) => String(a.date ?? "").localeCompare(String(b.date ?? "")));
+  }, [movements]);
 
   const head = (label: string, className?: string) => (
     <TableHead
@@ -1067,7 +1163,7 @@ export function DiamondInventoryWorkbench() {
             <Select
               value={stockView}
               onValueChange={(value) =>
-                setStockView(value as "all" | "in_stock" | "sold_out")
+                setStockView(value as "all" | "in_stock" | "sold_out" | "transferred")
               }
               disabled={busy}
             >
@@ -1078,6 +1174,7 @@ export function DiamondInventoryWorkbench() {
                 <SelectItem value="all">All</SelectItem>
                 <SelectItem value="in_stock">In Stock</SelectItem>
                 <SelectItem value="sold_out">Sold out</SelectItem>
+                <SelectItem value="transferred">Transferred</SelectItem>
               </SelectContent>
             </Select>
           </div>
@@ -1088,7 +1185,7 @@ export function DiamondInventoryWorkbench() {
         className="min-w-[110rem] border-separate border-spacing-0"
         containerClassName="max-h-[calc(100vh-22rem)] rounded-xl border border-border/80 bg-card"
       >
-        <TableHeader className="[&_th:not(:last-child)]:z-[1]">
+        <TableHeader className="[&_th:not(:last-child)]:z-[20] [&_th:last-child]:z-[50]">
           <TableRow className="hover:bg-transparent">
             {head("Register Date")}
             {head("Goldsmith Date")}
@@ -1108,17 +1205,18 @@ export function DiamondInventoryWorkbench() {
             {head("Gem Carat")}
             {head("Total Gram")}
             {head("Original Price")}
-            {head("GIA Price", "bg-muted/40")}
+            {head("GIA Price")}
             {head("Adjustment")}
-            {head("Ready to Sale Price", "bg-muted/40 min-w-[8.5rem]")}
+            {head("Ready to Sale Price", "min-w-[8.5rem]")}
             {head("Internal Purchase")}
+            {head("Stock Branch")}
             {head("Opening Qty")}
             {head("Purchase Qty")}
             {head("Out Of Date")}
             {head("Out Qty")}
             {head("Out Type")}
-            {head("Closing Qty", "bg-muted/40")}
-            {head("Closing Amount", "bg-muted/40")}
+            {head("Closing Qty")}
+            {head("Closing Amount")}
             <TableHead className={ACTIONS_STICKY_HEAD}>{t("common.actions")}</TableHead>
           </TableRow>
         </TableHeader>
@@ -1138,26 +1236,34 @@ export function DiamondInventoryWorkbench() {
             </TableRow>
           ) : (
             rows.map((row) => {
-              const soldOut =
-                row.closing_qty != null &&
-                Number(row.closing_qty) <= 0 &&
-                Number(row.out_qty ?? 0) > 0;
+              const zeroClosing = row.closing_qty != null && Number(row.closing_qty) <= 0;
+              const soldOut = zeroClosing && Number(row.out_qty ?? 0) > 0;
+              const transferred = zeroClosing && !soldOut;
+              const rowBg = transferred ? "bg-blue-50 dark:bg-blue-950" : "";
               return (
               <TableRow
                 key={row.clientKey}
-                className={cn(
-                  "group",
-                  soldOut && "bg-destructive/[0.07] hover:bg-destructive/[0.12]",
-                )}
+                className={cn("group", rowBg)}
               >
-                <TableCell className="border-r p-1.5">
+                <TableCell className={cn("border-r p-1.5", rowBg)}>
                   <ReadonlyText value={row.register_date} />
                 </TableCell>
-                <TableCell className="border-r p-1.5">
+                <TableCell className={cn("border-r p-1.5", rowBg)}>
                   <ReadonlyText value={row.goldsmith_date} />
                 </TableCell>
-                <TableCell className="min-w-[12rem] border-r p-1.5 font-medium">
-                  <ReadonlyText value={row.item_code} />
+                <TableCell className={cn("min-w-[12rem] border-r p-1.5 font-medium", rowBg)}>
+                  <div className="flex items-center gap-1.5">
+                    <ReadonlyText value={row.item_code} />
+                    {soldOut ? (
+                      <span className="rounded-full bg-destructive/15 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-destructive">
+                        Sold
+                      </span>
+                    ) : transferred ? (
+                      <span className="rounded-full bg-blue-500/15 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-blue-600">
+                        Transferred
+                      </span>
+                    ) : null}
+                  </div>
                 </TableCell>
 
                 {(
@@ -1173,7 +1279,7 @@ export function DiamondInventoryWorkbench() {
                     "every_long_string_ring",
                   ] as const
                 ).map((key) => (
-                  <TableCell key={key} className="border-r p-1.5">
+                  <TableCell key={key} className={cn("border-r p-1.5", rowBg)}>
                     <ReadonlyText value={row[key]} />
                   </TableCell>
                 ))}
@@ -1187,72 +1293,52 @@ export function DiamondInventoryWorkbench() {
                     "total_gram",
                   ] as const
                 ).map((key) => (
-                  <TableCell key={key} className="border-r p-1.5">
+                  <TableCell key={key} className={cn("border-r p-1.5", rowBg)}>
                     <ReadonlyNum value={row[key]} />
                   </TableCell>
                 ))}
 
-                <TableCell className="border-r p-1.5">
+                <TableCell className={cn("border-r p-1.5", rowBg)}>
                   <ReadonlyNum value={row.original_price} money />
                 </TableCell>
-                <TableCell
-                  className={cn(
-                    "border-r p-1.5",
-                    soldOut ? "bg-destructive/[0.04]" : "bg-muted/20",
-                  )}
-                >
+                <TableCell className={cn("border-r p-1.5", rowBg)}>
                   <ReadonlyNum value={row.gia_price} money />
                 </TableCell>
-                <TableCell className="border-r p-1.5">
+                <TableCell className={cn("border-r p-1.5", rowBg)}>
                   <ReadonlyNum value={row.adjustment} money />
                 </TableCell>
-                <TableCell
-                  className={cn(
-                    "border-r p-1.5",
-                    soldOut ? "bg-destructive/[0.04]" : "bg-muted/20",
-                  )}
-                >
+                <TableCell className={cn("border-r p-1.5", rowBg)}>
                   <ReadonlyNum value={row.ready_to_sale_price} money />
                 </TableCell>
-                <TableCell className="min-w-[10rem] border-r p-1.5">
-                  <ReadonlyText value={displayBranch(row)} />
+                <TableCell className={cn("min-w-[10rem] border-r p-1.5", rowBg)}>
+                  <ReadonlyText value={displayPurchaseBranch(row)} />
                 </TableCell>
-                <TableCell className="border-r p-1.5">
+                <TableCell className={cn("min-w-[10rem] border-r p-1.5", rowBg)}>
+                  <ReadonlyText value={displayStockBranch(row)} />
+                </TableCell>
+                <TableCell className={cn("border-r p-1.5", rowBg)}>
                   <ReadonlyNum value={row.opening_qty} />
                 </TableCell>
-                <TableCell className="border-r p-1.5">
+                <TableCell className={cn("border-r p-1.5", rowBg)}>
                   <ReadonlyNum value={row.purchase_qty} />
                 </TableCell>
-                <TableCell className="border-r p-1.5">
+                <TableCell className={cn("border-r p-1.5", rowBg)}>
                   <ReadonlyText value={row.out_of_date} />
                 </TableCell>
-                <TableCell className="border-r p-1.5">
+                <TableCell className={cn("border-r p-1.5", rowBg)}>
                   <ReadonlyNum value={row.out_qty} />
                 </TableCell>
-                <TableCell className="border-r p-1.5">
+                <TableCell className={cn("border-r p-1.5", rowBg)}>
                   <ReadonlyText value={row.out_type} />
                 </TableCell>
-                <TableCell
-                  className={cn(
-                    "border-r p-1.5",
-                    soldOut ? "bg-destructive/[0.04]" : "bg-muted/20",
-                  )}
-                >
+                <TableCell className={cn("border-r p-1.5", rowBg)}>
                   <ReadonlyNum value={row.closing_qty} />
                 </TableCell>
-                <TableCell
-                  className={cn(
-                    "border-r p-1.5",
-                    soldOut ? "bg-destructive/[0.04]" : "bg-muted/20",
-                  )}
-                >
+                <TableCell className={cn("border-r p-1.5", rowBg)}>
                   <ReadonlyNum value={row.closing_amount} money />
                 </TableCell>
                 <TableCell
-                  className={cn(
-                    ACTIONS_STICKY_CELL,
-                    soldOut && "border-l-destructive/40",
-                  )}
+                  className={cn(ACTIONS_STICKY_CELL, transferred && "!bg-blue-50 dark:!bg-blue-950")}
                 >
                   <div className="flex items-center justify-center gap-0.5">
                     <Button
@@ -1344,7 +1430,8 @@ export function DiamondInventoryWorkbench() {
                 <ViewField label="Register Date" value={viewRow.register_date} />
                 <ViewField label="Goldsmith Date" value={viewRow.goldsmith_date} />
                 <ViewField label="Item Code" value={viewRow.item_code} />
-                <ViewField label="Internal Purchase" value={displayBranch(viewRow)} />
+                <ViewField label="Internal Purchase" value={displayPurchaseBranch(viewRow)} />
+                <ViewField label="Stock Branch" value={displayStockBranch(viewRow)} />
                 <ViewField label="Original Price" value={viewRow.original_price} money />
                 <ViewField label="Adjustment" value={viewRow.adjustment} money />
                 <ViewField label="Opening Qty" value={viewRow.opening_qty} />
@@ -1413,7 +1500,7 @@ export function DiamondInventoryWorkbench() {
             <DialogDescription>
               {isNewPurchase
                 ? "Record a new purchase at the selected branch. Purchase qty defaults to 1 and opening qty to 0 (both editable). Enter or edit item specifications here; closing stock is calculated automatically."
-                : "Update branch, quantities, pricing, and item specifications. Closing stock is calculated from opening + purchase − out."}
+                : "Update purchase/stock branch, quantities, pricing, and item specifications. Closing stock is calculated from opening + purchase − out."}
             </DialogDescription>
           </DialogHeader>
 
@@ -1467,24 +1554,55 @@ export function DiamondInventoryWorkbench() {
                   <FieldLabel required={isNewPurchase}>Internal Purchase</FieldLabel>
                   <SearchableSelect
                     value={editRow.branch_id ?? ""}
-                    disabled={editBusy}
+                    disabled={editBusy || !isNewPurchase}
                     placeholder="Select branch…"
                     searchPlaceholder="Search branch…"
                     options={branchSelectOptions}
                     onChange={(value) => {
                       const branch = value ? branchById.get(value) : undefined;
+                      // New purchases: stock location defaults to the purchase branch.
                       patchEdit({
                         branch_id: value || null,
                         internal_purchase: branch ? branch.name : editRow.internal_purchase,
+                        ...(isNewPurchase
+                          ? {
+                              stock_branch_id: value || null,
+                              stock_branch: branch ? branch.name : editRow.stock_branch,
+                            }
+                          : {}),
                       });
                     }}
                   />
                   {!editRow.branch_id && editRow.internal_purchase ? (
                     <p className="text-xs text-amber-600 dark:text-amber-400">
-                      Legacy value “{editRow.internal_purchase}” is not linked to a branch — re-select to link it.
+                      Legacy value “{editRow.internal_purchase}” is not linked to a branch.
                     </p>
                   ) : null}
                 </div>
+                {!isNewPurchase ? (
+                  <div className="space-y-1.5">
+                    <FieldLabel>Stock Branch</FieldLabel>
+                    <SearchableSelect
+                      value={editRow.stock_branch_id ?? ""}
+                      disabled={editBusy}
+                      placeholder="Select stock branch…"
+                      searchPlaceholder="Search branch…"
+                      options={branchSelectOptions}
+                      onChange={(value) => {
+                        const branch = value ? branchById.get(value) : undefined;
+                        patchEdit({
+                          stock_branch_id: value || null,
+                          stock_branch: branch ? branch.name : editRow.stock_branch,
+                        });
+                      }}
+                    />
+                    {!editRow.stock_branch_id && editRow.stock_branch ? (
+                      <p className="text-xs text-amber-600 dark:text-amber-400">
+                        Legacy value “{editRow.stock_branch}” is not linked to a branch — re-select to link it.
+                      </p>
+                    ) : null}
+                  </div>
+                ) : null}
                 <div className="space-y-1.5">
                   <FieldLabel>Original Price</FieldLabel>
                   <DecimalInput
@@ -1666,7 +1784,7 @@ export function DiamondInventoryWorkbench() {
           <DialogHeader>
             <DialogTitle>Transfer {transferSource?.item_code}</DialogTitle>
             <DialogDescription>
-              Move this item to another branch. The destination branch will receive purchase qty 1.
+              Move this item to another stock branch. Internal Purchase stays as originally bought; Stock Branch updates to the destination.
             </DialogDescription>
           </DialogHeader>
           <div className="grid gap-4 sm:grid-cols-2">
@@ -1677,11 +1795,14 @@ export function DiamondInventoryWorkbench() {
                 disabled={transferSaving}
                 placeholder="Select destination branch…"
                 searchPlaceholder="Search branch…"
-                options={branchSelectOptions.filter((option) =>
-                  transferSource?.branch_id
-                    ? option.value !== transferSource.branch_id
-                    : branchById.get(option.value)?.name !== transferSource?.internal_purchase?.trim()
-                )}
+                options={branchSelectOptions.filter((option) => {
+                  const currentStockId = transferSource?.stock_branch_id || transferSource?.branch_id;
+                  if (currentStockId) return option.value !== currentStockId;
+                  const currentStockName = (
+                    transferSource?.stock_branch || transferSource?.internal_purchase || ""
+                  ).trim();
+                  return branchById.get(option.value)?.name !== currentStockName;
+                })}
                 onChange={(value) => setTransferForm((form) => ({ ...form, destination_branch_id: value }))}
               />
             </div>
@@ -1752,27 +1873,46 @@ export function DiamondInventoryWorkbench() {
           </DialogHeader>
           {historyLoading ? (
             <div className="py-10 text-center text-muted-foreground"><Loader2 className="mx-auto mb-2 h-5 w-5 animate-spin" />{t("common.loading")}</div>
-          ) : movements.length === 0 ? (
+          ) : historyEvents.length === 0 ? (
             <p className="py-8 text-center text-sm text-muted-foreground">{t("common.noData")}</p>
           ) : (
-            <div className="max-h-[55vh] overflow-y-auto rounded-lg border">
-              <Table>
-                <TableHeader>
-                  <TableRow><TableHead>Date</TableHead><TableHead>Type</TableHead><TableHead>Branch</TableHead><TableHead className="text-right">Qty</TableHead><TableHead>Reference</TableHead><TableHead>Notes</TableHead></TableRow>
-                </TableHeader>
-                <TableBody>
-                  {movements.map((movement) => (
-                    <TableRow key={movement.id}>
-                      <TableCell>{movement.movement_date || "—"}</TableCell>
-                      <TableCell className="font-medium">{movementTypeLabel(movement)}</TableCell>
-                      <TableCell>{movement.branch || "—"}</TableCell>
-                      <TableCell className="text-right tabular-nums">{movement.quantity}</TableCell>
-                      <TableCell>{movement.reference_no || "—"}</TableCell>
-                      <TableCell>{movement.notes || "—"}</TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
+            <div className="max-h-[55vh] space-y-2 overflow-y-auto pr-1">
+              {historyEvents.map((event) => {
+                const styles = HISTORY_KIND_STYLES[event.kind];
+                return (
+                  <div key={event.key} className="flex gap-3 rounded-lg border border-border/70 bg-card/60 p-3">
+                    <div className={cn("mt-1 h-2.5 w-2.5 shrink-0 rounded-full", styles.dot)} />
+                    <div className="min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className={cn("rounded-full px-2 py-0.5 text-[11px] font-semibold", styles.badge)}>
+                          {event.label}
+                        </span>
+                        <span className="text-xs text-muted-foreground">{event.date || "—"}</span>
+                        {event.qty != null ? (
+                          <span className="text-xs font-medium tabular-nums">Qty {event.qty}</span>
+                        ) : null}
+                      </div>
+                      <div className="mt-1 text-sm">
+                        {event.kind === "transfer" ? (
+                          <span>
+                            <span className="font-medium">{event.fromBranch || "—"}</span>
+                            <span className="mx-1 text-muted-foreground">→</span>
+                            <span className="font-medium">{event.toBranch || "—"}</span>
+                          </span>
+                        ) : (
+                          <span className="text-muted-foreground">{event.branch || "—"}</span>
+                        )}
+                      </div>
+                      {(event.reference || event.notes) ? (
+                        <div className="mt-1 space-y-0.5 text-xs text-muted-foreground">
+                          {event.reference ? <div>Ref: {event.reference}</div> : null}
+                          {event.notes ? <div>{event.notes}</div> : null}
+                        </div>
+                      ) : null}
+                    </div>
+                  </div>
+                );
+              })}
             </div>
           )}
           <DialogFooter><Button type="button" variant="outline" onClick={() => setHistoryRow(null)}>{t("common.close")}</Button></DialogFooter>

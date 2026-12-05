@@ -329,7 +329,7 @@ export function GiaPriceSheet({
         className="min-w-[120rem] border-separate border-spacing-0"
         containerClassName="max-h-[calc(100vh-14rem)] rounded-xl border border-border/80 bg-card"
       >
-        <TableHeader className="[&_th]:z-[1]">
+        <TableHeader className="[&_th]:z-[30]">
           <TableRow className="hover:bg-transparent">
             {GIA_SHEET_COLUMNS.map((col) => (
               <TableHead

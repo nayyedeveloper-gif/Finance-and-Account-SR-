@@ -119,6 +119,7 @@
     "faSrDiamondInventory": "စိန် Inventory",
     "faSrTransferHistory": "လွှဲပြောင်းမှတ်တမ်း",
     "faSrDiamondStockTransferHistory": "စိန်စတော့ လွှဲပြောင်းမှတ်တမ်း",
+    "faSrPlatinumStockTransferHistory": "ပလက်တီနမ်စတော့ လွှဲပြောင်းမှတ်တမ်း",
     "faSrDiamondStock": "စိန်စတော့",
     "faSrGoldStock": "ရွှေစတော့",
     "faSrGoldShanShanStock": "ရွှေ (ရှမ်းရှမ်း) စတော့",
@@ -134,7 +135,9 @@
     "faSrBankAccounts": "ဘဏ်အကောင့်များ",
     "faSrItemMaster": "ပစ္စည်း Master",
     "faSrGiaPrice": "GIA စျေး တွက်ချက်မှု",
-    "faSrDiamondAdjustment": "စိန် Adjustment"
+    "faSrDiamondAdjustment": "စိန် Adjustment",
+    "faSrPlatinumAdjustment": "ပလက်တီနမ် Adjustment",
+    "faSrPlatinumInventory": "ပလက်တီနမ် Inventory"
   },
   "dashboard": {
     "welcome": "ကြိုဆိုပါတယ် {name}!",
@@ -570,7 +573,15 @@
     "diamondInventoryDesc": "ဆိုင်အလိုက် စိန်ပစ္စည်း စတော့၊ ဈေးနှင့် အရေအတွက် စီမံရန်",
     "diamondInventoryEditDesc": "ရက်စွဲ၊ ပစ္စည်း၊ ဈေး၊ ဆိုင်နှင့် အရေအတွက် ပြင်ရန်။",
     "diamondStockTransferHistoryTitle": "စိန်စတော့ လွှဲပြောင်းမှတ်တမ်း",
-    "diamondStockTransferHistoryDesc": "ဆိုင်အချင်းချင်း စိန်စတော့ လွှဲပြောင်းမှုများ — ရက်စွဲ၊ ပစ္စည်းနှင့် ကိုးကားချက်"
+    "diamondStockTransferHistoryDesc": "ဆိုင်အချင်းချင်း စိန်စတော့ လွှဲပြောင်းမှုများ — ရက်စွဲ၊ ပစ္စည်းနှင့် ကိုးကားချက်",
+    "platinumStockTransferHistoryTitle": "ပလက်တီနမ်စတော့ လွှဲပြောင်းမှတ်တမ်း",
+    "platinumStockTransferHistoryDesc": "ဆိုင်အချင်းချင်း ပလက်တီနမ်စတော့ လွှဲပြောင်းမှုများ — ရက်စွဲ၊ ပစ္စည်းနှင့် ကိုးကားချက်",
+    "platinumAdjustmentTitle": "ပလက်တီနမ် Adjustment",
+    "platinumAdjustmentDesc": "ပြင်ဆင်မှု — Platinum Inventory မှာ Original Gram၊ Finish − Original",
+    "platinumAdjustmentEditDesc": "ရက်စွဲ၊ invoice၊ ပစ္စည်း၊ Repair Finish Gram နှင့် မှတ်ချက် ပြင်ရန်။",
+    "platinumInventoryTitle": "ပလက်တီနမ် Inventory",
+    "platinumInventoryDesc": "ဆိုင်အလိုက် ပလက်တီနမ်ပစ္စည်း စတော့၊ ဂရမ်ဈေးနှင့် အရေအတွက် စီမံရန်",
+    "platinumInventoryEditDesc": "ရက်စွဲ၊ ပစ္စည်း၊ ဂရမ်ဈေး၊ ဆိုင်နှင့် အရေအတွက် ပြင်ရန်။"
   },
 
   "pod": {

@@ -119,6 +119,7 @@
     "faSrDiamondInventory": "Diamond Inventory",
     "faSrTransferHistory": "Transfer History",
     "faSrDiamondStockTransferHistory": "Diamond Stock Transfer History",
+    "faSrPlatinumStockTransferHistory": "Platinum Stock Transfer History",
     "faSrDiamondStock": "Diamond Stock",
     "faSrGoldStock": "Gold Stock",
     "faSrGoldShanShanStock": "Gold (Shan Shan) Stock",
@@ -134,7 +135,9 @@
     "faSrBankAccounts": "Bank Accounts",
     "faSrItemMaster": "Item Master",
     "faSrGiaPrice": "GIA Price Calculator",
-    "faSrDiamondAdjustment": "Adjustment for Diamond"
+    "faSrDiamondAdjustment": "Adjustment for Diamond",
+    "faSrPlatinumAdjustment": "Adjustment for Platinum",
+    "faSrPlatinumInventory": "Platinum Inventory"
   },
   "dashboard": {
     "welcome": "Welcome, {name}!",
@@ -570,7 +573,15 @@
     "diamondInventoryDesc": "Track diamond stock by branch with prices and quantities",
     "diamondInventoryEditDesc": "Update dates, item, prices, branch, and stock quantities.",
     "diamondStockTransferHistoryTitle": "Diamond Stock Transfer History",
-    "diamondStockTransferHistoryDesc": "Branch-to-branch diamond stock transfers with date, item, and reference"
+    "diamondStockTransferHistoryDesc": "Branch-to-branch diamond stock transfers with date, item, and reference",
+    "platinumStockTransferHistoryTitle": "Platinum Stock Transfer History",
+    "platinumStockTransferHistoryDesc": "Branch-to-branch platinum stock transfers with date, item, and reference",
+    "platinumAdjustmentTitle": "Adjustment for Platinum",
+    "platinumAdjustmentDesc": "Repair adjustment — Original Gram from Platinum Inventory, Finish − Original",
+    "platinumAdjustmentEditDesc": "Update date, invoice, item, repair finish gram, and remark.",
+    "platinumInventoryTitle": "Platinum Inventory",
+    "platinumInventoryDesc": "Track platinum stock by branch with gram prices and quantities",
+    "platinumInventoryEditDesc": "Update dates, item, gram prices, branch, and stock quantities."
   },
 
   "pod": {

@@ -35,6 +35,8 @@ class DiamondInventory extends Model
         'adjustment',
         'internal_purchase',
         'branch_id',
+        'stock_branch',
+        'stock_branch_id',
         'opening_qty',
         'purchase_qty',
         'transfer_in_qty',

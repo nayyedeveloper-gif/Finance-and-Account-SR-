@@ -33,20 +33,20 @@ import { cn } from "@/lib/utils";
 
 const ACTIONS_COL_W = "w-[9.5rem] min-w-[9.5rem] max-w-[9.5rem]";
 const ACTIONS_STICKY_HEAD = cn(
-  "!sticky !right-0 !z-50 border-l border-border !bg-muted px-1 !text-center text-xs !normal-case tracking-wide",
+  "!sticky !right-0 !top-0 !z-[50] border-l border-border bg-muted px-1 !text-center text-xs !normal-case tracking-wide backdrop-blur-sm",
   "shadow-[-12px_0_16px_-12px_rgba(0,0,0,0.65)]",
   ACTIONS_COL_W,
 );
 const ACTIONS_STICKY_CELL = cn(
-  "!sticky !right-0 !z-40 border-l border-border !bg-card p-1.5",
-  "shadow-[-12px_0_16px_-12px_rgba(0,0,0,0.65)] group-hover:!bg-muted hover:!bg-muted",
+  "!sticky !right-0 !z-[20] border-l border-border bg-background p-1.5 backdrop-blur-sm",
+  "shadow-[-12px_0_16px_-12px_rgba(0,0,0,0.65)] group-hover:bg-muted hover:bg-muted",
   ACTIONS_COL_W,
 );
 
 function ReadonlyText({ value }: { value: string | null | undefined }) {
   const text = value?.trim();
   return (
-    <div className="flex min-h-9 items-center rounded-md border border-transparent bg-muted/40 px-2 text-sm">
+    <div className="flex min-h-9 items-center rounded-md border border-transparent px-2 text-sm">
       {text ? text : <span className="text-muted-foreground">—</span>}
     </div>
   );
@@ -63,7 +63,7 @@ function ReadonlyNum({
   return (
     <div
       className={cn(
-        "flex h-9 items-center rounded-md border border-transparent bg-muted/40 px-2 text-right text-sm tabular-nums",
+        "flex h-9 items-center rounded-md border border-transparent px-2 text-right text-sm tabular-nums",
         value != null && value < 0 && "text-destructive",
       )}
     >
@@ -181,7 +181,7 @@ export function DiamondAdjustmentWorkbench() {
         className="min-w-[92rem] border-separate border-spacing-0"
         containerClassName="max-h-[calc(100vh-22rem)] rounded-xl border border-border/80 bg-card"
       >
-        <TableHeader className="[&_th:not(:last-child)]:z-[1]">
+        <TableHeader className="[&_th:not(:last-child)]:z-[30]">
           <TableRow className="hover:bg-transparent">
             <TableHead
               rowSpan={2}
@@ -233,7 +233,7 @@ export function DiamondAdjustmentWorkbench() {
             </TableHead>
             <TableHead
               rowSpan={2}
-              className={cn(ACTIONS_STICKY_HEAD, "!top-0 align-middle")}
+              className={cn(ACTIONS_STICKY_HEAD, "align-middle")}
             >
               {t("common.actions")}
             </TableHead>
