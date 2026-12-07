@@ -194,7 +194,7 @@ function formatNum(value: number | null | undefined, money = false): string {
       maximumFractionDigits: 2,
     });
   }
-  return Number(value).toLocaleString("en-US", { maximumFractionDigits: 4 });
+  return Number(value).toLocaleString("en-US", { maximumFractionDigits: 2 });
 }
 
 /** Excel-like grouping while typing: 1000000.25 → 1,000,000.25 */

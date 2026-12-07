@@ -110,7 +110,7 @@ export function formatNum(value: number | null | undefined, money = false): stri
       maximumFractionDigits: 2,
     });
   }
-  return v.toLocaleString("en-US", { maximumFractionDigits: 4 });
+  return v.toLocaleString("en-US", { maximumFractionDigits: 2 });
 }
 
 export function payloadOf(row: DraftRow): Partial<FaSrGoldAdjustmentInput> {

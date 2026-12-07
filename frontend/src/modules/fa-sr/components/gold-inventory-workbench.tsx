@@ -277,7 +277,7 @@ function weightText(
     ? ""
     : `${kyat ?? 0}က ${pe ?? 0}ပ ${Number(ywe ?? 0).toFixed(2)}ရွေး`;
   const g =
-    gram == null ? "" : `${(Math.abs(Number(gram)) < 1e-9 ? 0 : Number(gram)).toFixed(4)}g`;
+    gram == null ? "" : `${(Math.abs(Number(gram)) < 1e-9 ? 0 : Number(gram)).toFixed(2)}g`;
   return [kpy, g].filter(Boolean).join(" = ") || null;
 }
 
@@ -297,7 +297,7 @@ function formatNum(value: number | null | undefined, money = false): string {
       maximumFractionDigits: 2,
     });
   }
-  return v.toLocaleString("en-US", { maximumFractionDigits: 4 });
+  return v.toLocaleString("en-US", { maximumFractionDigits: 2 });
 }
 
 /** Excel-like grouping while typing: 1000000.25 → 1,000,000.25 */
