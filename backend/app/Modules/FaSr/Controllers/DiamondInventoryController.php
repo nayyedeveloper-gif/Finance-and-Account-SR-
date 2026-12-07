@@ -24,6 +24,8 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class DiamondInventoryController extends Controller
 {
+    private const IMPORTED_ADJUSTMENT_REMARK = 'Imported from Diamond Inventory';
+
     /** Writable columns for template / import (computed S/U/AB/AC are export-only). */
     private const IMPORT_HEADERS = [
         'Register Date',
@@ -213,6 +215,7 @@ class DiamondInventoryController extends Controller
             'organization_id' => $orgId,
             'sort_order' => $validated['sort_order'] ?? ($maxSort + 10),
         ]);
+        $this->syncImportedAdjustment($orgId, $row, $validated);
 
         return response()->json([
             'success' => true,
@@ -230,6 +233,7 @@ class DiamondInventoryController extends Controller
         $validated = $this->syncBranchFields($orgId, $validated);
         $validated = $this->syncStockBranchFields($orgId, $validated, false);
         $row->update($validated);
+        $this->syncImportedAdjustment($orgId, $row, $validated);
 
         return response()->json([
             'success' => true,
@@ -820,6 +824,7 @@ class DiamondInventoryController extends Controller
             }
             $item->fill($attrs);
             $item->save();
+            $this->syncImportedAdjustment($orgId, $item, $attrs);
             if ($wasNew) {
                 $imported++;
             }
@@ -830,6 +835,60 @@ class DiamondInventoryController extends Controller
             'data' => ['imported' => $imported],
             'message' => "Imported {$imported} diamond inventory row(s)",
         ]);
+    }
+
+    /**
+     * Rows imported/edited with an Adjustment amount also surface in Adjustment for
+     * Diamond as a marker remark record (Finish Amount = Original Amount + Adjustment;
+     * weight fields snapshot the row's current values). Re-importing keeps it in sync;
+     * a cleared/zero adjustment removes it.
+     */
+    private function syncImportedAdjustment(string $orgId, DiamondInventory $item, array $attrs): void
+    {
+        if (! array_key_exists('adjustment', $attrs)) {
+            return;
+        }
+
+        $query = DiamondAdjustment::query()
+            ->where('organization_id', $orgId)
+            ->where('item_code', $item->item_code)
+            ->where('remark', self::IMPORTED_ADJUSTMENT_REMARK);
+
+        $adjAmount = $attrs['adjustment'];
+        if ($adjAmount === null || abs((float) $adjAmount) < 1e-9) {
+            $query->delete();
+            return;
+        }
+
+        $adjustment = $query->first();
+        if ($adjustment === null) {
+            $adjustment = new DiamondAdjustment();
+            $adjustment->sort_order = ((int) DiamondAdjustment::query()
+                ->where('organization_id', $orgId)
+                ->max('sort_order')) + 10;
+        }
+
+        $originalAmount = $item->original_price;
+        $adjustment->fill([
+            'organization_id' => $orgId,
+            'adjustment_date' => $item->goldsmith_date ?? $item->register_date ?? now()->toDateString(),
+            'item_code' => $item->item_code,
+            'item_category' => $item->item_category,
+            'original_diamond_qty' => $item->diamond_qty,
+            'original_gem_qty' => $item->gem_qty,
+            'original_diamond_carat' => $item->diamond_carat,
+            'original_gem_carat' => $item->gem_carat,
+            'original_total_gram' => $item->total_gram,
+            'original_amount' => $originalAmount,
+            'finish_diamond_qty' => $item->diamond_qty,
+            'finish_gem_qty' => $item->gem_qty,
+            'finish_diamond_carat' => $item->diamond_carat,
+            'finish_gem_carat' => $item->gem_carat,
+            'finish_total_gram' => $item->total_gram,
+            'finish_amount' => (float) ($originalAmount ?? 0) + (float) $adjAmount,
+            'remark' => self::IMPORTED_ADJUSTMENT_REMARK,
+        ]);
+        $adjustment->save();
     }
 
     private function orgQuery()
