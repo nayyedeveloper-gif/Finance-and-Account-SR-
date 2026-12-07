@@ -3,6 +3,7 @@
 namespace App\Modules\FaSr\Controllers;
 
 use App\Modules\FaSr\Models\DiamondAdjustment;
+use App\Modules\FaSr\Models\DiamondInventory;
 use App\Modules\FaSr\Models\ItemMaster;
 use App\Support\OrganizationContext;
 use Illuminate\Http\Request;
@@ -151,6 +152,7 @@ class DiamondAdjustmentController extends Controller
             'organization_id' => $orgId,
             'sort_order' => $validated['sort_order'] ?? ($maxSort + 10),
         ]);
+        $this->resyncInventoryAdjustment($orgId, $row->item_code);
 
         return response()->json([
             'success' => true,
@@ -162,7 +164,13 @@ class DiamondAdjustmentController extends Controller
     public function update(Request $request, string $id)
     {
         $row = $this->orgQuery()->findOrFail($id);
+        $oldCode = $row->item_code;
         $row->update($this->validatePayload($request));
+        $orgId = $this->context->organizationId();
+        $this->resyncInventoryAdjustment($orgId, $oldCode);
+        if (trim((string) $row->item_code) !== trim((string) $oldCode)) {
+            $this->resyncInventoryAdjustment($orgId, $row->item_code);
+        }
 
         return response()->json([
             'success' => true,
@@ -173,7 +181,10 @@ class DiamondAdjustmentController extends Controller
 
     public function destroy(string $id)
     {
-        $this->orgQuery()->findOrFail($id)->delete();
+        $row = $this->orgQuery()->findOrFail($id);
+        $code = $row->item_code;
+        $row->delete();
+        $this->resyncInventoryAdjustment($this->context->organizationId(), $code);
 
         return response()->json([
             'success' => true,
@@ -341,6 +352,11 @@ class DiamondAdjustmentController extends Controller
                 'sort_order' => $maxSort,
             ]);
             $imported++;
+            $touchedCodes[] = $code;
+        }
+
+        foreach (array_unique(array_filter($touchedCodes ?? [])) as $code) {
+            $this->resyncInventoryAdjustment($orgId, $code);
         }
 
         return response()->json([
@@ -348,6 +364,33 @@ class DiamondAdjustmentController extends Controller
             'data' => ['imported' => $imported],
             'message' => "Imported {$imported} diamond adjustment row(s)",
         ]);
+    }
+
+    /**
+     * Keep the inventory row's stored Adjustment amount equal to what
+     * withAdjustment() displays — the latest surviving record's adj amount
+     * (or cleared when none remain).
+     */
+    private function resyncInventoryAdjustment(string $orgId, ?string $itemCode): void
+    {
+        $code = trim((string) $itemCode);
+        if ($code === '') {
+            return;
+        }
+
+        $latest = DiamondAdjustment::query()
+            ->where('organization_id', $orgId)
+            ->where('item_code', $code)
+            ->orderByDesc('adjustment_date')
+            ->orderByDesc('created_at')
+            ->orderByDesc('sort_order')
+            ->orderByDesc('id')
+            ->first();
+
+        DiamondInventory::query()
+            ->where('organization_id', $orgId)
+            ->where('item_code', $code)
+            ->update(['adjustment' => $latest?->adj_amount]);
     }
 
     private function orgQuery()

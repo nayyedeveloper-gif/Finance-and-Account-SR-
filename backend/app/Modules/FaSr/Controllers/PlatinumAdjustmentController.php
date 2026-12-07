@@ -132,6 +132,7 @@ class PlatinumAdjustmentController extends Controller
             'organization_id' => $orgId,
             'sort_order' => $validated['sort_order'] ?? ($maxSort + 10),
         ]);
+        $this->resyncInventoryAdjustment($orgId, $row->item_code);
 
         return response()->json([
             'success' => true,
@@ -143,7 +144,13 @@ class PlatinumAdjustmentController extends Controller
     public function update(Request $request, string $id)
     {
         $row = $this->orgQuery()->findOrFail($id);
+        $oldCode = $row->item_code;
         $row->update($this->validatePayload($request));
+        $orgId = $this->context->organizationId();
+        $this->resyncInventoryAdjustment($orgId, $oldCode);
+        if (trim((string) $row->item_code) !== trim((string) $oldCode)) {
+            $this->resyncInventoryAdjustment($orgId, $row->item_code);
+        }
 
         return response()->json([
             'success' => true,
@@ -154,7 +161,10 @@ class PlatinumAdjustmentController extends Controller
 
     public function destroy(string $id)
     {
-        $this->orgQuery()->findOrFail($id)->delete();
+        $row = $this->orgQuery()->findOrFail($id);
+        $code = $row->item_code;
+        $row->delete();
+        $this->resyncInventoryAdjustment($this->context->organizationId(), $code);
 
         return response()->json([
             'success' => true,
@@ -287,6 +297,11 @@ class PlatinumAdjustmentController extends Controller
                 'sort_order' => $maxSort,
             ]);
             $imported++;
+            $touchedCodes[] = $code;
+        }
+
+        foreach (array_unique(array_filter($touchedCodes ?? [])) as $code) {
+            $this->resyncInventoryAdjustment($orgId, $code);
         }
 
         return response()->json([
@@ -294,6 +309,33 @@ class PlatinumAdjustmentController extends Controller
             'data' => ['imported' => $imported],
             'message' => "Imported {$imported} platinum adjustment row(s)",
         ]);
+    }
+
+    /**
+     * Keep the inventory row's stored Adjustment weight equal to what
+     * withAdjustment() displays — the latest surviving record's adj gram
+     * (or cleared when none remain).
+     */
+    private function resyncInventoryAdjustment(string $orgId, ?string $itemCode): void
+    {
+        $code = trim((string) $itemCode);
+        if ($code === '') {
+            return;
+        }
+
+        $latest = PlatinumAdjustment::query()
+            ->where('organization_id', $orgId)
+            ->where('item_code', $code)
+            ->orderByDesc('adjustment_date')
+            ->orderByDesc('created_at')
+            ->orderByDesc('sort_order')
+            ->orderByDesc('id')
+            ->first();
+
+        PlatinumInventory::query()
+            ->where('organization_id', $orgId)
+            ->where('item_code', $code)
+            ->update(['adjustment_gram' => $latest?->adj_gram]);
     }
 
     private function orgQuery()
