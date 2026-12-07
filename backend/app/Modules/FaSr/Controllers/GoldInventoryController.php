@@ -1,0 +1,1270 @@
+<?php
+
+namespace App\Modules\FaSr\Controllers;
+
+use App\Modules\Core\Models\Branch;
+use App\Modules\FaSr\Models\GoldAdjustment;
+use App\Modules\FaSr\Models\GoldInventory;
+use App\Modules\FaSr\Models\ItemMaster;
+use App\Modules\FaSr\Models\StockMovement;
+use App\Modules\FaSr\Support\GoldWeight;
+use App\Support\OrganizationContext;
+use Carbon\CarbonInterface;
+use Illuminate\Http\Request;
+use Illuminate\Routing\Controller;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
+use PhpOffice\PhpSpreadsheet\IOFactory;
+use PhpOffice\PhpSpreadsheet\Shared\Date as ExcelDate;
+use PhpOffice\PhpSpreadsheet\Spreadsheet;
+use PhpOffice\PhpSpreadsheet\Writer\Csv as CsvWriter;
+use PhpOffice\PhpSpreadsheet\Writer\Xlsx as XlsxWriter;
+use Symfony\Component\HttpFoundation\StreamedResponse;
+
+class GoldInventoryController extends Controller
+{
+    /**
+     * Full Gold Stock sheet layout + Colour Type + Stock Branch columns.
+     * Computed columns are export/template-only; imports ignore them.
+     */
+    private const EXPORT_HEADERS = [
+        'Register Date',
+        'Goldsmith Date',
+        'Item Code',
+        'Item Group',
+        'Item Type',
+        'Item Category',
+        'Item Name',
+        'Density',
+        'Density Prefix',
+        'Production Type',
+        'Smith Name',
+        'Every long string/ring',
+        'Original ကျပ်',
+        'Original ပဲ',
+        'Original ရွေး',
+        'Original Gram',
+        'Adjustment ကျပ်',
+        'Adjustment ပဲ',
+        'Adjustment ရွေး',
+        'Adjustment Gram',
+        'Update ကျပ်',
+        'Update ပဲ',
+        'Update ရွေး',
+        'Update Gram',
+        'ပန်းတိမ် ကျပ်',
+        'ပန်းတိမ် ပဲ',
+        'ပန်းတိမ် ရွေး',
+        'ပန်းတိမ် Gram',
+        'လက္ကား ကျပ်',
+        'လက္ကား ပဲ',
+        'လက္ကား ရွေး',
+        'လက္ကား Gram',
+        'လက်လီ ကျပ်',
+        'လက်လီ ပဲ',
+        'လက်လီ ရွေး',
+        'လက်လီ Gram',
+        'ပန်းတိမ်လက်ခ',
+        'လက္ကား လက်ခ',
+        'လက်လီ လက်ခ',
+        'ကျောက်ပွင့်ရေ',
+        'ကျောတ်တန်ဖိုး',
+        'နာရီ ဒိုင်ခွက်ဖိုး',
+        'Gold Price',
+        'Purchase Amount',
+        'Internal Purchase',
+        'Stock Branch',
+        'Opening Qty',
+        'Purchase Qty',
+        'Out Of Date',
+        'Out Qty',
+        'Out Type',
+        'Closing Qty',
+        'Closing Gram',
+    ];
+
+    /** Writable column header => [attr, type] for import. */
+    private const IMPORT_FIELD_MAP = [
+        'Register Date' => ['register_date', 'date'],
+        'Goldsmith Date' => ['goldsmith_date', 'date'],
+        'Item Group' => ['item_group', 'str'],
+        'Item Type' => ['item_type', 'str'],
+        'Item Category' => ['item_category', 'str'],
+        'Item Name' => ['item_name', 'str'],
+        'Density' => ['density', 'str'],
+        'Density Prefix' => ['density_prefix', 'str'],
+        'Production Type' => ['production_type', 'str'],
+        'Smith Name' => ['smith_name', 'str'],
+        'Colour Type' => ['colour_type', 'str'],
+        'Every long string/ring' => ['every_long_string_ring', 'str'],
+        'Original ကျပ်' => ['original_kyat', 'num'],
+        'Original ပဲ' => ['original_pe', 'num'],
+        'Original ရွေး' => ['original_ywe', 'num'],
+        'Adjustment Gram' => ['adjustment_gram', 'num'],
+        'ပန်းတိမ် ကျပ်' => ['pan_theim_kyat', 'num'],
+        'ပန်းတိမ် ပဲ' => ['pan_theim_pe', 'num'],
+        'ပန်းတိမ် ရွေး' => ['pan_theim_ywe', 'num'],
+        'လက္ကား ကျပ်' => ['let_khar_kyat', 'num'],
+        'လက္ကား ပဲ' => ['let_khar_pe', 'num'],
+        'လက္ကား ရွေး' => ['let_khar_ywe', 'num'],
+        'လက်လီ ကျပ်' => ['let_lee_kyat', 'num'],
+        'လက်လီ ပဲ' => ['let_lee_pe', 'num'],
+        'လက်လီ ရွေး' => ['let_lee_ywe', 'num'],
+        'ပန်းတိမ်လက်ခ' => ['pan_theim_fee', 'num'],
+        'လက္ကား လက်ခ' => ['let_khar_fee', 'num'],
+        'လက်လီ လက်ခ' => ['let_lee_fee', 'num'],
+        'ကျောက်ပွင့်ရေ' => ['gem_opening', 'num'],
+        'ကျောတ်တန်ဖိုး' => ['gem_amount', 'num'],
+        'နာရီ ဒိုင်ခွက်ဖိုး' => ['plate_fee', 'num'],
+        'Gold Price' => ['gold_price', 'num'],
+        'Internal Purchase' => ['internal_purchase', 'str'],
+        'Stock Branch' => ['stock_branch', 'str'],
+        'Opening Qty' => ['opening_qty', 'num'],
+        'Purchase Qty' => ['purchase_qty', 'num'],
+        'Out Of Date' => ['out_of_date', 'date'],
+        'Out Qty' => ['out_qty', 'num'],
+        'Out Type' => ['out_type', 'str'],
+        // Legacy English header names (older templates) still import.
+        'Original Kyat' => ['original_kyat', 'num'],
+        'Original Pe' => ['original_pe', 'num'],
+        'Original Ywe' => ['original_ywe', 'num'],
+        'Adj Gram' => ['adjustment_gram', 'num'],
+        'Pan Theim Kyat' => ['pan_theim_kyat', 'num'],
+        'Pan Theim Pe' => ['pan_theim_pe', 'num'],
+        'Pan Theim Ywe' => ['pan_theim_ywe', 'num'],
+        'Let Khar Kyat' => ['let_khar_kyat', 'num'],
+        'Let Khar Pe' => ['let_khar_pe', 'num'],
+        'Let Khar Ywe' => ['let_khar_ywe', 'num'],
+        'Let Lee Kyat' => ['let_lee_kyat', 'num'],
+        'Let Lee Pe' => ['let_lee_pe', 'num'],
+        'Let Lee Ywe' => ['let_lee_ywe', 'num'],
+        'Pan Theim Fee' => ['pan_theim_fee', 'num'],
+        'Let Khar Fee' => ['let_khar_fee', 'num'],
+        'Let Lee Fee' => ['let_lee_fee', 'num'],
+        'Gem Opening' => ['gem_opening', 'num'],
+        'Gem Amount' => ['gem_amount', 'num'],
+        'Plate Fee' => ['plate_fee', 'num'],
+    ];
+
+    public function __construct(private OrganizationContext $context) {}
+
+    public function index(Request $request)
+    {
+        $query = $this->filteredQuery($request);
+
+        $rows = $query->get();
+        $adjustments = $this->latestAdjustments($rows->pluck('item_code')->all());
+
+        $stockView = $this->stockViewMode($request);
+        $transferredIds = $this->transferredInventoryIds(
+            $rows->pluck('id')->all(),
+            in_array($stockView, ['all', 'transferred'], true),
+        );
+        $data = $rows->map(function (GoldInventory $row) use ($adjustments) {
+            $code = trim((string) ($row->item_code ?? ''));
+
+            return $row->withAdjustment($adjustments[$code] ?? null);
+        })->filter(fn (GoldInventory $row) => $this->visibleInStockView($row, $stockView, $transferredIds))
+            ->values();
+
+        $branches = $this->orgQuery()
+            ->where(function ($q) {
+                $q->whereNotNull('stock_branch')->orWhereNotNull('internal_purchase');
+            })
+            ->get(['stock_branch', 'internal_purchase'])
+            ->map(fn (GoldInventory $row) => trim((string) ($row->stock_branch ?: $row->internal_purchase)))
+            ->filter()
+            ->unique()
+            ->sort()
+            ->values();
+
+        return response()->json([
+            'success' => true,
+            'data' => $data,
+            'available_branches' => $branches,
+        ]);
+    }
+
+    /**
+     * Autofill from Item Master + latest Gold Adjustment for one Item Code.
+     */
+    public function lookup(Request $request)
+    {
+        $code = trim((string) $request->query('item_code', ''));
+        if ($code === '') {
+            return response()->json([
+                'success' => true,
+                'data' => null,
+            ]);
+        }
+
+        $item = ItemMaster::query()
+            ->where('organization_id', $this->context->organizationId())
+            ->where('item_code', $code)
+            ->first();
+
+        $adjustment = $this->latestAdjustments([$code])[$code] ?? null;
+        $originalParts = GoldWeight::decompose($item?->total_gram) ?? ['kyat' => null, 'pe' => null, 'ywe' => null];
+        $adjustedValues = [
+            'original_kyat' => $item?->total_gram !== null ? $originalParts['kyat'] : null,
+            'original_pe' => $item?->total_gram !== null ? $originalParts['pe'] : null,
+            'original_ywe' => $item?->total_gram !== null ? $originalParts['ywe'] : null,
+        ];
+        if ($adjustment?->adj_gram !== null) {
+            $adjustedValues['adjustment_gram'] = $adjustment->adj_gram;
+        }
+
+        if (! $item) {
+            return response()->json([
+                'success' => true,
+                'data' => [
+                    'item_code' => $code,
+                    'found_in_item_master' => false,
+                    ...($adjustment ? $adjustedValues : []),
+                ],
+                'message' => 'Item code not found in Item Master',
+            ]);
+        }
+
+        return response()->json([
+            'success' => true,
+            'data' => [
+                'item_code' => $item->item_code,
+                'found_in_item_master' => true,
+                'item_group' => $item->item_group,
+                'item_type' => $item->item_type,
+                'item_category' => $item->item_category,
+                'item_name' => $item->item_name,
+                'density' => $item->density,
+                'density_prefix' => $item->density_prefix,
+                'production_type' => $item->production_type,
+                'smith_name' => $item->smith_name,
+                'every_long_string_ring' => $item->every_long_string_ring,
+                ...$adjustedValues,
+            ],
+        ]);
+    }
+
+    public function store(Request $request)
+    {
+        $orgId = $this->context->organizationId();
+        $validated = $this->validatePayload($request);
+        $validated = $this->syncBranchFields($orgId, $validated);
+        $validated = $this->syncStockBranchFields($orgId, $validated, true);
+        $maxSort = (int) $this->orgQuery()->max('sort_order');
+
+        $row = GoldInventory::create([
+            ...$validated,
+            'organization_id' => $orgId,
+            'sort_order' => $validated['sort_order'] ?? ($maxSort + 10),
+        ]);
+
+        return response()->json([
+            'success' => true,
+            'data' => $this->enrich($row->fresh()),
+            'message' => 'Gold inventory row created',
+        ], 201);
+    }
+
+    public function update(Request $request, string $id)
+    {
+        $row = $this->orgQuery()->findOrFail($id);
+        $validated = $this->validatePayload($request);
+        unset($validated['transfer_in_qty'], $validated['transfer_out_qty']);
+        $orgId = $this->context->organizationId();
+        $validated = $this->syncBranchFields($orgId, $validated);
+        $validated = $this->syncStockBranchFields($orgId, $validated, false);
+        $row->update($validated);
+
+        return response()->json([
+            'success' => true,
+            'data' => $this->enrich($row->fresh()),
+            'message' => 'Gold inventory row updated',
+        ]);
+    }
+
+    public function destroy(string $id)
+    {
+        return DB::transaction(function () use ($id) {
+            $row = $this->orgQuery()->findOrFail($id);
+            $orgId = $this->context->organizationId();
+            $code = trim((string) ($row->item_code ?? ''));
+
+            StockMovement::query()
+                ->where('organization_id', $orgId)
+                ->where('inventory_id', $row->id)
+                ->delete();
+
+            $row->delete();
+
+            // When no inventory rows remain for this physical item, remove every
+            // record tied to the item code: master registry, movements, adjustments.
+            if ($code !== '' && ! $this->orgQuery()->where('item_code', $code)->exists()) {
+                ItemMaster::query()
+                    ->where('organization_id', $orgId)
+                    ->where('item_code', $code)
+                    ->delete();
+
+                GoldAdjustment::query()
+                    ->where('organization_id', $orgId)
+                    ->where('item_code', $code)
+                    ->delete();
+
+                StockMovement::query()
+                    ->where('organization_id', $orgId)
+                    ->where('item_code', $code)
+                    ->delete();
+            }
+
+            return response()->json([
+                'success' => true,
+                'message' => 'Gold inventory row deleted',
+            ]);
+        });
+    }
+
+    /**
+     * Efficient Case-A entry: register the physical item once, then record purchase qty.
+     */
+    public function purchase(Request $request)
+    {
+        $request->validate([
+            'register_date' => ['required', 'date'],
+            'item_code' => ['required', 'string', 'max:120'],
+            'branch_id' => ['nullable', 'string', 'max:64'],
+            'internal_purchase' => ['required_without:branch_id', 'nullable', 'string', 'max:120'],
+            'purchase_qty' => ['nullable', 'numeric', 'gt:0'],
+        ]);
+        $orgId = $this->context->organizationId();
+        $validated = $this->validatePayload($request);
+        $validated = $this->syncBranchFields($orgId, $validated);
+        $validated = $this->syncStockBranchFields($orgId, $validated, true);
+        if (trim((string) ($validated['internal_purchase'] ?? '')) === '') {
+            throw ValidationException::withMessages(['internal_purchase' => ['Select a branch for this purchase.']]);
+        }
+        $code = trim((string) $validated['item_code']);
+        $purchaseQty = (float) ($validated['purchase_qty'] ?? 1);
+        if ($purchaseQty <= 0) {
+            $purchaseQty = 1;
+        }
+
+        return DB::transaction(function () use ($validated, $orgId, $code, $purchaseQty) {
+            $item = ItemMaster::query()
+                ->where('organization_id', $orgId)
+                ->where('item_code', $code)
+                ->first();
+
+            $originalGram = GoldWeight::gramOf(
+                isset($validated['original_kyat']) ? (float) $validated['original_kyat'] : null,
+                isset($validated['original_pe']) ? (float) $validated['original_pe'] : null,
+                isset($validated['original_ywe']) ? (float) $validated['original_ywe'] : null,
+            );
+
+            if (! $item) {
+                $item = ItemMaster::create([
+                    'organization_id' => $orgId,
+                    'item_code' => $code,
+                    'item_group' => $validated['item_group'] ?? null,
+                    'item_type' => $validated['item_type'] ?? null,
+                    'item_category' => $validated['item_category'] ?? null,
+                    'item_name' => $validated['item_name'] ?? null,
+                    'density' => $validated['density'] ?? null,
+                    'density_prefix' => $validated['density_prefix'] ?? null,
+                    'production_type' => $validated['production_type'] ?? null,
+                    'smith_name' => $validated['smith_name'] ?? null,
+                    'every_long_string_ring' => $validated['every_long_string_ring'] ?? null,
+                    'total_gram' => $originalGram,
+                ]);
+            }
+
+            $active = $this->orgQuery()->where('item_code', $code)->lockForUpdate()->get()
+                ->first(fn (GoldInventory $row) => (float) ($row->closing_qty ?? 0) > 0);
+            if ($active) {
+                throw ValidationException::withMessages([
+                    'item_code' => ['This physical item already has active stock. Transfer it instead of purchasing it again.'],
+                ]);
+            }
+
+            $maxSort = (int) $this->orgQuery()->max('sort_order');
+            $payload = [
+                ...$validated,
+                'item_code' => $code,
+                'opening_qty' => $validated['opening_qty'] ?? 0,
+                'purchase_qty' => $purchaseQty,
+                'transfer_in_qty' => null,
+                'transfer_out_qty' => null,
+                'out_of_date' => null,
+                'out_qty' => null,
+                'out_type' => null,
+            ];
+            // Keep Item Master in sync for adjustment lookups, but prefer purchase payload specs.
+            $item->fill([
+                'item_group' => $payload['item_group'] ?? $item->item_group,
+                'item_type' => $payload['item_type'] ?? $item->item_type,
+                'item_category' => $payload['item_category'] ?? $item->item_category,
+                'item_name' => $payload['item_name'] ?? $item->item_name,
+                'density' => $payload['density'] ?? $item->density,
+                'density_prefix' => $payload['density_prefix'] ?? $item->density_prefix,
+                'production_type' => $payload['production_type'] ?? $item->production_type,
+                'smith_name' => $payload['smith_name'] ?? $item->smith_name,
+                'every_long_string_ring' => $payload['every_long_string_ring'] ?? $item->every_long_string_ring,
+                'total_gram' => $originalGram ?? $item->total_gram,
+            ])->save();
+
+            $row = GoldInventory::create([
+                ...$payload,
+                'organization_id' => $orgId,
+                'sort_order' => $validated['sort_order'] ?? ($maxSort + 10),
+            ]);
+
+            StockMovement::create([
+                'organization_id' => $orgId,
+                'inventory_id' => $row->id,
+                'item_code' => $code,
+                'branch' => $row->stock_branch ?: $row->internal_purchase,
+                'branch_id' => $row->stock_branch_id ?: $row->branch_id,
+                'movement_type' => 'purchase',
+                'quantity' => $purchaseQty,
+                'movement_date' => $row->register_date ?? now()->toDateString(),
+            ]);
+
+            return response()->json([
+                'success' => true,
+                'data' => $this->enrich($row->fresh()),
+                'message' => 'Item registered and purchased',
+            ], 201);
+        });
+    }
+
+    /** Transfer one physical item: destination branch gets purchase qty 1; source closing becomes 0. */
+    public function transfer(Request $request, string $id)
+    {
+        $data = $request->validate([
+            'destination_branch_id' => ['nullable', 'string', 'max:64'],
+            'destination_branch' => ['required_without:destination_branch_id', 'nullable', 'string', 'max:120'],
+            'movement_date' => ['nullable', 'date'],
+            'reference_no' => ['nullable', 'string', 'max:120'],
+            'notes' => ['nullable', 'string', 'max:2000'],
+        ]);
+        $orgId = $this->context->organizationId();
+        $source = $this->orgQuery()->findOrFail($id);
+
+        $destBranch = $this->resolveBranch($orgId, $data['destination_branch_id'] ?? null, $data['destination_branch'] ?? null);
+        if (! $destBranch) {
+            throw ValidationException::withMessages(['destination_branch' => ['Branch not found or the name is shared by multiple branches — select it from the list.']]);
+        }
+        $destination = $destBranch->name;
+
+        // Compare against current stock location (not original purchase branch).
+        $sourceStockId = $source->stock_branch_id ?: $source->branch_id;
+        $sourceStockName = trim((string) ($source->stock_branch ?: $source->internal_purchase));
+        $sameBranch = $sourceStockId
+            ? $sourceStockId === $destBranch->id
+            : strcasecmp($sourceStockName, $destBranch->name) === 0;
+        if ($sameBranch) {
+            throw ValidationException::withMessages(['destination_branch' => ['Choose a different destination branch.']]);
+        }
+        if ((float) ($source->closing_qty ?? 0) < 1) {
+            throw ValidationException::withMessages(['item_code' => ['Only in-stock physical items can be transferred.']]);
+        }
+
+        return DB::transaction(function () use ($source, $destination, $destBranch, $data, $orgId, $sourceStockId, $sourceStockName) {
+            $source = $this->orgQuery()->whereKey($source->id)->lockForUpdate()->firstOrFail();
+            if ((float) ($source->closing_qty ?? 0) < 1) {
+                throw ValidationException::withMessages(['item_code' => ['Only in-stock physical items can be transferred.']]);
+            }
+
+            $date = $data['movement_date'] ?? now()->toDateString();
+            $group = (string) Str::uuid();
+            $fromStock = $sourceStockName !== '' ? $sourceStockName : (string) $source->internal_purchase;
+            $fromStockId = $sourceStockId ?: $source->branch_id;
+
+            // Clear source stock without transfer_in/out columns (closing = opening + purchase − out).
+            // Mark as transferred so stock-view / row tint can surface these leftovers.
+            $source->opening_qty = 0;
+            $source->purchase_qty = 0;
+            $source->transfer_in_qty = null;
+            $source->transfer_out_qty = null;
+            $source->out_of_date = $date;
+            $source->out_type = 'Transferred';
+            $source->save();
+
+            $maxSort = (int) $this->orgQuery()->max('sort_order');
+            $attrs = $source->only([
+                'item_code', 'item_group', 'item_type', 'item_category', 'item_name',
+                'density', 'density_prefix', 'production_type', 'smith_name', 'colour_type',
+                'every_long_string_ring',
+                'original_kyat', 'original_pe', 'original_ywe', 'adjustment_gram',
+                'pan_theim_kyat', 'pan_theim_pe', 'pan_theim_ywe',
+                'let_khar_kyat', 'let_khar_pe', 'let_khar_ywe',
+                'let_lee_kyat', 'let_lee_pe', 'let_lee_ywe',
+                'pan_theim_fee', 'let_khar_fee', 'let_lee_fee',
+                'gem_opening', 'gem_amount', 'plate_fee', 'gold_price',
+            ]);
+            // Internal Purchase stays frozen at the original buy; Stock Branch becomes the destination.
+            $target = GoldInventory::create([
+                ...$attrs,
+                'organization_id' => $orgId,
+                'sort_order' => $maxSort + 10,
+                'register_date' => $date,
+                'goldsmith_date' => $source->goldsmith_date,
+                'internal_purchase' => $source->internal_purchase,
+                'branch_id' => $source->branch_id,
+                'stock_branch' => $destination,
+                'stock_branch_id' => $destBranch->id,
+                'opening_qty' => 0,
+                'purchase_qty' => 1,
+                'transfer_in_qty' => null,
+                'transfer_out_qty' => null,
+                'out_of_date' => null,
+                'out_qty' => null,
+                'out_type' => null,
+            ]);
+
+            foreach ([
+                ['inventory_id' => $source->id, 'branch' => $fromStock, 'branch_id' => $fromStockId, 'movement_type' => 'transfer_out'],
+                ['inventory_id' => $target->id, 'branch' => $destination, 'branch_id' => $destBranch->id, 'movement_type' => 'transfer_in'],
+            ] as $movement) {
+                StockMovement::create([
+                    ...$movement,
+                    'organization_id' => $orgId,
+                    'item_code' => $source->item_code,
+                    'quantity' => 1,
+                    'transfer_group' => $group,
+                    'movement_date' => $date,
+                    'reference_no' => $data['reference_no'] ?? null,
+                    'notes' => $data['notes'] ?? null,
+                    'meta' => $movement['movement_type'] === 'transfer_out'
+                        ? ['destination_branch' => $destination]
+                        : ['source_branch' => $fromStock],
+                ]);
+            }
+
+            return response()->json([
+                'success' => true,
+                'data' => [
+                    'source' => $this->enrich($source->fresh()),
+                    'target' => $this->enrich($target->fresh()),
+                    'transfer_group' => $group,
+                ],
+                'message' => 'Item transferred',
+            ]);
+        });
+    }
+
+    /** Mark one in-stock physical item as sold/out and keep the movement in history. */
+    public function sell(Request $request, string $id)
+    {
+        $data = $request->validate([
+            'movement_date' => ['nullable', 'date'],
+            'out_type' => ['nullable', 'string', 'max:120'],
+            'reference_no' => ['nullable', 'string', 'max:120'],
+            'notes' => ['nullable', 'string', 'max:2000'],
+        ]);
+        $orgId = $this->context->organizationId();
+        $rowId = $this->orgQuery()->findOrFail($id)->id;
+
+        return DB::transaction(function () use ($rowId, $data, $orgId) {
+            $row = $this->orgQuery()->whereKey($rowId)->lockForUpdate()->firstOrFail();
+            if ((float) ($row->closing_qty ?? 0) < 1) {
+                throw ValidationException::withMessages(['item_code' => ['Only in-stock physical items can be marked as sold/out.']]);
+            }
+
+            $date = $data['movement_date'] ?? now()->toDateString();
+            $outType = trim((string) ($data['out_type'] ?? '')) ?: 'Sale';
+            $row->out_qty = (float) ($row->out_qty ?? 0) + 1;
+            $row->out_of_date = $date;
+            $row->out_type = $outType;
+            $row->save();
+
+            StockMovement::create([
+                'organization_id' => $orgId,
+                'inventory_id' => $row->id,
+                'item_code' => $row->item_code,
+                'branch' => $row->stock_branch ?: $row->internal_purchase,
+                'branch_id' => $row->stock_branch_id ?: $row->branch_id,
+                'movement_type' => 'sale',
+                'quantity' => 1,
+                'movement_date' => $date,
+                'reference_no' => $data['reference_no'] ?? null,
+                'notes' => $data['notes'] ?? null,
+                'meta' => ['out_type' => $outType],
+            ]);
+
+            return response()->json([
+                'success' => true,
+                'data' => $this->enrich($row->fresh()),
+                'message' => 'Item marked as sold/out',
+            ]);
+        });
+    }
+
+    public function movements(string $id)
+    {
+        $row = $this->orgQuery()->findOrFail($id);
+        $data = StockMovement::query()
+            ->where('organization_id', $this->context->organizationId())
+            ->where('item_code', $row->item_code)
+            ->orderBy('movement_date')
+            ->orderBy('created_at')
+            ->get();
+
+        return response()->json(['success' => true, 'data' => $data]);
+    }
+
+    public function template(): StreamedResponse
+    {
+        // Full table layout (same as export). Computed columns carry live Excel
+        // formulas mirroring GoldWeight math:
+        // Q=kpy→gram, R..T=TRUNC split of U, V..X=split of Y, Y=Q+U,
+        // AC/AG/AK=kpy→gram, AS=weight*price+fees, BA/BB=closing.
+        // Full table layout (same as export). Computed columns carry live Excel
+        // formulas mirroring the Gold Inventory sheet's own letter positions:
+        // P=kpy→gram, Q..S=TRUNC split of T, U..W=split of X, X=P+T,
+        // AB/AF/AJ=kpy→gram, AR=weight*price+fees, AZ/BA=closing.
+        return $this->streamSheet('Gold Inventory Template.xlsx', [
+            self::EXPORT_HEADERS,
+            [
+                '2026-12-07',
+                '2026-12-07',
+                'GLD-1001',
+                'Gold',
+                'Jewellery',
+                'လက်စွပ်',
+                'Gold ring 16 pe',
+                '၁၆ ပဲရည်',
+                '16',
+                'Internal - Return',
+                'U Tun Tun Win',
+                '',
+                '',
+                7,
+                5.2,
+                '=((((O2/8)+N2)/16)+M2)*16.329',
+                '=TRUNC(T2/16.329)',
+                '=TRUNC(((T2/16.329)-Q2)*16)',
+                '=((((T2/16.329)-Q2)*16)-R2)*8',
+                '',
+                '=TRUNC(X2/16.329)',
+                '=TRUNC(((X2/16.329)-U2)*16)',
+                '=((((X2/16.329)-U2)*16)-V2)*8',
+                '=P2+T2',
+                '',
+                '',
+                2.5,
+                '=((((AA2/8)+Z2)/16)+Y2)*16.329',
+                '',
+                '',
+                3.5,
+                '=((((AE2/8)+AD2)/16)+AC2)*16.329',
+                '',
+                '',
+                5,
+                '=((((AI2/8)+AH2)/16)+AG2)*16.329',
+                '',
+                '',
+                '',
+                83,
+                5000,
+                580000,
+                7000000,
+                '=((((O2/8)+N2)/16)+M2)*AQ2+((((AA2/8)+Z2)/16)+Y2)*AQ2+AK2+AO2+AP2',
+                'ဆိုင်အမှတ်-၁',
+                'ဆိုင်အမှတ်-၁',
+                '',
+                1,
+                '',
+                '',
+                '',
+                '=AU2+AV2-AX2',
+                '=AZ2*X2',
+            ],
+        ]);
+    }
+
+    public function export(Request $request): StreamedResponse
+    {
+        $format = strtolower((string) $request->query('format', 'xlsx'));
+        if (! in_array($format, ['xlsx', 'csv'], true)) {
+            abort(422, 'format must be xlsx or csv');
+        }
+
+        $rows = $this->filteredQuery($request)->get();
+        $adjustments = $this->latestAdjustments($rows->pluck('item_code')->all());
+
+        $stockView = $this->stockViewMode($request);
+        $transferredIds = $this->transferredInventoryIds(
+            $rows->pluck('id')->all(),
+            in_array($stockView, ['all', 'transferred'], true),
+        );
+        $data = [self::EXPORT_HEADERS];
+        foreach ($rows as $row) {
+            $code = trim((string) ($row->item_code ?? ''));
+            $enriched = $row->withAdjustment($adjustments[$code] ?? null);
+            if (! $this->visibleInStockView($enriched, $stockView, $transferredIds)) {
+                continue;
+            }
+            $data[] = [
+                optional($enriched->register_date)?->format('Y-m-d'),
+                optional($enriched->goldsmith_date)?->format('Y-m-d'),
+                $enriched->item_code,
+                $enriched->item_group,
+                $enriched->item_type,
+                $enriched->item_category,
+                $enriched->item_name,
+                $enriched->density,
+                $enriched->density_prefix,
+                $enriched->production_type,
+                $enriched->smith_name,
+                $enriched->every_long_string_ring,
+                $enriched->original_kyat,
+                $enriched->original_pe,
+                $enriched->original_ywe,
+                $enriched->original_gram,
+                $enriched->adj_kyat,
+                $enriched->adj_pe,
+                $enriched->adj_ywe,
+                $enriched->adjustment_gram,
+                $enriched->update_kyat,
+                $enriched->update_pe,
+                $enriched->update_ywe,
+                $enriched->update_gram,
+                $enriched->pan_theim_kyat,
+                $enriched->pan_theim_pe,
+                $enriched->pan_theim_ywe,
+                $enriched->pan_theim_gram,
+                $enriched->let_khar_kyat,
+                $enriched->let_khar_pe,
+                $enriched->let_khar_ywe,
+                $enriched->let_khar_gram,
+                $enriched->let_lee_kyat,
+                $enriched->let_lee_pe,
+                $enriched->let_lee_ywe,
+                $enriched->let_lee_gram,
+                $enriched->pan_theim_fee,
+                $enriched->let_khar_fee,
+                $enriched->let_lee_fee,
+                $enriched->gem_opening,
+                $enriched->gem_amount,
+                $enriched->plate_fee,
+                $enriched->gold_price,
+                $enriched->purchase_amount,
+                $enriched->internal_purchase,
+                $enriched->stock_branch ?: $enriched->internal_purchase,
+                $enriched->opening_qty,
+                $enriched->purchase_qty,
+                optional($enriched->out_of_date)?->format('Y-m-d'),
+                $enriched->out_qty,
+                $enriched->out_type,
+                $enriched->closing_qty,
+                $enriched->closing_gram,
+            ];
+        }
+
+        return $this->streamSheet("Gold Inventory.{$format}", $data, $format);
+    }
+
+    public function import(Request $request)
+    {
+        $request->validate([
+            'file' => ['required', 'file', 'mimes:xlsx,xls,csv,txt', 'max:10240'],
+        ]);
+
+        $rows = IOFactory::load($request->file('file')->getRealPath())
+            ->getActiveSheet()
+            ->toArray(null, true, true, false);
+
+        if ($rows === []) {
+            return response()->json(['success' => true, 'data' => ['imported' => 0]]);
+        }
+
+        // Map header names → column indexes so any subset/order of the sheet works.
+        $headerMap = [];
+        $itemCodeIndex = null;
+        foreach (($rows[0] ?? []) as $i => $rawHeader) {
+            $name = trim((string) $rawHeader);
+            if (isset(self::IMPORT_FIELD_MAP[$name])) {
+                $headerMap[$i] = self::IMPORT_FIELD_MAP[$name];
+            }
+            if (strcasecmp($name, 'Item Code') === 0) {
+                $itemCodeIndex = $i;
+            }
+        }
+        if ($itemCodeIndex === null) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Unrecognized column layout. Expected the gold inventory export format or the import template.',
+                'data' => ['expected' => self::EXPORT_HEADERS],
+            ], 422);
+        }
+
+        $orgId = $this->context->organizationId();
+        $imported = 0;
+        $maxSort = (int) $this->orgQuery()->max('sort_order');
+
+        foreach ($rows as $i => $row) {
+            if ($i === 0) {
+                continue;
+            }
+            $code = trim((string) ($row[$itemCodeIndex] ?? ''));
+            if ($code === '' || mb_strlen($code) > 120) {
+                continue;
+            }
+
+            $attrs = ['item_code' => $code];
+            foreach ($headerMap as $col => [$attr, $type]) {
+                $raw = $row[$col] ?? null;
+                $attrs[$attr] = match ($type) {
+                    'date' => $this->nullableDate($raw),
+                    'num' => $this->nullableNum($raw),
+                    default => $this->nullableStr($raw, $attr === 'item_name' ? 255 : 120),
+                };
+            }
+            $attrs['transfer_in_qty'] = null;
+            $attrs['transfer_out_qty'] = null;
+
+            // Link to a branch UUID only when the name is unambiguous in this org.
+            $attrs = $this->syncBranchFields($orgId, $attrs);
+            $attrs = $this->syncStockBranchFields($orgId, $attrs, true);
+
+            $originalGram = GoldWeight::gramOf($attrs['original_kyat'] ?? null, $attrs['original_pe'] ?? null, $attrs['original_ywe'] ?? null);
+
+            $itemMaster = ItemMaster::firstOrNew([
+                'organization_id' => $orgId,
+                'item_code' => $code,
+            ]);
+            if (! $itemMaster->exists) {
+                $itemMaster->fill([
+                    'item_group' => $attrs['item_group'] ?? null,
+                    'item_type' => $attrs['item_type'] ?? null,
+                    'item_category' => $attrs['item_category'] ?? null,
+                    'item_name' => $attrs['item_name'] ?? null,
+                    'density' => $attrs['density'] ?? null,
+                    'density_prefix' => $attrs['density_prefix'] ?? null,
+                    'production_type' => $attrs['production_type'] ?? null,
+                    'smith_name' => $attrs['smith_name'] ?? null,
+                    'every_long_string_ring' => $attrs['every_long_string_ring'] ?? null,
+                    'total_gram' => $originalGram,
+                ]);
+                $itemMaster->save();
+            }
+
+            $branch = $attrs['internal_purchase'] ?? '';
+            $item = GoldInventory::firstOrNew([
+                'organization_id' => $orgId,
+                'item_code' => $code,
+                'internal_purchase' => $branch === '' ? null : $branch,
+            ]);
+            $wasNew = ! $item->exists;
+            if ($wasNew) {
+                $maxSort += 10;
+                $item->sort_order = $maxSort;
+            }
+            $item->fill($attrs);
+            $item->save();
+            if ($wasNew) {
+                $imported++;
+            }
+        }
+
+        return response()->json([
+            'success' => true,
+            'data' => ['imported' => $imported],
+            'message' => "Imported {$imported} gold inventory row(s)",
+        ]);
+    }
+
+    private function orgQuery()
+    {
+        return GoldInventory::query()
+            ->where('organization_id', $this->context->organizationId())
+            ->orderBy('sort_order')
+            ->orderBy('created_at');
+    }
+
+    private function filteredQuery(Request $request)
+    {
+        $query = $this->orgQuery();
+
+        if ($request->filled('search')) {
+            $search = trim((string) $request->query('search'));
+            $query->where(function ($q) use ($search) {
+                $q->where('item_code', 'like', "%{$search}%")
+                    ->orWhere('item_name', 'like', "%{$search}%")
+                    ->orWhere('item_category', 'like', "%{$search}%")
+                    ->orWhere('item_group', 'like', "%{$search}%")
+                    ->orWhere('smith_name', 'like', "%{$search}%")
+                    ->orWhere('internal_purchase', 'like', "%{$search}%")
+                    ->orWhere('stock_branch', 'like', "%{$search}%")
+                    ->orWhere('out_type', 'like', "%{$search}%");
+            });
+        }
+
+        // Branch filter is by current stock location (where the item sits now).
+        if ($request->filled('branch')) {
+            $branch = trim((string) $request->query('branch'));
+            $query->where(function ($q) use ($branch) {
+                $q->where('stock_branch', $branch)
+                    ->orWhere(function ($legacy) use ($branch) {
+                        $legacy->whereNull('stock_branch')->where('internal_purchase', $branch);
+                    });
+            });
+        }
+
+        // UUID filter: stock_branch_id first; fall back to purchase branch for pre-migration rows.
+        if ($request->filled('branch_id')) {
+            $branchId = trim((string) $request->query('branch_id'));
+            $name = Branch::query()
+                ->where('organization_id', $this->context->organizationId())
+                ->where('id', $branchId)
+                ->value('name');
+            $query->where(function ($q) use ($branchId, $name) {
+                $q->where('stock_branch_id', $branchId)
+                    ->orWhere(function ($legacy) use ($branchId, $name) {
+                        $legacy->whereNull('stock_branch_id')->where(function ($inner) use ($branchId, $name) {
+                            $inner->where('branch_id', $branchId);
+                            if ($name) {
+                                $inner->orWhere(function ($byName) use ($name) {
+                                    $byName->whereNull('branch_id')
+                                        ->where(function ($n) use ($name) {
+                                            $n->where('stock_branch', $name)
+                                                ->orWhere('internal_purchase', $name);
+                                        });
+                                });
+                            }
+                        });
+                    });
+            });
+        }
+
+        return $query;
+    }
+
+    /** Resolve a branch by UUID first, then by exact unique name within the org. */
+    private function resolveBranch(string $orgId, ?string $branchId, ?string $name): ?Branch
+    {
+        $branchId = trim((string) ($branchId ?? ''));
+        if ($branchId !== '') {
+            $branch = Branch::query()
+                ->where('organization_id', $orgId)
+                ->where('id', $branchId)
+                ->first();
+            if (! $branch) {
+                throw ValidationException::withMessages(['branch_id' => ['Selected branch does not exist.']]);
+            }
+
+            return $branch;
+        }
+
+        $name = trim((string) ($name ?? ''));
+        if ($name === '') {
+            return null;
+        }
+        $matches = Branch::query()
+            ->where('organization_id', $orgId)
+            ->where('name', $name)
+            ->get();
+
+        // A shared name (ဆိုင်အမှတ်-၇ × 2) is ambiguous — never guess.
+        return $matches->count() === 1 ? $matches->first() : null;
+    }
+
+    /** branch_id is authoritative; internal_purchase mirrors the canonical name (purchase origin). */
+    private function syncBranchFields(string $orgId, array $attrs): array
+    {
+        $branch = $this->resolveBranch($orgId, $attrs['branch_id'] ?? null, $attrs['internal_purchase'] ?? null);
+        if ($branch) {
+            $attrs['branch_id'] = $branch->id;
+            $attrs['internal_purchase'] = $branch->name;
+        }
+
+        return $attrs;
+    }
+
+    /**
+     * stock_branch_id is the current location. When $defaultFromPurchase is true and stock is unset,
+     * copy the purchase branch (new purchases / imports).
+     */
+    private function syncStockBranchFields(string $orgId, array $attrs, bool $defaultFromPurchase = false): array
+    {
+        $hasStockHint = trim((string) ($attrs['stock_branch_id'] ?? '')) !== ''
+            || trim((string) ($attrs['stock_branch'] ?? '')) !== '';
+
+        if ($hasStockHint) {
+            $branch = $this->resolveBranch($orgId, $attrs['stock_branch_id'] ?? null, $attrs['stock_branch'] ?? null);
+            if ($branch) {
+                $attrs['stock_branch_id'] = $branch->id;
+                $attrs['stock_branch'] = $branch->name;
+            }
+
+            return $attrs;
+        }
+
+        if ($defaultFromPurchase) {
+            $attrs['stock_branch_id'] = $attrs['branch_id'] ?? null;
+            $attrs['stock_branch'] = $attrs['internal_purchase'] ?? null;
+        }
+
+        return $attrs;
+    }
+
+    /** all | in_stock | sold_out | transferred */
+    private function stockViewMode(Request $request): string
+    {
+        $mode = strtolower(trim((string) $request->query('stock_view', '')));
+        if (in_array($mode, ['all', 'in_stock', 'sold_out', 'transferred'], true)) {
+            return $mode;
+        }
+
+        // Legacy query flags mapped to All.
+        if (filter_var($request->query('include_sold', false), FILTER_VALIDATE_BOOLEAN)
+            || filter_var($request->query('include_zero', false), FILTER_VALIDATE_BOOLEAN)) {
+            return 'all';
+        }
+
+        return 'in_stock';
+    }
+
+    /**
+     * Inventory ids that appear in transfer history (have a transfer_out movement).
+     *
+     * @param  list<string>  $ids
+     * @return array<string, bool>
+     */
+    private function transferredInventoryIds(array $ids, bool $needed): array
+    {
+        if (! $needed) {
+            return [];
+        }
+        $ids = array_values(array_unique(array_filter(array_map('strval', $ids))));
+        if ($ids === []) {
+            return [];
+        }
+
+        return StockMovement::query()
+            ->where('organization_id', $this->context->organizationId())
+            ->where('movement_type', 'transfer_out')
+            ->whereIn('inventory_id', $ids)
+            ->distinct()
+            ->pluck('inventory_id')
+            ->mapWithKeys(fn ($id) => [(string) $id => true])
+            ->all();
+    }
+
+    /**
+     * Zero-closing rows with out_qty > 0 are sold; transferred-out leftovers must have
+     * a transfer_out movement (i.e. appear in transfer history) to count as transferred.
+     *
+     * @param  array<string, bool>  $transferredIds
+     */
+    private function visibleInStockView(GoldInventory $row, string $mode, array $transferredIds = []): bool
+    {
+        $inStock = $row->closing_qty === null || (float) $row->closing_qty > 0;
+        $soldOut = ! $inStock && (float) ($row->out_qty ?? 0) > 0;
+        $transferred = ! $inStock && ! $soldOut && ($transferredIds[(string) $row->id] ?? false);
+
+        return match ($mode) {
+            'sold_out' => $soldOut,
+            'transferred' => $transferred,
+            'all' => $inStock || $soldOut || $transferred,
+            default => $inStock,
+        };
+    }
+
+    private function enrich(GoldInventory $row): GoldInventory
+    {
+        $code = trim((string) ($row->item_code ?? ''));
+        $adjustment = $code !== '' ? ($this->latestAdjustments([$code])[$code] ?? null) : null;
+
+        return $row->withAdjustment($adjustment);
+    }
+
+    /**
+     * @param  array<int, mixed>  $codes
+     * @return array<string, GoldAdjustment>
+     */
+    private function latestAdjustments(array $codes): array
+    {
+        $codes = array_values(array_unique(array_filter(array_map(
+            fn ($code) => trim((string) $code),
+            $codes
+        ), fn ($code) => $code !== '')));
+        if ($codes === []) {
+            return [];
+        }
+
+        $rows = GoldAdjustment::query()
+            ->where('organization_id', $this->context->organizationId())
+            ->whereIn('item_code', $codes)
+            ->orderByDesc('adjustment_date')
+            ->orderByDesc('created_at')
+            ->orderByDesc('sort_order')
+            ->orderByDesc('id')
+            ->get();
+
+        $latest = [];
+        foreach ($rows as $row) {
+            $latest[$row->item_code] ??= $row;
+        }
+
+        return $latest;
+    }
+
+    private function validatePayload(Request $request): array
+    {
+        $validated = $request->validate([
+            'sort_order' => ['nullable', 'integer', 'min:0', 'max:999999'],
+            'register_date' => ['nullable', 'date'],
+            'goldsmith_date' => ['nullable', 'date'],
+            'item_code' => ['nullable', 'string', 'max:120'],
+            'item_group' => ['nullable', 'string', 'max:120'],
+            'item_type' => ['nullable', 'string', 'max:120'],
+            'item_category' => ['nullable', 'string', 'max:120'],
+            'item_name' => ['nullable', 'string', 'max:255'],
+            'density' => ['nullable', 'string', 'max:120'],
+            'density_prefix' => ['nullable', 'string', 'max:40'],
+            'production_type' => ['nullable', 'string', 'max:120'],
+            'smith_name' => ['nullable', 'string', 'max:120'],
+            'colour_type' => ['nullable', 'string', 'max:120'],
+            'every_long_string_ring' => ['nullable', 'string', 'max:120'],
+            'original_kyat' => ['nullable', 'numeric'],
+            'original_pe' => ['nullable', 'numeric'],
+            'original_ywe' => ['nullable', 'numeric'],
+            'adjustment_gram' => ['nullable', 'numeric'],
+            'pan_theim_kyat' => ['nullable', 'numeric'],
+            'pan_theim_pe' => ['nullable', 'numeric'],
+            'pan_theim_ywe' => ['nullable', 'numeric'],
+            'let_khar_kyat' => ['nullable', 'numeric'],
+            'let_khar_pe' => ['nullable', 'numeric'],
+            'let_khar_ywe' => ['nullable', 'numeric'],
+            'let_lee_kyat' => ['nullable', 'numeric'],
+            'let_lee_pe' => ['nullable', 'numeric'],
+            'let_lee_ywe' => ['nullable', 'numeric'],
+            'pan_theim_fee' => ['nullable', 'numeric'],
+            'let_khar_fee' => ['nullable', 'numeric'],
+            'let_lee_fee' => ['nullable', 'numeric'],
+            'gem_opening' => ['nullable', 'numeric'],
+            'gem_amount' => ['nullable', 'numeric'],
+            'plate_fee' => ['nullable', 'numeric'],
+            'gold_price' => ['nullable', 'numeric'],
+            'internal_purchase' => ['nullable', 'string', 'max:120'],
+            'branch_id' => ['nullable', 'string', 'max:64'],
+            'stock_branch' => ['nullable', 'string', 'max:120'],
+            'stock_branch_id' => ['nullable', 'string', 'max:64'],
+            'opening_qty' => ['nullable', 'numeric'],
+            'purchase_qty' => ['nullable', 'numeric'],
+            'transfer_in_qty' => ['nullable', 'numeric'],
+            'transfer_out_qty' => ['nullable', 'numeric'],
+            'out_of_date' => ['nullable', 'date'],
+            'out_qty' => ['nullable', 'numeric'],
+            'out_type' => ['nullable', 'string', 'max:120'],
+        ]);
+
+        foreach ([
+            'item_code',
+            'item_group',
+            'item_type',
+            'item_category',
+            'item_name',
+            'density',
+            'density_prefix',
+            'production_type',
+            'smith_name',
+            'colour_type',
+            'every_long_string_ring',
+            'internal_purchase',
+            'stock_branch',
+            'out_type',
+        ] as $key) {
+            if (array_key_exists($key, $validated)) {
+                $v = trim((string) ($validated[$key] ?? ''));
+                $validated[$key] = $v === '' ? null : $v;
+            }
+        }
+
+        foreach (['branch_id', 'stock_branch_id'] as $key) {
+            if (array_key_exists($key, $validated)) {
+                $v = trim((string) ($validated[$key] ?? ''));
+                $validated[$key] = $v === '' ? null : $v;
+            }
+        }
+
+        return $validated;
+    }
+
+    private function nullableStr(mixed $raw, int $max): ?string
+    {
+        $v = trim((string) ($raw ?? ''));
+        if ($v === '') {
+            return null;
+        }
+
+        return mb_substr($v, 0, $max);
+    }
+
+    private function nullableNum(mixed $raw): ?float
+    {
+        if ($raw === null || $raw === '') {
+            return null;
+        }
+        if (is_string($raw)) {
+            $raw = str_replace(',', '', trim($raw));
+            if ($raw === '') {
+                return null;
+            }
+        }
+        if (! is_numeric($raw)) {
+            return null;
+        }
+
+        return (float) $raw;
+    }
+
+    private function nullableDate(mixed $raw): ?string
+    {
+        if ($raw === null || $raw === '') {
+            return null;
+        }
+        if (is_numeric($raw)) {
+            try {
+                return ExcelDate::excelToDateTimeObject((float) $raw)->format('Y-m-d');
+            } catch (\Throwable) {
+                return null;
+            }
+        }
+
+        $v = trim((string) $raw);
+        if ($v === '') {
+            return null;
+        }
+
+        $ts = strtotime($v);
+        if ($ts === false) {
+            return null;
+        }
+
+        return date('Y-m-d', $ts);
+    }
+
+    /** @param  list<list<mixed>>  $rows */
+    private function streamSheet(string $filename, array $rows, string $format = 'xlsx'): StreamedResponse
+    {
+        $spreadsheet = new Spreadsheet;
+        $sheet = $spreadsheet->getActiveSheet();
+        foreach ($rows as $r => $cols) {
+            foreach ($cols as $c => $value) {
+                $sheet->setCellValue([$c + 1, $r + 1], $value);
+            }
+        }
+        $writer = $format === 'csv' ? new CsvWriter($spreadsheet) : new XlsxWriter($spreadsheet);
+
+        return response()->streamDownload(function () use ($writer) {
+            $writer->save('php://output');
+        }, $filename, [
+            'Content-Type' => $format === 'csv'
+                ? 'text/csv'
+                : 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        ]);
+    }
+}

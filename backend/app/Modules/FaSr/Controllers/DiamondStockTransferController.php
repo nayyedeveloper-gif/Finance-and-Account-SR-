@@ -28,21 +28,28 @@ class DiamondStockTransferController extends Controller
             ->orderByDesc('created_at')
             ->get();
 
-        // fa_sr_stock_movements is shared with platinum. Diamond keeps its
-        // historical behavior of showing everything except confirmed platinum
-        // rows — orphaned movements (deleted inventory rows) predate platinum
-        // and must not disappear from diamond history.
+        // fa_sr_stock_movements is shared with platinum + gold. Diamond keeps its
+        // historical behavior of showing everything except confirmed platinum/gold
+        // rows — orphaned movements (deleted inventory rows) predate the other
+        // modules and must not disappear from diamond history.
         $inventoryIds = $movements->pluck('inventory_id')->filter()->unique()->values();
-        $platinumIds = $inventoryIds->isEmpty()
+        $otherIds = $inventoryIds->isEmpty()
             ? []
-            : \App\Modules\FaSr\Models\PlatinumInventory::query()
-                ->where('organization_id', $orgId)
-                ->whereIn('id', $inventoryIds->all())
-                ->pluck('id')
-                ->all();
-        $platinumSet = array_fill_keys(array_map('strval', $platinumIds), true);
+            : array_merge(
+                \App\Modules\FaSr\Models\PlatinumInventory::query()
+                    ->where('organization_id', $orgId)
+                    ->whereIn('id', $inventoryIds->all())
+                    ->pluck('id')
+                    ->all(),
+                \App\Modules\FaSr\Models\GoldInventory::query()
+                    ->where('organization_id', $orgId)
+                    ->whereIn('id', $inventoryIds->all())
+                    ->pluck('id')
+                    ->all(),
+            );
+        $otherSet = array_fill_keys(array_map('strval', $otherIds), true);
         $movements = $movements
-            ->reject(fn (StockMovement $movement) => isset($platinumSet[(string) $movement->inventory_id]))
+            ->reject(fn (StockMovement $movement) => isset($otherSet[(string) $movement->inventory_id]))
             ->values();
 
         $groups = [];

@@ -31,9 +31,9 @@ const CARDS: Array<{
     icon: Calculator,
   },
   {
-    href: "/dashboard/fa-sr/adjustment-diamond",
-    titleKey: "nav.faSrDiamondAdjustment",
-    descKey: "faSr.diamondAdjustmentDesc",
+    href: "/dashboard/fa-sr/adjustment",
+    titleKey: "nav.faSrAdjustment",
+    descKey: "faSr.adjustmentDesc",
     icon: Calculator,
   },
   {

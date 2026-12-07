@@ -8,6 +8,9 @@ use App\Modules\FaSr\Controllers\DiamondAdjustmentController;
 use App\Modules\FaSr\Controllers\DiamondInventoryController;
 use App\Modules\FaSr\Controllers\DiamondStockTransferController;
 use App\Modules\FaSr\Controllers\GiaPriceController;
+use App\Modules\FaSr\Controllers\GoldAdjustmentController;
+use App\Modules\FaSr\Controllers\GoldInventoryController;
+use App\Modules\FaSr\Controllers\GoldStockTransferController;
 use App\Modules\FaSr\Controllers\ItemCategoryController;
 use App\Modules\FaSr\Controllers\ItemGroupController;
 use App\Modules\FaSr\Controllers\ItemMasterController;
@@ -281,6 +284,53 @@ Route::middleware(['auth:sanctum', 'org.context'])->prefix('fa-sr')->group(funct
         ->middleware('permission:fa_sr.platinum_stock.update');
     Route::delete('platinum-inventories/{id}', [PlatinumInventoryController::class, 'destroy'])
         ->middleware('permission:fa_sr.platinum_stock.delete');
+
+    Route::get('gold-adjustments', [GoldAdjustmentController::class, 'index'])
+        ->middleware('permission:fa_sr.gold_stock.view');
+    Route::get('gold-adjustments/export', [GoldAdjustmentController::class, 'export'])
+        ->middleware('permission:fa_sr.gold_stock.view');
+    Route::get('gold-adjustments/template', [GoldAdjustmentController::class, 'template'])
+        ->middleware('permission:fa_sr.gold_stock.view');
+    Route::get('gold-adjustments/lookup', [GoldAdjustmentController::class, 'lookup'])
+        ->middleware('permission:fa_sr.gold_stock.view');
+    Route::get('gold-adjustments/{id}', [GoldAdjustmentController::class, 'show'])
+        ->middleware('permission:fa_sr.gold_stock.view');
+    Route::post('gold-adjustments/import', [GoldAdjustmentController::class, 'import'])
+        ->middleware('permission:fa_sr.gold_stock.create');
+    Route::post('gold-adjustments', [GoldAdjustmentController::class, 'store'])
+        ->middleware('permission:fa_sr.gold_stock.create');
+    Route::put('gold-adjustments/{id}', [GoldAdjustmentController::class, 'update'])
+        ->middleware('permission:fa_sr.gold_stock.update');
+    Route::delete('gold-adjustments/{id}', [GoldAdjustmentController::class, 'destroy'])
+        ->middleware('permission:fa_sr.gold_stock.delete');
+
+    Route::get('gold-stock-transfers', [GoldStockTransferController::class, 'index'])
+        ->middleware('permission:fa_sr.gold_stock.view');
+
+    Route::get('gold-inventories', [GoldInventoryController::class, 'index'])
+        ->middleware('permission:fa_sr.gold_stock.view');
+    Route::get('gold-inventories/export', [GoldInventoryController::class, 'export'])
+        ->middleware('permission:fa_sr.gold_stock.view');
+    Route::get('gold-inventories/template', [GoldInventoryController::class, 'template'])
+        ->middleware('permission:fa_sr.gold_stock.view');
+    Route::get('gold-inventories/lookup', [GoldInventoryController::class, 'lookup'])
+        ->middleware('permission:fa_sr.gold_stock.view');
+    Route::post('gold-inventories/import', [GoldInventoryController::class, 'import'])
+        ->middleware('permission:fa_sr.gold_stock.create');
+    Route::post('gold-inventories/purchase', [GoldInventoryController::class, 'purchase'])
+        ->middleware('permission:fa_sr.gold_stock.create');
+    Route::post('gold-inventories/{id}/transfer', [GoldInventoryController::class, 'transfer'])
+        ->middleware('permission:fa_sr.gold_stock.update');
+    Route::post('gold-inventories/{id}/sell', [GoldInventoryController::class, 'sell'])
+        ->middleware('permission:fa_sr.gold_stock.update');
+    Route::get('gold-inventories/{id}/movements', [GoldInventoryController::class, 'movements'])
+        ->middleware('permission:fa_sr.gold_stock.view');
+    Route::post('gold-inventories', [GoldInventoryController::class, 'store'])
+        ->middleware('permission:fa_sr.gold_stock.create');
+    Route::put('gold-inventories/{id}', [GoldInventoryController::class, 'update'])
+        ->middleware('permission:fa_sr.gold_stock.update');
+    Route::delete('gold-inventories/{id}', [GoldInventoryController::class, 'destroy'])
+        ->middleware('permission:fa_sr.gold_stock.delete');
 
     Route::prefix('{lookupType}')
         ->whereIn('lookupType', ['transaction-types'])

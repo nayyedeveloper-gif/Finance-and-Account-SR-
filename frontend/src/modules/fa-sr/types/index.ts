@@ -575,6 +575,198 @@ export type FaSrPlatinumAdjustmentInput = Omit<
   | "updated_at"
 >;
 
+export type FaSrGoldStockTransferItemStatus =
+  | "in_stock"
+  | "sold_out"
+  | "deleted";
+
+export interface FaSrGoldStockTransfer {
+  transfer_group: string;
+  movement_date?: string | null;
+  item_code: string;
+  quantity: number;
+  from_branch?: string | null;
+  to_branch?: string | null;
+  from_branch_id?: string | null;
+  to_branch_id?: string | null;
+  reference_no?: string | null;
+  notes?: string | null;
+  created_at?: string | null;
+  /** Current stock state of the item code after transfers/sales/deletes. */
+  item_status?: FaSrGoldStockTransferItemStatus;
+}
+
+export interface FaSrGoldInventory {
+  id: string;
+  organization_id: string;
+  sort_order: number;
+  register_date?: string | null;
+  goldsmith_date?: string | null;
+  item_code?: string | null;
+  item_group?: string | null;
+  item_type?: string | null;
+  item_category?: string | null;
+  item_name?: string | null;
+  density?: string | null;
+  density_prefix?: string | null;
+  production_type?: string | null;
+  smith_name?: string | null;
+  colour_type?: string | null;
+  every_long_string_ring?: string | null;
+  // Original weight inputs (kyat/pe/ywe) + computed gram
+  original_kyat?: number | null;
+  original_pe?: number | null;
+  original_ywe?: number | null;
+  /** Computed = ((((ywe/8)+pe)/16)+kyat)*16.329 */
+  original_gram?: number | null;
+  // Adjustment weight: gram input (signed) + computed kyat/pe/ywe
+  adjustment_gram?: number | null;
+  adj_kyat?: number | null;
+  adj_pe?: number | null;
+  adj_ywe?: number | null;
+  // Update weight = Original + Adjustment (computed)
+  update_kyat?: number | null;
+  update_pe?: number | null;
+  update_ywe?: number | null;
+  update_gram?: number | null;
+  // ပန်းတိမ် wastage
+  pan_theim_kyat?: number | null;
+  pan_theim_pe?: number | null;
+  pan_theim_ywe?: number | null;
+  pan_theim_gram?: number | null;
+  // လက္ကား wastage
+  let_khar_kyat?: number | null;
+  let_khar_pe?: number | null;
+  let_khar_ywe?: number | null;
+  let_khar_gram?: number | null;
+  // လက်လီ wastage
+  let_lee_kyat?: number | null;
+  let_lee_pe?: number | null;
+  let_lee_ywe?: number | null;
+  let_lee_gram?: number | null;
+  // လက်ခ fees
+  pan_theim_fee?: number | null;
+  let_khar_fee?: number | null;
+  let_lee_fee?: number | null;
+  // Gem / plate charges
+  gem_opening?: number | null;
+  gem_amount?: number | null;
+  plate_fee?: number | null;
+  gold_price?: number | null;
+  /** Computed = originalKyat*price + panTheimKyat*price + panTheimFee + gem + plate */
+  purchase_amount?: number | null;
+  /** Original purchase branch name (frozen on transfer). */
+  internal_purchase?: string | null;
+  /** Purchase-branch UUID — mirrors internal_purchase. */
+  branch_id?: string | null;
+  /** Current stock location name (updated on transfer). */
+  stock_branch?: string | null;
+  /** Current stock-location UUID — mirrors stock_branch. */
+  stock_branch_id?: string | null;
+  opening_qty?: number | null;
+  purchase_qty?: number | null;
+  transfer_in_qty?: number | null;
+  transfer_out_qty?: number | null;
+  out_of_date?: string | null;
+  out_qty?: number | null;
+  out_type?: string | null;
+  /** Computed = opening + purchase − out */
+  closing_qty?: number | null;
+  /** Computed = closing_qty * update_gram */
+  closing_gram?: number | null;
+  created_at?: string;
+  updated_at?: string;
+}
+
+export type FaSrGoldInventoryInput = Omit<
+  FaSrGoldInventory,
+  | "id"
+  | "organization_id"
+  | "original_gram"
+  | "adj_kyat"
+  | "adj_pe"
+  | "adj_ywe"
+  | "update_kyat"
+  | "update_pe"
+  | "update_ywe"
+  | "update_gram"
+  | "pan_theim_gram"
+  | "let_khar_gram"
+  | "let_lee_gram"
+  | "purchase_amount"
+  | "closing_qty"
+  | "closing_gram"
+  | "created_at"
+  | "updated_at"
+>;
+
+export interface FaSrGoldInventoryLookup {
+  item_code: string;
+  found_in_item_master?: boolean;
+  item_group?: string | null;
+  item_type?: string | null;
+  item_category?: string | null;
+  item_name?: string | null;
+  density?: string | null;
+  density_prefix?: string | null;
+  production_type?: string | null;
+  smith_name?: string | null;
+  colour_type?: string | null;
+  every_long_string_ring?: string | null;
+  original_kyat?: number | null;
+  original_pe?: number | null;
+  original_ywe?: number | null;
+  adjustment_gram?: number | null;
+}
+
+export interface FaSrGoldAdjustmentLookup {
+  item_code: string;
+  item_category?: string | null;
+  original_kyat?: number | null;
+  original_pe?: number | null;
+  original_ywe?: number | null;
+}
+
+export interface FaSrGoldAdjustment {
+  id: string;
+  organization_id: string;
+  sort_order: number;
+  adjustment_date?: string | null;
+  repair_invoice?: string | null;
+  item_code?: string | null;
+  item_category?: string | null;
+  original_kyat?: number | null;
+  original_pe?: number | null;
+  original_ywe?: number | null;
+  original_gram?: number | null;
+  finish_kyat?: number | null;
+  finish_pe?: number | null;
+  finish_ywe?: number | null;
+  finish_gram?: number | null;
+  /** Finish − Original */
+  adj_gram?: number | null;
+  adj_kyat?: number | null;
+  adj_pe?: number | null;
+  adj_ywe?: number | null;
+  remark?: string | null;
+  created_at?: string;
+  updated_at?: string;
+}
+
+export type FaSrGoldAdjustmentInput = Omit<
+  FaSrGoldAdjustment,
+  | "id"
+  | "organization_id"
+  | "original_gram"
+  | "finish_gram"
+  | "adj_gram"
+  | "adj_kyat"
+  | "adj_pe"
+  | "adj_ywe"
+  | "created_at"
+  | "updated_at"
+>;
+
 export type FaSrLookupKind = "transaction-types";
 
 export interface FaSrSmithName {

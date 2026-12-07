@@ -24,6 +24,10 @@ class FaSrServiceProvider extends ModuleServiceProvider
             'display' => 'Platinum Stock',
             'actions' => ['view', 'create', 'update', 'delete'],
         ],
+        'gold_stock' => [
+            'display' => 'Gold Stock',
+            'actions' => ['view', 'create', 'update', 'delete'],
+        ],
     ];
 
     public function boot(): void

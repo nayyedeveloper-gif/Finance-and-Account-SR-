@@ -137,7 +137,11 @@
     "faSrGiaPrice": "GIA စျေး တွက်ချက်မှု",
     "faSrDiamondAdjustment": "စိန် Adjustment",
     "faSrPlatinumAdjustment": "ပလက်တီနမ် Adjustment",
-    "faSrPlatinumInventory": "ပလက်တီနမ် Inventory"
+    "faSrPlatinumInventory": "ပလက်တီနမ် Inventory",
+    "faSrGoldAdjustment": "ရွှေ Adjustment",
+    "faSrAdjustment": "Adjustment",
+    "faSrGoldInventory": "ရွှေ Inventory",
+    "faSrGoldStockTransferHistory": "ရွှေစတော့ လွှဲပြောင်းမှတ်တမ်း"
   },
   "dashboard": {
     "welcome": "ကြိုဆိုပါတယ် {name}!",
@@ -568,6 +572,7 @@
     "giaPriceDesc": "GIA Detail calculator — Rapaport၊ ရွှေနှင့် နောက်ဆုံး Price",
     "diamondAdjustmentTitle": "စိန် Adjustment",
     "diamondAdjustmentDesc": "ပြင်ဆင်မှု — Item Master Original၊ Finish − Original",
+    "adjustmentDesc": "စိန်၊ ပလက်တီနမ်နှင့် ရွှေအတွက် ပြင်ဆင်မှုများ — Finish − Original",
     "diamondAdjustmentEditDesc": "ရက်စွဲ၊ invoice၊ ပစ္စည်း၊ Repair Finish နှင့် မှတ်ချက် ပြင်ရန်။",
     "diamondInventoryTitle": "စိန် Inventory",
     "diamondInventoryDesc": "ဆိုင်အလိုက် စိန်ပစ္စည်း စတော့၊ ဈေးနှင့် အရေအတွက် စီမံရန်",
@@ -581,7 +586,15 @@
     "platinumAdjustmentEditDesc": "ရက်စွဲ၊ invoice၊ ပစ္စည်း၊ Repair Finish Gram နှင့် မှတ်ချက် ပြင်ရန်။",
     "platinumInventoryTitle": "ပလက်တီနမ် Inventory",
     "platinumInventoryDesc": "ဆိုင်အလိုက် ပလက်တီနမ်ပစ္စည်း စတော့၊ ဂရမ်ဈေးနှင့် အရေအတွက် စီမံရန်",
-    "platinumInventoryEditDesc": "ရက်စွဲ၊ ပစ္စည်း၊ ဂရမ်ဈေး၊ ဆိုင်နှင့် အရေအတွက် ပြင်ရန်။"
+    "platinumInventoryEditDesc": "ရက်စွဲ၊ ပစ္စည်း၊ ဂရမ်ဈေး၊ ဆိုင်နှင့် အရေအတွက် ပြင်ရန်။",
+    "goldStockTransferHistoryTitle": "ရွှေစတော့ လွှဲပြောင်းမှတ်တမ်း",
+    "goldStockTransferHistoryDesc": "ဆိုင်အချင်းချင်း ရွှေစတော့ လွှဲပြောင်းမှုများ — ရက်စွဲ၊ ပစ္စည်းနှင့် ကိုးကားချက်",
+    "goldAdjustmentTitle": "ရွှေ Adjustment",
+    "goldAdjustmentDesc": "ပြင်ဆင်မှု — Gold Inventory မှာ Original Weight၊ Finish − Original",
+    "goldAdjustmentEditDesc": "ရက်စွဲ၊ invoice၊ ပစ္စည်း၊ Repair Finish Weight နှင့် မှတ်ချက် ပြင်ရန်။",
+    "goldInventoryTitle": "ရွှေ Inventory",
+    "goldInventoryDesc": "ဆိုင်အလိုက် ရွှေပစ္စည်း စတော့၊ ကျပ်/ပဲ/ရွေးနှင့် အရေအတွက် စီမံရန်",
+    "goldInventoryEditDesc": "ရက်စွဲ၊ ပစ္စည်း၊ အလေးချိန်၊ ဈေးနှုန်း၊ ဆိုင်နှင့် အရေအတွက် ပြင်ရန်။"
   },
 
   "pod": {

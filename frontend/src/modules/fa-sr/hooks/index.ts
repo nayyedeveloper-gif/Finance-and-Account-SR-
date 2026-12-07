@@ -47,6 +47,13 @@ import type {
   FaSrPlatinumInventoryInput,
   FaSrPlatinumInventoryLookup,
   FaSrPlatinumStockTransfer,
+  FaSrGoldAdjustment,
+  FaSrGoldAdjustmentInput,
+  FaSrGoldAdjustmentLookup,
+  FaSrGoldInventory,
+  FaSrGoldInventoryInput,
+  FaSrGoldInventoryLookup,
+  FaSrGoldStockTransfer,
 } from "@/modules/fa-sr/types";
 import { toast } from "sonner";
 
@@ -871,6 +878,180 @@ export async function lookupPlatinumInventoryItem(
   try {
     const res = await api.get<FaSrPlatinumInventoryLookup | null>(
       `/fa-sr/platinum-inventories/lookup?item_code=${encodeURIComponent(code)}`,
+    );
+    return res.data ?? null;
+  } catch {
+    return null;
+  }
+}
+
+export function useFaSrGoldStockTransfers(
+  params: {
+    search?: string;
+    branch?: string;
+    from_date?: string;
+    to_date?: string;
+  } = {},
+) {
+  const qs = new URLSearchParams();
+  if (params.search) qs.set("search", params.search);
+  if (params.branch) qs.set("branch", params.branch);
+  if (params.from_date) qs.set("from_date", params.from_date);
+  if (params.to_date) qs.set("to_date", params.to_date);
+  const query = qs.toString();
+
+  return useApi<FaSrGoldStockTransfer[]>(
+    `/fa-sr/gold-stock-transfers${query ? `?${query}` : ""}`,
+  );
+}
+
+export function useFaSrGoldAdjustments(params: { search?: string } = {}) {
+  const qs = new URLSearchParams();
+  if (params.search) qs.set("search", params.search);
+  const query = qs.toString();
+
+  return useApi<FaSrGoldAdjustment[]>(
+    `/fa-sr/gold-adjustments${query ? `?${query}` : ""}`,
+  );
+}
+
+export function useFaSrGoldAdjustment(id: string | null | undefined) {
+  return useApi<FaSrGoldAdjustment>(
+    id ? `/fa-sr/gold-adjustments/${id}` : null,
+  );
+}
+
+export function useFaSrGoldAdjustmentMutations() {
+  const { mutate, loading } = useApiMutation();
+
+  const createAdjustment = (input: Partial<FaSrGoldAdjustmentInput>) =>
+    mutate<FaSrGoldAdjustment>("/fa-sr/gold-adjustments", "POST", input, "");
+
+  const updateAdjustment = (id: string, input: Partial<FaSrGoldAdjustmentInput>) =>
+    mutate<FaSrGoldAdjustment>(`/fa-sr/gold-adjustments/${id}`, "PUT", input, "");
+
+  const deleteAdjustment = (id: string) =>
+    mutate<void>(`/fa-sr/gold-adjustments/${id}`, "DELETE", undefined, "Row deleted");
+
+  return { createAdjustment, updateAdjustment, deleteAdjustment, loading };
+}
+
+export function useFaSrGoldAdjustmentImportExport() {
+  const { downloadTemplate, exportFile, importFile, busy } = useMasterFileIo(
+    "/fa-sr/gold-adjustments",
+    "gold-adjustment",
+  );
+
+  return {
+    downloadTemplate,
+    exportAdjustments: exportFile,
+    importAdjustments: importFile,
+    busy,
+  };
+}
+
+export async function lookupGoldAdjustmentOriginal(
+  itemCode: string,
+): Promise<FaSrGoldAdjustmentLookup | null> {
+  const code = itemCode.trim();
+  if (!code) return null;
+  try {
+    const res = await api.get<FaSrGoldAdjustmentLookup | null>(
+      `/fa-sr/gold-adjustments/lookup?item_code=${encodeURIComponent(code)}`,
+    );
+    return res.data ?? null;
+  } catch {
+    return null;
+  }
+}
+
+export function useFaSrGoldInventories(
+  params: {
+    search?: string;
+    branch?: string;
+    branchId?: string;
+    stockView?: "all" | "in_stock" | "sold_out" | "transferred";
+  } = {},
+) {
+  const qs = new URLSearchParams();
+  if (params.search) qs.set("search", params.search);
+  if (params.branch) qs.set("branch", params.branch);
+  if (params.branchId) qs.set("branch_id", params.branchId);
+  if (params.stockView && params.stockView !== "in_stock") {
+    qs.set("stock_view", params.stockView);
+  }
+  const query = qs.toString();
+
+  return useApi<FaSrGoldInventory[]>(
+    `/fa-sr/gold-inventories${query ? `?${query}` : ""}`,
+  );
+}
+
+export function useFaSrGoldInventoryMutations() {
+  const { mutate, loading } = useApiMutation();
+
+  const createInventory = (input: Partial<FaSrGoldInventoryInput>) =>
+    mutate<FaSrGoldInventory>("/fa-sr/gold-inventories", "POST", input, "");
+
+  const purchaseInventory = (input: Partial<FaSrGoldInventoryInput>) =>
+    mutate<FaSrGoldInventory>("/fa-sr/gold-inventories/purchase", "POST", input, "Item registered and purchased");
+
+  const transferInventory = (id: string, input: FaSrInventoryTransferInput) =>
+    mutate<{ source: FaSrGoldInventory; target: FaSrGoldInventory; transfer_group: string }>(
+      `/fa-sr/gold-inventories/${id}/transfer`,
+      "POST",
+      input,
+      "Item transferred",
+    );
+
+  const sellInventory = (id: string, input: FaSrInventorySaleInput) =>
+    mutate<FaSrGoldInventory>(
+      `/fa-sr/gold-inventories/${id}/sell`,
+      "POST",
+      input,
+      "Item marked as sold/out",
+    );
+
+  const updateInventory = (id: string, input: Partial<FaSrGoldInventoryInput>) =>
+    mutate<FaSrGoldInventory>(`/fa-sr/gold-inventories/${id}`, "PUT", input, "");
+
+  const deleteInventory = (id: string) =>
+    mutate<void>(`/fa-sr/gold-inventories/${id}`, "DELETE", undefined, "Row deleted");
+
+  return { createInventory, purchaseInventory, transferInventory, sellInventory, updateInventory, deleteInventory, loading };
+}
+
+export function useFaSrGoldInventoryImportExport() {
+  const { downloadTemplate, exportFile, importFile, busy } = useMasterFileIo(
+    "/fa-sr/gold-inventories",
+    "gold-inventory",
+  );
+
+  return {
+    downloadTemplate,
+    exportInventories: exportFile,
+    importInventories: importFile,
+    busy,
+  };
+}
+
+export async function getGoldInventoryMovements(id: string): Promise<FaSrStockMovement[]> {
+  try {
+    const res = await api.get<FaSrStockMovement[]>(`/fa-sr/gold-inventories/${id}/movements`);
+    return res.data ?? [];
+  } catch {
+    return [];
+  }
+}
+
+export async function lookupGoldInventoryItem(
+  itemCode: string,
+): Promise<FaSrGoldInventoryLookup | null> {
+  const code = itemCode.trim();
+  if (!code) return null;
+  try {
+    const res = await api.get<FaSrGoldInventoryLookup | null>(
+      `/fa-sr/gold-inventories/lookup?item_code=${encodeURIComponent(code)}`,
     );
     return res.data ?? null;
   } catch {

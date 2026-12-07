@@ -137,7 +137,11 @@
     "faSrGiaPrice": "GIA Price Calculator",
     "faSrDiamondAdjustment": "Adjustment for Diamond",
     "faSrPlatinumAdjustment": "Adjustment for Platinum",
-    "faSrPlatinumInventory": "Platinum Inventory"
+    "faSrPlatinumInventory": "Platinum Inventory",
+    "faSrGoldAdjustment": "Adjustment for Gold",
+    "faSrAdjustment": "Adjustment",
+    "faSrGoldInventory": "Gold Inventory",
+    "faSrGoldStockTransferHistory": "Gold Stock Transfer History"
   },
   "dashboard": {
     "welcome": "Welcome, {name}!",
@@ -568,6 +572,7 @@
     "giaPriceDesc": "GIA Detail calculator — Rapaport, gold, and final Price",
     "diamondAdjustmentTitle": "Adjustment for Diamond",
     "diamondAdjustmentDesc": "Repair adjustment — Original from Item Master, Finish − Original",
+    "adjustmentDesc": "Repair adjustments for diamond, platinum, and gold — Finish − Original",
     "diamondAdjustmentEditDesc": "Update date, invoice, item, repair finish values, and remark.",
     "diamondInventoryTitle": "Diamond Inventory",
     "diamondInventoryDesc": "Track diamond stock by branch with prices and quantities",
@@ -581,7 +586,15 @@
     "platinumAdjustmentEditDesc": "Update date, invoice, item, repair finish gram, and remark.",
     "platinumInventoryTitle": "Platinum Inventory",
     "platinumInventoryDesc": "Track platinum stock by branch with gram prices and quantities",
-    "platinumInventoryEditDesc": "Update dates, item, gram prices, branch, and stock quantities."
+    "platinumInventoryEditDesc": "Update dates, item, gram prices, branch, and stock quantities.",
+    "goldStockTransferHistoryTitle": "Gold Stock Transfer History",
+    "goldStockTransferHistoryDesc": "Branch-to-branch gold stock transfers with date, item, and reference",
+    "goldAdjustmentTitle": "Adjustment for Gold",
+    "goldAdjustmentDesc": "Repair adjustment — Original weight from Gold Inventory, Finish − Original",
+    "goldAdjustmentEditDesc": "Update date, invoice, item, repair finish weight, and remark.",
+    "goldInventoryTitle": "Gold Inventory",
+    "goldInventoryDesc": "Track gold stock by branch with kyat/pe/yway weights and quantities",
+    "goldInventoryEditDesc": "Update dates, item, weights, prices, branch, and stock quantities."
   },
 
   "pod": {
