@@ -24,6 +24,8 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class GoldInventoryController extends Controller
 {
+    private const IMPORTED_ADJUSTMENT_REMARK = 'Imported from Gold Inventory';
+
     /**
      * Full Gold Stock sheet layout + Colour Type + Stock Branch columns.
      * Computed columns are export/template-only; imports ignore them.
@@ -214,6 +216,9 @@ class GoldInventoryController extends Controller
         if ($adjustment?->adj_gram !== null) {
             $adjustedValues['adjustment_gram'] = $adjustment->adj_gram;
         }
+        if ($adjustment) {
+            $adjustedValues['adjustment_id'] = $adjustment->id;
+        }
 
         if (! $item) {
             return response()->json([
@@ -259,6 +264,7 @@ class GoldInventoryController extends Controller
             'organization_id' => $orgId,
             'sort_order' => $validated['sort_order'] ?? ($maxSort + 10),
         ]);
+        $this->syncImportedAdjustment($orgId, $row, $validated);
 
         return response()->json([
             'success' => true,
@@ -276,6 +282,7 @@ class GoldInventoryController extends Controller
         $validated = $this->syncBranchFields($orgId, $validated);
         $validated = $this->syncStockBranchFields($orgId, $validated, false);
         $row->update($validated);
+        $this->syncImportedAdjustment($orgId, $row, $validated);
 
         return response()->json([
             'success' => true,
@@ -863,6 +870,7 @@ class GoldInventoryController extends Controller
             }
             $item->fill($attrs);
             $item->save();
+            $this->syncImportedAdjustment($orgId, $item, $attrs);
             if ($wasNew) {
                 $imported++;
             }
@@ -873,6 +881,56 @@ class GoldInventoryController extends Controller
             'data' => ['imported' => $imported],
             'message' => "Imported {$imported} gold inventory row(s)",
         ]);
+    }
+
+    /**
+     * Rows imported with an Adjustment weight also surface in Adjustment for Gold
+     * as a marker remark record (Finish = Original + Adjustment). Re-importing
+     * keeps it in sync; a cleared/zero adjustment removes it.
+     */
+    private function syncImportedAdjustment(string $orgId, GoldInventory $item, array $attrs): void
+    {
+        if (! array_key_exists('adjustment_gram', $attrs)) {
+            return;
+        }
+
+        $query = GoldAdjustment::query()
+            ->where('organization_id', $orgId)
+            ->where('item_code', $item->item_code)
+            ->where('remark', self::IMPORTED_ADJUSTMENT_REMARK);
+
+        $adjGram = $attrs['adjustment_gram'];
+        if ($adjGram === null || abs((float) $adjGram) < 1e-9) {
+            $query->delete();
+            return;
+        }
+
+        $adjustment = $query->first();
+        $wasNew = $adjustment === null;
+        if ($wasNew) {
+            $adjustment = new GoldAdjustment();
+            $adjustment->sort_order = ((int) GoldAdjustment::query()
+                ->where('organization_id', $orgId)
+                ->max('sort_order')) + 10;
+        }
+
+        $originalGram = $item->original_gram;
+        $finishParts = GoldWeight::decompose(($originalGram ?? 0) + (float) $adjGram) ?? [];
+
+        $adjustment->fill([
+            'organization_id' => $orgId,
+            'adjustment_date' => $item->goldsmith_date ?? $item->register_date ?? now()->toDateString(),
+            'item_code' => $item->item_code,
+            'item_category' => $item->item_category,
+            'original_kyat' => $item->original_kyat,
+            'original_pe' => $item->original_pe,
+            'original_ywe' => $item->original_ywe,
+            'finish_kyat' => $finishParts['kyat'] ?? null,
+            'finish_pe' => $finishParts['pe'] ?? null,
+            'finish_ywe' => $finishParts['ywe'] ?? null,
+            'remark' => self::IMPORTED_ADJUSTMENT_REMARK,
+        ]);
+        $adjustment->save();
     }
 
     private function orgQuery()

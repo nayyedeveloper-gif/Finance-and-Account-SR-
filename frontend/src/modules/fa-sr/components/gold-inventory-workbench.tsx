@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState, type ReactNode } from "react";
+import Link from "next/link";
 import {
   getGoldInventoryMovements,
   lookupGoldInventoryItem,
@@ -68,6 +69,7 @@ const ALL_BRANCHES = "__all__";
 type DraftRow = FaSrGoldInventoryInput & {
   id?: string;
   clientKey: string;
+  adjustment_id?: string | null;
   original_gram?: number | null;
   adj_kyat?: number | null;
   adj_pe?: number | null;
@@ -235,6 +237,7 @@ function fromApi(row: FaSrGoldInventory): DraftRow {
     {
       id: row.id,
       clientKey: row.id,
+      adjustment_id: row.adjustment_id ?? null,
       sort_order: row.sort_order ?? 0,
       register_date: row.register_date ?? null,
       goldsmith_date: row.goldsmith_date ?? null,
@@ -273,7 +276,8 @@ function weightText(
   const kpy = parts.every((v) => v == null)
     ? ""
     : `${kyat ?? 0}က ${pe ?? 0}ပ ${Number(ywe ?? 0).toFixed(2)}ရွေး`;
-  const g = gram == null ? "" : `${Number(gram).toFixed(4)}g`;
+  const g =
+    gram == null ? "" : `${(Math.abs(Number(gram)) < 1e-9 ? 0 : Number(gram)).toFixed(4)}g`;
   return [kpy, g].filter(Boolean).join(" = ") || null;
 }
 
@@ -285,14 +289,15 @@ function parseNum(raw: string): number | null {
 }
 
 function formatNum(value: number | null | undefined, money = false): string {
-  if (value == null || Number.isNaN(Number(value))) return "";
+  if (value == null || !Number.isFinite(Number(value))) return "";
+  const v = Math.abs(Number(value)) < 1e-9 ? 0 : Number(value);
   if (money) {
-    return Number(value).toLocaleString("en-US", {
+    return v.toLocaleString("en-US", {
       minimumFractionDigits: 0,
       maximumFractionDigits: 2,
     });
   }
-  return Number(value).toLocaleString("en-US", { maximumFractionDigits: 4 });
+  return v.toLocaleString("en-US", { maximumFractionDigits: 4 });
 }
 
 /** Excel-like grouping while typing: 1000000.25 → 1,000,000.25 */
@@ -813,6 +818,7 @@ export function GoldInventoryWorkbench() {
           original_pe: found.original_pe ?? row.original_pe ?? null,
           original_ywe: found.original_ywe ?? row.original_ywe ?? null,
           adjustment_gram: found.adjustment_gram ?? row.adjustment_gram ?? null,
+          adjustment_id: found.adjustment_id ?? row.adjustment_id ?? null,
         },
       );
     } finally {
@@ -1396,7 +1402,29 @@ export function GoldInventoryWorkbench() {
                     "adj_kyat",
                     "adj_pe",
                     "adj_ywe",
-                    "adjustment_gram",
+                  ] as const
+                ).map((key) => (
+                  <TableCell key={key} className={cn("border-r p-1.5", rowBg)}>
+                    <ReadonlyNum value={row[key]} />
+                  </TableCell>
+                ))}
+
+                <TableCell className={cn("border-r p-1.5", rowBg)}>
+                  {row.adjustment_id ? (
+                    <Link
+                      href={`/dashboard/fa-sr/adjustment-gold/${row.adjustment_id}?mode=view`}
+                      className="block underline decoration-dotted underline-offset-4 hover:text-primary"
+                      title="View Adjustment for Gold record"
+                    >
+                      <ReadonlyNum value={row.adjustment_gram} />
+                    </Link>
+                  ) : (
+                    <ReadonlyNum value={row.adjustment_gram} />
+                  )}
+                </TableCell>
+
+                {(
+                  [
                     "update_kyat",
                     "update_pe",
                     "update_ywe",

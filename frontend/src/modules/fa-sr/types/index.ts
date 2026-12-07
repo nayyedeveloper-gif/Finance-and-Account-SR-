@@ -621,6 +621,8 @@ export interface FaSrGoldInventory {
   original_gram?: number | null;
   // Adjustment weight: gram input (signed) + computed kyat/pe/ywe
   adjustment_gram?: number | null;
+  /** Latest Gold Adjustment record driving adjustment_gram (for deep-link). */
+  adjustment_id?: string | null;
   adj_kyat?: number | null;
   adj_pe?: number | null;
   adj_ywe?: number | null;
@@ -717,6 +719,7 @@ export interface FaSrGoldInventoryLookup {
   original_pe?: number | null;
   original_ywe?: number | null;
   adjustment_gram?: number | null;
+  adjustment_id?: string | null;
 }
 
 export interface FaSrGoldAdjustmentLookup {

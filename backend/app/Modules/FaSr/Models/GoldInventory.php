@@ -122,6 +122,7 @@ class GoldInventory extends Model
         if ($adjustment->adj_gram !== null) {
             $this->adjustment_gram = $adjustment->adj_gram;
         }
+        $this->setAttribute('adjustment_id', $adjustment->id);
 
         return $this;
     }

@@ -23,6 +23,8 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class PlatinumInventoryController extends Controller
 {
+    private const IMPORTED_ADJUSTMENT_REMARK = 'Imported from Platinum Inventory';
+
     private const EXPORT_HEADERS = [
         'Register Date',
         'Goldsmith Date',
@@ -167,6 +169,7 @@ class PlatinumInventoryController extends Controller
             'organization_id' => $orgId,
             'sort_order' => $validated['sort_order'] ?? ($maxSort + 10),
         ]);
+        $this->syncImportedAdjustment($orgId, $row, $validated);
 
         return response()->json([
             'success' => true,
@@ -184,6 +187,7 @@ class PlatinumInventoryController extends Controller
         $validated = $this->syncBranchFields($orgId, $validated);
         $validated = $this->syncStockBranchFields($orgId, $validated, false);
         $row->update($validated);
+        $this->syncImportedAdjustment($orgId, $row, $validated);
 
         return response()->json([
             'success' => true,
@@ -734,6 +738,7 @@ class PlatinumInventoryController extends Controller
             }
             $item->fill($attrs);
             $item->save();
+            $this->syncImportedAdjustment($orgId, $item, $attrs);
             if ($wasNew) {
                 $imported++;
             }
@@ -744,6 +749,48 @@ class PlatinumInventoryController extends Controller
             'data' => ['imported' => $imported],
             'message' => "Imported {$imported} platinum inventory row(s)",
         ]);
+    }
+
+    /**
+     * Rows imported with an Adjustment weight also surface in Adjustment for Platinum
+     * as a marker remark record (Finish = Original + Adjustment). Re-importing
+     * keeps it in sync; a cleared/zero adjustment removes it.
+     */
+    private function syncImportedAdjustment(string $orgId, PlatinumInventory $item, array $attrs): void
+    {
+        if (! array_key_exists('adjustment_gram', $attrs)) {
+            return;
+        }
+
+        $query = PlatinumAdjustment::query()
+            ->where('organization_id', $orgId)
+            ->where('item_code', $item->item_code)
+            ->where('remark', self::IMPORTED_ADJUSTMENT_REMARK);
+
+        $adjGram = $attrs['adjustment_gram'];
+        if ($adjGram === null || abs((float) $adjGram) < 1e-9) {
+            $query->delete();
+            return;
+        }
+
+        $adjustment = $query->first();
+        if ($adjustment === null) {
+            $adjustment = new PlatinumAdjustment();
+            $adjustment->sort_order = ((int) PlatinumAdjustment::query()
+                ->where('organization_id', $orgId)
+                ->max('sort_order')) + 10;
+        }
+
+        $adjustment->fill([
+            'organization_id' => $orgId,
+            'adjustment_date' => $item->goldsmith_date ?? $item->register_date ?? now()->toDateString(),
+            'item_code' => $item->item_code,
+            'item_category' => $item->item_category,
+            'original_gram' => $item->original_gram,
+            'finish_gram' => (float) ($item->original_gram ?? 0) + (float) $adjGram,
+            'remark' => self::IMPORTED_ADJUSTMENT_REMARK,
+        ]);
+        $adjustment->save();
     }
 
     private function orgQuery()

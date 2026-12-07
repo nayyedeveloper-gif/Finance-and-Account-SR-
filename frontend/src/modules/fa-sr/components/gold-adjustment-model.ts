@@ -102,14 +102,15 @@ export function parseNum(raw: string): number | null {
 }
 
 export function formatNum(value: number | null | undefined, money = false): string {
-  if (value == null || Number.isNaN(Number(value))) return "";
+  if (value == null || !Number.isFinite(Number(value))) return "";
+  const v = Math.abs(Number(value)) < 1e-9 ? 0 : Number(value);
   if (money) {
-    return Number(value).toLocaleString("en-US", {
+    return v.toLocaleString("en-US", {
       minimumFractionDigits: 0,
       maximumFractionDigits: 2,
     });
   }
-  return Number(value).toLocaleString("en-US", { maximumFractionDigits: 4 });
+  return v.toLocaleString("en-US", { maximumFractionDigits: 4 });
 }
 
 export function payloadOf(row: DraftRow): Partial<FaSrGoldAdjustmentInput> {
