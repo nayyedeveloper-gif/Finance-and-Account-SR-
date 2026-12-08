@@ -862,7 +862,9 @@
     "reasonAdjustment": "adjustment မှတ်တမ်း {count} ခု",
     "reasonGia": "GIA မှတ်တမ်း {count} ခု",
     "reasonGeneric": "ချိတ်ဆက်မှတ်တမ်း ရှိသည်",
-    "forceIncludeProtected": "Super Admin: ကာကွယ်ထားသော တန်း {count} ခုကိုလည်း အတင်းဖျက်မည်"
+    "forceIncludeProtected": "Super Admin: ကာကွယ်ထားသော တန်း {count} ခုကိုလည်း အတင်းဖျက်မည်",
+    "transferDetailTitle": "လွှဲပြောင်းမှု အသေးစိတ်",
+    "exportedRows": "တန်း {count} ခု ထုတ်ယူပြီးပါပြီ"
   },
   "pod": {
     "overview": "ခြုံငုံသုံးသပ်ချက်",

@@ -860,7 +860,9 @@
     "reasonAdjustment": "{count} adjustment record(s)",
     "reasonGia": "{count} GIA record(s)",
     "reasonGeneric": "linked history exists",
-    "forceIncludeProtected": "Super Admin: also force-delete the {count} protected row(s)"
+    "forceIncludeProtected": "Super Admin: also force-delete the {count} protected row(s)",
+    "transferDetailTitle": "Transfer detail",
+    "exportedRows": "Exported {count} row(s)"
   },
   "pod": {
     "overview": "Overview",

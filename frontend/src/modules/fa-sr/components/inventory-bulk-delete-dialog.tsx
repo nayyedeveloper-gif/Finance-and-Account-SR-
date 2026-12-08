@@ -31,7 +31,8 @@ export function InventoryBulkActionBar({
   busy?: boolean;
   onClear: () => void;
   onExport: () => void | Promise<void>;
-  onDelete: () => void;
+  /** Omit for read-only tables (e.g. transfer history) — no delete affordance. */
+  onDelete?: () => void;
 }) {
   const { t } = useI18n();
   if (count === 0) return null;
@@ -50,10 +51,12 @@ export function InventoryBulkActionBar({
           <Download className="mr-1.5 h-4 w-4" />
           {t("faSr.exportSelected")}
         </Button>
-        <Button type="button" variant="destructive" size="sm" disabled={busy} onClick={onDelete}>
-          <Trash2 className="mr-1.5 h-4 w-4" />
-          {t("faSr.deleteSelected")}
-        </Button>
+        {onDelete ? (
+          <Button type="button" variant="destructive" size="sm" disabled={busy} onClick={onDelete}>
+            <Trash2 className="mr-1.5 h-4 w-4" />
+            {t("faSr.deleteSelected")}
+          </Button>
+        ) : null}
       </div>
     </div>
   );

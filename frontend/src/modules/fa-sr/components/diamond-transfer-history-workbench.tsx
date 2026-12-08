@@ -1,9 +1,9 @@
 "use client";
 
-import { useMemo, useState } from "react";
-import { Loader2 } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Eye, Loader2 } from "lucide-react";
 import { useFaSrBranches, useFaSrDiamondStockTransfers } from "@/modules/fa-sr/hooks";
-import type { FaSrBranch, FaSrDiamondStockTransferItemStatus } from "@/modules/fa-sr/types";
+import type { FaSrBranch, FaSrDiamondStockTransfer, FaSrDiamondStockTransferItemStatus } from "@/modules/fa-sr/types";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -21,7 +21,18 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { InventoryBulkActionBar } from "@/modules/fa-sr/components/inventory-bulk-delete-dialog";
+import { downloadCsv } from "@/lib/csv";
 import { trField, useI18n } from "@/lib/i18n/i18n-store";
+import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 
 const ALL_BRANCHES = "__all__";
@@ -84,6 +95,9 @@ export function DiamondTransferHistoryWorkbench() {
   const [fromDate, setFromDate] = useState("");
   const [toDate, setToDate] = useState("");
   const [statusKey, setStatusKey] = useState(ALL_STATUSES);
+  const [selectedIds, setSelectedIds] = useState<ReadonlySet<string>>(new Set());
+  const [viewRow, setViewRow] = useState<FaSrDiamondStockTransfer | null>(null);
+  const headerCheckRef = useRef<HTMLInputElement>(null);
 
   const applyDatePreset = (key: DatePresetKey) => {
     const now = new Date();
@@ -168,6 +182,71 @@ export function DiamondTransferHistoryWorkbench() {
     }
     return options.sort((a, b) => a.label.localeCompare(b.label));
   }, [masterBranches, allRows]);
+
+  // Bulk selection — read-only actions only (view / export); history stays intact.
+  const selectableGroups = useMemo(
+    () => new Set(rows.map((r) => r.transfer_group)),
+    [rows],
+  );
+  const selectedVisible = useMemo(
+    () => [...selectedIds].filter((id) => selectableGroups.has(id)),
+    [selectedIds, selectableGroups],
+  );
+  const allVisibleSelected =
+    selectableGroups.size > 0 && selectedVisible.length === selectableGroups.size;
+
+  useEffect(() => {
+    if (headerCheckRef.current) {
+      headerCheckRef.current.indeterminate = selectedVisible.length > 0 && !allVisibleSelected;
+    }
+  }, [selectedVisible.length, allVisibleSelected]);
+
+  useEffect(() => {
+    setSelectedIds((prev) => {
+      const keep = new Set([...prev].filter((id) => selectableGroups.has(id)));
+      return keep.size === prev.size ? prev : keep;
+    });
+  }, [selectableGroups]);
+
+  const toggleRowSelected = (id: string) => {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
+
+  const toggleAllVisible = () => {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      for (const id of selectableGroups) {
+        if (allVisibleSelected) next.delete(id);
+        else next.add(id);
+      }
+      return next;
+    });
+  };
+
+  const exportSelected = () => {
+    const picked = rows.filter((r) => selectedIds.has(r.transfer_group));
+    if (!picked.length) return;
+    downloadCsv(
+      "diamond-stock-transfers.csv",
+      ["Date", "Item Code", "From Branch", "To Branch", "Qty", "Item Status", "Reference", "Notes"],
+      picked.map((r) => [
+        r.movement_date,
+        r.item_code,
+        displayBranch(r.from_branch_id, r.from_branch),
+        displayBranch(r.to_branch_id, r.to_branch),
+        r.quantity,
+        statusOf(r.item_status),
+        r.reference_no,
+        r.notes,
+      ]),
+    );
+    toast.success(t("faSr.exportedRows", { count: picked.length }));
+  };
 
   return (
     <div className="space-y-6">
@@ -302,6 +381,17 @@ export function DiamondTransferHistoryWorkbench() {
         <Table>
           <TableHeader>
             <TableRow>
+              <TableHead className="w-10">
+                <input
+                  ref={headerCheckRef}
+                  type="checkbox"
+                  className="h-4 w-4 cursor-pointer accent-slate-600"
+                  checked={allVisibleSelected}
+                  disabled={selectableGroups.size === 0}
+                  onChange={toggleAllVisible}
+                  title={t("faSr.selectAllRows")}
+                />
+              </TableHead>
               <TableHead className="text-xs uppercase tracking-wide">{trField("Date")}</TableHead>
               <TableHead className="text-xs uppercase tracking-wide">{trField("Item Code")}</TableHead>
               <TableHead className="text-xs uppercase tracking-wide">{trField("Transfer Route (From → To)")}</TableHead>
@@ -309,19 +399,20 @@ export function DiamondTransferHistoryWorkbench() {
               <TableHead className="text-xs uppercase tracking-wide">{trField("Current Item Status")}</TableHead>
               <TableHead className="text-xs uppercase tracking-wide">{trField("Reference")}</TableHead>
               <TableHead className="text-xs uppercase tracking-wide">{trField("Notes")}</TableHead>
+              <TableHead className="w-16 text-right text-xs uppercase tracking-wide">{t("common.actions")}</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             {initialLoading ? (
               <TableRow>
-                <TableCell colSpan={7} className="py-16 text-center text-muted-foreground">
+                <TableCell colSpan={9} className="py-16 text-center text-muted-foreground">
                   <Loader2 className="mx-auto mb-2 h-5 w-5 animate-spin" />
                   {t("common.loading")}
                 </TableCell>
               </TableRow>
             ) : rows.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={7} className="py-16 text-center text-muted-foreground">
+                <TableCell colSpan={9} className="py-16 text-center text-muted-foreground">
                   {t("common.noData")}
                 </TableCell>
               </TableRow>
@@ -332,6 +423,15 @@ export function DiamondTransferHistoryWorkbench() {
                 const toBranch = displayBranch(row.to_branch_id, row.to_branch);
                 return (
                   <TableRow key={row.transfer_group}>
+                    <TableCell className="w-10">
+                      <input
+                        type="checkbox"
+                        className="h-4 w-4 cursor-pointer accent-slate-600"
+                        checked={selectedIds.has(row.transfer_group)}
+                        onChange={() => toggleRowSelected(row.transfer_group)}
+                        title={t("faSr.selectRow")}
+                      />
+                    </TableCell>
                     <TableCell className="whitespace-nowrap">
                       {displayText(row.movement_date)}
                     </TableCell>
@@ -365,6 +465,18 @@ export function DiamondTransferHistoryWorkbench() {
                     >
                       {displayText(row.notes)}
                     </TableCell>
+                    <TableCell className="text-right">
+                      <Button
+                        type="button"
+                        size="icon"
+                        variant="ghost"
+                        className="h-8 w-8"
+                        onClick={() => setViewRow(row)}
+                        title={t("common.view")}
+                      >
+                        <Eye className="h-4 w-4" />
+                      </Button>
+                    </TableCell>
                   </TableRow>
                 );
               })
@@ -372,6 +484,67 @@ export function DiamondTransferHistoryWorkbench() {
           </TableBody>
         </Table>
       </div>
+
+      <InventoryBulkActionBar
+        count={selectedVisible.length}
+        onClear={() => setSelectedIds(new Set())}
+        onExport={exportSelected}
+      />
+
+      <Dialog open={!!viewRow} onOpenChange={(o) => { if (!o) setViewRow(null); }}>
+        <DialogContent className="sm:max-w-md" showCloseButton>
+          <DialogHeader>
+            <DialogTitle>
+              {t("faSr.transferDetailTitle")}{viewRow?.item_code ? ` — ${viewRow.item_code}` : ""}
+            </DialogTitle>
+          </DialogHeader>
+          {viewRow ? (
+            <dl className="grid grid-cols-2 gap-x-4 gap-y-3 text-sm">
+              <div>
+                <dt className="text-xs text-muted-foreground">{trField("Date")}</dt>
+                <dd className="font-medium">{displayText(viewRow.movement_date)}</dd>
+              </div>
+              <div>
+                <dt className="text-xs text-muted-foreground">{trField("Item Code")}</dt>
+                <dd className="font-medium">{displayText(viewRow.item_code)}</dd>
+              </div>
+              <div>
+                <dt className="text-xs text-muted-foreground">{trField("From Branch")}</dt>
+                <dd className="font-medium">{displayText(displayBranch(viewRow.from_branch_id, viewRow.from_branch))}</dd>
+              </div>
+              <div>
+                <dt className="text-xs text-muted-foreground">{trField("To Branch")}</dt>
+                <dd className="font-medium">{displayText(displayBranch(viewRow.to_branch_id, viewRow.to_branch))}</dd>
+              </div>
+              <div>
+                <dt className="text-xs text-muted-foreground">{trField("Qty")}</dt>
+                <dd className="font-medium tabular-nums">{displayText(viewRow.quantity)}</dd>
+              </div>
+              <div>
+                <dt className="text-xs text-muted-foreground">{trField("Current Item Status")}</dt>
+                <dd>
+                  <span className={cn("inline-flex rounded-full px-2 py-0.5 text-xs font-medium", STATUS_META[statusOf(viewRow.item_status)].badgeClass)}>
+                    {trField(STATUS_META[statusOf(viewRow.item_status)].label)}
+                  </span>
+                </dd>
+              </div>
+              <div>
+                <dt className="text-xs text-muted-foreground">{trField("Reference")}</dt>
+                <dd className="font-medium">{displayText(viewRow.reference_no)}</dd>
+              </div>
+              <div>
+                <dt className="text-xs text-muted-foreground">{trField("Notes")}</dt>
+                <dd className="font-medium">{displayText(viewRow.notes)}</dd>
+              </div>
+            </dl>
+          ) : null}
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={() => setViewRow(null)}>
+              {t("common.close")}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
