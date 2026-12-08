@@ -241,6 +241,10 @@ Route::middleware(['auth:sanctum', 'org.context'])->prefix('fa-sr')->group(funct
         ->middleware('permission:fa_sr.diamond_stock.view');
     Route::post('diamond-inventories/{id}/restore', [DiamondInventoryController::class, 'restore'])
         ->middleware('permission:fa_sr.diamond_stock.delete');
+    Route::post('diamond-inventories/bulk-delete-check', [DiamondInventoryController::class, 'bulkDeleteCheck'])
+        ->middleware('permission:fa_sr.diamond_stock.view');
+    Route::post('diamond-inventories/bulk-delete', [DiamondInventoryController::class, 'bulkDestroy'])
+        ->middleware('permission:fa_sr.diamond_stock.delete');
 
     Route::get('platinum-adjustments', [PlatinumAdjustmentController::class, 'index'])
         ->middleware('permission:fa_sr.platinum_stock.view');
@@ -292,6 +296,10 @@ Route::middleware(['auth:sanctum', 'org.context'])->prefix('fa-sr')->group(funct
         ->middleware('permission:fa_sr.platinum_stock.view');
     Route::post('platinum-inventories/{id}/restore', [PlatinumInventoryController::class, 'restore'])
         ->middleware('permission:fa_sr.platinum_stock.delete');
+    Route::post('platinum-inventories/bulk-delete-check', [PlatinumInventoryController::class, 'bulkDeleteCheck'])
+        ->middleware('permission:fa_sr.platinum_stock.view');
+    Route::post('platinum-inventories/bulk-delete', [PlatinumInventoryController::class, 'bulkDestroy'])
+        ->middleware('permission:fa_sr.platinum_stock.delete');
 
     Route::get('gold-adjustments', [GoldAdjustmentController::class, 'index'])
         ->middleware('permission:fa_sr.gold_stock.view');
@@ -342,6 +350,10 @@ Route::middleware(['auth:sanctum', 'org.context'])->prefix('fa-sr')->group(funct
     Route::get('gold-inventories/{id}/delete-check', [GoldInventoryController::class, 'deleteCheck'])
         ->middleware('permission:fa_sr.gold_stock.view');
     Route::post('gold-inventories/{id}/restore', [GoldInventoryController::class, 'restore'])
+        ->middleware('permission:fa_sr.gold_stock.delete');
+    Route::post('gold-inventories/bulk-delete-check', [GoldInventoryController::class, 'bulkDeleteCheck'])
+        ->middleware('permission:fa_sr.gold_stock.view');
+    Route::post('gold-inventories/bulk-delete', [GoldInventoryController::class, 'bulkDestroy'])
         ->middleware('permission:fa_sr.gold_stock.delete');
 
     Route::prefix('{lookupType}')

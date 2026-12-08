@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import {
   getGoldInventoryMovements,
@@ -24,6 +24,8 @@ import {
   useFaSrSmithNames,
   useFaSrSmithNameMutations,
   fetchFaSrInventoryDeleteCheck,
+  fetchFaSrInventoryBulkDeleteCheck,
+  bulkDeleteFaSrInventories,
 } from "@/modules/fa-sr/hooks";
 import type {
   FaSrBranch,
@@ -33,6 +35,7 @@ import type {
 } from "@/modules/fa-sr/types";
 import { ImportExportButtons } from "@/modules/fa-sr/components/import-export-buttons";
 import { InventoryDeleteDialog } from "@/modules/fa-sr/components/inventory-delete-dialog";
+import { InventoryBulkActionBar, InventoryBulkDeleteDialog } from "@/modules/fa-sr/components/inventory-bulk-delete-dialog";
 import { useAuthStore } from "@/lib/auth-store";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -444,9 +447,15 @@ const COL_TINT: Record<string, string> = {
 
 // Only ITEM CODE stays pinned on the left; dates scroll with the table.
 const ITEM_CODE_HEAD =
-  "!sticky !left-0 !top-0 !z-20 w-[175px] min-w-[175px] max-w-[175px] h-11 !bg-slate-50 dark:!bg-slate-900 !border-r !border-slate-200 dark:!border-slate-700 text-center text-[11px] uppercase tracking-wide";
+  "!sticky !left-9 !top-0 !z-20 w-[175px] min-w-[175px] max-w-[175px] h-11 !bg-slate-50 dark:!bg-slate-900 !border-r !border-slate-200 dark:!border-slate-700 text-center text-[11px] uppercase tracking-wide";
 const ITEM_CODE_CELL =
-  "!sticky !left-0 !z-10 !border-r !border-slate-200 dark:!border-slate-700 p-1.5 bg-card font-medium group-hover:bg-muted/60";
+  "!sticky !left-9 !z-10 !border-r !border-slate-200 dark:!border-slate-700 p-1.5 bg-card font-medium group-hover:bg-muted/60";
+
+// 36px bulk-select checkbox column pinned just left of ITEM CODE.
+const CHECK_HEAD =
+  "!sticky !left-0 !top-0 !z-20 w-9 min-w-9 max-w-9 h-11 !bg-slate-50 dark:!bg-slate-900 !border-r !border-slate-200 dark:!border-slate-700 text-center";
+const CHECK_CELL =
+  "!sticky !left-0 !z-10 !border-r !border-slate-200 dark:!border-slate-700 p-1.5 text-center bg-card group-hover:bg-muted/60";
 
 const ACTIONS_COL_W = "w-[9rem] min-w-[9rem] max-w-[9rem]";
 const ACTIONS_STICKY_HEAD =
@@ -743,7 +752,7 @@ function masterNameOptions(
   return options;
 }
 
-const COL_COUNT = 54;
+const COL_COUNT = 55;
 
 export function GoldInventoryWorkbench() {
   const { t } = useI18n();
@@ -761,6 +770,10 @@ export function GoldInventoryWorkbench() {
   const [saleSource, setSaleSource] = useState<DraftRow | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<DraftRow | null>(null);
   const [deleteBusy, setDeleteBusy] = useState(false);
+  const [selectedIds, setSelectedIds] = useState<ReadonlySet<string>>(new Set());
+  const [bulkDeleteOpen, setBulkDeleteOpen] = useState(false);
+  const [bulkBusy, setBulkBusy] = useState(false);
+  const headerCheckRef = useRef<HTMLInputElement>(null);
   const [saleForm, setSaleForm] = useState({ movement_date: "", out_type: "Sale", reference_no: "", notes: "" });
   const [saleSaving, setSaleSaving] = useState(false);
   const [historyRow, setHistoryRow] = useState<DraftRow | null>(null);
@@ -851,6 +864,53 @@ export function GoldInventoryWorkbench() {
     return rows;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [rows, stockView]);
+
+  // Bulk selection — persisted rows that are not already in the archive.
+  const selectableIds = useMemo(
+    () => new Set(visibleRows.filter((r) => r.id && !r.deleted_at).map((r) => r.id as string)),
+    [visibleRows],
+  );
+  const selectedVisible = useMemo(
+    () => [...selectedIds].filter((id) => selectableIds.has(id)),
+    [selectedIds, selectableIds],
+  );
+  const allVisibleSelected =
+    selectableIds.size > 0 && selectedVisible.length === selectableIds.size;
+
+  useEffect(() => {
+    if (headerCheckRef.current) {
+      headerCheckRef.current.indeterminate = selectedVisible.length > 0 && !allVisibleSelected;
+    }
+  }, [selectedVisible.length, allVisibleSelected]);
+
+  // Prune ids that left the current result set — skipped rows stay checked so
+  // the user can inspect them right after a bulk delete.
+  useEffect(() => {
+    setSelectedIds((prev) => {
+      const keep = new Set([...prev].filter((id) => selectableIds.has(id)));
+      return keep.size === prev.size ? prev : keep;
+    });
+  }, [selectableIds]);
+
+  const toggleRowSelected = (id: string) => {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
+
+  const toggleAllVisible = () => {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      for (const id of selectableIds) {
+        if (allVisibleSelected) next.delete(id);
+        else next.add(id);
+      }
+      return next;
+    });
+  };
 
   const filtersActive =
     draftSearch.trim() !== "" || branchKey !== ALL_BRANCHES || stockView !== "all";
@@ -1058,6 +1118,26 @@ export function GoldInventoryWorkbench() {
       }
     } finally {
       setDeleteBusy(false);
+    }
+  };
+
+  const confirmBulkDelete = async (ids: string[], force: boolean) => {
+    if (!ids.length || bulkBusy) return;
+    setBulkBusy(true);
+    try {
+      const result = await bulkDeleteFaSrInventories("gold", ids, force);
+      if (!result) return;
+      // Keep skipped (protected) rows checked for immediate inspection.
+      setSelectedIds(new Set(result.skipped.map((s) => s.id)));
+      setBulkDeleteOpen(false);
+      if (result.skipped.length) {
+        toast.success(t("faSr.bulkDoneSkipped", { count: result.deleted.length, skipped: result.skipped.length }));
+      } else {
+        toast.success(t("faSr.bulkDone", { count: result.deleted.length }));
+      }
+      await refetch();
+    } finally {
+      setBulkBusy(false);
     }
   };
 
@@ -1512,6 +1592,17 @@ export function GoldInventoryWorkbench() {
       >
         <TableHeader className="[&_th]:align-middle" style={{ fontFamily: "Pyidaungsu, sans-serif" }}>
           <TableRow className="hover:bg-transparent">
+            <TableHead rowSpan={2} className={CHECK_HEAD}>
+              <input
+                ref={headerCheckRef}
+                type="checkbox"
+                className="h-4 w-4 cursor-pointer accent-slate-600"
+                checked={allVisibleSelected}
+                disabled={selectableIds.size === 0}
+                onChange={toggleAllVisible}
+                title={t("faSr.selectAllRows")}
+              />
+            </TableHead>
             {head("Register\nDate", "min-w-[9rem] whitespace-pre-line")}
             {head("Goldsmith\nDate", "whitespace-pre-line")}
             <TableHead rowSpan={2} className={ITEM_CODE_HEAD}>{trField("Item Code")}</TableHead>
@@ -1587,12 +1678,25 @@ export function GoldInventoryWorkbench() {
               const deleted = !!row.deleted_at;
               const soldOut =
                 zeroClosing && !transferred && Number(row.out_qty ?? 0) > 0;
-              const rowBg = transferred || deleted ? "bg-slate-50 dark:bg-slate-800/40" : "";
+              const selected = !!row.id && selectedIds.has(row.id);
+              const rowBg = transferred || deleted ? "bg-slate-50 dark:bg-slate-800/40" : selected ? "bg-blue-50/70 dark:bg-blue-500/10" : "";
               return (
               <TableRow
                 key={row.clientKey}
                 className={cn("group", rowBg, (transferred || deleted) && "text-slate-400 dark:text-slate-500")}
               >
+                <TableCell className={cn(CHECK_CELL, rowBg || "bg-background")}>
+                  {row.id && !deleted ? (
+                    <input
+                      type="checkbox"
+                      className="h-4 w-4 cursor-pointer accent-slate-600"
+                      checked={selectedIds.has(row.id)}
+                      disabled={busy}
+                      onChange={() => toggleRowSelected(row.id as string)}
+                      title={t("faSr.selectRow")}
+                    />
+                  ) : null}
+                </TableCell>
                 <TableCell className={cn("border-r p-1.5", rowBg)}>
                   <ReadonlyText value={row.register_date} />
                 </TableCell>
@@ -1833,6 +1937,14 @@ export function GoldInventoryWorkbench() {
           )}
         </TableBody>
       </Table>
+
+      <InventoryBulkActionBar
+        count={selectedVisible.length}
+        busy={bulkBusy || ioBusy}
+        onClear={() => setSelectedIds(new Set())}
+        onExport={() => exportInventories("xlsx", { ids: selectedVisible.join(",") })}
+        onDelete={() => setBulkDeleteOpen(true)}
+      />
 
       <InventoryDrawer
         open={!!viewRow}
@@ -2516,6 +2628,16 @@ export function GoldInventoryWorkbench() {
           <DialogFooter><Button type="button" variant="outline" onClick={() => setHistoryRow(null)}>{t("common.close")}</Button></DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <InventoryBulkDeleteDialog
+        open={bulkDeleteOpen}
+        onOpenChange={setBulkDeleteOpen}
+        ids={selectedVisible}
+        busy={bulkBusy}
+        canForce={!!authUser?.is_super_admin}
+        check={(ids) => fetchFaSrInventoryBulkDeleteCheck("gold", ids)}
+        onConfirm={confirmBulkDelete}
+      />
 
       <InventoryDeleteDialog
         open={!!deleteTarget}

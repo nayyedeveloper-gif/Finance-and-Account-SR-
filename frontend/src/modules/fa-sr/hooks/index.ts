@@ -601,6 +601,47 @@ export async function fetchFaSrInventoryDeleteCheck(
   return res.data;
 }
 
+export interface FaSrInventoryBulkCheckItem extends FaSrInventoryDeleteCheck {
+  id: string;
+  item_code: string | null;
+  out_type?: string | null;
+  movement_types?: Record<string, number>;
+}
+
+export interface FaSrInventoryBulkDeleteResult {
+  deleted: { id: string; item_code: string | null }[];
+  skipped: FaSrInventoryBulkCheckItem[];
+  force: boolean;
+}
+
+export async function fetchFaSrInventoryBulkDeleteCheck(
+  metal: 'diamond' | 'platinum' | 'gold',
+  ids: string[],
+): Promise<FaSrInventoryBulkCheckItem[]> {
+  const res = await api.post<{ items: FaSrInventoryBulkCheckItem[] }>(
+    `/fa-sr/${metal}-inventories/bulk-delete-check`,
+    { ids },
+  );
+  return res.data?.items ?? [];
+}
+
+export async function bulkDeleteFaSrInventories(
+  metal: 'diamond' | 'platinum' | 'gold',
+  ids: string[],
+  force = false,
+): Promise<FaSrInventoryBulkDeleteResult | null> {
+  try {
+    const res = await api.post<FaSrInventoryBulkDeleteResult>(
+      `/fa-sr/${metal}-inventories/bulk-delete`,
+      { ids, force },
+    );
+    return res.data ?? null;
+  } catch (e) {
+    toast.error(e instanceof ApiError ? e.message : "Bulk delete failed");
+    return null;
+  }
+}
+
 export function useFaSrDiamondInventories(
   params: {
     search?: string;
