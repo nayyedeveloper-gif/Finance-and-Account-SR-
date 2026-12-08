@@ -36,7 +36,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { ArrowLeft, Loader2, Pencil, Plus, Trash2 } from "lucide-react";
-import { useI18n } from "@/lib/i18n/i18n-store";
+import { trField, useI18n } from "@/lib/i18n/i18n-store";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 
@@ -59,7 +59,7 @@ function FormulaCell({
         value != null && value < 0 && "text-destructive",
         strong && "font-semibold",
       )}
-      title="Calculated"
+      title={trField("Calculated")}
     >
       {text || <span className="text-muted-foreground">—</span>}
     </div>
@@ -142,7 +142,7 @@ export function GiaPriceSheet({
       codes.unshift(selected);
     }
     return [
-      { value: "", label: "Select item code…", searchKeywords: "clear none blank" },
+      { value: "", label: t("faSr.selectItemCodePh"), searchKeywords: "clear none blank" },
       ...codes.map((code) => {
         const master = masterByCode.get(code);
         return {
@@ -194,7 +194,7 @@ export function GiaPriceSheet({
     try {
       const found = await lookupGiaPriceInventory(code);
       if (!found) {
-        toast.error(`Item code "${code}" not found in Item Master`);
+        toast.error(t("faSr.itemNotFound", { code }));
         patchEntry({
           item_code: code,
           item_category: null,
@@ -226,7 +226,7 @@ export function GiaPriceSheet({
   const confirmRemoveCard = () => {
     if (!entry || !deleteCardKey) return;
     if (entry.cards.length <= 1) {
-      toast.error("Keep at least one GIA card per item");
+      toast.error(t("faSr.keepOneCard"));
       setDeleteCardKey(null);
       return;
     }
@@ -245,12 +245,12 @@ export function GiaPriceSheet({
         const saved = await updateGiaPrice(entry.id, payload);
         if (!saved) return;
         setEntry(fromApi(saved));
-        toast.success("GIA price saved");
+        toast.success(t("faSr.giaSaved"));
         return;
       }
       const saved = await createGiaPrice(payload);
       if (!saved) return;
-      toast.success("GIA price created");
+      toast.success(t("faSr.giaCreated"));
       router.replace(giaPriceDetailPath(saved.id, "edit"));
     } finally {
       setSaving(false);
@@ -260,8 +260,8 @@ export function GiaPriceSheet({
   const titleCode = entry?.item_code?.trim() || "—";
   const heading =
     mode === "view" && !isNew
-      ? `View GIA price for "${titleCode}"`
-      : `Edit GIA price for "${titleCode}"`;
+      ? t("faSr.viewGiaFor", { code: titleCode })
+      : t("faSr.editGiaFor", { code: titleCode });
 
   if (!isNew && initialLoading && !entry) {
     return (
@@ -275,7 +275,7 @@ export function GiaPriceSheet({
   if (!isNew && error && !entry) {
     return (
       <div className="rounded-xl border border-border/80 bg-card p-8 text-center text-muted-foreground">
-        Could not load this GIA price row.
+        {t("faSr.giaLoadFailed")}
       </div>
     );
   }
@@ -298,7 +298,7 @@ export function GiaPriceSheet({
           <h1 className="text-2xl font-semibold tracking-tight text-foreground">{heading}</h1>
           <p className="text-sm text-muted-foreground">
             Excel-style sheet — shaded cells are calculated from formulas.{" "}
-            {editable ? "Edit inputs, add GIA cards, then Save." : "Read-only view."}
+            {editable ? t("faSr.giaEditHint") : t("faSr.giaReadonlyHint")}
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -306,7 +306,7 @@ export function GiaPriceSheet({
             <>
               <Button type="button" variant="outline" disabled={busy} onClick={addCard}>
                 <Plus className="mr-1 h-4 w-4" />
-                Add GIA card
+                {t("faSr.addGiaCard")}
               </Button>
               <Button type="button" disabled={busy} onClick={() => void save()}>
                 {saving ? <Loader2 className="mr-1 h-4 w-4 animate-spin" /> : null}
@@ -333,16 +333,16 @@ export function GiaPriceSheet({
           <TableRow className="hover:bg-transparent">
             {GIA_SHEET_COLUMNS.map((col) => (
               <TableHead
-                key={col.label}
+                key={trField(col.label)}
                 className="border-r text-center text-[11px] uppercase tracking-wide"
                 style={{ minWidth: col.width }}
               >
-                {col.label}
+                {trField(col.label)}
               </TableHead>
             ))}
             {editable ? (
               <TableHead className="sticky right-0 z-[30] w-[6.5rem] min-w-[6.5rem] border-l !bg-muted text-center text-[11px] uppercase tracking-wide">
-                Card
+                {trField("Card")}
               </TableHead>
             ) : null}
           </TableRow>
@@ -374,7 +374,7 @@ export function GiaPriceSheet({
                       <SearchableSelect
                         value={entry.item_code ?? ""}
                         disabled={busy}
-                        placeholder="Select item code…"
+                        placeholder={t("faSr.selectItemCodePh")}
                         searchPlaceholder="Search item code / name…"
                         options={itemCodeOptions}
                         triggerClassName="h-9 font-medium"
@@ -586,7 +586,7 @@ export function GiaPriceSheet({
                         variant="ghost"
                         className="h-8 w-8 text-destructive"
                         disabled={busy || entry.cards.length <= 1}
-                        title="Remove GIA card"
+                        title={t("faSr.removeGiaCard")}
                         onClick={() => setDeleteCardKey(card.clientKey)}
                       >
                         <Trash2 className="h-3.5 w-3.5" />
@@ -606,7 +606,7 @@ export function GiaPriceSheet({
           if (!open) setDeleteCardKey(null);
         }}
         label={entry.item_code}
-        description="Remove this GIA card from the sheet? Click Save afterward to persist."
+        description={t("faSr.removeCardDesc")}
         busy={false}
         onConfirm={confirmRemoveCard}
       />

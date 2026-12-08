@@ -107,6 +107,16 @@ export function withCardFormulas(
   };
 }
 
+/** Per-card contribution to the item price (Excel: dia + gold − gold(-) + other). */
+export function cardSubtotal(card: DraftCard): number | null {
+  return excelNum(
+    card.gia_diamond_value,
+    card.gold_value,
+    card.gold_value_minus == null ? null : -Number(card.gold_value_minus),
+    card.other_plus,
+  );
+}
+
 export function withEntryFormulas(entry: DraftEntry): DraftEntry {
   const cards = entry.cards.map((card) =>
     withCardFormulas(card, entry.total_gram, entry.cards.length),

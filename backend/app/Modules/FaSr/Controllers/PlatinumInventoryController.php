@@ -2,6 +2,7 @@
 
 namespace App\Modules\FaSr\Controllers;
 
+use App\Modules\Auth\Services\PermissionService;
 use App\Modules\Core\Models\Branch;
 use App\Modules\FaSr\Models\ItemMaster;
 use App\Modules\FaSr\Models\PlatinumAdjustment;
@@ -55,7 +56,7 @@ class PlatinumInventoryController extends Controller
         'Closing Gram',
     ];
 
-    public function __construct(private OrganizationContext $context) {}
+    public function __construct(private OrganizationContext $context, private PermissionService $permissions) {}
 
     public function index(Request $request)
     {
@@ -67,7 +68,7 @@ class PlatinumInventoryController extends Controller
         $stockView = $this->stockViewMode($request);
         $transferredIds = $this->transferredInventoryIds(
             $rows->pluck('id')->all(),
-            in_array($stockView, ['all', 'transferred'], true),
+            in_array($stockView, ['all', 'transferred', 'sold_out'], true),
         );
         $data = $rows->map(function (PlatinumInventory $row) use ($adjustments) {
             $code = trim((string) ($row->item_code ?? ''));
@@ -196,45 +197,117 @@ class PlatinumInventoryController extends Controller
         ]);
     }
 
-    public function destroy(string $id)
+    /**
+     * Soft-delete an inventory row — only while nothing downstream references it
+     * (no transfers/sales beyond the purchase entry, no adjustments, no GIA records).
+     * Item Master and movement history are always preserved.
+     */
+    public function destroy(Request $request, string $id)
     {
-        return DB::transaction(function () use ($id) {
-            $row = $this->orgQuery()->findOrFail($id);
-            $orgId = $this->context->organizationId();
-            $code = trim((string) ($row->item_code ?? ''));
+        $row = $this->orgQuery()->findOrFail($id);
+        $deps = $this->deleteDependencies($row);
 
-            StockMovement::query()
-                ->where('organization_id', $orgId)
-                ->where('inventory_id', $row->id)
-                ->delete();
-
-            $row->delete();
-
-            // When no inventory rows remain for this physical item, remove every
-            // record tied to the item code: master registry, movements, adjustments.
-            if ($code !== '' && ! $this->orgQuery()->where('item_code', $code)->exists()) {
-                ItemMaster::query()
-                    ->where('organization_id', $orgId)
-                    ->where('item_code', $code)
-                    ->delete();
-
-                PlatinumAdjustment::query()
-                    ->where('organization_id', $orgId)
-                    ->where('item_code', $code)
-                    ->delete();
-
-                StockMovement::query()
-                    ->where('organization_id', $orgId)
-                    ->where('item_code', $code)
-                    ->delete();
-            }
-
+        // Super Admin can force-delete: rows are only soft-deleted (restorable)
+        // and linked movements / adjustments / GIA records are never touched.
+        if (! $deps['deletable'] && ! $request->user()?->is_super_admin) {
             return response()->json([
-                'success' => true,
-                'message' => 'Platinum inventory row deleted',
-            ]);
-        });
+                'success' => false,
+                'message' => 'Cannot delete: linked transfers, sales, adjustments, or GIA records exist.',
+                'dependencies' => $deps,
+            ], 422);
+        }
+
+        $row->delete();
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Platinum inventory row deleted',
+        ]);
     }
+
+    /** Dependency counts consumed by the smart delete-confirmation modal. */
+    public function deleteCheck(string $id)
+    {
+        $row = $this->orgQuery()->findOrFail($id);
+
+        return response()->json([
+            'success' => true,
+            'data' => $this->deleteDependencies($row),
+        ]);
+    }
+
+    /** Restore a soft-deleted row (Super Admin / delete-permission holders only). */
+    public function restore(Request $request, string $id)
+    {
+        if (! $this->canManageDeleted($request)) {
+            return response()->json([
+                'success' => false,
+                'message' => 'You do not have permission to restore deleted rows',
+            ], 403);
+        }
+
+        $row = $this->orgQuery()->withTrashed()->findOrFail($id);
+        $row->restore();
+
+        return response()->json([
+            'success' => true,
+            'data' => $row->fresh(),
+            'message' => 'Platinum inventory row restored',
+        ]);
+    }
+
+    /** Super Admin or a user holding this module's delete permission. */
+    private function canManageDeleted(Request $request): bool
+    {
+        $user = $request->user();
+        if (! $user) {
+            return false;
+        }
+
+        return (bool) $user->is_super_admin
+            || $this->permissions->hasPermission($user, 'fa_sr.platinum_stock.delete');
+    }
+
+    /**
+     * A row is deletable only as a freshly-created purchase mistake: exactly one
+     * purchase movement, no transfers/sales, no linked adjustments or GIA records.
+     *
+     * @return array{extra_movements_count:int, adjustments_count:int, gia_cards_count:int, is_last_row_for_code:bool, deletable:bool}
+     */
+    private function deleteDependencies(PlatinumInventory $row): array
+    {
+        $orgId = $this->context->organizationId();
+        $code = trim((string) ($row->item_code ?? ''));
+
+        $extraMovements = StockMovement::query()
+            ->where('organization_id', $orgId)
+            ->where('inventory_id', $row->id)
+            ->where('movement_type', '!=', 'purchase')
+            ->count();
+
+        $adjustments = $code !== ''
+            ? PlatinumAdjustment::query()
+                ->where('organization_id', $orgId)
+                ->where('item_code', $code)
+                ->count()
+            : 0;
+
+        $gia = 0;
+
+        $isLast = $code !== '' && ! $this->orgQuery()
+            ->where('item_code', $code)
+            ->where('id', '!=', $row->id)
+            ->exists();
+
+        return [
+            'extra_movements_count' => $extraMovements,
+            'adjustments_count' => $adjustments,
+            'gia_cards_count' => $gia,
+            'is_last_row_for_code' => $isLast,
+            'deletable' => $extraMovements === 0 && $adjustments === 0 && $gia === 0,
+        ];
+    }
+
 
     /**
      * Efficient Case-A entry: register the physical item once, then record purchase qty.
@@ -386,13 +459,14 @@ class PlatinumInventoryController extends Controller
             $fromStock = $sourceStockName !== '' ? $sourceStockName : (string) $source->internal_purchase;
             $fromStockId = $sourceStockId ?: $source->branch_id;
 
-            // Clear source stock without transfer_in/out columns (closing = opening + purchase − out).
+            // Source stock: purchase 1 − out 1 = closing 0 (same shape as a sold row).
             // Mark as transferred so stock-view / row tint can surface these leftovers.
             $source->opening_qty = 0;
-            $source->purchase_qty = 0;
+            $source->purchase_qty = 1;
             $source->transfer_in_qty = null;
             $source->transfer_out_qty = null;
             $source->out_of_date = $date;
+            $source->out_qty = 1;
             $source->out_type = 'Transferred';
             $source->save();
 
@@ -564,7 +638,7 @@ class PlatinumInventoryController extends Controller
         $stockView = $this->stockViewMode($request);
         $transferredIds = $this->transferredInventoryIds(
             $rows->pluck('id')->all(),
-            in_array($stockView, ['all', 'transferred'], true),
+            in_array($stockView, ['all', 'transferred', 'sold_out'], true),
         );
         $data = [self::EXPORT_HEADERS];
         foreach ($rows as $row) {
@@ -856,6 +930,15 @@ class PlatinumInventoryController extends Controller
             });
         }
 
+        if ($this->stockViewMode($request) === 'deleted') {
+            abort_unless(
+                $this->canManageDeleted($request),
+                403,
+                'You do not have permission to view deleted rows'
+            );
+            $query->onlyTrashed();
+        }
+
         return $query;
     }
 
@@ -931,7 +1014,7 @@ class PlatinumInventoryController extends Controller
     private function stockViewMode(Request $request): string
     {
         $mode = strtolower(trim((string) $request->query('stock_view', '')));
-        if (in_array($mode, ['all', 'in_stock', 'sold_out', 'transferred'], true)) {
+        if (in_array($mode, ['all', 'in_stock', 'sold_out', 'transferred', 'deleted'], true)) {
             return $mode;
         }
 
@@ -971,21 +1054,36 @@ class PlatinumInventoryController extends Controller
     }
 
     /**
-     * Zero-closing rows with out_qty > 0 are sold; transferred-out leftovers must have
-     * a transfer_out movement (i.e. appear in transfer history) to count as transferred.
+     * "Transferred" = the item physically sits at a branch other than its purchase
+     * branch (stock_branch !== internal_purchase) with closing qty > 0 — i.e. the
+     * live destination row. Zero-closing origin rows are sold when out_qty > 0,
+     * or transferred-out leftovers when they hold a transfer_out movement.
      *
      * @param  array<string, bool>  $transferredIds
      */
     private function visibleInStockView(PlatinumInventory $row, string $mode, array $transferredIds = []): bool
     {
         $inStock = $row->closing_qty === null || (float) $row->closing_qty > 0;
-        $soldOut = ! $inStock && (float) ($row->out_qty ?? 0) > 0;
-        $transferred = ! $inStock && ! $soldOut && ($transferredIds[(string) $row->id] ?? false);
+
+        // Branch moved: prefer UUID comparison, fall back to stored names.
+        $purchaseId = (string) ($row->branch_id ?? '');
+        $stockId = (string) ($row->stock_branch_id ?? '');
+        $moved = $stockId !== $purchaseId;
+        if (! $moved) {
+            $purchaseName = trim((string) ($row->internal_purchase ?? ''));
+            $stockName = trim((string) ($row->stock_branch ?? ''));
+            $moved = $purchaseName !== '' && $stockName !== '' && $purchaseName !== $stockName;
+        }
+
+        $transferred = $inStock && $moved;
+        $transferredOut = ! $inStock && ($transferredIds[(string) $row->id] ?? false);
+        $soldOut = ! $inStock && ! $transferredOut && (float) ($row->out_qty ?? 0) > 0;
 
         return match ($mode) {
             'sold_out' => $soldOut,
             'transferred' => $transferred,
-            'all' => $inStock || $soldOut || $transferred,
+            'deleted' => true,
+            'all' => $inStock || $soldOut || $transferredOut,
             default => $inStock,
         };
     }

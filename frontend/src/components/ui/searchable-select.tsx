@@ -5,6 +5,7 @@ import { Select as BaseSelect } from "@base-ui/react/select";
 import { Check, ChevronDown, Search, X } from "lucide-react";
 
 import { cn } from "@/lib/utils";
+import { trField } from "@/lib/i18n/i18n-store";
 
 /* ------------------------------------------------------------------ */
 /*  Types                                                              */
@@ -52,9 +53,9 @@ export const SearchableSelect = React.forwardRef<
       value,
       onChange,
       options,
-      placeholder = "Select…",
-      searchPlaceholder = "Search…",
-      emptyText = "No results found.",
+      placeholder = trField("Select…"),
+      searchPlaceholder = trField("Search…"),
+      emptyText = trField("No results found."),
       className,
       triggerClassName,
       disabled,

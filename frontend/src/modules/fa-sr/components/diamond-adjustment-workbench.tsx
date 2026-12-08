@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
 import {
   useFaSrDiamondAdjustmentImportExport,
   useFaSrDiamondAdjustmentMutations,
@@ -10,10 +9,13 @@ import {
 import {
   type DraftRow,
   SUB_HEADERS,
-  adjustmentDetailPath,
   formatNum,
   fromApi,
 } from "@/modules/fa-sr/components/diamond-adjustment-model";
+import {
+  DiamondAdjustmentDrawer,
+  type AdjustmentDrawerRequest,
+} from "@/modules/fa-sr/components/diamond-adjustment-drawer";
 import { ImportExportButtons } from "@/modules/fa-sr/components/import-export-buttons";
 import { DeleteConfirmDialog } from "@/components/delete-confirm-dialog";
 import { Button } from "@/components/ui/button";
@@ -28,20 +30,30 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Eye, Loader2, Pencil, Plus, Trash2 } from "lucide-react";
-import { useI18n } from "@/lib/i18n/i18n-store";
+import { trField, useI18n } from "@/lib/i18n/i18n-store";
 import { cn } from "@/lib/utils";
 
+// Identity columns keep fixed widths; only Item Code stays pinned while scrolling.
+const ID_COL_HEAD = [
+  "w-[7.5rem] min-w-[7.5rem] max-w-[7.5rem] whitespace-normal",
+  "w-[8rem] min-w-[8rem] max-w-[8rem] whitespace-normal",
+];
+const ITEM_CODE_HEAD =
+  "!sticky !left-0 !top-0 !z-20 w-[9rem] min-w-[9rem] max-w-[9rem] !bg-slate-50 dark:!bg-slate-900 !border-r !border-slate-200 dark:!border-slate-700 text-center text-xs uppercase tracking-wide";
+const ITEM_CODE_CELL =
+  "!sticky !left-0 !z-10 !border-r !border-slate-200 dark:!border-slate-700 bg-card font-medium group-hover:bg-muted/60";
+const GROUP_TINT = {
+  original: "!bg-slate-100 text-slate-700 dark:!bg-slate-800/60 dark:text-slate-300",
+  finish: "!bg-indigo-50/70 text-indigo-700 dark:!bg-indigo-500/10 dark:text-indigo-300",
+  adjustment: "!bg-emerald-50/70 text-emerald-700 dark:!bg-emerald-500/10 dark:text-emerald-300",
+} as const;
+
 const ACTIONS_COL_W = "w-[9.5rem] min-w-[9.5rem] max-w-[9.5rem]";
-const ACTIONS_STICKY_HEAD = cn(
-  "!sticky !right-0 !top-0 !z-[50] border-l border-border bg-muted px-1 !text-center text-xs !normal-case tracking-wide backdrop-blur-sm",
-  "shadow-[-12px_0_16px_-12px_rgba(0,0,0,0.65)]",
+const ACTIONS_HEAD = cn(
+  "border-l border-border bg-muted px-1 !text-center text-xs !normal-case tracking-wide",
   ACTIONS_COL_W,
 );
-const ACTIONS_STICKY_CELL = cn(
-  "!sticky !right-0 !z-[20] border-l border-border bg-background p-1.5 backdrop-blur-sm",
-  "shadow-[-12px_0_16px_-12px_rgba(0,0,0,0.65)] group-hover:bg-muted hover:bg-muted",
-  ACTIONS_COL_W,
-);
+const ACTIONS_CELL = cn("border-l border-border p-1.5", ACTIONS_COL_W);
 
 function ReadonlyText({ value }: { value: string | null | undefined }) {
   const text = value?.trim();
@@ -72,12 +84,36 @@ function ReadonlyNum({
   );
 }
 
+function SignedNum({
+  value,
+  money = false,
+}: {
+  value: number | null | undefined;
+  money?: boolean;
+}) {
+  const num = value == null || Number.isNaN(Number(value)) ? 0 : Number(value);
+  const text = formatNum(num, money);
+  return (
+    <div
+      className={cn(
+        "flex h-9 items-center rounded-md border border-transparent px-2 text-right text-sm font-medium tabular-nums",
+        num > 0 && "text-emerald-700 dark:text-emerald-400",
+        num < 0 && "text-destructive",
+        num === 0 && "text-muted-foreground",
+      )}
+    >
+      {num > 0 ? `+${text}` : text}
+    </div>
+  );
+}
+
 export function DiamondAdjustmentWorkbench() {
   const { t } = useI18n();
-  const router = useRouter();
   const [draftSearch, setDraftSearch] = useState("");
   const [search, setSearch] = useState("");
   const [rows, setRows] = useState<DraftRow[]>([]);
+  const [drawerReq, setDrawerReq] = useState<AdjustmentDrawerRequest | null>(null);
+  const [flashKey, setFlashKey] = useState<string | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<DraftRow | null>(null);
   const [deleteBusy, setDeleteBusy] = useState(false);
   const hydrated = useRef(false);
@@ -124,6 +160,12 @@ export function DiamondAdjustmentWorkbench() {
     if (result) await refetch();
   };
 
+  const handleSaved = async (id: string) => {
+    await refetch();
+    setFlashKey(id);
+    window.setTimeout(() => setFlashKey(null), 1600);
+  };
+
   return (
     <div className="space-y-6">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
@@ -147,7 +189,7 @@ export function DiamondAdjustmentWorkbench() {
             }
           />
           <Button
-            onClick={() => router.push(adjustmentDetailPath("new"))}
+            onClick={() => setDrawerReq({ id: null, mode: "edit" })}
             disabled={busy}
           >
             <Plus className="mr-1 h-4 w-4" />
@@ -161,7 +203,7 @@ export function DiamondAdjustmentWorkbench() {
           <Label htmlFor="adj-search">{t("common.search")}</Label>
           <Input
             id="adj-search"
-            placeholder="Item code / Repair invoice / Remark"
+            placeholder={t("faSr.adjSearchPh")}
             value={draftSearch}
             onChange={(e) => setDraftSearch(e.target.value)}
             onKeyDown={(e) => {
@@ -181,59 +223,68 @@ export function DiamondAdjustmentWorkbench() {
         className="min-w-[92rem] border-separate border-spacing-0"
         containerClassName="max-h-[calc(100vh-22rem)] rounded-xl border border-border/80 bg-card"
       >
-        <TableHeader className="[&_th:not(:last-child)]:z-[30]">
+        <TableHeader>
           <TableRow className="hover:bg-transparent">
             <TableHead
               rowSpan={2}
-              className="min-w-[7.5rem] border-r text-center text-xs uppercase tracking-wide"
+              className={cn(ID_COL_HEAD[0], "border-r text-center text-xs uppercase tracking-wide")}
             >
-              Adjustment Date
+              {trField("Adjustment Date")}
+            </TableHead>
+            <TableHead
+              rowSpan={2}
+              className={cn(ID_COL_HEAD[1], "border-r text-center text-xs uppercase tracking-wide")}
+            >
+              {trField("Repair Invoice")}
+            </TableHead>
+            <TableHead
+              rowSpan={2}
+              className={ITEM_CODE_HEAD}
+            >
+              {trField("Item Code")}
             </TableHead>
             <TableHead
               rowSpan={2}
               className="min-w-[8rem] border-r text-center text-xs uppercase tracking-wide"
             >
-              Repair Invoice
-            </TableHead>
-            <TableHead
-              rowSpan={2}
-              className="min-w-[8rem] border-r text-center text-xs uppercase tracking-wide"
-            >
-              Item Code
-            </TableHead>
-            <TableHead
-              rowSpan={2}
-              className="min-w-[8rem] border-r text-center text-xs uppercase tracking-wide"
-            >
-              Item Category
+              {trField("Item Category")}
             </TableHead>
             <TableHead
               colSpan={6}
-              className="border-r bg-muted/30 text-center text-xs font-semibold uppercase tracking-wide"
+              className={cn(
+                "border-r text-center text-xs font-semibold uppercase tracking-wide",
+                GROUP_TINT.original,
+              )}
             >
-              Original Information
+              {trField("Original Information")}
             </TableHead>
             <TableHead
               colSpan={6}
-              className="border-r bg-muted/30 text-center text-xs font-semibold uppercase tracking-wide"
+              className={cn(
+                "border-r text-center text-xs font-semibold uppercase tracking-wide",
+                GROUP_TINT.finish,
+              )}
             >
-              Repair Finish Information
+              {trField("Repair Finish Information")}
             </TableHead>
             <TableHead
               colSpan={6}
-              className="border-r bg-muted/30 text-center text-xs font-semibold uppercase tracking-wide"
+              className={cn(
+                "border-r text-center text-xs font-semibold uppercase tracking-wide",
+                GROUP_TINT.adjustment,
+              )}
             >
-              Adjustment
+              {trField("Adjustment")}
             </TableHead>
             <TableHead
               rowSpan={2}
               className="min-w-[10rem] border-r text-center align-middle text-xs uppercase tracking-wide"
             >
-              Remark
+              {trField("Remark")}
             </TableHead>
             <TableHead
               rowSpan={2}
-              className={cn(ACTIONS_STICKY_HEAD, "align-middle")}
+              className={cn(ACTIONS_HEAD, "align-middle")}
             >
               {t("common.actions")}
             </TableHead>
@@ -242,25 +293,34 @@ export function DiamondAdjustmentWorkbench() {
             {SUB_HEADERS.map((label) => (
               <TableHead
                 key={`orig-${label}`}
-                className="min-w-[6.5rem] border-r !top-9 !bg-muted text-center text-[11px] uppercase tracking-wide"
+                className={cn(
+                  "min-w-[6.5rem] border-r !top-9 text-center text-[11px] uppercase tracking-wide",
+                  GROUP_TINT.original,
+                )}
               >
-                {label}
+                {trField(label.replace(/\n/g, " "))}
               </TableHead>
             ))}
             {SUB_HEADERS.map((label) => (
               <TableHead
                 key={`finish-${label}`}
-                className="min-w-[6.5rem] border-r !top-9 !bg-muted text-center text-[11px] uppercase tracking-wide"
+                className={cn(
+                  "min-w-[6.5rem] border-r !top-9 text-center text-[11px] uppercase tracking-wide",
+                  GROUP_TINT.finish,
+                )}
               >
-                {label}
+                {trField(label.replace(/\n/g, " "))}
               </TableHead>
             ))}
             {SUB_HEADERS.map((label) => (
               <TableHead
                 key={`adj-${label}`}
-                className="min-w-[6.5rem] border-r !top-9 !bg-muted text-center text-[11px] uppercase tracking-wide"
+                className={cn(
+                  "min-w-[6.5rem] border-r !top-9 text-center text-[11px] uppercase tracking-wide",
+                  GROUP_TINT.adjustment,
+                )}
               >
-                {label}
+                {trField(label.replace(/\n/g, " "))}
               </TableHead>
             ))}
           </TableRow>
@@ -287,14 +347,17 @@ export function DiamondAdjustmentWorkbench() {
             </TableRow>
           ) : (
             rows.map((row) => (
-              <TableRow key={row.clientKey} className="group">
+              <TableRow
+                key={row.clientKey}
+                className={cn("group transition-colors", flashKey === row.id && "bg-emerald-500/10")}
+              >
                 <TableCell className="border-r p-1.5">
                   <ReadonlyText value={row.adjustment_date} />
                 </TableCell>
                 <TableCell className="border-r p-1.5">
                   <ReadonlyText value={row.repair_invoice} />
                 </TableCell>
-                <TableCell className="border-r p-1.5 min-w-[12rem]">
+                <TableCell className={ITEM_CODE_CELL}>
                   <ReadonlyText value={row.item_code} />
                 </TableCell>
                 <TableCell className="border-r p-1.5">
@@ -340,28 +403,28 @@ export function DiamondAdjustmentWorkbench() {
                 </TableCell>
 
                 <TableCell className="border-r p-1.5">
-                  <ReadonlyNum value={row.adj_diamond_qty} />
+                  <SignedNum value={row.adj_diamond_qty} />
                 </TableCell>
                 <TableCell className="border-r p-1.5">
-                  <ReadonlyNum value={row.adj_gem_qty} />
+                  <SignedNum value={row.adj_gem_qty} />
                 </TableCell>
                 <TableCell className="border-r p-1.5">
-                  <ReadonlyNum value={row.adj_diamond_carat} />
+                  <SignedNum value={row.adj_diamond_carat} />
                 </TableCell>
                 <TableCell className="border-r p-1.5">
-                  <ReadonlyNum value={row.adj_gem_carat} />
+                  <SignedNum value={row.adj_gem_carat} />
                 </TableCell>
                 <TableCell className="border-r p-1.5">
-                  <ReadonlyNum value={row.adj_total_gram} />
+                  <SignedNum value={row.adj_total_gram} />
                 </TableCell>
                 <TableCell className="border-r p-1.5">
-                  <ReadonlyNum value={row.adj_amount} money />
+                  <SignedNum value={row.adj_amount} money />
                 </TableCell>
 
                 <TableCell className="border-r p-1.5">
                   <ReadonlyText value={row.remark} />
                 </TableCell>
-                <TableCell className={cn(ACTIONS_STICKY_CELL, "align-middle")}>
+                <TableCell className={cn(ACTIONS_CELL, "align-middle")}>
                   <div className="flex h-9 items-center justify-center gap-0.5">
                     <Button
                       type="button"
@@ -371,8 +434,7 @@ export function DiamondAdjustmentWorkbench() {
                       disabled={!row.id || busy}
                       title={t("common.view")}
                       onClick={() =>
-                        row.id &&
-                        router.push(adjustmentDetailPath(row.id, "view"))
+                        row.id && setDrawerReq({ id: row.id, mode: "view" })
                       }
                     >
                       <Eye className="h-4 w-4" />
@@ -385,8 +447,7 @@ export function DiamondAdjustmentWorkbench() {
                       disabled={!row.id || busy}
                       title={t("common.edit")}
                       onClick={() =>
-                        row.id &&
-                        router.push(adjustmentDetailPath(row.id, "edit"))
+                        row.id && setDrawerReq({ id: row.id, mode: "edit" })
                       }
                     >
                       <Pencil className="h-4 w-4" />
@@ -418,6 +479,12 @@ export function DiamondAdjustmentWorkbench() {
         label={deleteTarget?.item_code}
         busy={deleteBusy}
         onConfirm={confirmDelete}
+      />
+
+      <DiamondAdjustmentDrawer
+        request={drawerReq}
+        onRequestClose={() => setDrawerReq(null)}
+        onSaved={(id) => void handleSaved(id)}
       />
     </div>
   );

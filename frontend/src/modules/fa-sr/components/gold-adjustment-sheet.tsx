@@ -31,7 +31,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { ArrowLeft, Loader2, Pencil } from "lucide-react";
-import { useI18n } from "@/lib/i18n/i18n-store";
+import { trField, useI18n } from "@/lib/i18n/i18n-store";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 
@@ -49,7 +49,7 @@ function FormulaCell({
         "flex h-9 items-center rounded-md border border-transparent bg-muted/50 px-2 text-right text-sm tabular-nums",
         value != null && value < 0 && "text-destructive",
       )}
-      title="Calculated"
+      title={trField("Calculated")}
     >
       {text || <span className="text-muted-foreground">—</span>}
     </div>
@@ -162,7 +162,7 @@ export function GoldAdjustmentSheet({
     }
     if (selected) codes.add(selected);
     return [
-      { value: "", label: "Select item code…", searchKeywords: "clear none blank" },
+      { value: "", label: t("faSr.selectItemCodePh"), searchKeywords: "clear none blank" },
       ...[...codes].sort((a, b) => a.localeCompare(b)).map((code) => ({
         value: code,
         label: code,
@@ -192,7 +192,7 @@ export function GoldAdjustmentSheet({
     try {
       const found = await lookupGoldAdjustmentOriginal(code);
       if (!found) {
-        toast.error(`Item code "${code}" not found in Gold Inventory`);
+        toast.error(t("faSr.itemNotFoundStock", { code, source: t("faSr.goldInventoryTitle") }));
         patch({
           item_code: code,
           item_category: null,
@@ -223,12 +223,12 @@ export function GoldAdjustmentSheet({
         const saved = await updateAdjustment(row.id, payload);
         if (!saved) return;
         setRow(fromApi(saved));
-        toast.success("Adjustment saved");
+        toast.success(t("faSr.adjSaved"));
         return;
       }
       const saved = await createAdjustment(payload);
       if (!saved) return;
-      toast.success("Adjustment created");
+      toast.success(t("faSr.adjCreated"));
       router.replace(adjustmentDetailPath(saved.id, "edit"));
     } finally {
       setSaving(false);
@@ -327,23 +327,23 @@ export function GoldAdjustmentSheet({
       >
         <TableHeader className="[&_th]:z-[1]">
           <TableRow className="hover:bg-transparent">
-            <TableHead className={`min-w-[9rem] ${HEAD}`}>Adjustment Date</TableHead>
-            <TableHead className={`min-w-[9rem] ${HEAD}`}>Repair Invoice</TableHead>
-            <TableHead className={`min-w-[12rem] ${HEAD}`}>Item Code</TableHead>
-            <TableHead className={`min-w-[9rem] ${HEAD}`}>Item Category</TableHead>
+            <TableHead className={`min-w-[9rem] ${HEAD}`}>{trField("Adjustment Date")}</TableHead>
+            <TableHead className={`min-w-[9rem] ${HEAD}`}>{trField("Repair Invoice")}</TableHead>
+            <TableHead className={`min-w-[12rem] ${HEAD}`}>{trField("Item Code")}</TableHead>
+            <TableHead className={`min-w-[9rem] ${HEAD}`}>{trField("Item Category")}</TableHead>
             <TableHead className={`min-w-[7rem] ${HEAD}`}>Original ကျပ်</TableHead>
             <TableHead className={`min-w-[7rem] ${HEAD}`}>Original ပဲ</TableHead>
             <TableHead className={`min-w-[7rem] ${HEAD}`}>Original ရွေး</TableHead>
-            <TableHead className={`min-w-[7rem] ${HEAD_CALC}`}>Original Gram</TableHead>
+            <TableHead className={`min-w-[7rem] ${HEAD_CALC}`}>{trField("Original Gram")}</TableHead>
             <TableHead className={`min-w-[7rem] ${HEAD}`}>Finish ကျပ်</TableHead>
             <TableHead className={`min-w-[7rem] ${HEAD}`}>Finish ပဲ</TableHead>
             <TableHead className={`min-w-[7rem] ${HEAD}`}>Finish ရွေး</TableHead>
-            <TableHead className={`min-w-[7rem] ${HEAD_CALC}`}>Finish Gram</TableHead>
+            <TableHead className={`min-w-[7rem] ${HEAD_CALC}`}>{trField("Finish Gram")}</TableHead>
             <TableHead className={`min-w-[7rem] ${HEAD_CALC}`}>Adjustment ကျပ်</TableHead>
             <TableHead className={`min-w-[7rem] ${HEAD_CALC}`}>Adjustment ပဲ</TableHead>
             <TableHead className={`min-w-[7rem] ${HEAD_CALC}`}>Adjustment ရွေး</TableHead>
-            <TableHead className={`min-w-[7rem] ${HEAD_CALC}`}>Adjustment Gram</TableHead>
-            <TableHead className={`min-w-[10rem] ${HEAD}`}>Remark</TableHead>
+            <TableHead className={`min-w-[7rem] ${HEAD_CALC}`}>{trField("Adjustment Gram")}</TableHead>
+            <TableHead className={`min-w-[10rem] ${HEAD}`}>{trField("Remark")}</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -382,7 +382,7 @@ export function GoldAdjustmentSheet({
                 <SearchableSelect
                   value={row.item_code ?? ""}
                   disabled={busy}
-                  placeholder="Select item code…"
+                  placeholder={t("faSr.selectItemCodePh")}
                   searchPlaceholder="Search item code…"
                   options={itemCodeOptions}
                   triggerClassName="h-9 font-medium"

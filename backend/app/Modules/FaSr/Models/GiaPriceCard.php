@@ -4,11 +4,12 @@ namespace App\Modules\FaSr\Models;
 
 use App\Support\HasUuid;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 class GiaPriceCard extends Model
 {
-    use HasUuid;
+    use HasUuid, SoftDeletes;
 
     /** Excel: carat → diamond gram divisor (R = J / 5) */
     public const CARAT_TO_DIAMOND_GRAM = 5.0;

@@ -139,7 +139,7 @@ export function LookupMaster({
       status: form.status,
     };
     if (!payload.code || !payload.name) {
-      toast.error("Code and Name are required");
+      toast.error(t("faSr.codeNameRequired"));
       return;
     }
     const saved = editing

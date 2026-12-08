@@ -1,6 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
+import { trField } from "@/lib/i18n/i18n-store";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { SearchableSelect } from "@/components/ui/searchable-select";
@@ -86,7 +87,7 @@ export function MyanmarAddressFields({
         <Field label="Region / State (optional)">
           <SearchableSelect
             value={parts.region}
-            placeholder="Select region / state…"
+            placeholder={trField("Select region / state…")}
             searchPlaceholder="Search region (မြန်မာ / English)…"
             options={placeOptions(MYANMAR_REGIONS, "Select region / state…", {
               value: parts.region,
@@ -150,7 +151,7 @@ export function MyanmarAddressFields({
           <Input
             value={parts.detail}
             onChange={(e) => update({ detail: e.target.value })}
-            placeholder="Street, building, ward…"
+            placeholder={trField("Street, building, ward…")}
           />
         </Field>
       </div>

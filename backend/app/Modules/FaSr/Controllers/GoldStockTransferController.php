@@ -61,6 +61,8 @@ class GoldStockTransferController extends Controller
 
         $search = trim((string) $request->query('search', ''));
         $branch = trim((string) $request->query('branch', ''));
+        $fromBranchParam = trim((string) $request->query('from_branch', ''));
+        $toBranchParam = trim((string) $request->query('to_branch', ''));
         $fromDate = trim((string) $request->query('from_date', ''));
         $toDate = trim((string) $request->query('to_date', ''));
 
@@ -74,6 +76,8 @@ class GoldStockTransferController extends Controller
                 ->where('id', $branch)
                 ->value('name');
         }
+        $fromSpec = $this->resolveBranchParam($orgId, $fromBranchParam);
+        $toSpec = $this->resolveBranchParam($orgId, $toBranchParam);
 
         $rows = [];
         foreach ($groups as $groupId => $pair) {
@@ -128,6 +132,12 @@ class GoldStockTransferController extends Controller
                 if (! $matchesBranch) {
                     continue;
                 }
+            }
+            if ($fromSpec !== null && ! $this->branchMatches($fromSpec, $row['from_branch_id'], $row['from_branch'])) {
+                continue;
+            }
+            if ($toSpec !== null && ! $this->branchMatches($toSpec, $row['to_branch_id'], $row['to_branch'])) {
+                continue;
             }
             if ($search !== '') {
                 $haystack = mb_strtolower(implode(' ', array_filter([
@@ -220,5 +230,44 @@ class GoldStockTransferController extends Controller
 
         // Only transferred-out leftovers remain — treat as deleted for history coloring.
         return 'deleted';
+    }
+
+    /**
+     * A UUID param targets one physical branch; anything else is matched as a name.
+     *
+     * @return array{id: ?string, name: ?string, raw: string}|null
+     */
+    private function resolveBranchParam(string $orgId, string $param): ?array
+    {
+        if ($param === '') {
+            return null;
+        }
+        $spec = ['id' => null, 'name' => null, 'raw' => $param];
+        if (preg_match('/^[0-9a-fA-F-]{36}$/', $param) === 1) {
+            $spec['id'] = strtolower($param);
+            $spec['name'] = \App\Modules\Core\Models\Branch::query()
+                ->where('organization_id', $orgId)
+                ->where('id', $param)
+                ->value('name');
+        }
+        return $spec;
+    }
+
+    /**
+     * Match one side of a transfer row against a resolved spec. Legacy rows
+     * without branch_id join on the spec's resolved name only.
+     *
+     * @param  array{id: ?string, name: ?string, raw: string}  $spec
+     */
+    private function branchMatches(array $spec, ?string $rowId, ?string $rowName): bool
+    {
+        if ($spec['id'] !== null) {
+            if (strtolower((string) $rowId) === $spec['id']) {
+                return true;
+            }
+            return $rowId === null && $rowName !== null && $spec['name'] !== null
+                && strcasecmp((string) $rowName, (string) $spec['name']) === 0;
+        }
+        return $rowName !== null && strcasecmp((string) $rowName, $spec['raw']) === 0;
     }
 }

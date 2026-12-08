@@ -1,18 +1,20 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
+import { Fragment, useEffect, useRef, useState } from "react";
 import {
   useFaSrGiaPriceMutations,
   useFaSrGiaPrices,
 } from "@/modules/fa-sr/hooks";
 import {
+  cardSubtotal,
   type DraftEntry,
   formatNum,
   fromApi,
-  GIA_SHEET_COLUMNS,
-  giaPriceDetailPath,
 } from "@/modules/fa-sr/components/gia-price-model";
+import {
+  GiaPriceDrawer,
+  type GiaPriceDrawerRequest,
+} from "@/modules/fa-sr/components/gia-price-drawer";
 import { DeleteConfirmDialog } from "@/components/delete-confirm-dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -25,62 +27,25 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { Eye, Loader2, Pencil, Plus, Trash2 } from "lucide-react";
-import { useI18n } from "@/lib/i18n/i18n-store";
+import { ChevronDown, Eye, Loader2, Pencil, Plus, Trash2 } from "lucide-react";
+import { trField, useI18n } from "@/lib/i18n/i18n-store";
 import { cn } from "@/lib/utils";
 
-const ACTIONS_STICKY_HEAD =
-  "!sticky !right-0 !top-0 !z-[50] w-[9.5rem] min-w-[9.5rem] max-w-[9.5rem] border-l border-border bg-muted px-1 !text-center text-xs uppercase tracking-wide backdrop-blur-sm shadow-[-12px_0_16px_-12px_rgba(0,0,0,0.65)]";
-const ACTIONS_STICKY_CELL =
-  "!sticky !right-0 !z-[20] w-[9.5rem] min-w-[9.5rem] max-w-[9.5rem] border-l border-border bg-background p-1.5 backdrop-blur-sm shadow-[-12px_0_16px_-12px_rgba(0,0,0,0.65)] group-hover:bg-muted";
-
-function ReadonlyText({ value }: { value: string | null | undefined }) {
-  const text = value?.trim();
-  return (
-    <div className="flex min-h-9 items-center rounded-md border border-transparent px-2 text-sm">
-      {text ? text : <span className="text-muted-foreground">—</span>}
-    </div>
-  );
-}
-
-function ReadonlyNum({
-  value,
-  money = false,
-  className,
-}: {
-  value: number | null | undefined;
-  money?: boolean;
-  className?: string;
-}) {
-  const text = formatNum(value, money);
-  return (
-    <div
-      className={cn(
-        "flex h-9 items-center rounded-md border border-transparent px-2 text-right text-sm tabular-nums",
-        value != null && value < 0 && "text-destructive",
-        className,
-      )}
-    >
-      {text || <span className="text-muted-foreground">—</span>}
-    </div>
-  );
-}
-
-function EmptyCell() {
-  return <div className="h-9 bg-muted/20" />;
-}
+const COL_COUNT = 9;
 
 export function GiaPriceWorkbench() {
   const { t } = useI18n();
-  const router = useRouter();
   const [draftSearch, setDraftSearch] = useState("");
   const [search, setSearch] = useState("");
   const [rows, setRows] = useState<DraftEntry[]>([]);
+  const [expanded, setExpanded] = useState<Set<string>>(new Set());
+  const [drawerReq, setDrawerReq] = useState<GiaPriceDrawerRequest | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<DraftEntry | null>(null);
   const [deleteBusy, setDeleteBusy] = useState(false);
+  const [flashKey, setFlashKey] = useState<string | null>(null);
   const hydrated = useRef(false);
 
-  const { data, loading, initialLoading } = useFaSrGiaPrices({ search });
+  const { data, loading, initialLoading, refetch } = useFaSrGiaPrices({ search });
   const { deleteGiaPrice, loading: mutating } = useFaSrGiaPriceMutations();
 
   useEffect(() => {
@@ -88,6 +53,21 @@ export function GiaPriceWorkbench() {
     setRows(data.map(fromApi));
     hydrated.current = true;
   }, [data]);
+
+  const toggleExpanded = (key: string) => {
+    setExpanded((prev) => {
+      const next = new Set(prev);
+      if (next.has(key)) next.delete(key);
+      else next.add(key);
+      return next;
+    });
+  };
+
+  const handleSaved = async (id: string) => {
+    await refetch();
+    setFlashKey(id);
+    window.setTimeout(() => setFlashKey(null), 1600);
+  };
 
   const confirmRemoveEntry = async () => {
     if (!deleteTarget || deleteBusy) return;
@@ -115,7 +95,7 @@ export function GiaPriceWorkbench() {
           <p className="text-sm text-muted-foreground">{t("faSr.giaPriceDesc")}</p>
         </div>
         <Button
-          onClick={() => router.push(giaPriceDetailPath("new"))}
+          onClick={() => setDrawerReq({ id: null, mode: "edit" })}
           disabled={mutating}
         >
           <Plus className="mr-1 h-4 w-4" />
@@ -128,7 +108,7 @@ export function GiaPriceWorkbench() {
           <Label htmlFor="gia-search">{t("common.search")}</Label>
           <Input
             id="gia-search"
-            placeholder="Item code / GIA report / Colour / Clarity"
+            placeholder={t("faSr.giaSearchPh")}
             value={draftSearch}
             onChange={(e) => setDraftSearch(e.target.value)}
             onKeyDown={(e) => {
@@ -144,137 +124,78 @@ export function GiaPriceWorkbench() {
         </div>
       </div>
 
-      <Table
-        className="min-w-[120rem] border-separate border-spacing-0"
-        containerClassName="max-h-[calc(100vh-22rem)] rounded-xl border border-border/80 bg-card"
-      >
-        <TableHeader className="[&_th]:z-[30]">
-          <TableRow className="hover:bg-transparent">
-            {GIA_SHEET_COLUMNS.map((col) => (
-              <TableHead
-                key={col.label}
-                className="border-r text-center text-[11px] uppercase tracking-wide"
-                style={{ minWidth: col.width }}
-              >
-                {col.label}
+      <div className="overflow-hidden rounded-xl border border-border/80">
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead className="w-8" />
+              <TableHead className="text-xs uppercase tracking-wide">{trField("Register Date")}</TableHead>
+              <TableHead className="text-xs uppercase tracking-wide">{trField("Item Code")}</TableHead>
+              <TableHead className="text-xs uppercase tracking-wide">{trField("Item Category")}</TableHead>
+              <TableHead className="text-right text-xs uppercase tracking-wide">{trField("Qty")}</TableHead>
+              <TableHead className="text-right text-xs uppercase tracking-wide">{trField("Total Gram")}</TableHead>
+              <TableHead className="text-xs uppercase tracking-wide">{trField("GIA Cards")}</TableHead>
+              <TableHead className="text-right text-xs uppercase tracking-wide">{trField("Final Price")}</TableHead>
+              <TableHead className="w-[9.5rem] border-l text-center text-xs uppercase tracking-wide">
+                {t("common.actions")}
               </TableHead>
-            ))}
-            <TableHead className={cn(ACTIONS_STICKY_HEAD, "align-middle")}>
-              {t("common.actions")}
-            </TableHead>
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {initialLoading && !hydrated.current ? (
-            <TableRow>
-              <TableCell colSpan={28} className="py-16 text-center text-muted-foreground">
-                <Loader2 className="mx-auto mb-2 h-5 w-5 animate-spin" />
-                {t("common.loading")}
-              </TableCell>
             </TableRow>
-          ) : rows.length === 0 ? (
-            <TableRow>
-              <TableCell colSpan={28} className="py-16 text-center text-muted-foreground">
-                {t("common.noData")} — click Add to create a GIA price row.
-              </TableCell>
-            </TableRow>
-          ) : (
-            rows.flatMap((entry) =>
-              entry.cards.map((card, cardIndex) => {
-                const isFirst = cardIndex === 0;
+          </TableHeader>
+          <TableBody>
+            {initialLoading && !hydrated.current ? (
+              <TableRow>
+                <TableCell colSpan={COL_COUNT} className="py-16 text-center text-muted-foreground">
+                  <Loader2 className="mx-auto mb-2 h-5 w-5 animate-spin" />
+                  {t("common.loading")}
+                </TableCell>
+              </TableRow>
+            ) : rows.length === 0 ? (
+              <TableRow>
+                <TableCell colSpan={COL_COUNT} className="py-16 text-center text-muted-foreground">
+                  {t("common.noData")} — click Add to create a GIA price row.
+                </TableCell>
+              </TableRow>
+            ) : (
+              rows.map((entry) => {
+                const open = expanded.has(entry.clientKey);
                 return (
-                  <TableRow key={`${entry.clientKey}-${card.clientKey}`} className="group">
-                    <TableCell className="border-r p-1.5">
-                      {isFirst ? <ReadonlyText value={entry.register_date} /> : <EmptyCell />}
-                    </TableCell>
-                    <TableCell className="border-r p-1.5 min-w-[12rem]">
-                      {isFirst ? <ReadonlyText value={entry.item_code} /> : <EmptyCell />}
-                    </TableCell>
-                    <TableCell className="border-r p-1.5">
-                      {isFirst ? <ReadonlyText value={entry.item_category} /> : <EmptyCell />}
-                    </TableCell>
-                    <TableCell className="border-r p-1.5">
-                      {isFirst ? <ReadonlyNum value={entry.qty} /> : <EmptyCell />}
-                    </TableCell>
-                    <TableCell className="border-r p-1.5">
-                      {isFirst ? <ReadonlyNum value={entry.total_gram} /> : <EmptyCell />}
-                    </TableCell>
-                    <TableCell className="border-r p-1.5">
-                      <ReadonlyNum value={card.gram} />
-                    </TableCell>
-                    <TableCell className="border-r p-1.5">
-                      <ReadonlyNum value={card.gia_card_qty} />
-                    </TableCell>
-                    <TableCell className="border-r p-1.5">
-                      <ReadonlyText value={card.gia_date} />
-                    </TableCell>
-                    <TableCell className="border-r p-1.5">
-                      <ReadonlyText value={card.gia_report_number} />
-                    </TableCell>
-                    <TableCell className="border-r p-1.5">
-                      <ReadonlyNum value={card.carat_weight} />
-                    </TableCell>
-                    <TableCell className="border-r p-1.5">
-                      <ReadonlyText value={card.colour_grade} />
-                    </TableCell>
-                    <TableCell className="border-r p-1.5">
-                      <ReadonlyText value={card.clarity_grade} />
-                    </TableCell>
-                    <TableCell className="border-r p-1.5">
-                      <ReadonlyText value={card.cut_grade} />
-                    </TableCell>
-                    <TableCell className="border-r p-1.5">
-                      <ReadonlyNum value={card.rapaport_dia_price} />
-                    </TableCell>
-                    <TableCell className="border-r p-1.5">
-                      <ReadonlyNum value={card.dia_price_calculate} />
-                    </TableCell>
-                    <TableCell className="border-r p-1.5">
-                      <ReadonlyNum value={card.dollar_price} />
-                    </TableCell>
-                    <TableCell className="border-r p-1.5">
-                      <ReadonlyNum value={card.gia_diamond_value} money />
-                    </TableCell>
-                    <TableCell className="border-r p-1.5">
-                      <ReadonlyNum value={card.diamond_gram} />
-                    </TableCell>
-                    <TableCell className="border-r p-1.5">
-                      <ReadonlyNum value={card.gold_gram} />
-                    </TableCell>
-                    <TableCell className="border-r p-1.5">
-                      <ReadonlyNum value={card.pe16_price} money />
-                    </TableCell>
-                    <TableCell className="border-r p-1.5">
-                      <ReadonlyNum value={card.pe12_price} money />
-                    </TableCell>
-                    <TableCell className="border-r p-1.5">
-                      <ReadonlyNum value={card.gram_price} money />
-                    </TableCell>
-                    <TableCell className="border-r p-1.5">
-                      <ReadonlyNum value={card.gold_value} money />
-                    </TableCell>
-                    <TableCell className="border-r p-1.5">
-                      <ReadonlyNum value={card.gold_value_minus} money />
-                    </TableCell>
-                    <TableCell className="border-r p-1.5">
-                      {isFirst ? (
-                        <ReadonlyNum value={entry.side_diamond_value} money />
-                      ) : (
-                        <EmptyCell />
+                  <Fragment key={entry.clientKey}>
+                    <TableRow
+                      className={cn(
+                        "cursor-pointer transition-colors",
+                        flashKey === entry.id && "bg-emerald-500/10",
                       )}
-                    </TableCell>
-                    <TableCell className="border-r p-1.5">
-                      <ReadonlyNum value={card.other_plus} money />
-                    </TableCell>
-                    <TableCell className="border-r p-1.5">
-                      {isFirst ? (
-                        <ReadonlyNum value={entry.price} money className="font-semibold" />
-                      ) : (
-                        <EmptyCell />
-                      )}
-                    </TableCell>
-                    <TableCell className={cn(ACTIONS_STICKY_CELL, "align-middle")}>
-                      {isFirst ? (
+                      onClick={() => toggleExpanded(entry.clientKey)}
+                    >
+                      <TableCell className="w-8 pr-0">
+                        <ChevronDown
+                          className={cn(
+                            "h-4 w-4 text-muted-foreground transition-transform duration-200",
+                            open && "rotate-180",
+                          )}
+                        />
+                      </TableCell>
+                      <TableCell className="whitespace-nowrap">{entry.register_date ?? "—"}</TableCell>
+                      <TableCell className="font-medium">{entry.item_code ?? "—"}</TableCell>
+                      <TableCell>{entry.item_category ?? "—"}</TableCell>
+                      <TableCell className="text-right tabular-nums">
+                        {formatNum(entry.qty) || "—"}
+                      </TableCell>
+                      <TableCell className="text-right tabular-nums">
+                        {formatNum(entry.total_gram) || "—"}
+                      </TableCell>
+                      <TableCell>
+                        <span className="inline-flex rounded-full bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground">
+                          {entry.cards.length} GIA card{entry.cards.length === 1 ? "" : "s"}
+                        </span>
+                      </TableCell>
+                      <TableCell className="text-right font-semibold tabular-nums">
+                        {formatNum(entry.price, true) || "—"}
+                      </TableCell>
+                      <TableCell
+                        className="border-l p-1.5"
+                        onClick={(e) => e.stopPropagation()}
+                      >
                         <div className="flex h-9 items-center justify-center gap-0.5">
                           <Button
                             type="button"
@@ -284,8 +205,7 @@ export function GiaPriceWorkbench() {
                             disabled={!entry.id || mutating}
                             title={t("common.view")}
                             onClick={() =>
-                              entry.id &&
-                              router.push(giaPriceDetailPath(entry.id, "view"))
+                              entry.id && setDrawerReq({ id: entry.id, mode: "view" })
                             }
                           >
                             <Eye className="h-4 w-4" />
@@ -298,8 +218,7 @@ export function GiaPriceWorkbench() {
                             disabled={!entry.id || mutating}
                             title={t("common.edit")}
                             onClick={() =>
-                              entry.id &&
-                              router.push(giaPriceDetailPath(entry.id, "edit"))
+                              entry.id && setDrawerReq({ id: entry.id, mode: "edit" })
                             }
                           >
                             <Pencil className="h-4 w-4" />
@@ -316,17 +235,72 @@ export function GiaPriceWorkbench() {
                             <Trash2 className="h-4 w-4" />
                           </Button>
                         </div>
-                      ) : (
-                        <EmptyCell />
-                      )}
-                    </TableCell>
-                  </TableRow>
+                      </TableCell>
+                    </TableRow>
+
+                    {/* Accordion — GIA card sub-table */}
+                    <TableRow className="hover:bg-transparent">
+                      <TableCell colSpan={COL_COUNT} className="!p-0">
+                        <div
+                          className="grid transition-[grid-template-rows] duration-200 ease-out"
+                          style={{ gridTemplateRows: open ? "1fr" : "0fr" }}
+                        >
+                          <div className="overflow-hidden">
+                            <div className="border-t border-border/60 bg-muted/20 px-6 py-3">
+                              <Table>
+                                <TableHeader>
+                                  <TableRow>
+                                    <TableHead className="text-[11px] uppercase tracking-wide">{trField("GIA Report Number")}</TableHead>
+                                    <TableHead className="text-[11px] uppercase tracking-wide">{trField("GIA Date")}</TableHead>
+                                    <TableHead className="text-right text-[11px] uppercase tracking-wide">{trField("Carat")}</TableHead>
+                                    <TableHead className="text-[11px] uppercase tracking-wide">{trField("Colour")}</TableHead>
+                                    <TableHead className="text-[11px] uppercase tracking-wide">{trField("Clarity")}</TableHead>
+                                    <TableHead className="text-[11px] uppercase tracking-wide">{trField("Cut")}</TableHead>
+                                    <TableHead className="text-right text-[11px] uppercase tracking-wide">{trField("Gram")}</TableHead>
+                                    <TableHead className="text-right text-[11px] uppercase tracking-wide">{trField("Card Qty")}</TableHead>
+                                    <TableHead className="text-right text-[11px] uppercase tracking-wide">{trField("Card Subtotal")}</TableHead>
+                                  </TableRow>
+                                </TableHeader>
+                                <TableBody>
+                                  {entry.cards.map((card) => (
+                                    <TableRow key={card.clientKey} className="hover:bg-transparent">
+                                      <TableCell className="font-medium">
+                                        {card.gia_report_number ?? "—"}
+                                      </TableCell>
+                                      <TableCell className="whitespace-nowrap">
+                                        {card.gia_date ?? "—"}
+                                      </TableCell>
+                                      <TableCell className="text-right tabular-nums">
+                                        {formatNum(card.carat_weight) || "—"}
+                                      </TableCell>
+                                      <TableCell>{card.colour_grade ?? "—"}</TableCell>
+                                      <TableCell>{card.clarity_grade ?? "—"}</TableCell>
+                                      <TableCell>{card.cut_grade ?? "—"}</TableCell>
+                                      <TableCell className="text-right tabular-nums">
+                                        {formatNum(card.gram) || "—"}
+                                      </TableCell>
+                                      <TableCell className="text-right tabular-nums">
+                                        {formatNum(card.gia_card_qty) || "—"}
+                                      </TableCell>
+                                      <TableCell className="text-right font-medium tabular-nums">
+                                        {formatNum(cardSubtotal(card), true) || "—"}
+                                      </TableCell>
+                                    </TableRow>
+                                  ))}
+                                </TableBody>
+                              </Table>
+                            </div>
+                          </div>
+                        </div>
+                      </TableCell>
+                    </TableRow>
+                  </Fragment>
                 );
-              }),
-            )
-          )}
-        </TableBody>
-      </Table>
+              })
+            )}
+          </TableBody>
+        </Table>
+      </div>
 
       <DeleteConfirmDialog
         open={!!deleteTarget}
@@ -336,6 +310,12 @@ export function GiaPriceWorkbench() {
         label={deleteTarget?.item_code}
         busy={deleteBusy}
         onConfirm={confirmRemoveEntry}
+      />
+
+      <GiaPriceDrawer
+        request={drawerReq}
+        onRequestClose={() => setDrawerReq(null)}
+        onSaved={(id) => void handleSaved(id)}
       />
     </div>
   );

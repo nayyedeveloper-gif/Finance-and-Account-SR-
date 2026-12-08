@@ -31,7 +31,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { ArrowLeft, Loader2, Pencil } from "lucide-react";
-import { useI18n } from "@/lib/i18n/i18n-store";
+import { trField, useI18n } from "@/lib/i18n/i18n-store";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 
@@ -49,7 +49,7 @@ function FormulaCell({
         "flex h-9 items-center rounded-md border border-transparent bg-muted/50 px-2 text-right text-sm tabular-nums",
         value != null && value < 0 && "text-destructive",
       )}
-      title="Calculated"
+      title={trField("Calculated")}
     >
       {text || <span className="text-muted-foreground">—</span>}
     </div>
@@ -159,7 +159,7 @@ export function PlatinumAdjustmentSheet({
     }
     if (selected) codes.add(selected);
     return [
-      { value: "", label: "Select item code…", searchKeywords: "clear none blank" },
+      { value: "", label: t("faSr.selectItemCodePh"), searchKeywords: "clear none blank" },
       ...[...codes].sort((a, b) => a.localeCompare(b)).map((code) => ({
         value: code,
         label: code,
@@ -187,7 +187,7 @@ export function PlatinumAdjustmentSheet({
     try {
       const found = await lookupPlatinumAdjustmentOriginal(code);
       if (!found) {
-        toast.error(`Item code "${code}" not found in Platinum Inventory`);
+        toast.error(t("faSr.itemNotFoundStock", { code, source: t("faSr.platinumInventoryTitle") }));
         patch({
           item_code: code,
           item_category: null,
@@ -214,12 +214,12 @@ export function PlatinumAdjustmentSheet({
         const saved = await updateAdjustment(row.id, payload);
         if (!saved) return;
         setRow(fromApi(saved));
-        toast.success("Adjustment saved");
+        toast.success(t("faSr.adjSaved"));
         return;
       }
       const saved = await createAdjustment(payload);
       if (!saved) return;
-      toast.success("Adjustment created");
+      toast.success(t("faSr.adjCreated"));
       router.replace(adjustmentDetailPath(saved.id, "edit"));
     } finally {
       setSaving(false);
@@ -300,28 +300,28 @@ export function PlatinumAdjustmentSheet({
         <TableHeader className="[&_th]:z-[1]">
           <TableRow className="hover:bg-transparent">
             <TableHead className="min-w-[9rem] border-r text-center text-xs uppercase tracking-wide">
-              Adjustment Date
+              {trField("Adjustment Date")}
             </TableHead>
             <TableHead className="min-w-[9rem] border-r text-center text-xs uppercase tracking-wide">
-              Repair Invoice
+              {trField("Repair Invoice")}
             </TableHead>
             <TableHead className="min-w-[12rem] border-r text-center text-xs uppercase tracking-wide">
-              Item Code
+              {trField("Item Code")}
             </TableHead>
             <TableHead className="min-w-[9rem] border-r text-center text-xs uppercase tracking-wide">
-              Item Category
+              {trField("Item Category")}
             </TableHead>
             <TableHead className="min-w-[8rem] border-r bg-muted/30 text-center text-xs font-semibold uppercase tracking-wide">
-              Original Gram
+              {trField("Original Gram")}
             </TableHead>
             <TableHead className="min-w-[8rem] border-r bg-muted/30 text-center text-xs font-semibold uppercase tracking-wide">
-              Repair Finish Gram
+              {trField("Repair Finish Gram")}
             </TableHead>
             <TableHead className="min-w-[8rem] border-r bg-muted/30 text-center text-xs font-semibold uppercase tracking-wide">
-              Adjustment Gram
+              {trField("Adjustment Gram")}
             </TableHead>
             <TableHead className="min-w-[10rem] border-r text-center text-xs uppercase tracking-wide">
-              Remark
+              {trField("Remark")}
             </TableHead>
           </TableRow>
         </TableHeader>
@@ -361,7 +361,7 @@ export function PlatinumAdjustmentSheet({
                 <SearchableSelect
                   value={row.item_code ?? ""}
                   disabled={busy}
-                  placeholder="Select item code…"
+                  placeholder={t("faSr.selectItemCodePh")}
                   searchPlaceholder="Search item code…"
                   options={itemCodeOptions}
                   triggerClassName="h-9 font-medium"

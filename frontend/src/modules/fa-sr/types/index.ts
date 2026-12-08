@@ -47,6 +47,7 @@ export interface FaSrDiamondInventory {
   closing_amount?: number | null;
   created_at?: string;
   updated_at?: string;
+  deleted_at?: string | null;
 }
 
 export type FaSrDiamondInventoryInput = Omit<
@@ -512,6 +513,7 @@ export interface FaSrPlatinumInventory {
   closing_gram?: number | null;
   created_at?: string;
   updated_at?: string;
+  deleted_at?: string | null;
 }
 
 export type FaSrPlatinumInventoryInput = Omit<
@@ -678,6 +680,7 @@ export interface FaSrGoldInventory {
   closing_gram?: number | null;
   created_at?: string;
   updated_at?: string;
+  deleted_at?: string | null;
 }
 
 export type FaSrGoldInventoryInput = Omit<

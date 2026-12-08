@@ -21,11 +21,26 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { useI18n } from "@/lib/i18n/i18n-store";
+import { trField, useI18n } from "@/lib/i18n/i18n-store";
 import { cn } from "@/lib/utils";
 
 const ALL_BRANCHES = "__all__";
 const ALL_STATUSES = "__all__";
+
+const DATE_PRESETS = [
+  { key: "today", label: "Today" },
+  { key: "7d", label: "Last 7 Days" },
+  { key: "month", label: "This Month" },
+] as const;
+
+type DatePresetKey = (typeof DATE_PRESETS)[number]["key"];
+
+function isoDate(d: Date): string {
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${y}-${m}-${day}`;
+}
 
 function displayText(value: string | number | null | undefined): string {
   if (value == null || value === "") return "—";
@@ -34,21 +49,18 @@ function displayText(value: string | number | null | undefined): string {
 
 const STATUS_META: Record<
   FaSrGoldStockTransferItemStatus,
-  { label: string; rowClass: string; badgeClass: string }
+  { label: string; badgeClass: string }
 > = {
   in_stock: {
     label: "In stock",
-    rowClass: "bg-emerald-500/[0.07] hover:bg-emerald-500/[0.12]",
     badgeClass: "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300",
   },
   sold_out: {
     label: "Sold out",
-    rowClass: "bg-destructive/[0.07] hover:bg-destructive/[0.12]",
     badgeClass: "bg-destructive/15 text-destructive",
   },
   deleted: {
     label: "Deleted",
-    rowClass: "bg-muted/50 hover:bg-muted/70 text-muted-foreground",
     badgeClass: "bg-muted text-muted-foreground",
   },
 };
@@ -67,16 +79,36 @@ export function GoldTransferHistoryWorkbench() {
   const { data: masterBranches } = useFaSrBranches();
   const [draftSearch, setDraftSearch] = useState("");
   const [search, setSearch] = useState("");
-  const [branchKey, setBranchKey] = useState(ALL_BRANCHES);
+  const [fromBranchKey, setFromBranchKey] = useState(ALL_BRANCHES);
+  const [toBranchKey, setToBranchKey] = useState(ALL_BRANCHES);
   const [fromDate, setFromDate] = useState("");
   const [toDate, setToDate] = useState("");
   const [statusKey, setStatusKey] = useState(ALL_STATUSES);
 
-  const activeBranch =
-    branchKey === ALL_BRANCHES ? "" : branchKey.startsWith("name:") ? branchKey.slice(5) : branchKey;
+  const applyDatePreset = (key: DatePresetKey) => {
+    const now = new Date();
+    if (key === "today") {
+      setFromDate(isoDate(now));
+      setToDate(isoDate(now));
+    } else if (key === "7d") {
+      const start = new Date(now);
+      start.setDate(start.getDate() - 6);
+      setFromDate(isoDate(start));
+      setToDate(isoDate(now));
+    } else {
+      setFromDate(isoDate(new Date(now.getFullYear(), now.getMonth(), 1)));
+      setToDate(isoDate(now));
+    }
+  };
+
+  const activeFromBranch =
+    fromBranchKey === ALL_BRANCHES ? "" : fromBranchKey.startsWith("name:") ? fromBranchKey.slice(5) : fromBranchKey;
+  const activeToBranch =
+    toBranchKey === ALL_BRANCHES ? "" : toBranchKey.startsWith("name:") ? toBranchKey.slice(5) : toBranchKey;
   const { data, initialLoading, loading, error } = useFaSrGoldStockTransfers({
     search: search || undefined,
-    branch: activeBranch || undefined,
+    from_branch: activeFromBranch || undefined,
+    to_branch: activeToBranch || undefined,
     from_date: fromDate || undefined,
     to_date: toDate || undefined,
   });
@@ -150,12 +182,12 @@ export function GoldTransferHistoryWorkbench() {
       </div>
 
       <div className="rounded-xl border border-border/80 bg-card/40 p-4">
-        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-6">
           <div className="space-y-1.5 sm:col-span-2 xl:col-span-1">
             <Label htmlFor="th-search">{t("common.search")}</Label>
             <Input
               id="th-search"
-              placeholder="Item code / branch / reference / notes"
+              placeholder={t("faSr.thSearchPh")}
               value={draftSearch}
               onChange={(e) => setDraftSearch(e.target.value)}
               onKeyDown={(e) => {
@@ -170,9 +202,9 @@ export function GoldTransferHistoryWorkbench() {
             </p>
           </div>
           <div className="space-y-1.5">
-            <Label htmlFor="th-branch">{t("faSr.branch")}</Label>
-            <Select value={branchKey} onValueChange={setBranchKey}>
-              <SelectTrigger id="th-branch" className="w-full bg-background">
+            <Label htmlFor="th-from-branch">{trField("From Branch")}</Label>
+            <Select value={fromBranchKey} onValueChange={setFromBranchKey}>
+              <SelectTrigger id="th-from-branch" className="w-full bg-background">
                 <SelectValue placeholder={t("faSr.allBranches")} />
               </SelectTrigger>
               <SelectContent>
@@ -186,16 +218,32 @@ export function GoldTransferHistoryWorkbench() {
             </Select>
           </div>
           <div className="space-y-1.5">
-            <Label htmlFor="th-status">Status</Label>
-            <Select value={statusKey} onValueChange={setStatusKey}>
-              <SelectTrigger id="th-status" className="w-full bg-background">
-                <SelectValue placeholder="All statuses" />
+            <Label htmlFor="th-to-branch">{trField("To Branch")}</Label>
+            <Select value={toBranchKey} onValueChange={setToBranchKey}>
+              <SelectTrigger id="th-to-branch" className="w-full bg-background">
+                <SelectValue placeholder={t("faSr.allBranches")} />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value={ALL_STATUSES}>All statuses</SelectItem>
+                <SelectItem value={ALL_BRANCHES}>{t("faSr.allBranches")}</SelectItem>
+                {branchOptions.map((option) => (
+                  <SelectItem key={option.value} value={option.value}>
+                    {option.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="th-status">{trField("Item Status")}</Label>
+            <Select value={statusKey} onValueChange={setStatusKey}>
+              <SelectTrigger id="th-status" className="w-full bg-background">
+                <SelectValue placeholder={t("faSr.allStatuses")} />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value={ALL_STATUSES}>{t("faSr.allStatuses")}</SelectItem>
                 {(Object.keys(STATUS_META) as FaSrGoldStockTransferItemStatus[]).map((key) => (
                   <SelectItem key={key} value={key}>
-                    {STATUS_META[key].label}
+                    {trField(STATUS_META[key].label)}
                   </SelectItem>
                 ))}
               </SelectContent>
@@ -219,50 +267,61 @@ export function GoldTransferHistoryWorkbench() {
               onChange={(e) => setToDate(e.target.value)}
             />
           </div>
-        </div>
-        <div className="mt-4 flex flex-wrap gap-3 text-xs text-muted-foreground">
-          {(Object.keys(STATUS_META) as FaSrGoldStockTransferItemStatus[]).map((key) => (
-            <span key={key} className="inline-flex items-center gap-1.5">
-              <span
-                className={cn(
-                  "inline-flex rounded-full px-2 py-0.5 font-medium",
-                  STATUS_META[key].badgeClass,
-                )}
+          <div className="flex items-end gap-2 pb-0.5 sm:col-span-2 xl:col-span-6">
+            {DATE_PRESETS.map((preset) => (
+              <button
+                key={preset.key}
+                type="button"
+                onClick={() => applyDatePreset(preset.key)}
+                className="rounded-full border border-border/80 bg-background px-3 py-1 text-xs font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
               >
-                {STATUS_META[key].label}
-              </span>
-            </span>
-          ))}
+                {trField(preset.label)}
+              </button>
+            ))}
+          </div>
         </div>
       </div>
 
       {error ? <p role="alert" className="text-sm text-destructive">{error}</p> : null}
 
+      <div className="flex flex-wrap items-center justify-end gap-2 text-xs text-muted-foreground">
+        {(Object.keys(STATUS_META) as FaSrGoldStockTransferItemStatus[]).map((key) => (
+          <span
+            key={key}
+            className={cn(
+              "inline-flex rounded-full px-2 py-0.5 font-medium",
+              STATUS_META[key].badgeClass,
+            )}
+          >
+            {trField(STATUS_META[key].label)}
+          </span>
+        ))}
+      </div>
+
       <div className="overflow-hidden rounded-xl border border-border/80">
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHead className="text-xs uppercase tracking-wide">Date</TableHead>
-              <TableHead className="text-xs uppercase tracking-wide">Item Code</TableHead>
-              <TableHead className="text-xs uppercase tracking-wide">Status</TableHead>
-              <TableHead className="text-xs uppercase tracking-wide">From Branch</TableHead>
-              <TableHead className="text-xs uppercase tracking-wide">To Branch</TableHead>
-              <TableHead className="text-right text-xs uppercase tracking-wide">Qty</TableHead>
-              <TableHead className="text-xs uppercase tracking-wide">Reference</TableHead>
-              <TableHead className="text-xs uppercase tracking-wide">Notes</TableHead>
+              <TableHead className="text-xs uppercase tracking-wide">{trField("Date")}</TableHead>
+              <TableHead className="text-xs uppercase tracking-wide">{trField("Item Code")}</TableHead>
+              <TableHead className="text-xs uppercase tracking-wide">{trField("Transfer Route (From → To)")}</TableHead>
+              <TableHead className="text-right text-xs uppercase tracking-wide">{trField("Qty")}</TableHead>
+              <TableHead className="text-xs uppercase tracking-wide">{trField("Current Item Status")}</TableHead>
+              <TableHead className="text-xs uppercase tracking-wide">{trField("Reference")}</TableHead>
+              <TableHead className="text-xs uppercase tracking-wide">{trField("Notes")}</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             {initialLoading ? (
               <TableRow>
-                <TableCell colSpan={8} className="py-16 text-center text-muted-foreground">
+                <TableCell colSpan={7} className="py-16 text-center text-muted-foreground">
                   <Loader2 className="mx-auto mb-2 h-5 w-5 animate-spin" />
                   {t("common.loading")}
                 </TableCell>
               </TableRow>
             ) : rows.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={8} className="py-16 text-center text-muted-foreground">
+                <TableCell colSpan={7} className="py-16 text-center text-muted-foreground">
                   {t("common.noData")}
                 </TableCell>
               </TableRow>
@@ -270,13 +329,22 @@ export function GoldTransferHistoryWorkbench() {
               rows.map((row) => {
                 const status = statusOf(row.item_status);
                 const meta = STATUS_META[status];
+                const toBranch = displayBranch(row.to_branch_id, row.to_branch);
                 return (
-                  <TableRow key={row.transfer_group} className={meta.rowClass}>
+                  <TableRow key={row.transfer_group}>
                     <TableCell className="whitespace-nowrap">
                       {displayText(row.movement_date)}
                     </TableCell>
                     <TableCell className="font-medium">
                       {displayText(row.item_code)}
+                    </TableCell>
+                    <TableCell className="whitespace-nowrap">
+                      {displayText(displayBranch(row.from_branch_id, row.from_branch))}
+                      <span className="mx-1.5 text-muted-foreground">→</span>
+                      {displayText(toBranch)}
+                    </TableCell>
+                    <TableCell className="text-right tabular-nums">
+                      {displayText(row.quantity)}
                     </TableCell>
                     <TableCell>
                       <span
@@ -285,13 +353,10 @@ export function GoldTransferHistoryWorkbench() {
                           meta.badgeClass,
                         )}
                       >
-                        {meta.label}
+                        {status === "in_stock" && toBranch
+                          ? t("faSr.statusAtBranch", { label: trField(meta.label), branch: toBranch })
+                          : meta.label}
                       </span>
-                    </TableCell>
-                    <TableCell>{displayText(displayBranch(row.from_branch_id, row.from_branch))}</TableCell>
-                    <TableCell>{displayText(displayBranch(row.to_branch_id, row.to_branch))}</TableCell>
-                    <TableCell className="text-right tabular-nums">
-                      {displayText(row.quantity)}
                     </TableCell>
                     <TableCell>{displayText(row.reference_no)}</TableCell>
                     <TableCell

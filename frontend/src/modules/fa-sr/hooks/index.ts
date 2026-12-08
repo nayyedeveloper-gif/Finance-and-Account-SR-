@@ -583,12 +583,30 @@ export async function lookupDiamondAdjustmentOriginal(
   }
 }
 
+export interface FaSrInventoryDeleteCheck {
+  extra_movements_count: number;
+  adjustments_count: number;
+  gia_cards_count: number;
+  is_last_row_for_code: boolean;
+  deletable: boolean;
+}
+
+export async function fetchFaSrInventoryDeleteCheck(
+  metal: 'diamond' | 'platinum' | 'gold',
+  id: string,
+): Promise<FaSrInventoryDeleteCheck> {
+  const res = await api.get<FaSrInventoryDeleteCheck>(
+    `/fa-sr/${metal}-inventories/${id}/delete-check`,
+  );
+  return res.data;
+}
+
 export function useFaSrDiamondInventories(
   params: {
     search?: string;
     branch?: string;
     branchId?: string;
-    stockView?: "all" | "in_stock" | "sold_out" | "transferred";
+    stockView?: "all" | "in_stock" | "sold_out" | "transferred" | "deleted";
   } = {},
 ) {
   const qs = new URLSearchParams();
@@ -650,7 +668,10 @@ export function useFaSrDiamondInventoryMutations() {
   const deleteInventory = (id: string) =>
     mutate<void>(`/fa-sr/diamond-inventories/${id}`, "DELETE", undefined, "Row deleted");
 
-  return { createInventory, purchaseInventory, transferInventory, sellInventory, updateInventory, deleteInventory, loading };
+  const restoreInventory = (id: string) =>
+    mutate<FaSrDiamondInventory>(`/fa-sr/diamond-inventories/${id}/restore`, "POST", undefined, "Row restored");
+
+  return { createInventory, purchaseInventory, transferInventory, sellInventory, updateInventory, deleteInventory, restoreInventory, loading };
 }
 
 export function useFaSrDiamondInventoryImportExport() {
@@ -680,6 +701,8 @@ export function useFaSrDiamondStockTransfers(
   params: {
     search?: string;
     branch?: string;
+    from_branch?: string;
+    to_branch?: string;
     from_date?: string;
     to_date?: string;
   } = {},
@@ -687,6 +710,8 @@ export function useFaSrDiamondStockTransfers(
   const qs = new URLSearchParams();
   if (params.search) qs.set("search", params.search);
   if (params.branch) qs.set("branch", params.branch);
+  if (params.from_branch) qs.set("from_branch", params.from_branch);
+  if (params.to_branch) qs.set("to_branch", params.to_branch);
   if (params.from_date) qs.set("from_date", params.from_date);
   if (params.to_date) qs.set("to_date", params.to_date);
   const query = qs.toString();
@@ -715,6 +740,8 @@ export function useFaSrPlatinumStockTransfers(
   params: {
     search?: string;
     branch?: string;
+    from_branch?: string;
+    to_branch?: string;
     from_date?: string;
     to_date?: string;
   } = {},
@@ -722,6 +749,8 @@ export function useFaSrPlatinumStockTransfers(
   const qs = new URLSearchParams();
   if (params.search) qs.set("search", params.search);
   if (params.branch) qs.set("branch", params.branch);
+  if (params.from_branch) qs.set("from_branch", params.from_branch);
+  if (params.to_branch) qs.set("to_branch", params.to_branch);
   if (params.from_date) qs.set("from_date", params.from_date);
   if (params.to_date) qs.set("to_date", params.to_date);
   const query = qs.toString();
@@ -796,7 +825,7 @@ export function useFaSrPlatinumInventories(
     search?: string;
     branch?: string;
     branchId?: string;
-    stockView?: "all" | "in_stock" | "sold_out" | "transferred";
+    stockView?: "all" | "in_stock" | "sold_out" | "transferred" | "deleted";
   } = {},
 ) {
   const qs = new URLSearchParams();
@@ -844,7 +873,10 @@ export function useFaSrPlatinumInventoryMutations() {
   const deleteInventory = (id: string) =>
     mutate<void>(`/fa-sr/platinum-inventories/${id}`, "DELETE", undefined, "Row deleted");
 
-  return { createInventory, purchaseInventory, transferInventory, sellInventory, updateInventory, deleteInventory, loading };
+  const restoreInventory = (id: string) =>
+    mutate<FaSrPlatinumInventory>(`/fa-sr/platinum-inventories/${id}/restore`, "POST", undefined, "Row restored");
+
+  return { createInventory, purchaseInventory, transferInventory, sellInventory, updateInventory, deleteInventory, restoreInventory, loading };
 }
 
 export function useFaSrPlatinumInventoryImportExport() {
@@ -889,6 +921,8 @@ export function useFaSrGoldStockTransfers(
   params: {
     search?: string;
     branch?: string;
+    from_branch?: string;
+    to_branch?: string;
     from_date?: string;
     to_date?: string;
   } = {},
@@ -896,6 +930,8 @@ export function useFaSrGoldStockTransfers(
   const qs = new URLSearchParams();
   if (params.search) qs.set("search", params.search);
   if (params.branch) qs.set("branch", params.branch);
+  if (params.from_branch) qs.set("from_branch", params.from_branch);
+  if (params.to_branch) qs.set("to_branch", params.to_branch);
   if (params.from_date) qs.set("from_date", params.from_date);
   if (params.to_date) qs.set("to_date", params.to_date);
   const query = qs.toString();
@@ -970,7 +1006,7 @@ export function useFaSrGoldInventories(
     search?: string;
     branch?: string;
     branchId?: string;
-    stockView?: "all" | "in_stock" | "sold_out" | "transferred";
+    stockView?: "all" | "in_stock" | "sold_out" | "transferred" | "deleted";
   } = {},
 ) {
   const qs = new URLSearchParams();
@@ -1018,7 +1054,10 @@ export function useFaSrGoldInventoryMutations() {
   const deleteInventory = (id: string) =>
     mutate<void>(`/fa-sr/gold-inventories/${id}`, "DELETE", undefined, "Row deleted");
 
-  return { createInventory, purchaseInventory, transferInventory, sellInventory, updateInventory, deleteInventory, loading };
+  const restoreInventory = (id: string) =>
+    mutate<FaSrGoldInventory>(`/fa-sr/gold-inventories/${id}/restore`, "POST", undefined, "Row restored");
+
+  return { createInventory, purchaseInventory, transferInventory, sellInventory, updateInventory, deleteInventory, restoreInventory, loading };
 }
 
 export function useFaSrGoldInventoryImportExport() {

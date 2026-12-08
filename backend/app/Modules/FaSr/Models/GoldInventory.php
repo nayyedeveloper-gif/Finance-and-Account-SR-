@@ -5,10 +5,11 @@ namespace App\Modules\FaSr\Models;
 use App\Modules\FaSr\Support\GoldWeight;
 use App\Support\HasUuid;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\SoftDeletes;
 
 class GoldInventory extends Model
 {
-    use HasUuid;
+    use HasUuid, SoftDeletes;
 
     protected $table = 'fa_sr_gold_inventories';
 

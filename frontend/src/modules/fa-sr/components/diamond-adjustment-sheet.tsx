@@ -34,7 +34,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { ArrowLeft, Loader2, Pencil } from "lucide-react";
-import { useI18n } from "@/lib/i18n/i18n-store";
+import { trField, useI18n } from "@/lib/i18n/i18n-store";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 
@@ -54,7 +54,7 @@ function FormulaCell({
         "flex h-9 items-center rounded-md border border-transparent bg-muted/50 px-2 text-right text-sm tabular-nums",
         value != null && value < 0 && "text-destructive",
       )}
-      title="Calculated"
+      title={trField("Calculated")}
     >
       {text || <span className="text-muted-foreground">—</span>}
     </div>
@@ -166,7 +166,7 @@ export function DiamondAdjustmentSheet({
       codes.unshift(selected);
     }
     return [
-      { value: "", label: "Select item code…", searchKeywords: "clear none blank" },
+      { value: "", label: t("faSr.selectItemCodePh"), searchKeywords: "clear none blank" },
       ...codes.map((code) => {
         const master = masterByCode.get(code);
         return {
@@ -210,7 +210,7 @@ export function DiamondAdjustmentSheet({
     try {
       const found = await lookupDiamondAdjustmentOriginal(code);
       if (!found) {
-        toast.error(`Item code "${code}" not found in Item Master`);
+        toast.error(t("faSr.itemNotFoundStock", { code, source: t("faSr.diamondInventoryTitle") }));
         patch({
           item_code: code,
           item_category: null,
@@ -247,12 +247,12 @@ export function DiamondAdjustmentSheet({
         const saved = await updateAdjustment(row.id, payload);
         if (!saved) return;
         setRow(fromApi(saved));
-        toast.success("Adjustment saved");
+        toast.success(t("faSr.adjSaved"));
         return;
       }
       const saved = await createAdjustment(payload);
       if (!saved) return;
-      toast.success("Adjustment created");
+      toast.success(t("faSr.adjCreated"));
       router.replace(adjustmentDetailPath(saved.id, "edit"));
     } finally {
       setSaving(false);
@@ -336,49 +336,49 @@ export function DiamondAdjustmentSheet({
               rowSpan={2}
               className="min-w-[7.5rem] border-r text-center text-xs uppercase tracking-wide"
             >
-              Adjustment Date
+              {trField("Adjustment Date")}
             </TableHead>
             <TableHead
               rowSpan={2}
               className="min-w-[8rem] border-r text-center text-xs uppercase tracking-wide"
             >
-              Repair Invoice
+              {trField("Repair Invoice")}
             </TableHead>
             <TableHead
               rowSpan={2}
               className="min-w-[12rem] border-r text-center text-xs uppercase tracking-wide"
             >
-              Item Code
+              {trField("Item Code")}
             </TableHead>
             <TableHead
               rowSpan={2}
               className="min-w-[8rem] border-r text-center text-xs uppercase tracking-wide"
             >
-              Item Category
+              {trField("Item Category")}
             </TableHead>
             <TableHead
               colSpan={6}
               className="border-r bg-muted/30 text-center text-xs font-semibold uppercase tracking-wide"
             >
-              Original Information
+              {trField("Original Information")}
             </TableHead>
             <TableHead
               colSpan={6}
               className="border-r bg-muted/30 text-center text-xs font-semibold uppercase tracking-wide"
             >
-              Repair Finish Information
+              {trField("Repair Finish Information")}
             </TableHead>
             <TableHead
               colSpan={6}
               className="border-r bg-muted/30 text-center text-xs font-semibold uppercase tracking-wide"
             >
-              Adjustment
+              {trField("Adjustment")}
             </TableHead>
             <TableHead
               rowSpan={2}
               className="min-w-[10rem] border-r text-center align-middle text-xs uppercase tracking-wide"
             >
-              Remark
+              {trField("Remark")}
             </TableHead>
           </TableRow>
           <TableRow className="hover:bg-transparent">
@@ -387,7 +387,7 @@ export function DiamondAdjustmentSheet({
                 key={`orig-${label}`}
                 className="min-w-[6.5rem] border-r !top-9 !bg-muted text-center text-[11px] uppercase tracking-wide"
               >
-                {label}
+                {trField(label)}
               </TableHead>
             ))}
             {SUB_HEADERS.map((label) => (
@@ -395,7 +395,7 @@ export function DiamondAdjustmentSheet({
                 key={`finish-${label}`}
                 className="min-w-[6.5rem] border-r !top-9 !bg-muted text-center text-[11px] uppercase tracking-wide"
               >
-                {label}
+                {trField(label)}
               </TableHead>
             ))}
             {SUB_HEADERS.map((label) => (
@@ -403,7 +403,7 @@ export function DiamondAdjustmentSheet({
                 key={`adj-${label}`}
                 className="min-w-[6.5rem] border-r !top-9 !bg-muted text-center text-[11px] uppercase tracking-wide"
               >
-                {label}
+                {trField(label)}
               </TableHead>
             ))}
           </TableRow>
@@ -444,7 +444,7 @@ export function DiamondAdjustmentSheet({
                 <SearchableSelect
                   value={row.item_code ?? ""}
                   disabled={busy}
-                  placeholder="Select item code…"
+                  placeholder={t("faSr.selectItemCodePh")}
                   searchPlaceholder="Search item code / name…"
                   options={itemCodeOptions}
                   triggerClassName="h-9 font-medium"

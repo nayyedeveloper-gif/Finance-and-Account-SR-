@@ -27,7 +27,7 @@ function gramOf(
 }
 
 /** Excel TRUNC-style decomposition of gram → kyat/pe/ywe. */
-function decompose(gram: number | null | undefined): { kyat: number; pe: number; ywe: number } | null {
+export function decompose(gram: number | null | undefined): { kyat: number; pe: number; ywe: number } | null {
   if (gram == null) return null;
   const kyatTotal = Number(gram) / GRAM_PER_KYAT;
   const kyat = Math.trunc(kyatTotal);

@@ -35,6 +35,9 @@ export const useI18n = create<I18nState>()(
       t: (key, params) => {
         const { locale } = get();
         let str = deepGet(translations[locale], key);
+        if (str === key && locale !== "en") {
+          str = deepGet(translations.en, key);
+        }
         if (params) {
           for (const [k, v] of Object.entries(params)) {
             str = str.replace(new RegExp(`\\{${k}\\}`, "g"), String(v));
@@ -49,3 +52,10 @@ export const useI18n = create<I18nState>()(
     }
   )
 );
+
+/** Translate a hardcoded English UI label via the `faSr.h` map (falls back to the label itself). */
+export const trField = (label: string): string => {
+  const key = `faSr.h.${label}`;
+  const value = useI18n.getState().t(key);
+  return value === key ? label : value;
+};

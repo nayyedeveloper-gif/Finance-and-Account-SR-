@@ -4,10 +4,11 @@ namespace App\Modules\FaSr\Models;
 
 use App\Support\HasUuid;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\SoftDeletes;
 
 class StockMovement extends Model
 {
-    use HasUuid;
+    use HasUuid, SoftDeletes;
 
     protected $table = 'fa_sr_stock_movements';
 

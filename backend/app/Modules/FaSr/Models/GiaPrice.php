@@ -4,11 +4,12 @@ namespace App\Modules\FaSr\Models;
 
 use App\Support\HasUuid;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class GiaPrice extends Model
 {
-    use HasUuid;
+    use HasUuid, SoftDeletes;
 
     protected $table = 'fa_sr_gia_prices';
 

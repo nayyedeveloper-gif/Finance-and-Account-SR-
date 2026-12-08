@@ -36,7 +36,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Loader2, Plus } from "lucide-react";
-import { useI18n } from "@/lib/i18n/i18n-store";
+import { trField, useI18n } from "@/lib/i18n/i18n-store";
 import { cn } from "@/lib/utils";
 
 type DialogMode = "create" | "edit" | "view";
@@ -307,7 +307,7 @@ export function ItemMasterWorkbench() {
           <Label htmlFor="item-master-search">{t("common.search")}</Label>
           <Input
             id="item-master-search"
-            placeholder="Item code / name / category / smith"
+            placeholder={t("faSr.imSearchPh")}
             value={draftSearch}
             onChange={(e) => setDraftSearch(e.target.value)}
             onKeyDown={(e) => {
@@ -451,34 +451,34 @@ export function ItemMasterWorkbench() {
               </div>
 
               <div className="space-y-1.5">
-                <Label>Item Group</Label>
+                <Label>{trField("Item Group")}</Label>
                 <SearchableSelect
                   value={form.item_group}
                   options={nameOptions(groups, form.item_group)}
-                  placeholder="Select group…"
+                  placeholder={t("faSr.imGroupPh")}
                   onChange={(v) => setField("item_group", v)}
                 />
               </div>
               <div className="space-y-1.5">
-                <Label>Item Type</Label>
+                <Label>{trField("Item Type")}</Label>
                 <SearchableSelect
                   value={form.item_type}
                   options={nameOptions(types, form.item_type)}
-                  placeholder="Select type…"
+                  placeholder={t("faSr.imTypePh")}
                   onChange={(v) => setField("item_type", v)}
                 />
               </div>
               <div className="space-y-1.5">
-                <Label>Item Category</Label>
+                <Label>{trField("Item Category")}</Label>
                 <SearchableSelect
                   value={form.item_category}
                   options={nameOptions(categories, form.item_category)}
-                  placeholder="Select category…"
+                  placeholder={t("faSr.imCategoryPh")}
                   onChange={(v) => setField("item_category", v)}
                 />
               </div>
               <div className="space-y-1.5">
-                <Label htmlFor="im-name">Item Name</Label>
+                <Label htmlFor="im-name">{trField("Item Name")}</Label>
                 <Input
                   id="im-name"
                   value={form.item_name}
@@ -487,16 +487,16 @@ export function ItemMasterWorkbench() {
                 />
               </div>
               <div className="space-y-1.5">
-                <Label>Density</Label>
+                <Label>{trField("Density")}</Label>
                 <SearchableSelect
                   value={form.density}
                   options={nameOptions(densities, form.density)}
-                  placeholder="Select density…"
+                  placeholder={t("faSr.imDensityPh")}
                   onChange={onDensityChange}
                 />
               </div>
               <div className="space-y-1.5">
-                <Label htmlFor="im-prefix">Density Prefix</Label>
+                <Label htmlFor="im-prefix">{trField("Density Prefix")}</Label>
                 <Input
                   id="im-prefix"
                   value={form.density_prefix}
@@ -505,28 +505,28 @@ export function ItemMasterWorkbench() {
                 />
               </div>
               <div className="space-y-1.5">
-                <Label>Production Type</Label>
+                <Label>{trField("Production Type")}</Label>
                 <SearchableSelect
                   value={form.production_type}
                   options={nameOptions(productionTypes, form.production_type)}
-                  placeholder="Select production type…"
+                  placeholder={t("faSr.imProdPh")}
                   onChange={(v) => setField("production_type", v)}
                 />
               </div>
               <div className="space-y-1.5">
-                <Label>Smith Name</Label>
+                <Label>{trField("Smith Name")}</Label>
                 <SearchableSelect
                   value={form.smith_name}
                   options={nameOptions(
                     (smiths ?? []).map((s) => ({ name: s.name })),
                     form.smith_name,
                   )}
-                  placeholder="Select smith…"
+                  placeholder={t("faSr.imSmithPh")}
                   onChange={(v) => setField("smith_name", v)}
                 />
               </div>
               <div className="space-y-1.5 sm:col-span-2">
-                <Label htmlFor="im-string">Every long string/ring</Label>
+                <Label htmlFor="im-string">{trField("Every long string/ring")}</Label>
                 <Input
                   id="im-string"
                   value={form.every_long_string_ring}

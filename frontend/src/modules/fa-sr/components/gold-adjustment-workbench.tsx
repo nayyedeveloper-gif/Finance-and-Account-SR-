@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
 import {
   useFaSrGoldAdjustmentImportExport,
   useFaSrGoldAdjustmentMutations,
@@ -9,10 +8,13 @@ import {
 } from "@/modules/fa-sr/hooks";
 import {
   type DraftRow,
-  adjustmentDetailPath,
   formatNum,
   fromApi,
 } from "@/modules/fa-sr/components/gold-adjustment-model";
+import {
+  GoldAdjustmentDrawer,
+  type AdjustmentDrawerRequest,
+} from "@/modules/fa-sr/components/gold-adjustment-drawer";
 import { ImportExportButtons } from "@/modules/fa-sr/components/import-export-buttons";
 import { DeleteConfirmDialog } from "@/components/delete-confirm-dialog";
 import { Button } from "@/components/ui/button";
@@ -27,20 +29,30 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Eye, Loader2, Pencil, Plus, Trash2 } from "lucide-react";
-import { useI18n } from "@/lib/i18n/i18n-store";
+import { trField, useI18n } from "@/lib/i18n/i18n-store";
 import { cn } from "@/lib/utils";
 
+// Identity columns keep fixed widths; only Item Code stays pinned while scrolling.
+const ID_COL_HEAD = [
+  "w-[7.5rem] min-w-[7.5rem] max-w-[7.5rem] whitespace-normal",
+  "w-[8rem] min-w-[8rem] max-w-[8rem] whitespace-normal",
+];
+const ITEM_CODE_HEAD =
+  "!sticky !left-0 !top-0 !z-20 w-[9rem] min-w-[9rem] max-w-[9rem] !bg-slate-50 dark:!bg-slate-900 !border-r !border-slate-200 dark:!border-slate-700 text-center text-xs uppercase tracking-wide";
+const ITEM_CODE_CELL =
+  "!sticky !left-0 !z-10 !border-r !border-slate-200 dark:!border-slate-700 bg-card font-medium group-hover:bg-muted/60";
+const GROUP_TINT = {
+  original: "!bg-amber-50/80 text-amber-800 dark:!bg-amber-500/10 dark:text-amber-300",
+  finish: "!bg-indigo-50/70 text-indigo-700 dark:!bg-indigo-500/10 dark:text-indigo-300",
+  adjustment: "!bg-emerald-50/70 text-emerald-700 dark:!bg-emerald-500/10 dark:text-emerald-300",
+} as const;
+
 const ACTIONS_COL_W = "w-[9.5rem] min-w-[9.5rem] max-w-[9.5rem]";
-const ACTIONS_STICKY_HEAD = cn(
-  "!sticky !right-0 !top-0 !z-[50] border-l border-border bg-muted px-1 !text-center text-xs !normal-case tracking-wide backdrop-blur-sm",
-  "shadow-[-12px_0_16px_-12px_rgba(0,0,0,0.65)]",
+const ACTIONS_HEAD = cn(
+  "border-l border-border px-1 !text-center text-xs !normal-case tracking-wide",
   ACTIONS_COL_W,
 );
-const ACTIONS_STICKY_CELL = cn(
-  "!sticky !right-0 !z-[20] border-l border-border bg-background p-1.5 backdrop-blur-sm",
-  "shadow-[-12px_0_16px_-12px_rgba(0,0,0,0.65)] group-hover:bg-muted hover:bg-muted",
-  ACTIONS_COL_W,
-);
+const ACTIONS_CELL = cn("border-l border-border p-1.5", ACTIONS_COL_W);
 
 function ReadonlyText({ value }: { value: string | null | undefined }) {
   const text = value?.trim();
@@ -71,14 +83,32 @@ function ReadonlyNum({
   );
 }
 
+function SignedNum({ value }: { value: number | null | undefined }) {
+  const num = value == null || Number.isNaN(Number(value)) ? 0 : Number(value);
+  const text = formatNum(num);
+  return (
+    <div
+      className={cn(
+        "flex h-9 items-center justify-end rounded-md border border-transparent px-2 text-right text-sm font-medium tabular-nums",
+        num > 0 && "text-emerald-700 dark:text-emerald-400",
+        num < 0 && "text-destructive",
+        num === 0 && "text-muted-foreground",
+      )}
+    >
+      {num > 0 ? `+${text}` : text}
+    </div>
+  );
+}
+
 const COL_COUNT = 18;
 
 export function GoldAdjustmentWorkbench() {
   const { t } = useI18n();
-  const router = useRouter();
   const [draftSearch, setDraftSearch] = useState("");
   const [search, setSearch] = useState("");
   const [rows, setRows] = useState<DraftRow[]>([]);
+  const [drawerReq, setDrawerReq] = useState<AdjustmentDrawerRequest | null>(null);
+  const [flashKey, setFlashKey] = useState<string | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<DraftRow | null>(null);
   const [deleteBusy, setDeleteBusy] = useState(false);
   const hydrated = useRef(false);
@@ -120,27 +150,22 @@ export function GoldAdjustmentWorkbench() {
     }
   };
 
-  const head = (label: string, className?: string) => (
-    <TableHead
-      className={cn(
-        "min-w-[7rem] border-r text-center text-[11px] uppercase tracking-wide",
-        className,
-      )}
-    >
-      {label}
-    </TableHead>
-  );
-
   const onImportFile = async (file: File) => {
     const result = await importAdjustments(file);
     if (result) await refetch();
+  };
+
+  const handleSaved = async (id: string) => {
+    await refetch();
+    setFlashKey(id);
+    window.setTimeout(() => setFlashKey(null), 1600);
   };
 
   return (
     <div className="space-y-6">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div>
-          <p className="text-sm text-muted-foreground">{t("faSr.stockInventory")}</p>
+          <p className="text-sm text-muted-foreground">{t("nav.faSr")}</p>
           <h1 className="text-2xl font-semibold tracking-tight text-foreground">
             {t("faSr.goldAdjustmentTitle")}
           </h1>
@@ -155,22 +180,22 @@ export function GoldAdjustmentWorkbench() {
             onExport={() => exportAdjustments("xlsx", {})}
           />
           <Button
-            onClick={() => router.push(adjustmentDetailPath("new", "edit"))}
+            onClick={() => setDrawerReq({ id: null, mode: "edit" })}
             disabled={busy}
           >
             <Plus className="mr-1 h-4 w-4" />
-            Add Adjustment
+            {t("common.add")}
           </Button>
         </div>
       </div>
 
       <div className="rounded-xl border border-border/80 bg-card/40 p-4">
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid gap-4">
           <div className="space-y-1.5">
             <Label htmlFor="pa-search">{t("common.search")}</Label>
             <Input
               id="pa-search"
-              placeholder="Item code / invoice / category / remark"
+              placeholder={t("faSr.adjSearchPh")}
               value={draftSearch}
               onChange={(e) => setDraftSearch(e.target.value)}
               onKeyDown={(e) => {
@@ -191,26 +216,86 @@ export function GoldAdjustmentWorkbench() {
         className="min-w-[140rem] border-separate border-spacing-0"
         containerClassName="max-h-[calc(100vh-18rem)] rounded-xl border border-border/80 bg-card"
       >
-        <TableHeader className="[&_th:not(:last-child)]:z-[20] [&_th:last-child]:z-[50]">
+        <TableHeader>
           <TableRow className="hover:bg-transparent">
-            {head("Adjustment Date")}
-            {head("Repair Invoice")}
-            {head("Item Code", "min-w-[12rem]")}
-            {head("Item Category")}
-            {head("Original ကျပ်", "min-w-[7rem]")}
-            {head("Original ပဲ", "min-w-[7rem]")}
-            {head("Original ရွေး", "min-w-[7rem]")}
-            {head("Original Gram", "min-w-[7rem]")}
-            {head("Finish ကျပ်", "min-w-[7rem]")}
-            {head("Finish ပဲ", "min-w-[7rem]")}
-            {head("Finish ရွေး", "min-w-[7rem]")}
-            {head("Finish Gram", "min-w-[7rem]")}
-            {head("Adjustment ကျပ်", "min-w-[7rem]")}
-            {head("Adjustment ပဲ", "min-w-[7rem]")}
-            {head("Adjustment ရွေး", "min-w-[7rem]")}
-            {head("Adjustment Gram", "min-w-[7rem]")}
-            {head("Remark", "min-w-[10rem]")}
-            <TableHead className={ACTIONS_STICKY_HEAD}>{t("common.actions")}</TableHead>
+            <TableHead
+              rowSpan={2}
+              className={cn(ID_COL_HEAD[0], "border-r text-center text-xs uppercase tracking-wide")}
+            >
+              {trField("Adjustment Date")}
+            </TableHead>
+            <TableHead
+              rowSpan={2}
+              className={cn(ID_COL_HEAD[1], "border-r text-center text-xs uppercase tracking-wide")}
+            >
+              {trField("Repair Invoice")}
+            </TableHead>
+            <TableHead
+              rowSpan={2}
+              className={ITEM_CODE_HEAD}
+            >
+              {trField("Item Code")}
+            </TableHead>
+            <TableHead
+              rowSpan={2}
+              className="min-w-[8rem] border-r text-center text-xs uppercase tracking-wide"
+            >
+              {trField("Item Category")}
+            </TableHead>
+            <TableHead
+              colSpan={4}
+              className={cn(
+                "border-r text-center text-xs font-semibold uppercase tracking-wide",
+                GROUP_TINT.original,
+              )}
+            >
+              {trField("Original Weight")}
+            </TableHead>
+            <TableHead
+              colSpan={4}
+              className={cn(
+                "border-r text-center text-xs font-semibold uppercase tracking-wide",
+                GROUP_TINT.finish,
+              )}
+            >
+              {trField("Repair Finish Weight")}
+            </TableHead>
+            <TableHead
+              colSpan={4}
+              className={cn(
+                "border-r text-center text-xs font-semibold uppercase tracking-wide",
+                GROUP_TINT.adjustment,
+              )}
+            >
+              {trField("Adjustment Weight")}
+            </TableHead>
+            <TableHead
+              rowSpan={2}
+              className="min-w-[10rem] border-r text-center align-middle text-xs uppercase tracking-wide"
+            >
+              {trField("Remark")}
+            </TableHead>
+            <TableHead
+              rowSpan={2}
+              className={cn(ACTIONS_HEAD, "align-middle")}
+            >
+              {t("common.actions")}
+            </TableHead>
+          </TableRow>
+          <TableRow className="hover:bg-transparent">
+            {(["original", "finish", "adjustment"] as const).map((group) =>
+              ["ကျပ်", "ပဲ", "ရွေး", "ဂရမ်"].map((label) => (
+                <TableHead
+                  key={`${group}-${label}`}
+                  className={cn(
+                    "min-w-[6rem] border-r !top-9 text-center text-[11px] uppercase tracking-wide",
+                    GROUP_TINT[group],
+                  )}
+                >
+                  {trField(label.replace(/\n/g, " "))}
+                </TableHead>
+              )),
+            )}
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -229,14 +314,21 @@ export function GoldAdjustmentWorkbench() {
             </TableRow>
           ) : (
             rows.map((row) => (
-              <TableRow key={row.clientKey} className="group">
+              <TableRow
+                key={row.clientKey}
+                className={cn(
+                  "group",
+                  flashKey && row.id === flashKey &&
+                    "[&>td]:bg-emerald-500/10 [&>td]:transition-colors [&>td]:duration-500",
+                )}
+              >
                 <TableCell className="border-r p-1.5">
                   <ReadonlyText value={row.adjustment_date} />
                 </TableCell>
                 <TableCell className="border-r p-1.5">
                   <ReadonlyText value={row.repair_invoice} />
                 </TableCell>
-                <TableCell className="min-w-[12rem] border-r p-1.5 font-medium">
+                <TableCell className={ITEM_CODE_CELL}>
                   <ReadonlyText value={row.item_code} />
                 </TableCell>
                 <TableCell className="border-r p-1.5">
@@ -248,24 +340,40 @@ export function GoldAdjustmentWorkbench() {
                     "original_pe",
                     "original_ywe",
                     "original_gram",
+                  ] as const
+                ).map((key) => (
+                  <TableCell key={key} className="border-r bg-amber-50/50 p-1.5 dark:bg-amber-500/5">
+                    <ReadonlyNum value={row[key]} />
+                  </TableCell>
+                ))}
+                {(
+                  [
                     "finish_kyat",
                     "finish_pe",
                     "finish_ywe",
                     "finish_gram",
+                  ] as const
+                ).map((key) => (
+                  <TableCell key={key} className="border-r bg-indigo-50/40 p-1.5 dark:bg-indigo-500/5">
+                    <ReadonlyNum value={row[key]} />
+                  </TableCell>
+                ))}
+                {(
+                  [
                     "adj_kyat",
                     "adj_pe",
                     "adj_ywe",
                     "adj_gram",
                   ] as const
                 ).map((key) => (
-                  <TableCell key={key} className="border-r p-1.5">
-                    <ReadonlyNum value={row[key]} />
+                  <TableCell key={key} className="border-r bg-emerald-50/50 p-1.5 dark:bg-emerald-500/5">
+                    <SignedNum value={row[key]} />
                   </TableCell>
                 ))}
                 <TableCell className="border-r p-1.5">
                   <ReadonlyText value={row.remark} />
                 </TableCell>
-                <TableCell className={ACTIONS_STICKY_CELL}>
+                <TableCell className={ACTIONS_CELL}>
                   <div className="flex items-center justify-center gap-0.5">
                     <Button
                       type="button"
@@ -274,7 +382,7 @@ export function GoldAdjustmentWorkbench() {
                       className="h-8 w-8"
                       disabled={busy}
                       onClick={() =>
-                        router.push(adjustmentDetailPath(row.id ?? "new", "view"))
+                        setDrawerReq({ id: row.id ?? null, mode: "view" })
                       }
                       title={t("common.view")}
                     >
@@ -287,7 +395,7 @@ export function GoldAdjustmentWorkbench() {
                       className="h-8 w-8"
                       disabled={busy}
                       onClick={() =>
-                        router.push(adjustmentDetailPath(row.id ?? "new", "edit"))
+                        setDrawerReq({ id: row.id ?? null, mode: "edit" })
                       }
                       title={t("common.edit")}
                     >
@@ -311,6 +419,12 @@ export function GoldAdjustmentWorkbench() {
           )}
         </TableBody>
       </Table>
+
+      <GoldAdjustmentDrawer
+        request={drawerReq}
+        onRequestClose={() => setDrawerReq(null)}
+        onSaved={(id) => void handleSaved(id)}
+      />
 
       <DeleteConfirmDialog
         open={!!deleteTarget}

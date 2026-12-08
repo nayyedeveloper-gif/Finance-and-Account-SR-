@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { useRouter } from "next/navigation";
 import {
   useFaSrPlatinumAdjustmentImportExport,
   useFaSrPlatinumAdjustmentMutations,
@@ -9,10 +8,13 @@ import {
 } from "@/modules/fa-sr/hooks";
 import {
   type DraftRow,
-  adjustmentDetailPath,
   formatNum,
   fromApi,
 } from "@/modules/fa-sr/components/platinum-adjustment-model";
+import {
+  PlatinumAdjustmentDrawer,
+  type AdjustmentDrawerRequest,
+} from "@/modules/fa-sr/components/platinum-adjustment-drawer";
 import { ImportExportButtons } from "@/modules/fa-sr/components/import-export-buttons";
 import { DeleteConfirmDialog } from "@/components/delete-confirm-dialog";
 import { Button } from "@/components/ui/button";
@@ -27,20 +29,20 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Eye, Loader2, Pencil, Plus, Trash2 } from "lucide-react";
-import { useI18n } from "@/lib/i18n/i18n-store";
+import { trField, useI18n } from "@/lib/i18n/i18n-store";
 import { cn } from "@/lib/utils";
 
+const ITEM_CODE_HEAD =
+  "!sticky !left-0 !top-0 !z-20 w-[12rem] min-w-[12rem] max-w-[12rem] !bg-slate-50 dark:!bg-slate-900 !border-r !border-slate-200 dark:!border-slate-700 text-center text-[11px] uppercase tracking-wide";
+const ITEM_CODE_CELL =
+  "!sticky !left-0 !z-10 !border-r !border-slate-200 dark:!border-slate-700 bg-card font-medium group-hover:bg-muted/60";
+
 const ACTIONS_COL_W = "w-[9.5rem] min-w-[9.5rem] max-w-[9.5rem]";
-const ACTIONS_STICKY_HEAD = cn(
-  "!sticky !right-0 !top-0 !z-[50] border-l border-border bg-muted px-1 !text-center text-xs !normal-case tracking-wide backdrop-blur-sm",
-  "shadow-[-12px_0_16px_-12px_rgba(0,0,0,0.65)]",
+const ACTIONS_HEAD = cn(
+  "border-l border-border bg-muted px-1 !text-center text-xs !normal-case tracking-wide",
   ACTIONS_COL_W,
 );
-const ACTIONS_STICKY_CELL = cn(
-  "!sticky !right-0 !z-[20] border-l border-border bg-background p-1.5 backdrop-blur-sm",
-  "shadow-[-12px_0_16px_-12px_rgba(0,0,0,0.65)] group-hover:bg-muted hover:bg-muted",
-  ACTIONS_COL_W,
-);
+const ACTIONS_CELL = cn("border-l border-border p-1.5", ACTIONS_COL_W);
 
 function ReadonlyText({ value }: { value: string | null | undefined }) {
   const text = value?.trim();
@@ -54,11 +56,21 @@ function ReadonlyText({ value }: { value: string | null | undefined }) {
 function ReadonlyNum({
   value,
   money = false,
+  fixed = false,
 }: {
   value: number | null | undefined;
   money?: boolean;
+  fixed?: boolean;
 }) {
-  const text = formatNum(value, money);
+  const text =
+    value == null || Number.isNaN(Number(value))
+      ? ""
+      : fixed
+        ? Number(value).toLocaleString("en-US", {
+            minimumFractionDigits: 2,
+            maximumFractionDigits: 2,
+          })
+        : formatNum(value, money);
   return (
     <div
       className={cn(
@@ -71,14 +83,32 @@ function ReadonlyNum({
   );
 }
 
+function SignedNum({ value }: { value: number | null | undefined }) {
+  const num = value == null || Number.isNaN(Number(value)) ? 0 : Number(value);
+  const text = formatNum(num);
+  return (
+    <div
+      className={cn(
+        "flex h-9 items-center justify-end rounded-md border border-transparent px-2 text-right text-sm font-medium tabular-nums",
+        num > 0 && "text-emerald-700 dark:text-emerald-400",
+        num < 0 && "text-destructive",
+        num === 0 && "text-muted-foreground",
+      )}
+    >
+      {num > 0 ? `+${text}` : text}
+    </div>
+  );
+}
+
 const COL_COUNT = 9;
 
 export function PlatinumAdjustmentWorkbench() {
   const { t } = useI18n();
-  const router = useRouter();
   const [draftSearch, setDraftSearch] = useState("");
   const [search, setSearch] = useState("");
   const [rows, setRows] = useState<DraftRow[]>([]);
+  const [drawerReq, setDrawerReq] = useState<AdjustmentDrawerRequest | null>(null);
+  const [flashKey, setFlashKey] = useState<string | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<DraftRow | null>(null);
   const [deleteBusy, setDeleteBusy] = useState(false);
   const hydrated = useRef(false);
@@ -127,7 +157,7 @@ export function PlatinumAdjustmentWorkbench() {
         className,
       )}
     >
-      {label}
+      {trField(label.replace(/\n/g, " "))}
     </TableHead>
   );
 
@@ -136,11 +166,17 @@ export function PlatinumAdjustmentWorkbench() {
     if (result) await refetch();
   };
 
+  const handleSaved = async (id: string) => {
+    await refetch();
+    setFlashKey(id);
+    window.setTimeout(() => setFlashKey(null), 1600);
+  };
+
   return (
     <div className="space-y-6">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div>
-          <p className="text-sm text-muted-foreground">{t("faSr.stockInventory")}</p>
+          <p className="text-sm text-muted-foreground">{t("nav.faSr")}</p>
           <h1 className="text-2xl font-semibold tracking-tight text-foreground">
             {t("faSr.platinumAdjustmentTitle")}
           </h1>
@@ -155,35 +191,33 @@ export function PlatinumAdjustmentWorkbench() {
             onExport={() => exportAdjustments("xlsx", {})}
           />
           <Button
-            onClick={() => router.push(adjustmentDetailPath("new", "edit"))}
+            onClick={() => setDrawerReq({ id: null, mode: "edit" })}
             disabled={busy}
           >
             <Plus className="mr-1 h-4 w-4" />
-            Add Adjustment
+            {t("common.add")}
           </Button>
         </div>
       </div>
 
       <div className="rounded-xl border border-border/80 bg-card/40 p-4">
-        <div className="grid gap-4 sm:grid-cols-2">
-          <div className="space-y-1.5">
-            <Label htmlFor="pa-search">{t("common.search")}</Label>
-            <Input
-              id="pa-search"
-              placeholder="Item code / invoice / category / remark"
-              value={draftSearch}
-              onChange={(e) => setDraftSearch(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter") setSearch(draftSearch.trim());
-              }}
-              onBlur={() => setSearch(draftSearch.trim())}
-            />
-            <p className="text-xs text-muted-foreground">
-              {loading && !rows.length
-                ? t("common.loading")
-                : t("faSr.filterFoundCount", { count: rows.length })}
-            </p>
-          </div>
+        <div className="space-y-1.5">
+          <Label htmlFor="pa-search">{t("common.search")}</Label>
+          <Input
+            id="pa-search"
+            placeholder={t("faSr.adjSearchPh")}
+            value={draftSearch}
+            onChange={(e) => setDraftSearch(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") setSearch(draftSearch.trim());
+            }}
+            onBlur={() => setSearch(draftSearch.trim())}
+          />
+          <p className="text-xs text-muted-foreground">
+            {loading && !rows.length
+              ? t("common.loading")
+              : t("faSr.filterFoundCount", { count: rows.length })}
+          </p>
         </div>
       </div>
 
@@ -191,17 +225,17 @@ export function PlatinumAdjustmentWorkbench() {
         className="min-w-[72rem] border-separate border-spacing-0"
         containerClassName="max-h-[calc(100vh-18rem)] rounded-xl border border-border/80 bg-card"
       >
-        <TableHeader className="[&_th:not(:last-child)]:z-[20] [&_th:last-child]:z-[50]">
+        <TableHeader>
           <TableRow className="hover:bg-transparent">
-            {head("Adjustment Date")}
-            {head("Repair Invoice")}
-            {head("Item Code", "min-w-[12rem]")}
+            {head("Adjustment Date", "whitespace-normal")}
+            {head("Repair Invoice", "whitespace-normal")}
+            <TableHead className={ITEM_CODE_HEAD}>{trField("Item Code")}</TableHead>
             {head("Item Category")}
             {head("Original Gram")}
             {head("Repair Finish Gram")}
             {head("Adjustment Gram")}
             {head("Remark", "min-w-[10rem]")}
-            <TableHead className={ACTIONS_STICKY_HEAD}>{t("common.actions")}</TableHead>
+            <TableHead className={ACTIONS_HEAD}>{t("common.actions")}</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -220,41 +254,44 @@ export function PlatinumAdjustmentWorkbench() {
             </TableRow>
           ) : (
             rows.map((row) => (
-              <TableRow key={row.clientKey} className="group">
+              <TableRow
+                key={row.clientKey}
+                className={cn("group transition-colors", flashKey === row.id && "bg-emerald-500/10")}
+              >
                 <TableCell className="border-r p-1.5">
                   <ReadonlyText value={row.adjustment_date} />
                 </TableCell>
                 <TableCell className="border-r p-1.5">
                   <ReadonlyText value={row.repair_invoice} />
                 </TableCell>
-                <TableCell className="min-w-[12rem] border-r p-1.5 font-medium">
+                <TableCell className={cn(ITEM_CODE_CELL, "min-w-[12rem] p-1.5")}>
                   <ReadonlyText value={row.item_code} />
                 </TableCell>
                 <TableCell className="border-r p-1.5">
                   <ReadonlyText value={row.item_category} />
                 </TableCell>
                 <TableCell className="border-r p-1.5">
-                  <ReadonlyNum value={row.original_gram} />
+                  <ReadonlyNum value={row.original_gram} fixed />
                 </TableCell>
                 <TableCell className="border-r p-1.5">
-                  <ReadonlyNum value={row.finish_gram} />
+                  <ReadonlyNum value={row.finish_gram} fixed />
                 </TableCell>
                 <TableCell className="border-r p-1.5">
-                  <ReadonlyNum value={row.adj_gram} />
+                  <SignedNum value={row.adj_gram} />
                 </TableCell>
                 <TableCell className="border-r p-1.5">
                   <ReadonlyText value={row.remark} />
                 </TableCell>
-                <TableCell className={ACTIONS_STICKY_CELL}>
+                <TableCell className={ACTIONS_CELL}>
                   <div className="flex items-center justify-center gap-0.5">
                     <Button
                       type="button"
                       size="icon"
                       variant="ghost"
                       className="h-8 w-8"
-                      disabled={busy}
+                      disabled={busy || !row.id}
                       onClick={() =>
-                        router.push(adjustmentDetailPath(row.id ?? "new", "view"))
+                        row.id && setDrawerReq({ id: row.id, mode: "view" })
                       }
                       title={t("common.view")}
                     >
@@ -265,9 +302,9 @@ export function PlatinumAdjustmentWorkbench() {
                       size="icon"
                       variant="ghost"
                       className="h-8 w-8"
-                      disabled={busy}
+                      disabled={busy || !row.id}
                       onClick={() =>
-                        router.push(adjustmentDetailPath(row.id ?? "new", "edit"))
+                        row.id && setDrawerReq({ id: row.id, mode: "edit" })
                       }
                       title={t("common.edit")}
                     >
@@ -300,6 +337,12 @@ export function PlatinumAdjustmentWorkbench() {
         label={deleteTarget?.item_code}
         busy={deleteBusy}
         onConfirm={confirmDelete}
+      />
+
+      <PlatinumAdjustmentDrawer
+        request={drawerReq}
+        onRequestClose={() => setDrawerReq(null)}
+        onSaved={(id) => void handleSaved(id)}
       />
     </div>
   );
