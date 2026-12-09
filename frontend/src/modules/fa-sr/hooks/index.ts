@@ -1356,7 +1356,10 @@ export function useFaSrSalesInvoiceMutations() {
   const deleteInvoice = (id: string) =>
     mutate(`/fa-sr/sales-invoices/${id}`, "DELETE", undefined, "Invoice deleted");
 
-  return { createInvoice, updateInvoice, deleteInvoice, loading };
+  const bulkDeleteInvoices = (ids: string[]) =>
+    mutate(`/fa-sr/sales-invoices/bulk-delete`, "POST", { ids }, "Invoices deleted");
+
+  return { createInvoice, updateInvoice, deleteInvoice, bulkDeleteInvoices, loading };
 }
 
 export function useFaSrSalesInvoiceFileIo() {

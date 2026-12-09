@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   useFaSrBranches,
   useFaSrSalesInvoiceFileIo,
@@ -13,7 +13,9 @@ import {
   SalesInvoiceDrawer,
 } from "@/modules/fa-sr/components/sales-invoice-drawer";
 import { ImportExportButtons } from "@/modules/fa-sr/components/import-export-buttons";
+import { InventoryBulkActionBar } from "@/modules/fa-sr/components/inventory-bulk-delete-dialog";
 import { CrudRowActions } from "@/modules/fa-sr/components/crud-row-actions";
+import { useAuthStore } from "@/lib/auth-store";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -69,6 +71,9 @@ export function SalesInvoicesWorkbench() {
   const [dateTo, setDateTo] = useState("");
   const [drawerReq, setDrawerReq] = useState<SalesInvoiceDrawerRequest | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<FaSrSalesInvoice | null>(null);
+  const [selectedIds, setSelectedIds] = useState<ReadonlySet<string>>(new Set());
+  const [bulkDeleteOpen, setBulkDeleteOpen] = useState(false);
+  const headerCheckRef = useRef<HTMLInputElement>(null);
 
   const filters = useMemo(
     () => ({
@@ -82,12 +87,53 @@ export function SalesInvoicesWorkbench() {
   );
 
   const { data, loading, initialLoading, refetch } = useFaSrSalesInvoices(filters);
-  const { deleteInvoice, loading: mutating } = useFaSrSalesInvoiceMutations();
+  const { deleteInvoice, bulkDeleteInvoices, loading: mutating } =
+    useFaSrSalesInvoiceMutations();
+  const authUser = useAuthStore((s) => s.user);
+  const canBulk =
+    !!authUser?.is_super_admin ||
+    (authUser?.permissions ?? []).includes("fa_sr.sales_invoices.delete");
   const { downloadTemplate, exportFile, importFile, busy: ioBusy } =
     useFaSrSalesInvoiceFileIo();
   const { data: branches } = useFaSrBranches();
 
   const rows = data ?? [];
+
+  // Bulk selection — super admin / delete-permission holders only.
+  const selectableIds = useMemo(() => new Set(rows.map((r) => r.id)), [rows]);
+  const selectedVisible = useMemo(
+    () => [...selectedIds].filter((id) => selectableIds.has(id)),
+    [selectedIds, selectableIds],
+  );
+  const allVisibleSelected =
+    selectableIds.size > 0 && selectedVisible.length === selectableIds.size;
+
+  useEffect(() => {
+    if (headerCheckRef.current) {
+      headerCheckRef.current.indeterminate =
+        selectedVisible.length > 0 && !allVisibleSelected;
+    }
+  }, [selectedVisible.length, allVisibleSelected]);
+
+  const toggleAllVisible = () =>
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      for (const id of selectableIds) {
+        if (allVisibleSelected) next.delete(id);
+        else next.add(id);
+      }
+      return next;
+    });
+
+  const toggleRowSelected = (id: string) =>
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+
+  const clearSelection = () => setSelectedIds(new Set());
 
   const kpis = useMemo(() => {
     let sale = 0;
@@ -132,6 +178,19 @@ export function SalesInvoicesWorkbench() {
       await refetch();
     }
   };
+
+  const confirmBulkDelete = async () => {
+    if (!selectedVisible.length) return;
+    const ok = await bulkDeleteInvoices(selectedVisible);
+    if (ok) {
+      setBulkDeleteOpen(false);
+      clearSelection();
+      await refetch();
+    }
+  };
+
+  const exportSelected = () =>
+    exportFile("xlsx", { ...exportQuery(), ids: selectedVisible.join(",") });
 
   const duplicateBranchNames = useMemo(() => {
     const counts = new Map<string, number>();
@@ -310,6 +369,18 @@ export function SalesInvoicesWorkbench() {
             <Table>
               <TableHeader>
                 <TableRow className="hover:bg-transparent">
+                  {canBulk ? (
+                    <TableHead className="w-9 px-2">
+                      <input
+                        ref={headerCheckRef}
+                        type="checkbox"
+                        className="h-4 w-4 cursor-pointer accent-primary"
+                        checked={allVisibleSelected}
+                        onChange={toggleAllVisible}
+                        disabled={mutating}
+                      />
+                    </TableHead>
+                  ) : null}
                   <TableHead className="text-xs uppercase tracking-wide">ပြေစာအမှတ်</TableHead>
                   <TableHead className="text-xs uppercase tracking-wide">ရက်စွဲ</TableHead>
                   <TableHead className="text-xs uppercase tracking-wide">ဆိုင်ခွဲအမှတ်</TableHead>
@@ -324,20 +395,34 @@ export function SalesInvoicesWorkbench() {
               <TableBody>
                 {initialLoading ? (
                   <TableRow>
-                    <TableCell colSpan={9} className="py-12 text-center text-muted-foreground">
+                    <TableCell colSpan={canBulk ? 10 : 9} className="py-12 text-center text-muted-foreground">
                       <Loader2 className="mx-auto mb-2 h-5 w-5 animate-spin" />
                       {t("common.loading")}
                     </TableCell>
                   </TableRow>
                 ) : rows.length === 0 ? (
                   <TableRow>
-                    <TableCell colSpan={9} className="py-12 text-center text-muted-foreground">
+                    <TableCell colSpan={canBulk ? 10 : 9} className="py-12 text-center text-muted-foreground">
                       {loading ? t("faSr.searching") : t("vouchers.emptyInvoices")}
                     </TableCell>
                   </TableRow>
                 ) : (
                   rows.map((row) => (
-                    <TableRow key={row.id}>
+                    <TableRow
+                      key={row.id}
+                      className={cn(selectedIds.has(row.id) && "bg-muted/40")}
+                    >
+                      {canBulk ? (
+                        <TableCell className="w-9 px-2">
+                          <input
+                            type="checkbox"
+                            className="h-4 w-4 cursor-pointer accent-primary"
+                            checked={selectedIds.has(row.id)}
+                            onChange={() => toggleRowSelected(row.id)}
+                            disabled={mutating}
+                          />
+                        </TableCell>
+                      ) : null}
                       <TableCell className="font-medium">
                         <div className="flex items-center gap-2">
                           <span>{row.invoice_no}</span>
@@ -401,6 +486,52 @@ export function SalesInvoicesWorkbench() {
         onClose={() => setDrawerReq(null)}
         onSaved={() => void refetch()}
       />
+
+      {canBulk ? (
+        <InventoryBulkActionBar
+          count={selectedVisible.length}
+          busy={mutating || ioBusy}
+          onClear={clearSelection}
+          onExport={exportSelected}
+          onDelete={() => setBulkDeleteOpen(true)}
+        />
+      ) : null}
+
+      <Dialog open={bulkDeleteOpen} onOpenChange={(open) => !open && setBulkDeleteOpen(false)}>
+        <DialogContent className="sm:max-w-md" showCloseButton>
+          <DialogHeader>
+            <DialogTitle>{t("vouchers.deleteTitle")}</DialogTitle>
+            <DialogDescription>
+              {t("vouchers.bulkDeleteMsg", { count: selectedVisible.length })}
+            </DialogDescription>
+          </DialogHeader>
+          <div className="max-h-48 overflow-y-auto rounded-lg border border-border/60 p-3">
+            <ul className="space-y-1 text-sm text-muted-foreground">
+              {rows
+                .filter((r) => selectedIds.has(r.id))
+                .map((r) => (
+                  <li key={r.id} className="font-medium text-foreground">
+                    {r.invoice_no}
+                  </li>
+                ))}
+            </ul>
+          </div>
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={() => setBulkDeleteOpen(false)}>
+              {t("common.cancel")}
+            </Button>
+            <Button
+              type="button"
+              variant="destructive"
+              disabled={mutating || !selectedVisible.length}
+              onClick={() => void confirmBulkDelete()}
+            >
+              {mutating ? <Loader2 className="mr-1.5 h-4 w-4 animate-spin" /> : null}
+              {t("common.delete")} ({selectedVisible.length})
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       <Dialog open={!!deleteTarget} onOpenChange={(open) => !open && setDeleteTarget(null)}>
         <DialogContent className="sm:max-w-md" showCloseButton>

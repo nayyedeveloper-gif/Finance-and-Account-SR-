@@ -139,6 +139,30 @@ class SalesInvoiceController extends Controller
         ]);
     }
 
+    public function bulkDestroy(Request $request)
+    {
+        $validated = $request->validate([
+            'ids' => ['required', 'array', 'min:1', 'max:500'],
+            'ids.*' => ['required', 'string', 'max:64'],
+        ]);
+
+        $deleted = 0;
+        DB::transaction(function () use ($validated, &$deleted) {
+            $rows = $this->orgQuery()->whereIn('id', $validated['ids'])->get();
+            foreach ($rows as $row) {
+                $row->payments()->delete();
+                $row->delete();
+                $deleted++;
+            }
+        });
+
+        return response()->json([
+            'success' => true,
+            'message' => "Voided {$deleted} sale invoice(s)",
+            'data' => ['deleted' => $deleted],
+        ]);
+    }
+
     /**
      * Item auto-fill for the ပစ္စည်းအချက်အလက်များ group — returns the live
      * diamond stock row's values (with the bound adjustment applied) plus
@@ -221,7 +245,12 @@ class SalesInvoiceController extends Controller
         abort_unless(in_array($format, ['xlsx', 'csv'], true), 422, 'format must be xlsx or csv');
 
         $rows = [array_values(self::EXPORT_FIELDS)];
-        $this->filtered($request)->with('branch:id,name,code')
+        $query = $this->filtered($request);
+        $ids = array_filter(array_map('trim', explode(',', (string) $request->query('ids', ''))));
+        if ($ids) {
+            $query->whereIn('id', $ids);
+        }
+        $query->with('branch:id,name,code')
             ->orderByDesc('invoice_date')->orderByDesc('created_at')->get()
             ->each(function (SalesInvoice $row) use (&$rows) {
                 $record = [...$row->toArray(), 'branch_name' => $row->branch?->name, 'remark_note' => $row->notes];

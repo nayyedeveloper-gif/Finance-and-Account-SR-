@@ -399,6 +399,8 @@ Route::middleware(['auth:sanctum', 'org.context'])->prefix('fa-sr')->group(funct
             ->middleware('permission:fa_sr.sales_invoices.view');
         Route::post('/import', [SalesInvoiceController::class, 'import'])
             ->middleware('permission:fa_sr.sales_invoices.create');
+        Route::post('/bulk-delete', [SalesInvoiceController::class, 'bulkDestroy'])
+            ->middleware('permission:fa_sr.sales_invoices.delete');
         Route::post('/', [SalesInvoiceController::class, 'store'])
             ->middleware('permission:fa_sr.sales_invoices.create');
         Route::get('/{id}', [SalesInvoiceController::class, 'show'])

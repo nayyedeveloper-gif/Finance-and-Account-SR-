@@ -895,6 +895,7 @@
     "invoiceRequired": "ပြေစာနံပါတ်နှင့် ပြေစာရက်စွဲ လိုအပ်ပါသည်။",
     "deleteTitle": "ပြေစာ ဖျက်မည်?",
     "deleteMsg": "ပြေစာ {code} ကို ဖျက်ပါမည်။",
+    "bulkDeleteMsg": "ပြေစာ {count} ခုကို ဖျက်ပါမည်။",
     "status": {
       "draft": "မူကြမ်း",
       "issued": "ထုတ်ပေးပြီး",

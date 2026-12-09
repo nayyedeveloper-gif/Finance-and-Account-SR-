@@ -893,6 +893,7 @@
     "invoiceRequired": "Invoice No and Invoice Date are required.",
     "deleteTitle": "Delete invoice?",
     "deleteMsg": "Invoice {code} will be deleted.",
+    "bulkDeleteMsg": "{count} invoice(s) will be deleted.",
     "status": {
       "draft": "Draft",
       "issued": "Issued",
