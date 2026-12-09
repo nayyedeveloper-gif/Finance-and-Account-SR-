@@ -316,6 +316,7 @@ class GoldInventoryController extends Controller
         $row->deleted_by = $request->user()?->id;
         $row->save(); // runSoftDelete only writes deleted_at — persist deleted_by first
         $row->delete();
+        $this->cascadeCodeRecords($row);
 
         return response()->json([
             'success' => true,
@@ -345,8 +346,10 @@ class GoldInventoryController extends Controller
         }
 
         $row = $this->orgQuery()->withTrashed()->findOrFail($id);
+        $cascadeStamp = $row->deleted_at;
         $row->deleted_by = null;
         $row->restore();
+        $this->restoreCodeRecords($row, $cascadeStamp);
 
         return response()->json([
             'success' => true,
@@ -420,6 +423,7 @@ class GoldInventoryController extends Controller
                 $row->deleted_by = $user?->id;
                 $row->save(); // runSoftDelete only writes deleted_at — persist deleted_by first
                 $row->delete();
+                $this->cascadeCodeRecords($row);
                 $deleted[] = ['id' => $row->id, 'item_code' => $row->item_code];
             }
 
@@ -513,6 +517,43 @@ class GoldInventoryController extends Controller
             'out_type' => $row->out_type,
             'deletable' => $extraMovements === 0 && $adjustments === 0 && $gia === 0,
         ];
+    }
+
+    /**
+     * Adjustments are keyed by item_code — shared by every row of that code.
+     * Once a delete leaves no live row for the code, they become orphans, so
+     * cascade a soft-delete stamped with this row's deleted_at (restore()
+     * matches on it). Sibling rows sharing the code keep everything; movements
+     * always stay (transfer-history audit trail).
+     */
+    private function cascadeCodeRecords(GoldInventory $row): void
+    {
+        $orgId = $this->context->organizationId();
+        $code = trim((string) ($row->item_code ?? ''));
+        if ($code === '' || $this->orgQuery()->where('item_code', $code)->exists()) {
+            return;
+        }
+
+        GoldAdjustment::query()
+            ->where('organization_id', $orgId)
+            ->where('item_code', $code)
+            ->update(['deleted_at' => $row->deleted_at, 'deleted_by' => $row->deleted_by]);
+    }
+
+    /** Bring back the code-level records this row's delete cascade removed. */
+    private function restoreCodeRecords(GoldInventory $row, ?CarbonInterface $deletedAt): void
+    {
+        $orgId = $this->context->organizationId();
+        $code = trim((string) ($row->item_code ?? ''));
+        if ($code === '' || $deletedAt === null) {
+            return;
+        }
+
+        GoldAdjustment::withTrashed()
+            ->where('organization_id', $orgId)
+            ->where('item_code', $code)
+            ->where('deleted_at', $deletedAt)
+            ->update(['deleted_at' => null, 'deleted_by' => null]);
     }
 
 

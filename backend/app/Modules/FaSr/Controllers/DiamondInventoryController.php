@@ -8,6 +8,7 @@ use App\Modules\Core\Models\Branch;
 use App\Modules\FaSr\Models\DiamondAdjustment;
 use App\Modules\FaSr\Models\DiamondInventory;
 use App\Modules\FaSr\Models\GiaPrice;
+use App\Modules\FaSr\Models\GiaPriceCard;
 use App\Modules\FaSr\Models\ItemMaster;
 use App\Modules\FaSr\Models\StockMovement;
 use App\Support\OrganizationContext;
@@ -239,6 +240,7 @@ class DiamondInventoryController extends Controller
         $row->deleted_by = $request->user()?->id;
         $row->save(); // runSoftDelete only writes deleted_at — persist deleted_by first
         $row->delete();
+        $this->cascadeCodeRecords($row);
 
         return response()->json([
             'success' => true,
@@ -268,8 +270,10 @@ class DiamondInventoryController extends Controller
         }
 
         $row = $this->orgQuery()->withTrashed()->findOrFail($id);
+        $cascadeStamp = $row->deleted_at;
         $row->deleted_by = null;
         $row->restore();
+        $this->restoreCodeRecords($row, $cascadeStamp);
 
         return response()->json([
             'success' => true,
@@ -343,6 +347,7 @@ class DiamondInventoryController extends Controller
                 $row->deleted_by = $user?->id;
                 $row->save(); // runSoftDelete only writes deleted_at — persist deleted_by first
                 $row->delete();
+                $this->cascadeCodeRecords($row);
                 $deleted[] = ['id' => $row->id, 'item_code' => $row->item_code];
             }
 
@@ -441,6 +446,66 @@ class DiamondInventoryController extends Controller
             'out_type' => $row->out_type,
             'deletable' => $extraMovements === 0 && $adjustments === 0 && $gia === 0,
         ];
+    }
+
+    /**
+     * Adjustments and GIA prices are keyed by item_code — shared by every row of
+     * that code. Once a delete leaves no live row for the code, those records
+     * become orphans, so cascade a soft-delete stamped with this row's
+     * deleted_at (restore() matches on it). Sibling rows sharing the code keep
+     * everything; movements always stay (transfer-history audit trail).
+     */
+    private function cascadeCodeRecords(DiamondInventory $row): void
+    {
+        $orgId = $this->context->organizationId();
+        $code = trim((string) ($row->item_code ?? ''));
+        if ($code === '' || $this->orgQuery()->where('item_code', $code)->exists()) {
+            return;
+        }
+
+        $stamp = ['deleted_at' => $row->deleted_at, 'deleted_by' => $row->deleted_by];
+
+        DiamondAdjustment::query()
+            ->where('organization_id', $orgId)
+            ->where('item_code', $code)
+            ->update($stamp);
+
+        $giaIds = GiaPrice::query()
+            ->where('organization_id', $orgId)
+            ->where('item_code', $code)
+            ->pluck('id');
+        if ($giaIds->isNotEmpty()) {
+            GiaPriceCard::query()->whereIn('gia_price_id', $giaIds)->update($stamp);
+            GiaPrice::query()->whereIn('id', $giaIds)->update($stamp);
+        }
+    }
+
+    /** Bring back the code-level records this row's delete cascade removed. */
+    private function restoreCodeRecords(DiamondInventory $row, ?CarbonInterface $deletedAt): void
+    {
+        $orgId = $this->context->organizationId();
+        $code = trim((string) ($row->item_code ?? ''));
+        if ($code === '' || $deletedAt === null) {
+            return;
+        }
+
+        $undo = ['deleted_at' => null, 'deleted_by' => null];
+
+        DiamondAdjustment::withTrashed()
+            ->where('organization_id', $orgId)
+            ->where('item_code', $code)
+            ->where('deleted_at', $deletedAt)
+            ->update($undo);
+
+        $giaIds = GiaPrice::withTrashed()
+            ->where('organization_id', $orgId)
+            ->where('item_code', $code)
+            ->where('deleted_at', $deletedAt)
+            ->pluck('id');
+        if ($giaIds->isNotEmpty()) {
+            GiaPriceCard::withTrashed()->whereIn('gia_price_id', $giaIds)->update($undo);
+            GiaPrice::withTrashed()->whereIn('id', $giaIds)->update($undo);
+        }
     }
 
 

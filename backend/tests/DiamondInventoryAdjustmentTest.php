@@ -6,6 +6,7 @@ use App\Modules\FaSr\Controllers\DiamondStockTransferController;
 use App\Modules\FaSr\Models\DiamondAdjustment;
 use App\Modules\FaSr\Models\DiamondInventory;
 use App\Modules\FaSr\Models\GiaPrice;
+use App\Modules\FaSr\Models\GiaPriceCard;
 use App\Modules\FaSr\Models\ItemMaster;
 use App\Modules\FaSr\Models\StockMovement;
 use App\Support\OrganizationContext;
@@ -40,6 +41,10 @@ final class DiamondInventoryAdjustmentTest extends TestCase
             '2026_12_02_000011_add_fa_sr_item_movement_support.php',
             '2026_12_03_000013_add_branch_id_to_fa_sr_item_tables.php',
             '2026_12_03_000014_add_stock_branch_to_fa_sr_diamond_inventories.php',
+            '2026_12_05_000016_create_fa_sr_platinum_inventories_table.php',
+            '2026_12_07_000018_create_fa_sr_gold_inventories_table.php',
+            '2026_12_10_000020_add_soft_deletes_to_fa_sr_stock_tables.php',
+            '2026_12_11_000021_add_deleted_by_to_fa_sr_stock_tables.php',
         ] as $migration) {
             (require __DIR__.'/../app/Modules/FaSr/Migrations/'.$migration)->up();
         }
@@ -53,7 +58,8 @@ final class DiamondInventoryAdjustmentTest extends TestCase
         ]);
         $context = new OrganizationContext;
         $context->setOrganizationId('org-a');
-        $this->controller = new DiamondInventoryController($context);
+        app()->instance(OrganizationContext::class, $context);
+        $this->controller = app()->make(DiamondInventoryController::class);
         $this->transferHistory = new DiamondStockTransferController($context);
         foreach (['Main', 'Shan Shan'] as $branchName) {
             Branch::create(['organization_id' => 'org-a', 'name' => $branchName, 'code' => $branchName, 'status' => 'active']);
@@ -185,7 +191,7 @@ final class DiamondInventoryAdjustmentTest extends TestCase
         $response = $this->controller->transfer(Request::create('/', 'POST', [
             'destination_branch' => 'Shan Shan', 'movement_date' => '2026-12-02', 'reference_no' => 'TRF-1',
         ]), $purchase['id'])->getData(true)['data'];
-        self::assertEquals(0, $response['source']['purchase_qty']);
+        self::assertEquals(1, $response['source']['purchase_qty']);
         self::assertEquals(0, $response['source']['closing_qty']);
         self::assertEquals(1, $response['target']['purchase_qty']);
         self::assertEquals(1, $response['target']['closing_qty']);
@@ -208,7 +214,7 @@ final class DiamondInventoryAdjustmentTest extends TestCase
 
         $transferredRows = $this->controller->index(Request::create('/', 'GET', ['stock_view' => 'transferred']))->getData(true)['data'];
         self::assertCount(1, $transferredRows);
-        self::assertSame($response['source']['id'], $transferredRows[0]['id']);
+        self::assertSame($response['target']['id'], $transferredRows[0]['id']);
 
         $allRows = $this->controller->index(Request::create('/', 'GET', ['stock_view' => 'all']))->getData(true)['data'];
         self::assertCount(2, $allRows);
@@ -321,13 +327,17 @@ final class DiamondInventoryAdjustmentTest extends TestCase
         self::assertNotNull(ItemMaster::where('item_code', 'MEE-DEL-1')->first());
         self::assertSame(1, StockMovement::where('item_code', 'MEE-DEL-1')->count());
 
-        $this->controller->destroy($purchase['id']);
+        $this->controller->destroy($this->adminRequest(), $purchase['id']);
 
+        // Last row for the code: row + code records soft-delete; master + movements stay.
         self::assertNull(DiamondInventory::where('item_code', 'MEE-DEL-1')->first());
-        self::assertNull(ItemMaster::where('item_code', 'MEE-DEL-1')->first());
+        self::assertNotNull(DiamondInventory::withTrashed()->where('item_code', 'MEE-DEL-1')->first());
+        self::assertNotNull(ItemMaster::where('item_code', 'MEE-DEL-1')->first());
         self::assertNull(DiamondAdjustment::where('item_code', 'MEE-DEL-1')->first());
+        self::assertNotNull(DiamondAdjustment::withTrashed()->where('item_code', 'MEE-DEL-1')->first());
         self::assertNull(GiaPrice::where('item_code', 'MEE-DEL-1')->first());
-        self::assertSame(0, StockMovement::where('item_code', 'MEE-DEL-1')->count());
+        self::assertNotNull(GiaPrice::withTrashed()->where('item_code', 'MEE-DEL-1')->first());
+        self::assertSame(1, StockMovement::where('item_code', 'MEE-DEL-1')->count());
     }
 
     public function test_deleting_one_transferred_row_keeps_item_master_while_other_row_exists(): void
@@ -340,14 +350,16 @@ final class DiamondInventoryAdjustmentTest extends TestCase
             'destination_branch' => 'Shan Shan',
         ]), $purchase['id'])->getData(true)['data'];
 
-        $this->controller->destroy($transfer['source']['id']);
+        $this->controller->destroy($this->adminRequest(), $transfer['source']['id']);
 
         self::assertNotNull(ItemMaster::where('item_code', 'MEE-DEL-2')->first());
         self::assertNotNull(DiamondInventory::find($transfer['target']['id']));
 
-        $this->controller->destroy($transfer['target']['id']);
-        self::assertNull(ItemMaster::where('item_code', 'MEE-DEL-2')->first());
+        $this->controller->destroy($this->adminRequest(), $transfer['target']['id']);
+        // Item Master is shared catalog data — it survives even the last row.
+        self::assertNotNull(ItemMaster::where('item_code', 'MEE-DEL-2')->first());
         self::assertNull(DiamondInventory::where('item_code', 'MEE-DEL-2')->first());
+        self::assertNotNull(DiamondInventory::withTrashed()->where('item_code', 'MEE-DEL-2')->first());
     }
 
     public function test_transfer_between_same_named_branches_uses_branch_id(): void
@@ -457,5 +469,73 @@ final class DiamondInventoryAdjustmentTest extends TestCase
         } catch (ValidationException $exception) {
             self::assertArrayHasKey('item_code', $exception->errors());
         }
+    }
+
+    private function adminRequest(): Request
+    {
+        $request = Request::create('/', 'DELETE');
+        $request->setUserResolver(fn () => (object) ['id' => 'admin-1', 'is_super_admin' => true]);
+
+        return $request;
+    }
+
+    public function test_force_delete_last_row_cascades_code_records_and_restore_recovers_them(): void
+    {
+        $inventory = $this->inventory();
+        $adjustment = $this->adjustment();
+        $otherOrg = $this->adjustment(['organization_id' => 'org-b']);
+        $otherCode = $this->adjustment(['item_code' => 'OTHER']);
+        $gia = GiaPrice::create(['organization_id' => 'org-a', 'item_code' => 'MEE-10048262']);
+        $card = $gia->cards()->create(['gia_card_qty' => 1, 'other_plus' => 250]);
+
+        $this->controller->destroy($this->adminRequest(), $inventory->id);
+
+        self::assertNotNull(DiamondInventory::withTrashed()->find($inventory->id)->deleted_at);
+        self::assertNotNull(DiamondAdjustment::withTrashed()->find($adjustment->id)->deleted_at);
+        self::assertNotNull(GiaPrice::withTrashed()->find($gia->id)->deleted_at);
+        self::assertNotNull(GiaPriceCard::withTrashed()->find($card->id)->deleted_at);
+        self::assertNull(DiamondAdjustment::withTrashed()->find($otherOrg->id)->deleted_at);
+        self::assertNull(DiamondAdjustment::withTrashed()->find($otherCode->id)->deleted_at);
+
+        $this->controller->restore($this->adminRequest(), $inventory->id);
+
+        self::assertNull(DiamondInventory::withTrashed()->find($inventory->id)->deleted_at);
+        self::assertNull(DiamondAdjustment::withTrashed()->find($adjustment->id)->deleted_at);
+        self::assertNull(GiaPrice::withTrashed()->find($gia->id)->deleted_at);
+        self::assertNull(GiaPriceCard::withTrashed()->find($card->id)->deleted_at);
+    }
+
+    public function test_force_delete_with_live_sibling_keeps_code_records(): void
+    {
+        $inventory = $this->inventory();
+        DiamondInventory::create([
+            'organization_id' => 'org-a', 'item_code' => 'MEE-10048262',
+            'internal_purchase' => 'Shan Shan', 'opening_qty' => 1,
+        ]);
+        $adjustment = $this->adjustment();
+        $gia = GiaPrice::create(['organization_id' => 'org-a', 'item_code' => 'MEE-10048262']);
+        $card = $gia->cards()->create(['gia_card_qty' => 1, 'other_plus' => 250]);
+
+        $this->controller->destroy($this->adminRequest(), $inventory->id);
+
+        self::assertNotNull(DiamondInventory::withTrashed()->find($inventory->id)->deleted_at);
+        self::assertNull(DiamondAdjustment::withTrashed()->find($adjustment->id)->deleted_at);
+        self::assertNull(GiaPrice::withTrashed()->find($gia->id)->deleted_at);
+        self::assertNull(GiaPriceCard::withTrashed()->find($card->id)->deleted_at);
+    }
+
+    public function test_restore_does_not_resurrect_independently_deleted_records(): void
+    {
+        $inventory = $this->inventory();
+        $independent = $this->adjustment();
+        $independent->deleted_at = '2020-01-01 00:00:00';
+        $independent->save();
+        $cascade = $this->adjustment();
+
+        $this->controller->destroy($this->adminRequest(), $inventory->id);
+        $this->controller->restore($this->adminRequest(), $inventory->id);
+
+        self::assertNotNull(DiamondAdjustment::withTrashed()->find($independent->id)->deleted_at);
+        self::assertNull(DiamondAdjustment::withTrashed()->find($cascade->id)->deleted_at);
     }
 }
