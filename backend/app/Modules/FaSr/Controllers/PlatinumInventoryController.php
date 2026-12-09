@@ -727,15 +727,16 @@ class PlatinumInventoryController extends Controller
                 'density', 'density_prefix', 'production_type', 'smith_name', 'colour_type',
                 'every_long_string_ring', 'original_gram', 'adjustment_gram', 'gram_price',
             ]);
-            // Internal Purchase stays frozen at the original buy; Stock Branch becomes the destination.
+            // Internal Purchase records where this hop arrived from (the source's
+            // current stock location); Stock Branch becomes the destination.
             $target = PlatinumInventory::create([
                 ...$attrs,
                 'organization_id' => $orgId,
                 'sort_order' => $maxSort + 10,
                 'register_date' => $date,
                 'goldsmith_date' => $source->goldsmith_date,
-                'internal_purchase' => $source->internal_purchase,
-                'branch_id' => $source->branch_id,
+                'internal_purchase' => $fromStock,
+                'branch_id' => $fromStockId,
                 'stock_branch' => $destination,
                 'stock_branch_id' => $destBranch->id,
                 'opening_qty' => 0,

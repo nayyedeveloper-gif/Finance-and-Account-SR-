@@ -244,6 +244,35 @@ final class DiamondInventoryAdjustmentTest extends TestCase
         self::assertCount(0, $this->transferHistory->index(Request::create('/', 'GET', ['branch' => 'Other']))->getData(true)['data']);
     }
 
+    public function test_second_transfer_records_previous_stock_branch_as_internal_purchase(): void
+    {
+        Branch::create(['organization_id' => 'org-a', 'name' => 'Yangon', 'code' => 'Yangon', 'status' => 'active']);
+        $purchase = $this->controller->purchase(Request::create('/', 'POST', [
+            'item_code' => 'MEE-TRF-2', 'internal_purchase' => 'Main', 'original_price' => 500,
+            'register_date' => '2026-12-01',
+        ]))->getData(true)['data'];
+
+        // Hop 1: Main -> Shan Shan. Purchase branch is also the from branch.
+        $first = $this->controller->transfer(Request::create('/', 'POST', [
+            'destination_branch' => 'Shan Shan', 'movement_date' => '2026-12-02',
+        ]), $purchase['id'])->getData(true)['data'];
+        self::assertSame('Main', $first['target']['internal_purchase']);
+        self::assertSame('Shan Shan', $first['target']['stock_branch']);
+
+        // Hop 2: Shan Shan -> Yangon. Internal Purchase must now read Shan Shan.
+        $second = $this->controller->transfer(Request::create('/', 'POST', [
+            'destination_branch' => 'Yangon', 'movement_date' => '2026-12-03',
+        ]), $first['target']['id'])->getData(true)['data'];
+        self::assertSame('Shan Shan', $second['target']['internal_purchase']);
+        self::assertSame('Yangon', $second['target']['stock_branch']);
+        self::assertSame('Transferred', $second['source']['out_type']);
+
+        // The hop-2 row still surfaces in the Transferred view.
+        $transferredRows = $this->controller->index(Request::create('/', 'GET', ['stock_view' => 'transferred']))->getData(true)['data'];
+        self::assertCount(1, $transferredRows);
+        self::assertSame($second['target']['id'], $transferredRows[0]['id']);
+    }
+
     public function test_inventory_import_registers_missing_item_master_and_folds_legacy_transfer_columns(): void
     {
         $headers = [

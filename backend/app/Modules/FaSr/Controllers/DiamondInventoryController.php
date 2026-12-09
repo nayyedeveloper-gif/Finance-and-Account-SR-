@@ -795,15 +795,16 @@ class DiamondInventoryController extends Controller
                 'every_long_string_ring', 'diamond_qty', 'gem_qty', 'diamond_carat',
                 'gem_carat', 'total_gram', 'original_price', 'adjustment',
             ]);
-            // Internal Purchase stays frozen at the original buy; Stock Branch becomes the destination.
+            // Internal Purchase records where this hop arrived from (the source's
+            // current stock location); Stock Branch becomes the destination.
             $target = DiamondInventory::create([
                 ...$attrs,
                 'organization_id' => $orgId,
                 'sort_order' => $maxSort + 10,
                 'register_date' => $date,
                 'goldsmith_date' => $source->goldsmith_date,
-                'internal_purchase' => $source->internal_purchase,
-                'branch_id' => $source->branch_id,
+                'internal_purchase' => $fromStock,
+                'branch_id' => $fromStockId,
                 'stock_branch' => $destination,
                 'stock_branch_id' => $destBranch->id,
                 'opening_qty' => 0,
