@@ -28,6 +28,8 @@ class DiamondInventoryController extends Controller
 {
     private const IMPORTED_ADJUSTMENT_REMARK = 'Imported from Diamond Inventory';
 
+    private const IMPORTED_GIA_REPORT = 'Imported from Diamond Inventory';
+
     private const EXPORT_HEADERS = [
         'Register Date',
         'Goldsmith Date',
@@ -891,6 +893,7 @@ class DiamondInventoryController extends Controller
             // Legacy files may still include Transfer In/Out — fold those into purchase/out.
             $headerProbe = trim((string) ($rows[0][18] ?? ''));
             $exportLayout = strcasecmp($headerProbe, 'GIA Price') === 0;
+            $importedGia = null;
             $stockHeaderIndex = $exportLayout ? 22 : 20;
             $hasStockBranchCol = strcasecmp(trim((string) ($rows[0][$stockHeaderIndex] ?? '')), 'Stock Branch') === 0;
             $stockOffset = $hasStockBranchCol ? 1 : 0;
@@ -900,6 +903,7 @@ class DiamondInventoryController extends Controller
             $transferOut = null;
 
             if ($exportLayout) {
+                $importedGia = $this->nullableNum($row[18] ?? null);
                 $attrs['adjustment'] = $this->nullableNum($row[19] ?? null);
                 $attrs['internal_purchase'] = $this->nullableStr($row[21] ?? null, 120);
                 if ($hasStockBranchCol) {
@@ -987,6 +991,9 @@ class DiamondInventoryController extends Controller
             $item->fill($attrs);
             $item->save();
             $this->syncImportedAdjustment($orgId, $item, $attrs);
+            if ($exportLayout) {
+                $this->syncImportedGiaPrice($orgId, $item, $importedGia);
+            }
             if ($wasNew) {
                 $imported++;
             }
@@ -1051,6 +1058,76 @@ class DiamondInventoryController extends Controller
             'remark' => self::IMPORTED_ADJUSTMENT_REMARK,
         ]);
         $adjustment->save();
+    }
+
+    /**
+     * Rows imported via the full-layout template carrying a GIA Price surface in
+     * the GIA workbench as a placeholder card (Other Plus = the imported amount,
+     * report number marked as imported) so the user can flesh out real card
+     * detail later. Parents that already hold user-entered cards are never
+     * touched; a cleared/zero value removes only the placeholder card.
+     */
+    private function syncImportedGiaPrice(string $orgId, DiamondInventory $item, ?float $amount): void
+    {
+        $parent = GiaPrice::query()
+            ->where('organization_id', $orgId)
+            ->where('item_code', $item->item_code)
+            ->first();
+
+        $marker = $parent?->cards()
+            ->where('gia_report_number', self::IMPORTED_GIA_REPORT)
+            ->first();
+        $hasUserCards = $parent !== null && $parent->cards()
+            ->where(function ($q) {
+                $q->where('gia_report_number', '!=', self::IMPORTED_GIA_REPORT)
+                    ->orWhereNull('gia_report_number');
+            })
+            ->exists();
+
+        if ($amount === null || abs((float) $amount) < 1e-9) {
+            $marker?->delete();
+            if ($parent !== null && ! $hasUserCards && ! $parent->cards()->exists()) {
+                $parent->delete();
+            }
+            return;
+        }
+
+        if ($parent !== null && $marker === null && $hasUserCards) {
+            return;
+        }
+
+        $master = ItemMaster::query()
+            ->where('organization_id', $orgId)
+            ->where('item_code', $item->item_code)
+            ->first();
+
+        if ($parent === null) {
+            $parent = new GiaPrice();
+            $parent->organization_id = $orgId;
+            $parent->sort_order = ((int) GiaPrice::query()
+                ->where('organization_id', $orgId)
+                ->max('sort_order')) + 10;
+        }
+        $parent->fill([
+            'register_date' => $item->register_date ?? now()->toDateString(),
+            'item_code' => $item->item_code,
+            'item_category' => $master->item_category ?? $item->item_category,
+            'total_gram' => $master->total_gram ?? $item->total_gram,
+            'side_diamond_value' => $master->original_price ?? $item->original_price,
+        ]);
+        $parent->save();
+
+        if ($marker === null) {
+            $marker = $parent->cards()->make();
+            $marker->sort_order = ((int) $parent->cards()->max('sort_order')) + 10;
+        }
+        $marker->fill([
+            'gia_card_qty' => 1,
+            'gia_date' => $item->register_date ?? now()->toDateString(),
+            'gia_report_number' => self::IMPORTED_GIA_REPORT,
+            'other_plus' => $amount,
+        ]);
+        $marker->save();
     }
 
     private function orgQuery()
