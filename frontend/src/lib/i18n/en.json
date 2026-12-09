@@ -102,6 +102,8 @@
     "expenses": "Expenses",
     "hr": "HR",
     "faSr": "F&A (SR)",
+    "vouchersInvoices": "Vouchers & Invoices",
+    "salesInvoices": "Sales Invoices",
     "pod": "POD",
     "distribution": "Distribution",
     "costing": "Costing & Barcode",
@@ -872,6 +874,30 @@
     "purgeNRows": "Permanently delete {count} row(s)",
     "transferDetailTitle": "Transfer detail",
     "exportedRows": "Exported {count} row(s)"
+  },
+  "vouchers": {
+    "salesInvoicesTitle": "Sales Invoices",
+    "salesInvoicesDesc": "Create and manage customer sales invoices.",
+    "newInvoice": "New Invoice",
+    "editInvoice": "Edit Invoice",
+    "viewInvoice": "Invoice Detail",
+    "invoiceDialogDesc": "Invoice header details — item lines can be attached later.",
+    "invoiceNo": "Invoice No",
+    "invoiceDate": "Invoice Date",
+    "customerName": "Customer Name",
+    "customerPhone": "Customer Phone",
+    "totalAmount": "Total Amount",
+    "searchPlaceholder": "Search invoice no, customer, phone…",
+    "emptyInvoices": "No invoices yet. Click New Invoice to create one.",
+    "invoiceRequired": "Invoice No and Invoice Date are required.",
+    "deleteTitle": "Delete invoice?",
+    "deleteMsg": "Invoice {code} will be deleted.",
+    "status": {
+      "draft": "Draft",
+      "issued": "Issued",
+      "paid": "Paid",
+      "cancelled": "Cancelled"
+    }
   },
   "pod": {
     "overview": "Overview",

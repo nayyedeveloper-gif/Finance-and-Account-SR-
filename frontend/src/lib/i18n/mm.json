@@ -104,6 +104,8 @@
     "expenses": "ကုန်ကျစရိတ်",
     "hr": "လူ့စွမ်းအား",
     "faSr": "F&A (SR)",
+    "vouchersInvoices": "ဘောင်ချာနှင့် ပြေစာများ",
+    "salesInvoices": "ရောင်းချမှု ပြေစာများ",
     "pod": "POD",
     "distribution": "ဖြန့်ဖြူးရေး",
     "costing": "ကုန်ကျစရိတ်နှင့် ဘားကုဒ်",
@@ -874,6 +876,30 @@
     "purgeNRows": "တန်း {count} ခု အပြီးတိုင် ဖျက်မည်",
     "transferDetailTitle": "လွှဲပြောင်းမှု အသေးစိတ်",
     "exportedRows": "တန်း {count} ခု ထုတ်ယူပြီးပါပြီ"
+  },
+  "vouchers": {
+    "salesInvoicesTitle": "ရောင်းချမှု ပြေစာများ",
+    "salesInvoicesDesc": "ဖောက်သည် ရောင်းချမှု ပြေစာများကို ဖန်တီးပြီး စီမံနိုင်သည်။",
+    "newInvoice": "ပြေစာအသစ်",
+    "editInvoice": "ပြေစာ ပြင်ဆင်မည်",
+    "viewInvoice": "ပြေစာ အသေးစိတ်",
+    "invoiceDialogDesc": "ပြေစာ အဓိကအချက်အလက်များ — ပစ္စည်းစာရင်းများ နောက်တွင် ထည့်နိုင်သည်။",
+    "invoiceNo": "ပြေစာနံပါတ်",
+    "invoiceDate": "ပြေစာရက်စွဲ",
+    "customerName": "ဖောက်သည်အမည်",
+    "customerPhone": "ဖန်ဆသည် ဖုန်းနံပါတ်",
+    "totalAmount": "စုစုပေါင်းပမာဏ",
+    "searchPlaceholder": "ပြေစာနံပါတ်၊ ဖောက်သည်အမည်၊ ဖုန်း ရှာရန်…",
+    "emptyInvoices": "ပြေစာ မရှိသေးပါ။ ပြေစာအသစ် ခလုတ်ဖြင့် ဖန်တီးပါ။",
+    "invoiceRequired": "ပြေစာနံပါတ်နှင့် ပြေစာရက်စွဲ လိုအပ်ပါသည်။",
+    "deleteTitle": "ပြေစာ ဖျက်မည်?",
+    "deleteMsg": "ပြေစာ {code} ကို ဖျက်ပါမည်။",
+    "status": {
+      "draft": "မူကြမ်း",
+      "issued": "ထုတ်ပေးပြီး",
+      "paid": "ပေးချေပြီး",
+      "cancelled": "ပယ်ဖျက်ပြီး"
+    }
   },
   "pod": {
     "overview": "ခြုံငုံသုံးသပ်ချက်",
