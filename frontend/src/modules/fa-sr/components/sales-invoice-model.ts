@@ -264,13 +264,20 @@ export function patchPayment(row: DraftRow, key: string, partial: Partial<Paymen
   };
 }
 
+/** Characters allowed while typing a phone number. */
+export const PHONE_CHARS = /[^0-9၀-၉+\s\-().]/g;
+
 /**
- * Normalize a phone number: Myanmar digits → ASCII, strip separators,
- * +959… / 959… → 09…. Returns null for blank input.
+ * Normalize a phone number: Myanmar digits → ASCII, drop separators and
+ * any non-digit characters, +959… / 959… → 09…. Null for blank input.
  */
 export function normalizePhone(raw: string | null | undefined): string | null {
-  const v = toEnDigits((raw ?? "").trim()).replace(/[\s\-().]/g, "");
-  if (!v) return null;
+  const stripped = toEnDigits((raw ?? "").trim()).replace(/[^\d+]/g, "");
+  if (!stripped) return null;
+  const v = stripped.startsWith("+")
+    ? "+" + stripped.slice(1).replace(/\+/g, "")
+    : stripped.replace(/\+/g, "");
+  if (!v || v === "+") return null;
   return v.replace(/^\+?959/, "0");
 }
 
