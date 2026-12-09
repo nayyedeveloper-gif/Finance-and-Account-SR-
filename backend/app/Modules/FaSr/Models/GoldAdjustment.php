@@ -19,6 +19,7 @@ class GoldAdjustment extends Model
         'adjustment_date',
         'repair_invoice',
         'item_code',
+        'inventory_id',
         'item_category',
         'original_kyat',
         'original_pe',
@@ -83,5 +84,9 @@ class GoldAdjustment extends Model
     public function getAdjYweAttribute(): ?float
     {
         return GoldWeight::decompose($this->adj_gram)['ywe'] ?? null;
+    }
+    public function inventory()
+    {
+        return $this->belongsTo(GoldInventory::class, 'inventory_id')->withTrashed();
     }
 }

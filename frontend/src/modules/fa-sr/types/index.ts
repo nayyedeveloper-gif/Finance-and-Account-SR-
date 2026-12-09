@@ -405,7 +405,19 @@ export type FaSrGiaPriceInput = {
   >;
 };
 
+export interface FaSrAdjustmentStockRow {
+  id: string;
+  branch: string;
+}
+
+export interface FaSrAdjustmentInventoryRef {
+  id: string;
+  internal_purchase?: string | null;
+  stock_branch?: string | null;
+}
+
 export interface FaSrDiamondAdjustmentLookup {
+  rows?: FaSrAdjustmentStockRow[];
   item_code: string;
   item_category?: string | null;
   original_diamond_qty?: number | null;
@@ -423,6 +435,8 @@ export interface FaSrDiamondAdjustment {
   adjustment_date?: string | null;
   repair_invoice?: string | null;
   item_code?: string | null;
+  inventory_id?: string | null;
+  inventory?: FaSrAdjustmentInventoryRef | null;
   item_category?: string | null;
   original_diamond_qty?: number | null;
   original_gem_qty?: number | null;
@@ -546,6 +560,7 @@ export interface FaSrPlatinumInventoryLookup {
 }
 
 export interface FaSrPlatinumAdjustmentLookup {
+  rows?: FaSrAdjustmentStockRow[];
   item_code: string;
   item_category?: string | null;
   original_gram?: number | null;
@@ -558,6 +573,8 @@ export interface FaSrPlatinumAdjustment {
   adjustment_date?: string | null;
   repair_invoice?: string | null;
   item_code?: string | null;
+  inventory_id?: string | null;
+  inventory?: FaSrAdjustmentInventoryRef | null;
   item_category?: string | null;
   original_gram?: number | null;
   finish_gram?: number | null;
@@ -726,6 +743,7 @@ export interface FaSrGoldInventoryLookup {
 }
 
 export interface FaSrGoldAdjustmentLookup {
+  rows?: FaSrAdjustmentStockRow[];
   item_code: string;
   item_category?: string | null;
   original_kyat?: number | null;
@@ -740,6 +758,8 @@ export interface FaSrGoldAdjustment {
   adjustment_date?: string | null;
   repair_invoice?: string | null;
   item_code?: string | null;
+  inventory_id?: string | null;
+  inventory?: FaSrAdjustmentInventoryRef | null;
   item_category?: string | null;
   original_kyat?: number | null;
   original_pe?: number | null;

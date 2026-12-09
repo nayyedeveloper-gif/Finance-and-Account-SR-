@@ -43,9 +43,12 @@ final class DiamondInventoryAdjustmentTest extends TestCase
             '2026_12_03_000013_add_branch_id_to_fa_sr_item_tables.php',
             '2026_12_03_000014_add_stock_branch_to_fa_sr_diamond_inventories.php',
             '2026_12_05_000016_create_fa_sr_platinum_inventories_table.php',
+            '2026_12_05_000017_create_fa_sr_platinum_adjustments_table.php',
             '2026_12_07_000018_create_fa_sr_gold_inventories_table.php',
+            '2026_12_07_000019_create_fa_sr_gold_adjustments_table.php',
             '2026_12_10_000020_add_soft_deletes_to_fa_sr_stock_tables.php',
             '2026_12_11_000021_add_deleted_by_to_fa_sr_stock_tables.php',
+            '2026_12_13_000002_add_inventory_id_to_fa_sr_adjustments_tables.php',
         ] as $migration) {
             (require __DIR__.'/../app/Modules/FaSr/Migrations/'.$migration)->up();
         }
@@ -644,5 +647,46 @@ final class DiamondInventoryAdjustmentTest extends TestCase
         self::assertNull(DiamondInventory::withTrashed()->find($second->id));
         // The live row passed in the payload is untouched — purge needs the archive.
         self::assertNull(DiamondInventory::withTrashed()->find($live->id)->deleted_at);
+    }
+
+    public function test_row_bound_adjustment_applies_only_to_its_row(): void
+    {
+        $first = $this->inventory();
+        $second = DiamondInventory::create([
+            'organization_id' => 'org-a', 'item_code' => 'MEE-10048262',
+            'diamond_qty' => 2, 'gem_qty' => 2, 'diamond_carat' => 0.5,
+            'gem_carat' => 0.5, 'total_gram' => 2.0,
+            'original_price' => 2000, 'adjustment' => 40, 'opening_qty' => 1,
+            'stock_branch' => 'Shan Shan',
+        ]);
+
+        // A row-bound adjustment (e.g. made at the destination branch) must
+        // not overwrite the sibling row's own values.
+        $this->adjustment(['inventory_id' => $second->id]);
+
+        $rows = collect($this->rows())->keyBy('id');
+
+        self::assertEquals(3, $rows[(string) $second->id]['diamond_qty']);
+        self::assertEquals(250.5, $rows[(string) $second->id]['adjustment']);
+        self::assertEquals(1, $rows[(string) $first->id]['diamond_qty']);
+        self::assertEquals(10, $rows[(string) $first->id]['adjustment']);
+    }
+
+    public function test_code_level_adjustment_still_applies_to_all_rows_of_code(): void
+    {
+        $first = $this->inventory();
+        $second = DiamondInventory::create([
+            'organization_id' => 'org-a', 'item_code' => 'MEE-10048262',
+            'diamond_qty' => 2, 'total_gram' => 2.0,
+            'original_price' => 2000, 'adjustment' => 40, 'opening_qty' => 1,
+        ]);
+
+        // Unbound (code-level) adjustments keep legacy shared behavior.
+        $this->adjustment();
+
+        $rows = collect($this->rows())->keyBy('id');
+
+        self::assertEquals(250.5, $rows[(string) $first->id]['adjustment']);
+        self::assertEquals(250.5, $rows[(string) $second->id]['adjustment']);
     }
 }

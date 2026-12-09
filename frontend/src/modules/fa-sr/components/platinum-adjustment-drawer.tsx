@@ -133,6 +133,7 @@ export function PlatinumAdjustmentDrawer({
   const [row, setRow] = useState<DraftRow | null>(null);
   const snapshot = useRef<string>("");
   const [lookingUp, setLookingUp] = useState(false);
+  const [stockRows, setStockRows] = useState<{ id: string; branch: string }[]>([]);
   const [saving, setSaving] = useState(false);
   const [confirmDiscard, setConfirmDiscard] = useState(false);
 
@@ -195,6 +196,23 @@ export function PlatinumAdjustmentDrawer({
     return () => window.removeEventListener("keydown", onKey);
   });
 
+  // Fetch the live stock rows for the chosen item code — each row is a
+  // separate branch stint, and the adjustment binds to one of them.
+  useEffect(() => {
+    const code = row?.item_code?.trim();
+    if (!code) {
+      setStockRows([]);
+      return;
+    }
+    let live = true;
+    void lookupPlatinumAdjustmentOriginal(code).then((found) => {
+      if (live) setStockRows(found?.rows ?? []);
+    });
+    return () => {
+      live = false;
+    };
+  }, [row?.item_code]);
+
   const busy = mutating || lookingUp || saving;
 
   const itemCodeOptions = useMemo(() => {
@@ -219,6 +237,31 @@ export function PlatinumAdjustmentDrawer({
     ];
   }, [itemMasters, row?.item_code, inStockCodes]);
 
+  const stockRowOptions = useMemo(() => {
+    const opts = stockRows.map((r) => ({
+      value: r.id,
+      label: r.branch,
+      searchKeywords: r.branch,
+    }));
+    const bound = row?.inventory_id;
+    if (bound && !opts.some((o) => o.value === bound)) {
+      opts.unshift({
+        value: bound,
+        label: row?.inventory_branch || "—",
+        searchKeywords: row?.inventory_branch ?? "",
+      });
+    }
+    return [
+      { value: "", label: trField("Shared (all rows)"), searchKeywords: "shared all none" },
+      ...opts,
+    ];
+  }, [stockRows, row?.inventory_id, row?.inventory_branch]);
+
+  const boundBranch =
+    stockRows.find((r) => r.id === row?.inventory_id)?.branch ??
+    row?.inventory_branch ??
+    null;
+
   if (!req) return null;
 
   const patch = (partial: Partial<DraftRow>) => {
@@ -229,7 +272,7 @@ export function PlatinumAdjustmentDrawer({
     if (!row) return;
     const code = itemCode.trim();
     if (!code) {
-      patch({ item_code: null, item_category: null, original_gram: null });
+      patch({ item_code: null, inventory_id: null, item_category: null, original_gram: null });
       return;
     }
     setLookingUp(true);
@@ -237,11 +280,12 @@ export function PlatinumAdjustmentDrawer({
       const found = await lookupPlatinumAdjustmentOriginal(code);
       if (!found) {
         toast.error(t("faSr.itemNotFound", { code }));
-        patch({ item_code: code, item_category: null, original_gram: null });
+        patch({ item_code: code, inventory_id: null, item_category: null, original_gram: null });
         return;
       }
       patch({
         item_code: found.item_code,
+        inventory_id: found.rows?.length === 1 ? found.rows[0].id : null,
         item_category: found.item_category ?? null,
         original_gram: found.original_gram ?? null,
       });
@@ -371,6 +415,26 @@ export function PlatinumAdjustmentDrawer({
                   ) : (
                     <div className="flex min-h-9 items-center rounded-md bg-muted/40 px-2.5 text-sm font-medium">
                       {row.item_code || <span className="text-muted-foreground">—</span>}
+                    </div>
+                  )}
+                </div>
+                <div className="space-y-1">
+                  <Label className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+                    {trField("Stock Row")} ({trField("Branch")})
+                  </Label>
+                  {editable ? (
+                    <SearchableSelect
+                      value={row.inventory_id ?? ""}
+                      disabled={busy || !row.item_code}
+                      placeholder={trField("Shared (all rows)")}
+                      searchPlaceholder="Search branch…"
+                      options={stockRowOptions}
+                      triggerClassName="h-9 bg-background"
+                      onChange={(v) => patch({ inventory_id: v || null })}
+                    />
+                  ) : (
+                    <div className="flex min-h-9 items-center rounded-md bg-muted/40 px-2.5 text-sm">
+                      {boundBranch || <span className="text-muted-foreground">—</span>}
                     </div>
                   )}
                 </div>

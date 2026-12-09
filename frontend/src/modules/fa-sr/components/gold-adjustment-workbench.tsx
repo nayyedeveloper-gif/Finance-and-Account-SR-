@@ -100,7 +100,7 @@ function SignedNum({ value }: { value: number | null | undefined }) {
   );
 }
 
-const COL_COUNT = 18;
+const COL_COUNT = 19;
 
 export function GoldAdjustmentWorkbench() {
   const { t } = useI18n();
@@ -238,6 +238,12 @@ export function GoldAdjustmentWorkbench() {
             </TableHead>
             <TableHead
               rowSpan={2}
+              className="min-w-[7rem] border-r text-center text-xs uppercase tracking-wide"
+            >
+              {trField("Branch")}
+            </TableHead>
+            <TableHead
+              rowSpan={2}
               className="min-w-[8rem] border-r text-center text-xs uppercase tracking-wide"
             >
               {trField("Item Category")}
@@ -330,6 +336,9 @@ export function GoldAdjustmentWorkbench() {
                 </TableCell>
                 <TableCell className={ITEM_CODE_CELL}>
                   <ReadonlyText value={row.item_code} />
+                </TableCell>
+                <TableCell className="border-r p-1.5">
+                  <ReadonlyText value={row.inventory_branch} />
                 </TableCell>
                 <TableCell className="border-r p-1.5">
                   <ReadonlyText value={row.item_category} />

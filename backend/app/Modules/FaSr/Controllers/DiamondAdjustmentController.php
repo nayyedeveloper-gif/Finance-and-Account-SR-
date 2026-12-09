@@ -8,6 +8,7 @@ use App\Modules\FaSr\Models\ItemMaster;
 use App\Support\OrganizationContext;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
+use Illuminate\Validation\Rule;
 use PhpOffice\PhpSpreadsheet\IOFactory;
 use PhpOffice\PhpSpreadsheet\Shared\Date as ExcelDate;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
@@ -48,7 +49,7 @@ class DiamondAdjustmentController extends Controller
 
     public function index(Request $request)
     {
-        $query = $this->orgQuery();
+        $query = $this->orgQuery()->with('inventory:id,internal_purchase,stock_branch');
 
         if ($request->filled('search')) {
             $search = trim((string) $request->query('search'));
@@ -96,9 +97,22 @@ class DiamondAdjustmentController extends Controller
             ]);
         }
 
+        // Live stock rows for this code — the adjustment is bound to one
+        // of them so each branch keeps its own adjustment.
+        $stockRows = DiamondInventory::query()
+            ->where('organization_id', $this->context->organizationId())
+            ->where('item_code', $code)
+            ->get(['id', 'internal_purchase', 'stock_branch'])
+            ->map(fn (DiamondInventory $inv) => [
+                'id' => $inv->id,
+                'branch' => trim((string) ($inv->stock_branch ?: $inv->internal_purchase)) ?: '—',
+            ])
+            ->values();
+
         return response()->json([
             'success' => true,
             'data' => [
+                'rows' => $stockRows,
                 'item_code' => $row->item_code,
                 'item_category' => $row->item_category,
                 'original_diamond_qty' => $row->dia_qty,
@@ -113,7 +127,7 @@ class DiamondAdjustmentController extends Controller
 
     public function show(string $id)
     {
-        $row = $this->orgQuery()->findOrFail($id);
+        $row = $this->orgQuery()->with('inventory:id,internal_purchase,stock_branch')->findOrFail($id);
 
         return response()->json([
             'success' => true,
@@ -143,7 +157,7 @@ class DiamondAdjustmentController extends Controller
 
     public function update(Request $request, string $id)
     {
-        $row = $this->orgQuery()->findOrFail($id);
+        $row = $this->orgQuery()->with('inventory:id,internal_purchase,stock_branch')->findOrFail($id);
         $oldCode = $row->item_code;
         $row->update($this->validatePayload($request));
         $orgId = $this->context->organizationId();
@@ -161,7 +175,7 @@ class DiamondAdjustmentController extends Controller
 
     public function destroy(string $id)
     {
-        $row = $this->orgQuery()->findOrFail($id);
+        $row = $this->orgQuery()->with('inventory:id,internal_purchase,stock_branch')->findOrFail($id);
         $code = $row->item_code;
         $row->delete();
         $this->resyncInventoryAdjustment($this->context->organizationId(), $code);
@@ -359,6 +373,11 @@ class DiamondAdjustmentController extends Controller
      * withAdjustment() displays — the latest surviving record's adj amount
      * (or cleared when none remain).
      */
+    /**
+     * Keep each inventory row's stored Adjustment amount equal to what
+     * withAdjustment() displays: the latest row-bound record's adj amount,
+     * falling back to the latest code-level (unbound) record, or null.
+     */
     private function resyncInventoryAdjustment(string $orgId, ?string $itemCode): void
     {
         $code = trim((string) $itemCode);
@@ -366,19 +385,33 @@ class DiamondAdjustmentController extends Controller
             return;
         }
 
-        $latest = DiamondAdjustment::query()
+        $adjustments = DiamondAdjustment::query()
             ->where('organization_id', $orgId)
             ->where('item_code', $code)
             ->orderByDesc('adjustment_date')
             ->orderByDesc('created_at')
             ->orderByDesc('sort_order')
             ->orderByDesc('id')
-            ->first();
+            ->get();
+
+        $byRow = [];
+        $codeLevel = null;
+        foreach ($adjustments as $adj) {
+            if ($adj->inventory_id !== null) {
+                $byRow[(string) $adj->inventory_id] ??= $adj;
+            } else {
+                $codeLevel ??= $adj;
+            }
+        }
 
         DiamondInventory::query()
             ->where('organization_id', $orgId)
             ->where('item_code', $code)
-            ->update(['adjustment' => $latest?->adj_amount]);
+            ->get(['id'])
+            ->each(function (DiamondInventory $row) use ($byRow, $codeLevel) {
+                $latest = $byRow[(string) $row->id] ?? $codeLevel;
+                $row->update(['adjustment' => $latest?->adj_amount]);
+            });
     }
 
     private function orgQuery()
@@ -415,6 +448,12 @@ class DiamondAdjustmentController extends Controller
             'adjustment_date' => ['nullable', 'date'],
             'repair_invoice' => ['nullable', 'string', 'max:120'],
             'item_code' => ['nullable', 'string', 'max:120'],
+            'inventory_id' => [
+                'nullable',
+                'uuid',
+                Rule::exists('fa_sr_diamond_inventories', 'id')
+                    ->where('organization_id', $this->context->organizationId()),
+            ],
             'item_category' => ['nullable', 'string', 'max:120'],
             'original_diamond_qty' => ['nullable', 'numeric'],
             'original_gem_qty' => ['nullable', 'numeric'],

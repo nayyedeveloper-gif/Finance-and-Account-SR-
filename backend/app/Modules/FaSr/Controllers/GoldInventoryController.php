@@ -158,7 +158,7 @@ class GoldInventoryController extends Controller
         $query = $this->filteredQuery($request);
 
         $rows = $query->get();
-        $adjustments = $this->latestAdjustments($rows->pluck('item_code')->all());
+        $adjustments = $this->latestAdjustmentsForRows($rows);
 
         $stockView = $this->stockViewMode($request);
         $transferredIds = $this->transferredInventoryIds(
@@ -168,7 +168,7 @@ class GoldInventoryController extends Controller
         $data = $rows->map(function (GoldInventory $row) use ($adjustments) {
             $code = trim((string) ($row->item_code ?? ''));
 
-            return $row->withAdjustment($adjustments[$code] ?? null);
+            return $row->withAdjustment($adjustments[(string) $row->id] ?? null);
         })->filter(fn (GoldInventory $row) => $this->visibleInStockView($row, $stockView, $transferredIds))
             ->values();
 
@@ -208,7 +208,7 @@ class GoldInventoryController extends Controller
             ->where('item_code', $code)
             ->first();
 
-        $adjustment = $this->latestAdjustments([$code])[$code] ?? null;
+        $adjustment = $this->latestAdjustmentForCode($code);
         $originalParts = GoldWeight::decompose($item?->total_gram) ?? ['kyat' => null, 'pe' => null, 'ywe' => null];
         $adjustedValues = [
             'original_kyat' => $item?->total_gram !== null ? $originalParts['kyat'] : null,
@@ -1024,7 +1024,7 @@ class GoldInventoryController extends Controller
         }
 
         $rows = $this->filteredQuery($request)->get();
-        $adjustments = $this->latestAdjustments($rows->pluck('item_code')->all());
+        $adjustments = $this->latestAdjustmentsForRows($rows);
 
         $stockView = $this->stockViewMode($request);
         $transferredIds = $this->transferredInventoryIds(
@@ -1034,7 +1034,7 @@ class GoldInventoryController extends Controller
         $data = [self::EXPORT_HEADERS];
         foreach ($rows as $row) {
             $code = trim((string) ($row->item_code ?? ''));
-            $enriched = $row->withAdjustment($adjustments[$code] ?? null);
+            $enriched = $row->withAdjustment($adjustments[(string) $row->id] ?? null);
             if (! $this->visibleInStockView($enriched, $stockView, $transferredIds)) {
                 continue;
             }
@@ -1222,7 +1222,7 @@ class GoldInventoryController extends Controller
 
         $query = GoldAdjustment::query()
             ->where('organization_id', $orgId)
-            ->where('item_code', $item->item_code)
+            ->where('inventory_id', $item->id)
             ->where('remark', self::IMPORTED_ADJUSTMENT_REMARK);
 
         $adjGram = $attrs['adjustment_gram'];
@@ -1247,6 +1247,7 @@ class GoldInventoryController extends Controller
             'organization_id' => $orgId,
             'adjustment_date' => $item->goldsmith_date ?? $item->register_date ?? now()->toDateString(),
             'item_code' => $item->item_code,
+            'inventory_id' => $item->id,
             'item_category' => $item->item_category,
             'original_kyat' => $item->original_kyat,
             'original_pe' => $item->original_pe,
@@ -1492,41 +1493,84 @@ class GoldInventoryController extends Controller
 
     private function enrich(GoldInventory $row): GoldInventory
     {
-        $code = trim((string) ($row->item_code ?? ''));
-        $adjustment = $code !== '' ? ($this->latestAdjustments([$code])[$code] ?? null) : null;
+        $adjustment = $this->latestAdjustmentsForRows([$row])[(string) $row->id] ?? null;
 
         return $row->withAdjustment($adjustment);
     }
 
     /**
-     * @param  array<int, mixed>  $codes
-     * @return array<string, GoldAdjustment>
+     * Latest adjustment per inventory row. Row-bound records
+     * (inventory_id set) take precedence; code-level records
+     * (inventory_id null) act as the shared fallback.
+     *
+     * @param  iterable<int, GoldInventory>  $rows
+     * @return array<string, GoldAdjustment> keyed by inventory row id
      */
-    private function latestAdjustments(array $codes): array
+    private function latestAdjustmentsForRows(iterable $rows): array
     {
-        $codes = array_values(array_unique(array_filter(array_map(
-            fn ($code) => trim((string) $code),
-            $codes
-        ), fn ($code) => $code !== '')));
-        if ($codes === []) {
+        $byId = [];
+        $codes = [];
+        foreach ($rows as $row) {
+            $byId[(string) $row->id] = $row;
+            $code = trim((string) ($row->item_code ?? ''));
+            if ($code !== '') {
+                $codes[$code] = true;
+            }
+        }
+        if ($byId === [] || $codes === []) {
             return [];
         }
 
-        $rows = GoldAdjustment::query()
+        $adjustments = GoldAdjustment::query()
             ->where('organization_id', $this->context->organizationId())
-            ->whereIn('item_code', $codes)
+            ->whereIn('item_code', array_keys($codes))
             ->orderByDesc('adjustment_date')
             ->orderByDesc('created_at')
             ->orderByDesc('sort_order')
             ->orderByDesc('id')
             ->get();
 
+        $byRow = [];
+        $byCode = [];
+        foreach ($adjustments as $adj) {
+            if ($adj->inventory_id !== null) {
+                $byRow[(string) $adj->inventory_id] ??= $adj;
+            } else {
+                $byCode[trim((string) $adj->item_code)] ??= $adj;
+            }
+        }
+
         $latest = [];
-        foreach ($rows as $row) {
-            $latest[$row->item_code] ??= $row;
+        foreach ($byId as $id => $row) {
+            $adj = $byRow[$id] ?? $byCode[trim((string) ($row->item_code ?? ''))] ?? null;
+            if ($adj !== null) {
+                $latest[$id] = $adj;
+            }
         }
 
         return $latest;
+    }
+
+    /**
+     * Latest code-level (unbound) adjustment for a code — used by the
+     * new-row lookup where no inventory row exists yet.
+     */
+    private function latestAdjustmentForCode(string $code): ?GoldAdjustment
+    {
+        $code = trim($code);
+        if ($code === '') {
+            return null;
+        }
+
+        return GoldAdjustment::query()
+            ->where('organization_id', $this->context->organizationId())
+            ->where('item_code', $code)
+            ->whereNull('inventory_id')
+            ->orderByDesc('adjustment_date')
+            ->orderByDesc('created_at')
+            ->orderByDesc('sort_order')
+            ->orderByDesc('id')
+            ->first();
     }
 
     private function validatePayload(Request $request): array

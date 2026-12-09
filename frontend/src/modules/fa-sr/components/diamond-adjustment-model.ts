@@ -6,6 +6,7 @@ import type {
 export type DraftRow = FaSrDiamondAdjustmentInput & {
   id?: string;
   clientKey: string;
+  inventory_branch?: string | null;
   adj_diamond_qty?: number | null;
   adj_gem_qty?: number | null;
   adj_diamond_carat?: number | null;
@@ -61,6 +62,7 @@ export function emptyDraft(sortOrder = 10): DraftRow {
     adjustment_date: today,
     repair_invoice: null,
     item_code: null,
+    inventory_id: null,
     item_category: null,
     original_diamond_qty: null,
     original_gem_qty: null,
@@ -86,6 +88,10 @@ export function fromApi(row: FaSrDiamondAdjustment): DraftRow {
     adjustment_date: row.adjustment_date ?? null,
     repair_invoice: row.repair_invoice ?? null,
     item_code: row.item_code ?? null,
+    inventory_id: row.inventory_id ?? null,
+    inventory_branch: row.inventory
+      ? (row.inventory.stock_branch ?? row.inventory.internal_purchase ?? null)
+      : null,
     item_category: row.item_category ?? null,
     original_diamond_qty: row.original_diamond_qty ?? null,
     original_gem_qty: row.original_gem_qty ?? null,
@@ -127,6 +133,7 @@ export function payloadOf(row: DraftRow): Partial<FaSrDiamondAdjustmentInput> {
     adjustment_date: row.adjustment_date || null,
     repair_invoice: row.repair_invoice || null,
     item_code: row.item_code || null,
+    inventory_id: row.inventory_id || null,
     item_category: row.item_category || null,
     original_diamond_qty: row.original_diamond_qty,
     original_gem_qty: row.original_gem_qty,

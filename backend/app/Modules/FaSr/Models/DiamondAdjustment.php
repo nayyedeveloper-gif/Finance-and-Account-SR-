@@ -18,6 +18,7 @@ class DiamondAdjustment extends Model
         'adjustment_date',
         'repair_invoice',
         'item_code',
+        'inventory_id',
         'item_category',
         'original_diamond_qty',
         'original_gem_qty',
@@ -103,5 +104,10 @@ class DiamondAdjustment extends Model
         }
 
         return (float) ($finish ?? 0) - (float) ($original ?? 0);
+    }
+
+    public function inventory()
+    {
+        return $this->belongsTo(DiamondInventory::class, 'inventory_id')->withTrashed();
     }
 }

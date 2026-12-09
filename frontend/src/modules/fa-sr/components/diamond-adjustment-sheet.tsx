@@ -147,12 +147,30 @@ export function DiamondAdjustmentSheet({
   const [row, setRow] = useState<DraftRow | null>(isNew ? emptyDraft() : null);
   const [lookingUp, setLookingUp] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [stockRows, setStockRows] = useState<{ id: string; branch: string }[]>([]);
 
   useEffect(() => {
     if (isNew) return;
     if (!data) return;
     setRow(fromApi(data));
   }, [data, isNew]);
+
+  // Fetch the live stock rows for the chosen item code — each row is a
+  // separate branch stint, and the adjustment binds to one of them.
+  useEffect(() => {
+    const code = row?.item_code?.trim();
+    if (!code) {
+      setStockRows([]);
+      return;
+    }
+    let live = true;
+    void lookupDiamondAdjustmentOriginal(code).then((found) => {
+      if (live) setStockRows(found?.rows ?? []);
+    });
+    return () => {
+      live = false;
+    };
+  }, [row?.item_code]);
 
   const busy = mutating || lookingUp || saving;
 
@@ -186,6 +204,31 @@ export function DiamondAdjustmentSheet({
     ];
   }, [itemMasters, row?.item_code, inStockCodes]);
 
+  const stockRowOptions = useMemo(() => {
+    const opts = stockRows.map((r) => ({
+      value: r.id,
+      label: r.branch,
+      searchKeywords: r.branch,
+    }));
+    const bound = row?.inventory_id;
+    if (bound && !opts.some((o) => o.value === bound)) {
+      opts.unshift({
+        value: bound,
+        label: row?.inventory_branch || "—",
+        searchKeywords: row?.inventory_branch ?? "",
+      });
+    }
+    return [
+      { value: "", label: trField("Shared (all rows)"), searchKeywords: "shared all none" },
+      ...opts,
+    ];
+  }, [stockRows, row?.inventory_id, row?.inventory_branch]);
+
+  const boundBranch =
+    stockRows.find((r) => r.id === row?.inventory_id)?.branch ??
+    row?.inventory_branch ??
+    null;
+
   const patch = (partial: Partial<DraftRow>) => {
     setRow((prev) => (prev ? withFormulas({ ...prev, ...partial }) : prev));
   };
@@ -196,6 +239,7 @@ export function DiamondAdjustmentSheet({
     if (!code) {
       patch({
         item_code: null,
+        inventory_id: null,
         item_category: null,
         original_diamond_qty: null,
         original_gem_qty: null,
@@ -213,6 +257,7 @@ export function DiamondAdjustmentSheet({
         toast.error(t("faSr.itemNotFoundStock", { code, source: t("faSr.diamondInventoryTitle") }));
         patch({
           item_code: code,
+          inventory_id: null,
           item_category: null,
           original_diamond_qty: null,
           original_gem_qty: null,
@@ -225,6 +270,7 @@ export function DiamondAdjustmentSheet({
       }
       patch({
         item_code: found.item_code,
+        inventory_id: found.rows?.length === 1 ? found.rows[0].id : null,
         item_category: found.item_category ?? null,
         original_diamond_qty: found.original_diamond_qty ?? null,
         original_gem_qty: found.original_gem_qty ?? null,
@@ -352,6 +398,12 @@ export function DiamondAdjustmentSheet({
             </TableHead>
             <TableHead
               rowSpan={2}
+              className="min-w-[7rem] border-r text-center text-xs uppercase tracking-wide"
+            >
+              {trField("Branch")}
+            </TableHead>
+            <TableHead
+              rowSpan={2}
               className="min-w-[8rem] border-r text-center text-xs uppercase tracking-wide"
             >
               {trField("Item Category")}
@@ -452,6 +504,21 @@ export function DiamondAdjustmentSheet({
                 />
               ) : (
                 <TextCell value={row.item_code} />
+              )}
+            </TableCell>
+            <TableCell className="min-w-[7rem] border-r p-1.5">
+              {editable ? (
+                <SearchableSelect
+                  value={row.inventory_id ?? ""}
+                  disabled={busy || !row.item_code}
+                  placeholder={trField("Shared (all rows)")}
+                  searchPlaceholder="Search branch…"
+                  options={stockRowOptions}
+                  triggerClassName="h-9"
+                  onChange={(v) => patch({ inventory_id: v || null })}
+                />
+              ) : (
+                <TextCell value={boundBranch} />
               )}
             </TableCell>
             <TableCell className="border-r p-1.5">

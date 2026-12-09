@@ -141,12 +141,30 @@ export function PlatinumAdjustmentSheet({
   const [row, setRow] = useState<DraftRow | null>(isNew ? emptyDraft() : null);
   const [lookingUp, setLookingUp] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [stockRows, setStockRows] = useState<{ id: string; branch: string }[]>([]);
 
   useEffect(() => {
     if (isNew) return;
     if (!data) return;
     setRow(fromApi(data));
   }, [data, isNew]);
+
+  // Fetch the live stock rows for the chosen item code — each row is a
+  // separate branch stint, and the adjustment binds to one of them.
+  useEffect(() => {
+    const code = row?.item_code?.trim();
+    if (!code) {
+      setStockRows([]);
+      return;
+    }
+    let live = true;
+    void lookupPlatinumAdjustmentOriginal(code).then((found) => {
+      if (live) setStockRows(found?.rows ?? []);
+    });
+    return () => {
+      live = false;
+    };
+  }, [row?.item_code]);
 
   const busy = mutating || lookingUp || saving;
 
@@ -168,6 +186,31 @@ export function PlatinumAdjustmentSheet({
     ];
   }, [inventories, row?.item_code]);
 
+  const stockRowOptions = useMemo(() => {
+    const opts = stockRows.map((r) => ({
+      value: r.id,
+      label: r.branch,
+      searchKeywords: r.branch,
+    }));
+    const bound = row?.inventory_id;
+    if (bound && !opts.some((o) => o.value === bound)) {
+      opts.unshift({
+        value: bound,
+        label: row?.inventory_branch || "—",
+        searchKeywords: row?.inventory_branch ?? "",
+      });
+    }
+    return [
+      { value: "", label: trField("Shared (all rows)"), searchKeywords: "shared all none" },
+      ...opts,
+    ];
+  }, [stockRows, row?.inventory_id, row?.inventory_branch]);
+
+  const boundBranch =
+    stockRows.find((r) => r.id === row?.inventory_id)?.branch ??
+    row?.inventory_branch ??
+    null;
+
   const patch = (partial: Partial<DraftRow>) => {
     setRow((prev) => (prev ? withFormulas({ ...prev, ...partial }) : prev));
   };
@@ -178,6 +221,7 @@ export function PlatinumAdjustmentSheet({
     if (!code) {
       patch({
         item_code: null,
+        inventory_id: null,
         item_category: null,
         original_gram: null,
       });
@@ -190,6 +234,7 @@ export function PlatinumAdjustmentSheet({
         toast.error(t("faSr.itemNotFoundStock", { code, source: t("faSr.platinumInventoryTitle") }));
         patch({
           item_code: code,
+          inventory_id: null,
           item_category: null,
           original_gram: null,
         });
@@ -197,6 +242,7 @@ export function PlatinumAdjustmentSheet({
       }
       patch({
         item_code: found.item_code ?? code,
+        inventory_id: found.rows?.length === 1 ? found.rows[0].id : null,
         item_category: found.item_category ?? null,
         original_gram: found.original_gram ?? null,
       });
@@ -308,6 +354,9 @@ export function PlatinumAdjustmentSheet({
             <TableHead className="min-w-[12rem] border-r text-center text-xs uppercase tracking-wide">
               {trField("Item Code")}
             </TableHead>
+            <TableHead className="min-w-[7rem] border-r text-center text-xs uppercase tracking-wide">
+              {trField("Branch")}
+            </TableHead>
             <TableHead className="min-w-[9rem] border-r text-center text-xs uppercase tracking-wide">
               {trField("Item Category")}
             </TableHead>
@@ -369,6 +418,21 @@ export function PlatinumAdjustmentSheet({
                 />
               ) : (
                 <TextCell value={row.item_code} />
+              )}
+            </TableCell>
+            <TableCell className="min-w-[7rem] border-r p-1.5">
+              {editable ? (
+                <SearchableSelect
+                  value={row.inventory_id ?? ""}
+                  disabled={busy || !row.item_code}
+                  placeholder={trField("Shared (all rows)")}
+                  searchPlaceholder="Search branch…"
+                  options={stockRowOptions}
+                  triggerClassName="h-9"
+                  onChange={(v) => patch({ inventory_id: v || null })}
+                />
+              ) : (
+                <TextCell value={boundBranch} />
               )}
             </TableCell>
             <TableCell className="border-r p-1.5">

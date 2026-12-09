@@ -100,7 +100,7 @@ function SignedNum({ value }: { value: number | null | undefined }) {
   );
 }
 
-const COL_COUNT = 9;
+const COL_COUNT = 10;
 
 export function PlatinumAdjustmentWorkbench() {
   const { t } = useI18n();
@@ -230,6 +230,7 @@ export function PlatinumAdjustmentWorkbench() {
             {head("Adjustment Date", "whitespace-normal")}
             {head("Repair Invoice", "whitespace-normal")}
             <TableHead className={ITEM_CODE_HEAD}>{trField("Item Code")}</TableHead>
+            {head("Branch")}
             {head("Item Category")}
             {head("Original Gram")}
             {head("Repair Finish Gram")}
@@ -266,6 +267,9 @@ export function PlatinumAdjustmentWorkbench() {
                 </TableCell>
                 <TableCell className={cn(ITEM_CODE_CELL, "min-w-[12rem] p-1.5")}>
                   <ReadonlyText value={row.item_code} />
+                </TableCell>
+                <TableCell className="border-r p-1.5">
+                  <ReadonlyText value={row.inventory_branch} />
                 </TableCell>
                 <TableCell className="border-r p-1.5">
                   <ReadonlyText value={row.item_category} />

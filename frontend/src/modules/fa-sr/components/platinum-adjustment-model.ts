@@ -6,6 +6,7 @@ import type {
 export type DraftRow = FaSrPlatinumAdjustmentInput & {
   id?: string;
   clientKey: string;
+  inventory_branch?: string | null;
   adj_gram?: number | null;
 };
 
@@ -33,6 +34,7 @@ export function emptyDraft(sortOrder = 10): DraftRow {
     adjustment_date: today,
     repair_invoice: null,
     item_code: null,
+    inventory_id: null,
     item_category: null,
     original_gram: null,
     finish_gram: null,
@@ -48,6 +50,10 @@ export function fromApi(row: FaSrPlatinumAdjustment): DraftRow {
     adjustment_date: row.adjustment_date ?? null,
     repair_invoice: row.repair_invoice ?? null,
     item_code: row.item_code ?? null,
+    inventory_id: row.inventory_id ?? null,
+    inventory_branch: row.inventory
+      ? (row.inventory.stock_branch ?? row.inventory.internal_purchase ?? null)
+      : null,
     item_category: row.item_category ?? null,
     original_gram: row.original_gram ?? null,
     finish_gram: row.finish_gram ?? null,
@@ -79,6 +85,7 @@ export function payloadOf(row: DraftRow): Partial<FaSrPlatinumAdjustmentInput> {
     adjustment_date: row.adjustment_date || null,
     repair_invoice: row.repair_invoice || null,
     item_code: row.item_code || null,
+    inventory_id: row.inventory_id || null,
     item_category: row.item_category || null,
     original_gram: row.original_gram,
     finish_gram: row.finish_gram,

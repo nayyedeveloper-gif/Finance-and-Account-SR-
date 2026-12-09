@@ -8,6 +8,7 @@ use App\Modules\FaSr\Models\PlatinumInventory;
 use App\Support\OrganizationContext;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
+use Illuminate\Validation\Rule;
 use PhpOffice\PhpSpreadsheet\IOFactory;
 use PhpOffice\PhpSpreadsheet\Shared\Date as ExcelDate;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
@@ -33,7 +34,7 @@ class PlatinumAdjustmentController extends Controller
 
     public function index(Request $request)
     {
-        $query = $this->orgQuery();
+        $query = $this->orgQuery()->with('inventory:id,internal_purchase,stock_branch');
 
         if ($request->filled('search')) {
             $search = trim((string) $request->query('search'));
@@ -91,9 +92,20 @@ class PlatinumAdjustmentController extends Controller
             ]);
         }
 
+        $stockRows = PlatinumInventory::query()
+            ->where('organization_id', $orgId)
+            ->where('item_code', $code)
+            ->get(['id', 'internal_purchase', 'stock_branch'])
+            ->map(fn (PlatinumInventory $inv) => [
+                'id' => $inv->id,
+                'branch' => trim((string) ($inv->stock_branch ?: $inv->internal_purchase)) ?: '—',
+            ])
+            ->values();
+
         return response()->json([
             'success' => true,
             'data' => [
+                'rows' => $stockRows,
                 'item_code' => $code,
                 'item_category' => $latest?->item_category ?? $master?->item_category,
                 'original_gram' => $sum > 0 ? $sum : ($latest?->original_gram ?? $master?->total_gram),
@@ -103,7 +115,7 @@ class PlatinumAdjustmentController extends Controller
 
     public function show(string $id)
     {
-        $row = $this->orgQuery()->findOrFail($id);
+        $row = $this->orgQuery()->with('inventory:id,internal_purchase,stock_branch')->findOrFail($id);
 
         return response()->json([
             'success' => true,
@@ -133,7 +145,7 @@ class PlatinumAdjustmentController extends Controller
 
     public function update(Request $request, string $id)
     {
-        $row = $this->orgQuery()->findOrFail($id);
+        $row = $this->orgQuery()->with('inventory:id,internal_purchase,stock_branch')->findOrFail($id);
         $oldCode = $row->item_code;
         $row->update($this->validatePayload($request));
         $orgId = $this->context->organizationId();
@@ -151,7 +163,7 @@ class PlatinumAdjustmentController extends Controller
 
     public function destroy(string $id)
     {
-        $row = $this->orgQuery()->findOrFail($id);
+        $row = $this->orgQuery()->with('inventory:id,internal_purchase,stock_branch')->findOrFail($id);
         $code = $row->item_code;
         $row->delete();
         $this->resyncInventoryAdjustment($this->context->organizationId(), $code);
@@ -316,19 +328,33 @@ class PlatinumAdjustmentController extends Controller
             return;
         }
 
-        $latest = PlatinumAdjustment::query()
+        $adjustments = PlatinumAdjustment::query()
             ->where('organization_id', $orgId)
             ->where('item_code', $code)
             ->orderByDesc('adjustment_date')
             ->orderByDesc('created_at')
             ->orderByDesc('sort_order')
             ->orderByDesc('id')
-            ->first();
+            ->get();
+
+        $byRow = [];
+        $codeLevel = null;
+        foreach ($adjustments as $adj) {
+            if ($adj->inventory_id !== null) {
+                $byRow[(string) $adj->inventory_id] ??= $adj;
+            } else {
+                $codeLevel ??= $adj;
+            }
+        }
 
         PlatinumInventory::query()
             ->where('organization_id', $orgId)
             ->where('item_code', $code)
-            ->update(['adjustment_gram' => $latest?->adj_gram]);
+            ->get(['id'])
+            ->each(function (PlatinumInventory $row) use ($byRow, $codeLevel) {
+                $latest = $byRow[(string) $row->id] ?? $codeLevel;
+                $row->update(['adjustment_gram' => $latest?->adj_gram]);
+            });
     }
 
     private function orgQuery()
@@ -346,6 +372,12 @@ class PlatinumAdjustmentController extends Controller
             'adjustment_date' => ['nullable', 'date'],
             'repair_invoice' => ['nullable', 'string', 'max:120'],
             'item_code' => ['nullable', 'string', 'max:120'],
+            'inventory_id' => [
+                'nullable',
+                'uuid',
+                Rule::exists('fa_sr_platinum_inventories', 'id')
+                    ->where('organization_id', $this->context->organizationId()),
+            ],
             'item_category' => ['nullable', 'string', 'max:120'],
             'original_gram' => ['nullable', 'numeric'],
             'finish_gram' => ['nullable', 'numeric'],

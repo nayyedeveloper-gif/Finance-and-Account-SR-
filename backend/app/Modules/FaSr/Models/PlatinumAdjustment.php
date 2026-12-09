@@ -18,6 +18,7 @@ class PlatinumAdjustment extends Model
         'adjustment_date',
         'repair_invoice',
         'item_code',
+        'inventory_id',
         'item_category',
         'original_gram',
         'finish_gram',
@@ -43,5 +44,9 @@ class PlatinumAdjustment extends Model
         }
 
         return (float) ($this->finish_gram ?? 0) - (float) ($this->original_gram ?? 0);
+    }
+    public function inventory()
+    {
+        return $this->belongsTo(PlatinumInventory::class, 'inventory_id')->withTrashed();
     }
 }

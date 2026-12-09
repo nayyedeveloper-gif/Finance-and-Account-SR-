@@ -245,6 +245,12 @@ export function DiamondAdjustmentWorkbench() {
             </TableHead>
             <TableHead
               rowSpan={2}
+              className="min-w-[7rem] border-r text-center text-xs uppercase tracking-wide"
+            >
+              {trField("Branch")}
+            </TableHead>
+            <TableHead
+              rowSpan={2}
               className="min-w-[8rem] border-r text-center text-xs uppercase tracking-wide"
             >
               {trField("Item Category")}
@@ -329,7 +335,7 @@ export function DiamondAdjustmentWorkbench() {
           {initialLoading && !hydrated.current ? (
             <TableRow>
               <TableCell
-                colSpan={24}
+                colSpan={25}
                 className="py-16 text-center text-muted-foreground"
               >
                 <Loader2 className="mx-auto mb-2 h-5 w-5 animate-spin" />
@@ -339,7 +345,7 @@ export function DiamondAdjustmentWorkbench() {
           ) : rows.length === 0 ? (
             <TableRow>
               <TableCell
-                colSpan={24}
+                colSpan={25}
                 className="py-16 text-center text-muted-foreground"
               >
                 {t("common.noData")} — click Add to create an adjustment.
@@ -359,6 +365,9 @@ export function DiamondAdjustmentWorkbench() {
                 </TableCell>
                 <TableCell className={ITEM_CODE_CELL}>
                   <ReadonlyText value={row.item_code} />
+                </TableCell>
+                <TableCell className="border-r p-1.5">
+                  <ReadonlyText value={row.inventory_branch} />
                 </TableCell>
                 <TableCell className="border-r p-1.5">
                   <ReadonlyText value={row.item_category} />

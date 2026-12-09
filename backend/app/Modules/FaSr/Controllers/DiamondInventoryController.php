@@ -72,7 +72,7 @@ class DiamondInventoryController extends Controller
 
         $rows = $query->get();
         $giaSums = $this->giaPriceSums($rows->pluck('item_code')->all());
-        $adjustments = $this->latestAdjustments($rows->pluck('item_code')->all());
+        $adjustments = $this->latestAdjustmentsForRows($rows);
 
         $stockView = $this->stockViewMode($request);
         $transferredIds = $this->transferredInventoryIds(
@@ -83,7 +83,7 @@ class DiamondInventoryController extends Controller
             $code = trim((string) ($row->item_code ?? ''));
             $sum = $code !== '' ? ($giaSums[$code] ?? null) : null;
 
-            return $row->withAdjustment($adjustments[$code] ?? null)->withGiaPrice($sum);
+            return $row->withAdjustment($adjustments[(string) $row->id] ?? null)->withGiaPrice($sum);
         })->filter(fn (DiamondInventory $row) => $this->visibleInStockView($row, $stockView, $transferredIds))->values();
 
         $branches = DiamondInventory::query()
@@ -128,7 +128,7 @@ class DiamondInventoryController extends Controller
             ->first();
 
         $giaSum = $this->giaPriceSums([$code])[$code] ?? null;
-        $adjustment = $this->latestAdjustments([$code])[$code] ?? null;
+        $adjustment = $this->latestAdjustmentForCode($code);
         $values = (new DiamondInventory([
             'diamond_qty' => $item?->dia_qty,
             'gem_qty' => $item?->gems_qty,
@@ -957,7 +957,7 @@ class DiamondInventoryController extends Controller
 
         $rows = $this->filteredQuery($request)->get();
         $giaSums = $this->giaPriceSums($rows->pluck('item_code')->all());
-        $adjustments = $this->latestAdjustments($rows->pluck('item_code')->all());
+        $adjustments = $this->latestAdjustmentsForRows($rows);
 
         $stockView = $this->stockViewMode($request);
         $transferredIds = $this->transferredInventoryIds(
@@ -967,7 +967,7 @@ class DiamondInventoryController extends Controller
         $data = [self::EXPORT_HEADERS];
         foreach ($rows as $row) {
             $code = trim((string) ($row->item_code ?? ''));
-            $enriched = $row->withAdjustment($adjustments[$code] ?? null)
+            $enriched = $row->withAdjustment($adjustments[(string) $row->id] ?? null)
                 ->withGiaPrice($code !== '' ? ($giaSums[$code] ?? null) : null);
             if (! $this->visibleInStockView($enriched, $stockView, $transferredIds)) {
                 continue;
@@ -1194,7 +1194,7 @@ class DiamondInventoryController extends Controller
 
         $query = DiamondAdjustment::query()
             ->where('organization_id', $orgId)
-            ->where('item_code', $item->item_code)
+            ->where('inventory_id', $item->id)
             ->where('remark', self::IMPORTED_ADJUSTMENT_REMARK);
 
         $adjAmount = $attrs['adjustment'];
@@ -1216,6 +1216,7 @@ class DiamondInventoryController extends Controller
             'organization_id' => $orgId,
             'adjustment_date' => $item->goldsmith_date ?? $item->register_date ?? now()->toDateString(),
             'item_code' => $item->item_code,
+            'inventory_id' => $item->id,
             'item_category' => $item->item_category,
             'original_diamond_qty' => $item->diamond_qty,
             'original_gem_qty' => $item->gem_qty,
@@ -1541,36 +1542,85 @@ class DiamondInventoryController extends Controller
         $code = trim((string) ($row->item_code ?? ''));
         $sum = $code !== '' ? ($this->giaPriceSums([$code])[$code] ?? null) : null;
 
-        $adjustment = $this->latestAdjustments([$code])[$code] ?? null;
+        $adjustment = $this->latestAdjustmentsForRows([$row])[(string) $row->id] ?? null;
 
         return $row->withAdjustment($adjustment)->withGiaPrice($sum);
     }
 
-    private function latestAdjustments(array $codes): array
+    /**
+     * Latest adjustment per inventory row. Row-bound records
+     * (inventory_id set) take precedence; code-level records
+     * (inventory_id null) act as the shared fallback so legacy
+     * adjustments still surface on every row of the code.
+     *
+     * @param  iterable<int, DiamondInventory>  $rows
+     * @return array<string, DiamondAdjustment> keyed by inventory row id
+     */
+    private function latestAdjustmentsForRows(iterable $rows): array
     {
-        $codes = array_values(array_unique(array_filter(array_map(
-            fn ($code) => trim((string) $code),
-            $codes
-        ), fn ($code) => $code !== '')));
-        if ($codes === []) {
+        $byId = [];
+        $codes = [];
+        foreach ($rows as $row) {
+            $byId[(string) $row->id] = $row;
+            $code = trim((string) ($row->item_code ?? ''));
+            if ($code !== '') {
+                $codes[$code] = true;
+            }
+        }
+        if ($byId === [] || $codes === []) {
             return [];
         }
 
-        $rows = DiamondAdjustment::query()
+        $adjustments = DiamondAdjustment::query()
             ->where('organization_id', $this->context->organizationId())
-            ->whereIn('item_code', $codes)
+            ->whereIn('item_code', array_keys($codes))
             ->orderByDesc('adjustment_date')
             ->orderByDesc('created_at')
             ->orderByDesc('sort_order')
             ->orderByDesc('id')
             ->get();
 
+        $byRow = [];
+        $byCode = [];
+        foreach ($adjustments as $adj) {
+            if ($adj->inventory_id !== null) {
+                $byRow[(string) $adj->inventory_id] ??= $adj;
+            } else {
+                $byCode[trim((string) $adj->item_code)] ??= $adj;
+            }
+        }
+
         $latest = [];
-        foreach ($rows as $row) {
-            $latest[$row->item_code] ??= $row;
+        foreach ($byId as $id => $row) {
+            $adj = $byRow[$id] ?? $byCode[trim((string) ($row->item_code ?? ''))] ?? null;
+            if ($adj !== null) {
+                $latest[$id] = $adj;
+            }
         }
 
         return $latest;
+    }
+
+    /**
+     * Latest code-level (unbound) adjustment for a code — used by the
+     * new-row lookup where no inventory row exists yet.
+     */
+    private function latestAdjustmentForCode(string $code): ?DiamondAdjustment
+    {
+        $code = trim($code);
+        if ($code === '') {
+            return null;
+        }
+
+        return DiamondAdjustment::query()
+            ->where('organization_id', $this->context->organizationId())
+            ->where('item_code', $code)
+            ->whereNull('inventory_id')
+            ->orderByDesc('adjustment_date')
+            ->orderByDesc('created_at')
+            ->orderByDesc('sort_order')
+            ->orderByDesc('id')
+            ->first();
     }
 
     /**
