@@ -637,7 +637,7 @@ export function DiamondInventoryWorkbench() {
     branchId: activeBranch,
     stockView: stockView === "deleted" ? "deleted" : "all",
   });
-  const { data: giaPrices } = useFaSrGiaPrices();
+  const { data: giaPrices, refetch: refetchGiaPrices } = useFaSrGiaPrices();
   const { data: masterBranches } = useFaSrBranches({ active: "yes" });
   const { data: itemGroupRows, refetch: refetchItemGroups } = useFaSrItemGroups();
   const { data: itemTypeRows, refetch: refetchItemTypes } = useFaSrItemTypes();
@@ -1148,7 +1148,9 @@ export function DiamondInventoryWorkbench() {
 
   const onImportFile = async (file: File) => {
     const result = await importInventories(file);
-    if (result) await refetch();
+    // Import can seed placeholder GIA cards — refresh the shared list so the
+    // client-side GIA Price column sees them without a page remount.
+    if (result) await Promise.all([refetch(), refetchGiaPrices()]);
   };
 
   const saveInlineMaster = async () => {
