@@ -54,6 +54,8 @@ import type {
   FaSrGoldInventoryInput,
   FaSrGoldInventoryLookup,
   FaSrGoldStockTransfer,
+  FaSrSalesInvoice,
+  FaSrSalesInvoiceInput,
 } from "@/modules/fa-sr/types";
 import { toast } from "sonner";
 
@@ -1301,4 +1303,27 @@ export function useFaSrMasterLookupImportExport(kind: FaSrLookupKind, fallbackNa
     importLookups: importFile,
     busy,
   };
+}
+
+export function useFaSrSalesInvoices(search?: string, status?: string) {
+  const params = new URLSearchParams();
+  if (search) params.set("search", search);
+  if (status) params.set("status", status);
+  const qs = params.toString();
+  return useApi<FaSrSalesInvoice[]>(`/fa-sr/sales-invoices${qs ? `?${qs}` : ""}`);
+}
+
+export function useFaSrSalesInvoiceMutations() {
+  const { mutate, loading } = useApiMutation();
+
+  const createInvoice = (input: FaSrSalesInvoiceInput) =>
+    mutate<FaSrSalesInvoice>("/fa-sr/sales-invoices", "POST", input, "Invoice created");
+
+  const updateInvoice = (id: string, input: FaSrSalesInvoiceInput) =>
+    mutate<FaSrSalesInvoice>(`/fa-sr/sales-invoices/${id}`, "PUT", input, "Invoice updated");
+
+  const deleteInvoice = (id: string) =>
+    mutate(`/fa-sr/sales-invoices/${id}`, "DELETE", undefined, "Invoice deleted");
+
+  return { createInvoice, updateInvoice, deleteInvoice, loading };
 }

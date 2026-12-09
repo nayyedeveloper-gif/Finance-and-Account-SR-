@@ -811,3 +811,30 @@ export interface FaSrMasterLookupInput {
   sort_order: number;
   status: "active" | "inactive";
 }
+export type FaSrSalesInvoiceStatus = "draft" | "issued" | "paid" | "cancelled";
+
+export interface FaSrSalesInvoice {
+  id: string;
+  organization_id: string;
+  invoice_no: string;
+  invoice_date: string;
+  customer_name: string | null;
+  customer_phone: string | null;
+  total_amount: number;
+  status: FaSrSalesInvoiceStatus;
+  notes: string | null;
+  created_by: string | null;
+  created_at: string;
+  updated_at: string;
+  deleted_at?: string | null;
+}
+
+export interface FaSrSalesInvoiceInput {
+  invoice_no: string;
+  invoice_date: string;
+  customer_name?: string | null;
+  customer_phone?: string | null;
+  total_amount?: number | null;
+  status?: FaSrSalesInvoiceStatus;
+  notes?: string | null;
+}

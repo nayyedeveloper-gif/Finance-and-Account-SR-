@@ -6,7 +6,6 @@ use App\Modules\Auth\AuthServiceProvider;
 use App\Modules\Audit\AuditServiceProvider;
 use App\Modules\Settings\SettingsServiceProvider;
 use App\Modules\FaSr\FaSrServiceProvider;
-use App\Modules\Vouchers\VouchersServiceProvider;
 
 // Workbench provider list — platform modules only.
 // Add your module's ServiceProvider here when building
@@ -18,5 +17,4 @@ return [
     AuditServiceProvider::class,
     SettingsServiceProvider::class,
     FaSrServiceProvider::class,
-    VouchersServiceProvider::class,
 ];

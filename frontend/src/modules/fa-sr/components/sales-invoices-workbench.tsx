@@ -2,14 +2,14 @@
 
 import { useState } from "react";
 import {
-  useVouchersSalesInvoiceMutations,
-  useVouchersSalesInvoices,
-} from "@/modules/vouchers/hooks";
+  useFaSrSalesInvoiceMutations,
+  useFaSrSalesInvoices,
+} from "@/modules/fa-sr/hooks";
 import type {
-  SalesInvoice,
-  SalesInvoiceInput,
-  SalesInvoiceStatus,
-} from "@/modules/vouchers/types";
+  FaSrSalesInvoice,
+  FaSrSalesInvoiceInput,
+  FaSrSalesInvoiceStatus,
+} from "@/modules/fa-sr/types";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -36,9 +36,9 @@ import { toast } from "sonner";
 import { useI18n } from "@/lib/i18n/i18n-store";
 import { CrudRowActions } from "@/modules/fa-sr/components/crud-row-actions";
 
-const STATUSES: SalesInvoiceStatus[] = ["draft", "issued", "paid", "cancelled"];
+const STATUSES: FaSrSalesInvoiceStatus[] = ["draft", "issued", "paid", "cancelled"];
 
-const emptyForm = (): SalesInvoiceInput => ({
+const emptyForm = (): FaSrSalesInvoiceInput => ({
   invoice_no: "",
   invoice_date: new Date().toISOString().slice(0, 10),
   customer_name: "",
@@ -48,7 +48,7 @@ const emptyForm = (): SalesInvoiceInput => ({
   notes: "",
 });
 
-const fillForm = (row: SalesInvoice): SalesInvoiceInput => ({
+const fillForm = (row: FaSrSalesInvoice): FaSrSalesInvoiceInput => ({
   invoice_no: row.invoice_no,
   invoice_date: row.invoice_date?.slice(0, 10) ?? "",
   customer_name: row.customer_name ?? "",
@@ -58,7 +58,7 @@ const fillForm = (row: SalesInvoice): SalesInvoiceInput => ({
   notes: row.notes ?? "",
 });
 
-function statusVariant(status: SalesInvoiceStatus) {
+function statusVariant(status: FaSrSalesInvoiceStatus) {
   switch (status) {
     case "paid":
       return "success" as const;
@@ -78,13 +78,13 @@ export function SalesInvoicesWorkbench() {
   const [status, setStatus] = useState("");
   const [dialogOpen, setDialogOpen] = useState(false);
   const [dialogMode, setDialogMode] = useState<"create" | "edit" | "view">("create");
-  const [editing, setEditing] = useState<SalesInvoice | null>(null);
-  const [form, setForm] = useState<SalesInvoiceInput>(emptyForm());
-  const [deleteTarget, setDeleteTarget] = useState<SalesInvoice | null>(null);
+  const [editing, setEditing] = useState<FaSrSalesInvoice | null>(null);
+  const [form, setForm] = useState<FaSrSalesInvoiceInput>(emptyForm());
+  const [deleteTarget, setDeleteTarget] = useState<FaSrSalesInvoice | null>(null);
 
-  const { data, loading, initialLoading, refetch } = useVouchersSalesInvoices(search, status);
+  const { data, loading, initialLoading, refetch } = useFaSrSalesInvoices(search, status);
   const { createInvoice, updateInvoice, deleteInvoice, loading: mutating } =
-    useVouchersSalesInvoiceMutations();
+    useFaSrSalesInvoiceMutations();
 
   const rows = data ?? [];
   const busy = mutating;
@@ -97,24 +97,24 @@ export function SalesInvoicesWorkbench() {
     setDialogOpen(true);
   };
 
-  const openEdit = (row: SalesInvoice) => {
+  const openEdit = (row: FaSrSalesInvoice) => {
     setDialogMode("edit");
     setEditing(row);
     setForm(fillForm(row));
     setDialogOpen(true);
   };
 
-  const openView = (row: SalesInvoice) => {
+  const openView = (row: FaSrSalesInvoice) => {
     setDialogMode("view");
     setEditing(row);
     setForm(fillForm(row));
     setDialogOpen(true);
   };
 
-  const patch = (p: Partial<SalesInvoiceInput>) => setForm((prev) => ({ ...prev, ...p }));
+  const patch = (p: Partial<FaSrSalesInvoiceInput>) => setForm((prev) => ({ ...prev, ...p }));
 
   const save = async () => {
-    const payload: SalesInvoiceInput = {
+    const payload: FaSrSalesInvoiceInput = {
       invoice_no: form.invoice_no.trim(),
       invoice_date: form.invoice_date,
       customer_name: form.customer_name?.trim() || null,
@@ -332,7 +332,7 @@ export function SalesInvoicesWorkbench() {
                 className="h-9 bg-card"
                 value={form.status ?? "draft"}
                 disabled={readOnly}
-                onChange={(e) => patch({ status: e.target.value as SalesInvoiceStatus })}
+                onChange={(e) => patch({ status: e.target.value as FaSrSalesInvoiceStatus })}
               >
                 {STATUSES.map((s) => (
                   <option key={s} value={s}>

@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Modules\Vouchers\Models;
+namespace App\Modules\FaSr\Models;
 
 use App\Support\HasUuid;
 use Illuminate\Database\Eloquent\Model;
@@ -10,7 +10,7 @@ class SalesInvoice extends Model
 {
     use HasUuid, SoftDeletes;
 
-    protected $table = 'vou_sales_invoices';
+    protected $table = 'fa_sr_sales_invoices';
 
     protected $fillable = [
         'organization_id',

@@ -20,6 +20,7 @@ use App\Modules\FaSr\Controllers\PlatinumAdjustmentController;
 use App\Modules\FaSr\Controllers\PlatinumInventoryController;
 use App\Modules\FaSr\Controllers\PlatinumStockTransferController;
 use App\Modules\FaSr\Controllers\ProductionTypeController;
+use App\Modules\FaSr\Controllers\SalesInvoiceController;
 use App\Modules\FaSr\Controllers\SmithNameController;
 use Illuminate\Support\Facades\Route;
 
@@ -386,4 +387,17 @@ Route::middleware(['auth:sanctum', 'org.context'])->prefix('fa-sr')->group(funct
             Route::delete('/{id}', [MasterLookupController::class, 'destroy'])
                 ->middleware('permission:fa_sr.diamond_stock.delete');
         });
+
+    Route::prefix('sales-invoices')->group(function () {
+        Route::get('/', [SalesInvoiceController::class, 'index'])
+            ->middleware('permission:fa_sr.sales_invoices.view');
+        Route::post('/', [SalesInvoiceController::class, 'store'])
+            ->middleware('permission:fa_sr.sales_invoices.create');
+        Route::get('/{id}', [SalesInvoiceController::class, 'show'])
+            ->middleware('permission:fa_sr.sales_invoices.view');
+        Route::put('/{id}', [SalesInvoiceController::class, 'update'])
+            ->middleware('permission:fa_sr.sales_invoices.update');
+        Route::delete('/{id}', [SalesInvoiceController::class, 'destroy'])
+            ->middleware('permission:fa_sr.sales_invoices.delete');
+    });
 });

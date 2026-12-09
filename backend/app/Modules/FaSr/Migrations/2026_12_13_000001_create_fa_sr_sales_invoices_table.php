@@ -8,7 +8,7 @@ return new class extends Migration
 {
     public function up(): void
     {
-        Schema::create('vou_sales_invoices', function (Blueprint $table) {
+        Schema::create('fa_sr_sales_invoices', function (Blueprint $table) {
             $table->uuid('id')->primary();
             $table->uuid('organization_id')->index();
             $table->string('invoice_no', 60);
@@ -28,6 +28,6 @@ return new class extends Migration
 
     public function down(): void
     {
-        Schema::dropIfExists('vou_sales_invoices');
+        Schema::dropIfExists('fa_sr_sales_invoices');
     }
 };

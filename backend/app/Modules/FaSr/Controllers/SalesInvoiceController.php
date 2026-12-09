@@ -1,8 +1,8 @@
 <?php
 
-namespace App\Modules\Vouchers\Controllers;
+namespace App\Modules\FaSr\Controllers;
 
-use App\Modules\Vouchers\Models\SalesInvoice;
+use App\Modules\FaSr\Models\SalesInvoice;
 use App\Support\OrganizationContext;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
@@ -98,7 +98,7 @@ class SalesInvoiceController extends Controller
         return $request->validate([
             'invoice_no' => [
                 'required', 'string', 'max:60',
-                Rule::unique('vou_sales_invoices', 'invoice_no')
+                Rule::unique('fa_sr_sales_invoices', 'invoice_no')
                     ->where('organization_id', $orgId)
                     ->whereNull('deleted_at')
                     ->ignore($ignoreId),
