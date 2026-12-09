@@ -278,7 +278,8 @@ export function normalizePhone(raw: string | null | undefined): string | null {
     ? "+" + stripped.slice(1).replace(/\+/g, "")
     : stripped.replace(/\+/g, "");
   if (!v || v === "+") return null;
-  return v.replace(/^\+?959/, "0");
+  // +95… / 95… country code → leading 0 (the 9… after it is the local number).
+  return v.replace(/^\+?95/, "0");
 }
 
 export function payloadOf(row: DraftRow): FaSrSalesInvoiceInput {

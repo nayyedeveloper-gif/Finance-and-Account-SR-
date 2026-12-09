@@ -546,7 +546,7 @@ class SalesInvoiceController extends Controller
             return null;
         }
 
-        return mb_substr((string) preg_replace('/^\+?959/', '0', $v, 1), 0, 40);
+        return mb_substr((string) preg_replace('/^\+?95/', '0', $v, 1), 0, 40);
     }
 
     private function nullableStr(mixed $raw, int $max): ?string
