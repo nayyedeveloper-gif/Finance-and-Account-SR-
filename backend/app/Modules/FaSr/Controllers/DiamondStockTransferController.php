@@ -31,17 +31,21 @@ class DiamondStockTransferController extends Controller
         // fa_sr_stock_movements is shared with platinum + gold. Diamond keeps its
         // historical behavior of showing everything except confirmed platinum/gold
         // rows — orphaned movements (deleted inventory rows) predate the other
-        // modules and must not disappear from diamond history.
+        // modules and must not disappear from diamond history. withTrashed keeps
+        // deleted gold/platinum rows attributed to their own metal so they don't
+        // leak into this list when their inventory row is soft-deleted.
         $inventoryIds = $movements->pluck('inventory_id')->filter()->unique()->values();
         $otherIds = $inventoryIds->isEmpty()
             ? []
             : array_merge(
                 \App\Modules\FaSr\Models\PlatinumInventory::query()
+                    ->withTrashed()
                     ->where('organization_id', $orgId)
                     ->whereIn('id', $inventoryIds->all())
                     ->pluck('id')
                     ->all(),
                 \App\Modules\FaSr\Models\GoldInventory::query()
+                    ->withTrashed()
                     ->where('organization_id', $orgId)
                     ->whereIn('id', $inventoryIds->all())
                     ->pluck('id')

@@ -29,10 +29,13 @@ class GoldStockTransferController extends Controller
             ->orderByDesc('created_at')
             ->get();
 
+        // withTrashed: deleting an inventory row must not orphan its movements —
+        // they stay in this history with item_status 'deleted'.
         $inventoryIds = $movements->pluck('inventory_id')->filter()->unique()->values();
         $goldIds = $inventoryIds->isEmpty()
             ? []
             : GoldInventory::query()
+                ->withTrashed()
                 ->where('organization_id', $orgId)
                 ->whereIn('id', $inventoryIds->all())
                 ->pluck('id')
