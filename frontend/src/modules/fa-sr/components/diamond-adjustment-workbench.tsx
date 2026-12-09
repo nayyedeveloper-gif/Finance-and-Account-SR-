@@ -41,7 +41,7 @@ const ID_COL_HEAD = [
 const ITEM_CODE_HEAD =
   "!sticky !left-0 !top-0 !z-20 w-[9rem] min-w-[9rem] max-w-[9rem] !bg-slate-50 dark:!bg-slate-900 !border-r !border-slate-200 dark:!border-slate-700 text-center text-xs uppercase tracking-wide";
 const ITEM_CODE_CELL =
-  "!sticky !left-0 !z-10 !border-r !border-slate-200 dark:!border-slate-700 bg-card font-medium group-hover:bg-muted/60";
+  "!sticky !left-0 !z-10 !border-r !border-slate-200 dark:!border-slate-700 bg-card font-medium group-hover:bg-muted";
 const GROUP_TINT = {
   original: "!bg-slate-100 text-slate-700 dark:!bg-slate-800/60 dark:text-slate-300",
   finish: "!bg-indigo-50/70 text-indigo-700 dark:!bg-indigo-500/10 dark:text-indigo-300",

@@ -35,7 +35,7 @@ import { cn } from "@/lib/utils";
 const ITEM_CODE_HEAD =
   "!sticky !left-0 !top-0 !z-20 w-[12rem] min-w-[12rem] max-w-[12rem] !bg-slate-50 dark:!bg-slate-900 !border-r !border-slate-200 dark:!border-slate-700 text-center text-[11px] uppercase tracking-wide";
 const ITEM_CODE_CELL =
-  "!sticky !left-0 !z-10 !border-r !border-slate-200 dark:!border-slate-700 bg-card font-medium group-hover:bg-muted/60";
+  "!sticky !left-0 !z-10 !border-r !border-slate-200 dark:!border-slate-700 bg-card font-medium group-hover:bg-muted";
 
 const ACTIONS_COL_W = "w-[9.5rem] min-w-[9.5rem] max-w-[9.5rem]";
 const ACTIONS_HEAD = cn(

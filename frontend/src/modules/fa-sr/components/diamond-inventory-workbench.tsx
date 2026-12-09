@@ -415,20 +415,20 @@ function payloadOf(row: DraftRow): Partial<FaSrDiamondInventoryInput> {
 const ITEM_CODE_HEAD =
   "!sticky !left-9 !top-0 !z-20 w-[175px] min-w-[175px] max-w-[175px] h-11 !bg-slate-50 dark:!bg-slate-900 !border-r !border-slate-200 dark:!border-slate-700 text-center text-[11px] uppercase tracking-wide";
 const ITEM_CODE_CELL =
-  "!sticky !left-9 !z-10 !border-r !border-slate-200 dark:!border-slate-700 p-1.5 bg-card font-medium group-hover:bg-muted/60";
+  "!sticky !left-9 !z-10 !border-r !border-slate-200 dark:!border-slate-700 p-1.5 bg-card font-medium group-hover:bg-muted";
 
 // 36px bulk-select checkbox column pinned just left of ITEM CODE.
 const CHECK_HEAD =
   "!sticky !left-0 !top-0 !z-20 w-9 min-w-9 max-w-9 h-11 !bg-slate-50 dark:!bg-slate-900 !border-r !border-slate-200 dark:!border-slate-700 text-center";
 const CHECK_CELL =
-  "!sticky !left-0 !z-10 !border-r !border-slate-200 dark:!border-slate-700 p-1.5 text-center bg-card group-hover:bg-muted/60";
+  "!sticky !left-0 !z-10 !border-r !border-slate-200 dark:!border-slate-700 p-1.5 text-center bg-card group-hover:bg-muted";
 
 const ACTIONS_COL_W = "w-[9rem] min-w-[9rem] max-w-[9rem]";
 const ACTIONS_STICKY_HEAD =
   "sticky right-0 top-0 z-20 !border-l !border-slate-200 dark:!border-slate-700 bg-slate-50 dark:bg-slate-900 h-11 text-center text-xs uppercase tracking-wide " +
   ACTIONS_COL_W;
 const ACTIONS_STICKY_CELL =
-  "sticky right-0 z-10 !border-l !border-slate-200 dark:!border-slate-700 bg-card p-1.5 group-hover:bg-muted/60 " +
+  "sticky right-0 z-10 !border-l !border-slate-200 dark:!border-slate-700 bg-card p-1.5 group-hover:bg-muted " +
   ACTIONS_COL_W;
 
 function FieldLabel({
@@ -1498,12 +1498,13 @@ export function DiamondInventoryWorkbench() {
                 zeroClosing && !transferred && Number(row.out_qty ?? 0) > 0;
               const selected = !!row.id && selectedIds.has(row.id);
               const rowBg = transferred || deleted ? "bg-slate-50 dark:bg-slate-800/40" : selected ? "bg-blue-50/70 dark:bg-blue-500/10" : "";
+              const stickyBg = transferred || deleted ? "bg-slate-100 dark:bg-slate-800" : selected ? "bg-blue-50 dark:bg-blue-950" : "";
               return (
               <TableRow
                 key={row.clientKey}
                 className={cn("group", rowBg, (transferred || deleted) && "text-slate-400 dark:text-slate-500")}
               >
-                <TableCell className={cn(CHECK_CELL, rowBg || "bg-background")}>
+                <TableCell className={cn(CHECK_CELL, stickyBg)}>
                   {row.id && !deleted ? (
                     <input
                       type="checkbox"
@@ -1521,7 +1522,7 @@ export function DiamondInventoryWorkbench() {
                 <TableCell className={cn("border-r p-1.5", rowBg)}>
                   <ReadonlyText value={row.goldsmith_date} />
                 </TableCell>
-                <TableCell className={cn(ITEM_CODE_CELL, rowBg || "bg-background")}>
+                <TableCell className={cn(ITEM_CODE_CELL, stickyBg)}>
                   <div className="flex items-center justify-center gap-1.5">
                     <ReadonlyText value={row.item_code} />
                     {deleted ? (
@@ -1623,7 +1624,7 @@ export function DiamondInventoryWorkbench() {
                   <ReadonlyNum value={row.closing_amount} money />
                 </TableCell>
                 <TableCell
-                  className={cn(ACTIONS_STICKY_CELL, transferred && "!bg-slate-50 dark:!bg-slate-800/40")}
+                  className={cn(ACTIONS_STICKY_CELL, stickyBg)}
                 >
                   <div className="flex items-center justify-center gap-0.5">
                     <Button
