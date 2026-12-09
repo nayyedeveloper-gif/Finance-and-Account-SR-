@@ -1,19 +1,22 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import {
+  useFaSrBranches,
+  useFaSrSalesInvoiceFileIo,
   useFaSrSalesInvoiceMutations,
   useFaSrSalesInvoices,
 } from "@/modules/fa-sr/hooks";
-import type {
-  FaSrSalesInvoice,
-  FaSrSalesInvoiceInput,
-  FaSrSalesInvoiceStatus,
-} from "@/modules/fa-sr/types";
+import type { FaSrSalesInvoice } from "@/modules/fa-sr/types";
+import {
+  type SalesInvoiceDrawerRequest,
+  SalesInvoiceDrawer,
+} from "@/modules/fa-sr/components/sales-invoice-drawer";
+import { ImportExportButtons } from "@/modules/fa-sr/components/import-export-buttons";
+import { CrudRowActions } from "@/modules/fa-sr/components/crud-row-actions";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/native-select";
 import {
   Table,
@@ -31,109 +34,85 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { Loader2, Plus, ReceiptText } from "lucide-react";
-import { toast } from "sonner";
-import { useI18n } from "@/lib/i18n/i18n-store";
-import { CrudRowActions } from "@/modules/fa-sr/components/crud-row-actions";
+import { Loader2, Plus, ReceiptText, RotateCcw } from "lucide-react";
+import { trField, useI18n } from "@/lib/i18n/i18n-store";
+import { cn } from "@/lib/utils";
 
-const STATUSES: FaSrSalesInvoiceStatus[] = ["draft", "issued", "paid", "cancelled"];
+const METAL_TABS = [
+  { key: "diamond", label: "Diamond", ready: true },
+  { key: "platinum", label: "Platinum", ready: false },
+  { key: "gold", label: "Gold", ready: false },
+  { key: "gem", label: "Gem", ready: false },
+] as const;
 
-const emptyForm = (): FaSrSalesInvoiceInput => ({
-  invoice_no: "",
-  invoice_date: new Date().toISOString().slice(0, 10),
-  customer_name: "",
-  customer_phone: "",
-  total_amount: null,
-  status: "draft",
-  notes: "",
-});
-
-const fillForm = (row: FaSrSalesInvoice): FaSrSalesInvoiceInput => ({
-  invoice_no: row.invoice_no,
-  invoice_date: row.invoice_date?.slice(0, 10) ?? "",
-  customer_name: row.customer_name ?? "",
-  customer_phone: row.customer_phone ?? "",
-  total_amount: row.total_amount ?? null,
-  status: row.status,
-  notes: row.notes ?? "",
-});
-
-function statusVariant(status: FaSrSalesInvoiceStatus) {
-  switch (status) {
-    case "paid":
-      return "success" as const;
-    case "issued":
-      return "default" as const;
-    case "cancelled":
-      return "destructive" as const;
-    default:
-      return "secondary" as const;
-  }
-}
+const fmtMoney = (n: number | null | undefined) =>
+  n == null
+    ? "—"
+    : Number(n).toLocaleString("en-US", { maximumFractionDigits: 2 });
 
 export function SalesInvoicesWorkbench() {
   const { t } = useI18n();
-  const [draftSearch, setDraftSearch] = useState("");
+  const [tab, setTab] = useState<string>("diamond");
   const [search, setSearch] = useState("");
-  const [status, setStatus] = useState("");
-  const [dialogOpen, setDialogOpen] = useState(false);
-  const [dialogMode, setDialogMode] = useState<"create" | "edit" | "view">("create");
-  const [editing, setEditing] = useState<FaSrSalesInvoice | null>(null);
-  const [form, setForm] = useState<FaSrSalesInvoiceInput>(emptyForm());
+  const [branchId, setBranchId] = useState("");
+  const [channel, setChannel] = useState("all");
+  const [dateFrom, setDateFrom] = useState("");
+  const [dateTo, setDateTo] = useState("");
+  const [drawerReq, setDrawerReq] = useState<SalesInvoiceDrawerRequest | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<FaSrSalesInvoice | null>(null);
 
-  const { data, loading, initialLoading, refetch } = useFaSrSalesInvoices(search, status);
-  const { createInvoice, updateInvoice, deleteInvoice, loading: mutating } =
-    useFaSrSalesInvoiceMutations();
+  const filters = useMemo(
+    () => ({
+      search: search.trim() || undefined,
+      branchId: branchId || undefined,
+      channel,
+      dateFrom: dateFrom || undefined,
+      dateTo: dateTo || undefined,
+    }),
+    [search, branchId, channel, dateFrom, dateTo],
+  );
+
+  const { data, loading, initialLoading, refetch } = useFaSrSalesInvoices(filters);
+  const { deleteInvoice, loading: mutating } = useFaSrSalesInvoiceMutations();
+  const { downloadTemplate, exportFile, importFile, busy: ioBusy } =
+    useFaSrSalesInvoiceFileIo();
+  const { data: branches } = useFaSrBranches();
 
   const rows = data ?? [];
-  const busy = mutating;
-  const readOnly = dialogMode === "view";
 
-  const openCreate = () => {
-    setDialogMode("create");
-    setEditing(null);
-    setForm(emptyForm());
-    setDialogOpen(true);
-  };
-
-  const openEdit = (row: FaSrSalesInvoice) => {
-    setDialogMode("edit");
-    setEditing(row);
-    setForm(fillForm(row));
-    setDialogOpen(true);
-  };
-
-  const openView = (row: FaSrSalesInvoice) => {
-    setDialogMode("view");
-    setEditing(row);
-    setForm(fillForm(row));
-    setDialogOpen(true);
-  };
-
-  const patch = (p: Partial<FaSrSalesInvoiceInput>) => setForm((prev) => ({ ...prev, ...p }));
-
-  const save = async () => {
-    const payload: FaSrSalesInvoiceInput = {
-      invoice_no: form.invoice_no.trim(),
-      invoice_date: form.invoice_date,
-      customer_name: form.customer_name?.trim() || null,
-      customer_phone: form.customer_phone?.trim() || null,
-      total_amount: form.total_amount != null ? Number(form.total_amount) : null,
-      status: form.status ?? "draft",
-      notes: form.notes?.trim() || null,
-    };
-    if (!payload.invoice_no || !payload.invoice_date) {
-      toast.error(t("vouchers.invoiceRequired"));
-      return;
+  const kpis = useMemo(() => {
+    let sale = 0;
+    let net = 0;
+    for (const r of rows) {
+      sale += Number(r.sale_amount ?? 0);
+      net += Number(r.net_receipt_amount ?? 0);
     }
-    const saved = editing
-      ? await updateInvoice(editing.id, payload)
-      : await createInvoice(payload);
-    if (saved) {
-      setDialogOpen(false);
-      await refetch();
-    }
+    return { count: rows.length, sale, net };
+  }, [rows]);
+
+  const hasFilters = !!(search || branchId || channel !== "all" || dateFrom || dateTo);
+
+  const resetFilters = () => {
+    setSearch("");
+    setBranchId("");
+    setChannel("all");
+    setDateFrom("");
+    setDateTo("");
+  };
+
+  const exportQuery = () => {
+    const q: Record<string, string> = {};
+    if (filters.search) q.search = filters.search;
+    if (filters.branchId) q.branch_id = filters.branchId;
+    if (filters.channel && filters.channel !== "all") q.channel = filters.channel;
+    if (filters.dateFrom) q.date_from = filters.dateFrom;
+    if (filters.dateTo) q.date_to = filters.dateTo;
+    return q;
+  };
+
+  const onImportFile = async (file: File) => {
+    await importFile(file);
+    await refetch();
   };
 
   const confirmDelete = async () => {
@@ -145,226 +124,235 @@ export function SalesInvoicesWorkbench() {
     }
   };
 
-  const fmtAmount = (n: number | null | undefined) =>
-    n == null ? "—" : Number(n).toLocaleString(undefined, { minimumFractionDigits: 2 });
+  const branchLabel = (row: FaSrSalesInvoice) =>
+    row.branch_name ?? branches?.find((b) => b.id === row.branch_id)?.name ?? "—";
+
+  const kpiCard = (label: string, value: string, accent?: string) => (
+    <div className="rounded-xl border border-border/80 bg-card/50 px-4 py-3">
+      <p className="text-xs text-muted-foreground">{label}</p>
+      <p className={cn("mt-0.5 text-xl font-semibold tabular-nums", accent)}>{value}</p>
+    </div>
+  );
 
   return (
-    <div className="space-y-6">
-      <div className="rounded-xl border border-border/80 bg-card/40 p-4">
-        <div className="grid gap-4 sm:grid-cols-[1fr_11rem]">
-          <div className="space-y-1.5">
-            <Label htmlFor="vou-inv-search">{t("common.search")}</Label>
-            <Input
-              id="vou-inv-search"
-              placeholder={t("vouchers.searchPlaceholder")}
-              value={draftSearch}
-              onChange={(e) => setDraftSearch(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter") setSearch(draftSearch.trim());
-              }}
-              onBlur={() => setSearch(draftSearch.trim())}
-            />
-            <p className="text-xs text-muted-foreground">
-              {loading && !rows.length
-                ? t("faSr.searching")
-                : t("faSr.filterFoundCount", { count: rows.length })}
-            </p>
-          </div>
-          <div className="space-y-1.5">
-            <Label htmlFor="vou-inv-status">{t("common.status")}</Label>
-            <NativeSelect
-              id="vou-inv-status"
-              className="h-9 bg-card"
-              value={status}
-              onChange={(e) => setStatus(e.target.value)}
-            >
-              <option value="">{t("common.all")}</option>
-              {STATUSES.map((s) => (
-                <option key={s} value={s}>
-                  {t(`vouchers.status.${s}`)}
-                </option>
-              ))}
-            </NativeSelect>
-          </div>
-        </div>
+    <div className="space-y-5">
+      {/* Segmented metal tabs */}
+      <div className="flex flex-wrap items-center gap-2">
+        {METAL_TABS.map((m) => (
+          <button
+            key={m.key}
+            type="button"
+            onClick={() => setTab(m.key)}
+            className={cn(
+              "flex items-center gap-2 rounded-full border px-4 py-1.5 text-sm font-medium transition-colors",
+              tab === m.key
+                ? "border-primary bg-primary/10 text-primary"
+                : "border-border/70 text-muted-foreground hover:bg-muted/50",
+            )}
+          >
+            {m.label}
+            {!m.ready ? (
+              <Badge variant="secondary" className="rounded-full px-1.5 py-0 text-[10px]">
+                {trField("Coming soon")}
+              </Badge>
+            ) : null}
+          </button>
+        ))}
       </div>
 
-      <div className="space-y-3">
-        <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
-          <div>
-            <h1 className="flex items-center gap-2 text-2xl font-semibold tracking-tight text-foreground">
-              <ReceiptText className="h-6 w-6 text-primary" />
-              {t("vouchers.salesInvoicesTitle")}
-            </h1>
-            <p className="text-sm text-muted-foreground">{t("vouchers.salesInvoicesDesc")}</p>
-          </div>
-          <Button onClick={openCreate} disabled={busy}>
+      {/* Header */}
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          <h1 className="flex items-center gap-2 text-2xl font-semibold tracking-tight text-foreground">
+            <ReceiptText className="h-6 w-6 text-primary" />
+            {t("vouchers.salesInvoicesTitle")}
+          </h1>
+          <p className="text-sm text-muted-foreground">
+            {t("vouchers.salesInvoicesDesc")}
+          </p>
+        </div>
+        <div className="flex flex-col items-stretch gap-2 sm:items-end">
+          <ImportExportButtons
+            disabled={mutating}
+            busy={ioBusy}
+            onDownloadTemplate={() => downloadTemplate()}
+            onImportFile={onImportFile}
+            onExport={() => exportFile("xlsx", exportQuery())}
+          />
+          <Button onClick={() => setDrawerReq({ id: null, mode: "edit" })}>
             <Plus className="mr-1 h-4 w-4" />
-            {t("vouchers.newInvoice")}
+            {trField("New Sale Invoice")}
           </Button>
         </div>
-
-        <div className="overflow-hidden rounded-xl border border-border/80">
-          <Table>
-            <TableHeader>
-              <TableRow className="hover:bg-transparent">
-                <TableHead className="text-xs uppercase tracking-wide">{t("vouchers.invoiceNo")}</TableHead>
-                <TableHead className="text-xs uppercase tracking-wide">{t("vouchers.invoiceDate")}</TableHead>
-                <TableHead className="text-xs uppercase tracking-wide">{t("vouchers.customerName")}</TableHead>
-                <TableHead className="text-xs uppercase tracking-wide">{t("vouchers.customerPhone")}</TableHead>
-                <TableHead className="text-right text-xs uppercase tracking-wide">{t("vouchers.totalAmount")}</TableHead>
-                <TableHead className="text-xs uppercase tracking-wide">{t("common.status")}</TableHead>
-                <TableHead className="w-[8.5rem] text-xs uppercase tracking-wide">{t("common.actions")}</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {initialLoading ? (
-                <TableRow>
-                  <TableCell colSpan={7} className="py-12 text-center text-muted-foreground">
-                    <Loader2 className="mx-auto mb-2 h-5 w-5 animate-spin" />
-                    {t("common.loading")}
-                  </TableCell>
-                </TableRow>
-              ) : rows.length === 0 ? (
-                <TableRow>
-                  <TableCell colSpan={7} className="py-12 text-center text-muted-foreground">
-                    {t("vouchers.emptyInvoices")}
-                  </TableCell>
-                </TableRow>
-              ) : (
-                rows.map((row) => (
-                  <TableRow key={row.id}>
-                    <TableCell className="font-medium">{row.invoice_no}</TableCell>
-                    <TableCell>{row.invoice_date?.slice(0, 10)}</TableCell>
-                    <TableCell>{row.customer_name || "—"}</TableCell>
-                    <TableCell>{row.customer_phone || "—"}</TableCell>
-                    <TableCell className="text-right tabular-nums">{fmtAmount(row.total_amount)}</TableCell>
-                    <TableCell>
-                      <Badge variant={statusVariant(row.status)} className="rounded-full px-2.5 capitalize">
-                        {t(`vouchers.status.${row.status}`)}
-                      </Badge>
-                    </TableCell>
-                    <TableCell>
-                      <CrudRowActions
-                        disabled={busy}
-                        onView={() => openView(row)}
-                        onEdit={() => openEdit(row)}
-                        onDelete={() => setDeleteTarget(row)}
-                      />
-                    </TableCell>
-                  </TableRow>
-                ))
-              )}
-            </TableBody>
-          </Table>
-        </div>
       </div>
 
-      <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
-        <DialogContent className="sm:max-w-lg" showCloseButton>
-          <DialogHeader>
-            <DialogTitle>
-              {dialogMode === "create"
-                ? t("vouchers.newInvoice")
-                : dialogMode === "edit"
-                  ? t("vouchers.editInvoice")
-                  : t("vouchers.viewInvoice")}
-            </DialogTitle>
-            <DialogDescription>{t("vouchers.invoiceDialogDesc")}</DialogDescription>
-          </DialogHeader>
-
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div className="space-y-1.5">
-              <Label htmlFor="vou-ino">{t("vouchers.invoiceNo")}</Label>
+      {tab !== "diamond" ? (
+        <div className="rounded-xl border border-dashed border-border/80 bg-card/30 py-16 text-center text-muted-foreground">
+          {trField("Coming soon")}
+        </div>
+      ) : (
+        <>
+          {/* Filter bar */}
+          <div className="rounded-xl border border-border/80 bg-card/40 p-3">
+            <div className="grid gap-2 md:grid-cols-[1fr_10rem_9rem_9.5rem_9.5rem_auto]">
               <Input
-                id="vou-ino"
-                value={form.invoice_no}
-                disabled={readOnly}
-                onChange={(e) => patch({ invoice_no: e.target.value })}
+                placeholder={trField("ပြေစာအမှတ် / Item code / Customer / Phone")}
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
               />
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="vou-idate">{t("vouchers.invoiceDate")}</Label>
-              <Input
-                id="vou-idate"
-                type="date"
-                value={form.invoice_date}
-                disabled={readOnly}
-                onChange={(e) => patch({ invoice_date: e.target.value })}
-              />
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="vou-cname">{t("vouchers.customerName")}</Label>
-              <Input
-                id="vou-cname"
-                value={form.customer_name ?? ""}
-                disabled={readOnly}
-                onChange={(e) => patch({ customer_name: e.target.value })}
-              />
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="vou-cphone">{t("vouchers.customerPhone")}</Label>
-              <Input
-                id="vou-cphone"
-                value={form.customer_phone ?? ""}
-                disabled={readOnly}
-                onChange={(e) => patch({ customer_phone: e.target.value })}
-              />
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="vou-total">{t("vouchers.totalAmount")}</Label>
-              <Input
-                id="vou-total"
-                type="number"
-                min="0"
-                step="0.01"
-                value={form.total_amount ?? ""}
-                disabled={readOnly}
-                onChange={(e) =>
-                  patch({ total_amount: e.target.value === "" ? null : Number(e.target.value) })
-                }
-              />
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="vou-status">{t("common.status")}</Label>
               <NativeSelect
-                id="vou-status"
                 className="h-9 bg-card"
-                value={form.status ?? "draft"}
-                disabled={readOnly}
-                onChange={(e) => patch({ status: e.target.value as FaSrSalesInvoiceStatus })}
+                value={branchId}
+                onChange={(e) => setBranchId(e.target.value)}
               >
-                {STATUSES.map((s) => (
-                  <option key={s} value={s}>
-                    {t(`vouchers.status.${s}`)}
+                <option value="">{trField("ဆိုင်ခွဲအမှတ်")}</option>
+                {(branches ?? []).map((b) => (
+                  <option key={b.id} value={b.id}>
+                    {b.name ?? b.code ?? b.id}
                   </option>
                 ))}
               </NativeSelect>
-            </div>
-            <div className="space-y-1.5 sm:col-span-2">
-              <Label htmlFor="vou-notes">{t("common.notes")}</Label>
+              <NativeSelect
+                className="h-9 bg-card"
+                value={channel}
+                onChange={(e) => setChannel(e.target.value)}
+              >
+                <option value="all">{trField("All")}</option>
+                <option value="online">Online</option>
+                <option value="offline">Offline</option>
+              </NativeSelect>
               <Input
-                id="vou-notes"
-                value={form.notes ?? ""}
-                disabled={readOnly}
-                onChange={(e) => patch({ notes: e.target.value })}
+                type="date"
+                title={trField("Date From")}
+                value={dateFrom}
+                onChange={(e) => setDateFrom(e.target.value)}
               />
+              <Input
+                type="date"
+                title={trField("Date To")}
+                value={dateTo}
+                onChange={(e) => setDateTo(e.target.value)}
+              />
+              <Button
+                variant="outline"
+                size="sm"
+                className="h-9"
+                disabled={!hasFilters}
+                onClick={resetFilters}
+              >
+                <RotateCcw className="mr-1.5 h-3.5 w-3.5" />
+                {trField("Reset")}
+              </Button>
             </div>
           </div>
 
-          <DialogFooter>
-            <Button type="button" variant="outline" onClick={() => setDialogOpen(false)}>
-              {readOnly ? t("common.close") : t("common.cancel")}
-            </Button>
-            {!readOnly ? (
-              <Button type="button" disabled={busy} onClick={() => void save()}>
-                {busy ? <Loader2 className="mr-1.5 h-4 w-4 animate-spin" /> : null}
-                {t("common.save")}
-              </Button>
-            ) : null}
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+          {/* KPI strip */}
+          <div className="grid gap-3 sm:grid-cols-3">
+            {kpiCard(trField("Total Vouchers"), String(kpis.count))}
+            {kpiCard(trField("Total Sale Amount"), fmtMoney(kpis.sale))}
+            {kpiCard(
+              trField("Net Receipt Amount"),
+              fmtMoney(kpis.net),
+              kpis.net < 0 ? "text-destructive" : "text-emerald-600 dark:text-emerald-400",
+            )}
+          </div>
+
+          {/* Table */}
+          <div className="overflow-hidden rounded-xl border border-border/80">
+            <Table>
+              <TableHeader>
+                <TableRow className="hover:bg-transparent">
+                  <TableHead className="text-xs uppercase tracking-wide">ပြေစာအမှတ်</TableHead>
+                  <TableHead className="text-xs uppercase tracking-wide">ရက်စွဲ</TableHead>
+                  <TableHead className="text-xs uppercase tracking-wide">ဆိုင်ခွဲအမှတ်</TableHead>
+                  <TableHead className="text-xs uppercase tracking-wide">ဝယ်ယူသူအမည်</TableHead>
+                  <TableHead className="text-xs uppercase tracking-wide">ITEM CODE</TableHead>
+                  <TableHead className="text-xs uppercase tracking-wide">BOOK TYPE</TableHead>
+                  <TableHead className="text-right text-xs uppercase tracking-wide">SALE AMOUNT</TableHead>
+                  <TableHead className="text-right text-xs uppercase tracking-wide">NET RECEIPT AMOUNT</TableHead>
+                  <TableHead className="w-[8.5rem] text-xs uppercase tracking-wide">ACTIONS</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {initialLoading ? (
+                  <TableRow>
+                    <TableCell colSpan={9} className="py-12 text-center text-muted-foreground">
+                      <Loader2 className="mx-auto mb-2 h-5 w-5 animate-spin" />
+                      {t("common.loading")}
+                    </TableCell>
+                  </TableRow>
+                ) : rows.length === 0 ? (
+                  <TableRow>
+                    <TableCell colSpan={9} className="py-12 text-center text-muted-foreground">
+                      {loading ? t("faSr.searching") : t("vouchers.emptyInvoices")}
+                    </TableCell>
+                  </TableRow>
+                ) : (
+                  rows.map((row) => (
+                    <TableRow key={row.id}>
+                      <TableCell className="font-medium">
+                        <div className="flex items-center gap-2">
+                          <span>{row.invoice_no}</span>
+                          <Badge
+                            variant={row.channel === "online" ? "default" : "secondary"}
+                            className="rounded-full px-2 py-0 text-[10px]"
+                          >
+                            {row.channel === "online" ? "Online" : "Offline"}
+                          </Badge>
+                        </div>
+                      </TableCell>
+                      <TableCell>{row.invoice_date?.slice(0, 10)}</TableCell>
+                      <TableCell>{branchLabel(row)}</TableCell>
+                      <TableCell>
+                        <div className="font-medium">{row.customer_name || "—"}</div>
+                        {row.customer_phone ? (
+                          <div className="text-xs text-muted-foreground">
+                            {row.customer_phone}
+                          </div>
+                        ) : null}
+                      </TableCell>
+                      <TableCell>
+                        <div className="font-medium">{row.item_code || "—"}</div>
+                        {row.item_category ? (
+                          <div className="text-xs text-muted-foreground">
+                            {row.item_category}
+                          </div>
+                        ) : null}
+                      </TableCell>
+                      <TableCell>{row.book_type || "—"}</TableCell>
+                      <TableCell className="text-right tabular-nums">
+                        {fmtMoney(row.sale_amount)}
+                      </TableCell>
+                      <TableCell
+                        className={cn(
+                          "text-right tabular-nums font-medium",
+                          Number(row.net_receipt_amount) < 0 && "text-destructive",
+                        )}
+                      >
+                        {fmtMoney(row.net_receipt_amount)}
+                      </TableCell>
+                      <TableCell>
+                        <CrudRowActions
+                          disabled={mutating}
+                          onView={() => setDrawerReq({ id: row.id, mode: "view" })}
+                          onEdit={() => setDrawerReq({ id: row.id, mode: "edit" })}
+                          onDelete={() => setDeleteTarget(row)}
+                        />
+                      </TableCell>
+                    </TableRow>
+                  ))
+                )}
+              </TableBody>
+            </Table>
+          </div>
+        </>
+      )}
+
+      <SalesInvoiceDrawer
+        request={drawerReq}
+        onClose={() => setDrawerReq(null)}
+        onSaved={() => void refetch()}
+      />
 
       <Dialog open={!!deleteTarget} onOpenChange={(open) => !open && setDeleteTarget(null)}>
         <DialogContent className="sm:max-w-md" showCloseButton>
@@ -381,10 +369,10 @@ export function SalesInvoicesWorkbench() {
             <Button
               type="button"
               variant="destructive"
-              disabled={busy}
+              disabled={mutating}
               onClick={() => void confirmDelete()}
             >
-              {busy ? <Loader2 className="mr-1.5 h-4 w-4 animate-spin" /> : null}
+              {mutating ? <Loader2 className="mr-1.5 h-4 w-4 animate-spin" /> : null}
               {t("common.delete")}
             </Button>
           </DialogFooter>

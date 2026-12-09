@@ -831,19 +831,85 @@ export interface FaSrMasterLookupInput {
   sort_order: number;
   status: "active" | "inactive";
 }
-export type FaSrSalesInvoiceStatus = "draft" | "issued" | "paid" | "cancelled";
+export type FaSrSalesInvoiceStatus = "draft" | "issued" | "paid" | "cancelled" | "void";
+
+export type FaSrInvoiceChannel = "online" | "offline";
+
+export type FaSrSaleType = "normal" | "promotion" | "exchange" | "sale";
+
+export interface FaSrSalesInvoicePayment {
+  id?: string;
+  account_id: string | null;
+  account_name: string | null;
+  paid_type: string | null;
+  bank_code: string | null;
+  bank_name: string | null;
+  holder_name: string | null;
+  bank_account: string | null;
+  receipt: number | null;
+  payment: number | null;
+  remark: string | null;
+}
 
 export interface FaSrSalesInvoice {
   id: string;
   organization_id: string;
   invoice_no: string;
+  branch_id: string | null;
+  branch_name?: string | null;
   invoice_date: string;
+  channel: FaSrInvoiceChannel;
+  book_type: string | null;
   customer_name: string | null;
   customer_phone: string | null;
+  nrc_no: string | null;
+  township: string | null;
+  state_region: string | null;
+  address: string | null;
+  inventory_id: string | null;
+  item_code: string | null;
+  item_category: string | null;
+  item_name: string | null;
+  density: string | null;
+  production_type: string | null;
+  goldsmith_date: string | null;
+  diamond_qty: number | null;
+  gem_qty: number | null;
+  diamond_carat: number | null;
+  gem_carat: number | null;
+  item_total_gram: number | null;
+  ready_to_sale_price: number | null;
+  w_diamond_gold_gram: number | null;
+  w_diamond_gram: number | null;
+  w_gold_gram: number | null;
+  w_deduction_gram: number | null;
+  w_total_gram: number | null;
+  gold_rate: number | null;
+  diamond_cost_calc: number | null;
+  service_cost_calc: number | null;
+  tax_percent: number | null;
+  gold_cost_voucher: number | null;
+  diamond_cost_voucher: number | null;
+  item_value_voucher: number | null;
+  deduction_cost_voucher: number | null;
+  service_cost_voucher: number | null;
+  tax_voucher: number | null;
+  total_due_voucher: number | null;
+  sale_amount: number | null;
+  discount_amount: number | null;
+  cashier_name: string | null;
+  branch_manager_name: string | null;
+  sale_name: string | null;
+  operation_group: string | null;
+  sale_type: FaSrSaleType | null;
+  grand_receipt: number;
+  grand_payment: number;
+  net_receipt_amount: number;
   total_amount: number;
   status: FaSrSalesInvoiceStatus;
   notes: string | null;
   created_by: string | null;
+  payments?: FaSrSalesInvoicePayment[];
   created_at: string;
   updated_at: string;
   deleted_at?: string | null;
@@ -851,10 +917,77 @@ export interface FaSrSalesInvoice {
 
 export interface FaSrSalesInvoiceInput {
   invoice_no: string;
+  branch_id?: string | null;
   invoice_date: string;
+  channel?: FaSrInvoiceChannel;
+  book_type?: string | null;
   customer_name?: string | null;
   customer_phone?: string | null;
-  total_amount?: number | null;
+  nrc_no?: string | null;
+  township?: string | null;
+  state_region?: string | null;
+  address?: string | null;
+  inventory_id?: string | null;
+  item_code?: string | null;
+  item_category?: string | null;
+  item_name?: string | null;
+  density?: string | null;
+  production_type?: string | null;
+  goldsmith_date?: string | null;
+  diamond_qty?: number | null;
+  gem_qty?: number | null;
+  diamond_carat?: number | null;
+  gem_carat?: number | null;
+  item_total_gram?: number | null;
+  ready_to_sale_price?: number | null;
+  w_diamond_gold_gram?: number | null;
+  w_diamond_gram?: number | null;
+  w_gold_gram?: number | null;
+  w_deduction_gram?: number | null;
+  w_total_gram?: number | null;
+  gold_rate?: number | null;
+  diamond_cost_calc?: number | null;
+  service_cost_calc?: number | null;
+  tax_percent?: number | null;
+  gold_cost_voucher?: number | null;
+  diamond_cost_voucher?: number | null;
+  item_value_voucher?: number | null;
+  deduction_cost_voucher?: number | null;
+  service_cost_voucher?: number | null;
+  tax_voucher?: number | null;
+  total_due_voucher?: number | null;
+  sale_amount?: number | null;
+  discount_amount?: number | null;
+  cashier_name?: string | null;
+  branch_manager_name?: string | null;
+  sale_name?: string | null;
+  operation_group?: string | null;
+  sale_type?: FaSrSaleType | null;
   status?: FaSrSalesInvoiceStatus;
   notes?: string | null;
+  payments?: FaSrSalesInvoicePayment[];
+}
+
+export interface FaSrSalesInvoiceSummary {
+  total_vouchers: number;
+  total_sale_amount: number;
+  net_receipt_amount: number;
+}
+
+export interface FaSrSaleItemLookup {
+  inventory_id: string;
+  item_code: string | null;
+  item_category: string | null;
+  item_name: string | null;
+  density: string | null;
+  production_type: string | null;
+  goldsmith_date: string | null;
+  diamond_qty: number | null;
+  gem_qty: number | null;
+  diamond_carat: number | null;
+  gem_carat: number | null;
+  total_gram: number | null;
+  ready_to_sale_price: number | null;
+  branch_id: string | null;
+  stock_branch: string | null;
 }

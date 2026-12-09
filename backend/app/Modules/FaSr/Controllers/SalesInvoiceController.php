@@ -2,39 +2,79 @@
 
 namespace App\Modules\FaSr\Controllers;
 
+use App\Modules\FaSr\Models\DiamondAdjustment;
+use App\Modules\FaSr\Models\DiamondInventory;
+use App\Modules\FaSr\Models\GiaPrice;
 use App\Modules\FaSr\Models\SalesInvoice;
+use App\Modules\FaSr\Models\SalesInvoicePayment;
 use App\Support\OrganizationContext;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
+use PhpOffice\PhpSpreadsheet\IOFactory;
+use PhpOffice\PhpSpreadsheet\Cell\DataType;
+use PhpOffice\PhpSpreadsheet\Spreadsheet;
+use PhpOffice\PhpSpreadsheet\Writer\Csv as CsvWriter;
+use PhpOffice\PhpSpreadsheet\Writer\Xlsx as XlsxWriter;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class SalesInvoiceController extends Controller
 {
+    /** Import/export columns for the Diamond tab of Voucher.xlsx. */
+    private const EXPORT_FIELDS = [
+        'invoice_no' => 'ပြေစာအမှတ်',
+        'invoice_date' => 'ရက်စွဲ',
+        'branch_name' => 'ဆိုင်ခွဲအမှတ်',
+        'channel' => 'Online/Offline',
+        'book_type' => 'BOOK TYPE',
+        'customer_name' => 'ဝယ်ယူသူအမည်',
+        'customer_phone' => 'ဖုန်းနံမှတ်',
+        'item_code' => 'ITEM CODE',
+        'item_category' => 'Item Category',
+        'sale_amount' => 'SALE AMOUNT',
+        'discount_amount' => 'DISCOUNT AMOUNT',
+        'net_receipt_amount' => 'NET RECEIPT AMOUNT',
+        'remark_note' => 'မှတ်ချက်',
+    ];
+
+    private const PAYMENT_FIELDS = [
+        'account_id', 'account_name', 'paid_type', 'bank_code', 'bank_name',
+        'holder_name', 'bank_account', 'receipt', 'payment', 'remark',
+    ];
+
     public function __construct(private OrganizationContext $context) {}
 
     public function index(Request $request)
     {
-        $query = $this->orgQuery()
-            ->orderByDesc('invoice_date')
-            ->orderByDesc('created_at');
+        $query = $this->filtered($request)->with('branch:id,name,code');
 
-        if ($request->filled('search')) {
-            $search = trim((string) $request->query('search'));
-            $query->where(function (Builder $q) use ($search) {
-                $q->where('invoice_no', 'like', "%{$search}%")
-                    ->orWhere('customer_name', 'like', "%{$search}%")
-                    ->orWhere('customer_phone', 'like', "%{$search}%");
-            });
-        }
-
-        if ($request->filled('status')) {
-            $query->where('status', $request->query('status'));
-        }
+        $rows = $query->orderByDesc('invoice_date')->orderByDesc('created_at')->get();
 
         return response()->json([
             'success' => true,
-            'data' => $query->get(),
+            'data' => $rows->map(fn (SalesInvoice $row) => [
+                ...$row->toArray(),
+                'branch_name' => $row->branch?->name,
+            ])->values(),
+            'summary' => [
+                'total_vouchers' => $rows->count(),
+                'total_sale_amount' => (float) $rows->sum('sale_amount'),
+                'net_receipt_amount' => (float) $rows->sum('net_receipt_amount'),
+            ],
+        ]);
+    }
+
+    public function show(string $id)
+    {
+        $row = $this->orgQuery()
+            ->with(['payments', 'branch:id,name,code'])
+            ->findOrFail($id);
+
+        return response()->json([
+            'success' => true,
+            'data' => [...$row->toArray(), 'branch_name' => $row->branch?->name],
         ]);
     }
 
@@ -42,49 +82,396 @@ class SalesInvoiceController extends Controller
     {
         $orgId = $this->context->organizationId();
         $validated = $this->validatePayload($request, $orgId);
+        $payments = $this->validatedPayments($request) ?? $this->defaultPayments();
 
-        $row = SalesInvoice::create([
-            ...$validated,
-            'organization_id' => $orgId,
-            'created_by' => $request->user()?->id,
-        ]);
+        $row = DB::transaction(function () use ($orgId, $validated, $payments, $request) {
+            $invoice = SalesInvoice::create([
+                ...$validated,
+                'organization_id' => $orgId,
+                'created_by' => $request->user()?->id,
+                'status' => $validated['status'] ?? 'issued',
+            ]);
+            $this->replacePayments($invoice, $payments);
+
+            return $invoice;
+        });
 
         return response()->json([
             'success' => true,
-            'data' => $row,
-            'message' => 'Sales invoice created',
+            'data' => $this->orgQuery()->with('payments')->findOrFail($row->id),
+            'message' => 'Sale invoice created',
         ], 201);
-    }
-
-    public function show(string $id)
-    {
-        return response()->json([
-            'success' => true,
-            'data' => $this->orgQuery()->findOrFail($id),
-        ]);
     }
 
     public function update(Request $request, string $id)
     {
         $orgId = $this->context->organizationId();
         $row = $this->orgQuery()->findOrFail($id);
-        $row->update($this->validatePayload($request, $orgId, $row->id));
+        $validated = $this->validatePayload($request, $orgId, $row->id);
+        $payments = $this->validatedPayments($request);
+
+        DB::transaction(function () use ($row, $validated, $payments) {
+            $row->update($validated);
+            if ($payments !== null) {
+                $this->replacePayments($row, $payments);
+            }
+        });
 
         return response()->json([
             'success' => true,
-            'data' => $row->fresh(),
-            'message' => 'Sales invoice updated',
+            'data' => $this->orgQuery()->with('payments')->findOrFail($row->id),
+            'message' => 'Sale invoice updated',
         ]);
     }
 
     public function destroy(string $id)
     {
-        $this->orgQuery()->findOrFail($id)->delete();
+        $row = $this->orgQuery()->findOrFail($id);
+
+        DB::transaction(function () use ($row) {
+            $row->payments()->delete();
+            $row->delete();
+        });
 
         return response()->json([
             'success' => true,
-            'message' => 'Sales invoice deleted',
+            'message' => 'Sale invoice voided',
         ]);
+    }
+
+    /**
+     * Item auto-fill for the ပစ္စည်းအချက်အလက်များ group — returns the live
+     * diamond stock row's values (with the bound adjustment applied) plus
+     * the GIA-summed ready-to-sale price.
+     */
+    public function lookupItem(string $itemCode)
+    {
+        $code = trim(urldecode($itemCode));
+        if ($code === '') {
+            return response()->json(['success' => true, 'data' => null]);
+        }
+
+        $orgId = $this->context->organizationId();
+        $row = DiamondInventory::query()
+            ->where('organization_id', $orgId)
+            ->where('item_code', $code)
+            ->orderByDesc('created_at')
+            ->first();
+
+        if (! $row) {
+            return response()->json([
+                'success' => true,
+                'data' => null,
+                'message' => 'Item code not found in Diamond Inventory',
+            ]);
+        }
+
+        $adjustment = DiamondAdjustment::query()
+            ->where('organization_id', $orgId)
+            ->where('inventory_id', $row->id)
+            ->orderByDesc('adjustment_date')
+            ->orderByDesc('created_at')
+            ->orderByDesc('sort_order')
+            ->orderByDesc('id')
+            ->first();
+
+        $giaSum = GiaPrice::query()
+            ->where('organization_id', $orgId)
+            ->where('item_code', $code)
+            ->with('cards')
+            ->get()
+            ->reduce(fn ($carry, $entry) => $entry->price === null ? $carry : $carry + (float) $entry->price, 0.0);
+        $giaSum = $giaSum ?: null;
+
+        $row = $row->withAdjustment($adjustment)->withGiaPrice($giaSum);
+
+        return response()->json([
+            'success' => true,
+            'data' => [
+                'inventory_id' => $row->id,
+                'item_code' => $row->item_code,
+                'item_category' => $row->item_category,
+                'item_name' => $row->item_name,
+                'density' => trim(($row->density_prefix ?? '').' '.($row->density ?? '')) ?: $row->density,
+                'production_type' => $row->production_type,
+                'goldsmith_date' => $row->goldsmith_date?->format('Y-m-d'),
+                'diamond_qty' => $row->diamond_qty,
+                'gem_qty' => $row->gem_qty,
+                'diamond_carat' => $row->diamond_carat,
+                'gem_carat' => $row->gem_carat,
+                'total_gram' => $row->total_gram,
+                'ready_to_sale_price' => $row->ready_to_sale_price,
+                'branch_id' => $row->stock_branch_id,
+                'stock_branch' => $row->stock_branch,
+            ],
+        ]);
+    }
+
+    public function template(): StreamedResponse
+    {
+        return $this->streamSheet('Diamond Sale Invoice Template.xlsx', [
+            array_values(self::EXPORT_FIELDS),
+            ['INV-0001', '2026-12-15', 'Main', 'Offline', 'BOOK-A', 'U Aung', '0912345678', 'MEE-10048262', 'Ring', '365000', '0', '383200', ''],
+        ]);
+    }
+
+    public function export(Request $request): StreamedResponse
+    {
+        $format = strtolower((string) $request->query('format', 'xlsx'));
+        abort_unless(in_array($format, ['xlsx', 'csv'], true), 422, 'format must be xlsx or csv');
+
+        $rows = [array_values(self::EXPORT_FIELDS)];
+        $this->filtered($request)->with('branch:id,name,code')
+            ->orderByDesc('invoice_date')->orderByDesc('created_at')->get()
+            ->each(function (SalesInvoice $row) use (&$rows) {
+                $record = [...$row->toArray(), 'branch_name' => $row->branch?->name, 'remark_note' => $row->notes];
+                $rows[] = array_map(fn ($field) => $record[$field] ?? '', array_keys(self::EXPORT_FIELDS));
+            });
+
+        return $this->streamSheet("Diamond Sale Invoices.{$format}", $rows, $format);
+    }
+
+    public function import(Request $request)
+    {
+        $request->validate(['file' => ['required', 'file', 'mimes:xlsx,xls,csv,txt', 'max:10240']]);
+        $rows = IOFactory::load($request->file('file')->getRealPath())
+            ->getActiveSheet()->toArray(null, true, true, false);
+
+        $orgId = $this->context->organizationId();
+        $imported = 0;
+        foreach ($rows as $i => $row) {
+            $invoiceNo = trim((string) ($row[0] ?? ''));
+            if ($invoiceNo === '' || ($i === 0 && strcasecmp($invoiceNo, 'ပြေစာအမှတ်') === 0)) {
+                continue;
+            }
+
+            [$invoiceDate, $branchName, $channel, $bookType, $customerName, $customerPhone,
+                $itemCode, $itemCategory, $saleAmount, $discountAmount, , $remark] = array_pad(
+                array_slice($row, 1, 12), 12, null
+            );
+
+            if (SalesInvoice::where('organization_id', $orgId)->where('invoice_no', $invoiceNo)->exists()) {
+                continue;
+            }
+
+            $branchId = null;
+            $name = trim((string) $branchName);
+            if ($name !== '') {
+                $branchId = \App\Modules\Core\Models\Branch::query()
+                    ->where('organization_id', $orgId)
+                    ->where(fn ($q) => $q->where('name', $name)->orWhere('code', $name))
+                    ->value('id');
+            }
+
+            $invoice = SalesInvoice::create([
+                'organization_id' => $orgId,
+                'invoice_no' => $invoiceNo,
+                'invoice_date' => $this->nullableDate($invoiceDate) ?? now()->toDateString(),
+                'branch_id' => $branchId,
+                'channel' => strtolower(trim((string) $channel)) === 'online' ? 'online' : 'offline',
+                'book_type' => $this->nullableStr($bookType, 60),
+                'customer_name' => $this->nullableStr($customerName, 160),
+                'customer_phone' => $this->nullableStr($customerPhone, 40),
+                'item_code' => $this->nullableStr($itemCode, 120),
+                'item_category' => $this->nullableStr($itemCategory, 120),
+                'sale_amount' => $this->nullableNum($saleAmount),
+                'discount_amount' => $this->nullableNum($discountAmount),
+                'notes' => $this->nullableStr($remark, 2000),
+                'status' => 'issued',
+                'created_by' => $request->user()?->id,
+            ]);
+            $this->replacePayments($invoice, $this->defaultPayments());
+            $imported++;
+        }
+
+        return response()->json([
+            'success' => true,
+            'data' => ['imported' => $imported],
+            'message' => "Imported {$imported} sale invoice(s)",
+        ]);
+    }
+
+    private function filtered(Request $request): Builder
+    {
+        $query = $this->orgQuery();
+
+        if ($request->filled('search')) {
+            $search = trim((string) $request->query('search'));
+            $query->where(function (Builder $q) use ($search) {
+                $q->where('invoice_no', 'like', "%{$search}%")
+                    ->orWhere('item_code', 'like', "%{$search}%")
+                    ->orWhere('customer_name', 'like', "%{$search}%")
+                    ->orWhere('customer_phone', 'like', "%{$search}%");
+            });
+        }
+
+        if ($request->filled('branch_id')) {
+            $query->where('branch_id', $request->query('branch_id'));
+        }
+
+        if ($request->filled('channel')) {
+            $query->where('channel', $request->query('channel'));
+        }
+
+        if ($request->filled('date_from')) {
+            $query->whereDate('invoice_date', '>=', $request->query('date_from'));
+        }
+
+        if ($request->filled('date_to')) {
+            $query->whereDate('invoice_date', '<=', $request->query('date_to'));
+        }
+
+        return $query;
+    }
+
+    /** @param  array<int, array<string, mixed>>  $payments */
+    private function replacePayments(SalesInvoice $invoice, array $payments): void
+    {
+        $invoice->payments()->delete();
+
+        $receipt = 0.0;
+        $payment = 0.0;
+        $sort = 0;
+        foreach ($payments as $line) {
+            $sort += 10;
+            SalesInvoicePayment::create([
+                ...$line,
+                'invoice_id' => $invoice->id,
+                'sort_order' => $sort,
+            ]);
+            $receipt += (float) ($line['receipt'] ?? 0);
+            $payment += (float) ($line['payment'] ?? 0);
+        }
+
+        $invoice->update([
+            'grand_receipt' => $receipt,
+            'grand_payment' => $payment,
+            'net_receipt_amount' => $receipt - $payment,
+            'total_amount' => $receipt,
+        ]);
+    }
+
+    /** Pre-seeded payment lines from Voucher.xlsx (both columns start empty). */
+    private function defaultPayments(): array
+    {
+        return [
+            ['account_id' => '4001', 'account_name' => 'Sale - Diamond (F.G)', 'paid_type' => 'Cash'],
+            ['account_id' => '1612', 'account_name' => 'Stamp Duty', 'paid_type' => 'Bank'],
+            ['account_id' => '7062', 'account_name' => 'Tax Surplus / Shortage', 'paid_type' => 'Cash'],
+        ];
+    }
+
+    /** @return array<int, array<string, mixed>>|null */
+    private function validatedPayments(Request $request): ?array
+    {
+        if (! $request->has('payments')) {
+            return null;
+        }
+        $lines = $request->input('payments', []);
+        if (! is_array($lines)) {
+            return null;
+        }
+
+        return collect($lines)->map(function ($line) {
+            $out = [];
+            foreach (self::PAYMENT_FIELDS as $field) {
+                $out[$field] = $line[$field] ?? null;
+            }
+            $out['receipt'] = $this->nullableNum($line['receipt'] ?? null) ?? 0;
+            $out['payment'] = $this->nullableNum($line['payment'] ?? null) ?? 0;
+            foreach (['account_id', 'bank_code'] as $key) {
+                $out[$key] = $this->nullableStr($out[$key], 40);
+            }
+            foreach (['account_name', 'bank_name', 'holder_name'] as $key) {
+                $out[$key] = $this->nullableStr($out[$key], 255);
+            }
+            $out['bank_account'] = $this->nullableStr($out['bank_account'], 120);
+            $out['paid_type'] = $this->nullableStr($out['paid_type'], 20);
+            $out['remark'] = $this->nullableStr($out['remark'], 500);
+
+            return $out;
+        })->filter(fn ($line) => $line['account_id'] !== null
+            || $line['receipt'] != 0
+            || $line['payment'] != 0)->values()->all();
+    }
+
+    private function validatePayload(Request $request, string $orgId, ?string $ignoreId = null): array
+    {
+        $validated = $request->validate([
+            'invoice_no' => [
+                'required', 'string', 'max:60',
+                Rule::unique('fa_sr_sales_invoices', 'invoice_no')
+                    ->where('organization_id', $orgId)
+                    ->whereNull('deleted_at')
+                    ->ignore($ignoreId),
+            ],
+            'branch_id' => [
+                'nullable', 'uuid',
+                Rule::exists('branches', 'id')->where('organization_id', $orgId),
+            ],
+            'invoice_date' => ['required', 'date'],
+            'channel' => ['nullable', 'string', Rule::in(['online', 'offline'])],
+            'book_type' => ['nullable', 'string', 'max:60'],
+            'customer_name' => ['nullable', 'string', 'max:160'],
+            'customer_phone' => ['nullable', 'string', 'max:40'],
+            'nrc_no' => ['nullable', 'string', 'max:120'],
+            'township' => ['nullable', 'string', 'max:120'],
+            'state_region' => ['nullable', 'string', 'max:120'],
+            'address' => ['nullable', 'string', 'max:1000'],
+            'inventory_id' => [
+                'nullable', 'uuid',
+                Rule::exists('fa_sr_diamond_inventories', 'id')->where('organization_id', $orgId),
+            ],
+            'item_code' => ['nullable', 'string', 'max:120'],
+            'item_category' => ['nullable', 'string', 'max:120'],
+            'item_name' => ['nullable', 'string', 'max:255'],
+            'density' => ['nullable', 'string', 'max:120'],
+            'production_type' => ['nullable', 'string', 'max:120'],
+            'goldsmith_date' => ['nullable', 'date'],
+            'diamond_qty' => ['nullable', 'numeric'],
+            'gem_qty' => ['nullable', 'numeric'],
+            'diamond_carat' => ['nullable', 'numeric'],
+            'gem_carat' => ['nullable', 'numeric'],
+            'item_total_gram' => ['nullable', 'numeric'],
+            'ready_to_sale_price' => ['nullable', 'numeric'],
+            'w_diamond_gold_gram' => ['nullable', 'numeric'],
+            'w_diamond_gram' => ['nullable', 'numeric'],
+            'w_gold_gram' => ['nullable', 'numeric'],
+            'w_deduction_gram' => ['nullable', 'numeric'],
+            'w_total_gram' => ['nullable', 'numeric'],
+            'gold_rate' => ['nullable', 'numeric'],
+            'diamond_cost_calc' => ['nullable', 'numeric'],
+            'service_cost_calc' => ['nullable', 'numeric'],
+            'tax_percent' => ['nullable', 'numeric', 'min:0', 'max:100'],
+            'gold_cost_voucher' => ['nullable', 'numeric'],
+            'diamond_cost_voucher' => ['nullable', 'numeric'],
+            'item_value_voucher' => ['nullable', 'numeric'],
+            'deduction_cost_voucher' => ['nullable', 'numeric'],
+            'service_cost_voucher' => ['nullable', 'numeric'],
+            'tax_voucher' => ['nullable', 'numeric'],
+            'total_due_voucher' => ['nullable', 'numeric'],
+            'sale_amount' => ['nullable', 'numeric'],
+            'discount_amount' => ['nullable', 'numeric', 'min:0'],
+            'cashier_name' => ['nullable', 'string', 'max:160'],
+            'branch_manager_name' => ['nullable', 'string', 'max:160'],
+            'sale_name' => ['nullable', 'string', 'max:160'],
+            'operation_group' => ['nullable', 'string', 'max:160'],
+            'sale_type' => ['nullable', 'string', Rule::in(['normal', 'promotion', 'exchange', 'sale'])],
+            'status' => ['nullable', 'string', Rule::in(['draft', 'issued', 'paid', 'cancelled', 'void'])],
+            'notes' => ['nullable', 'string', 'max:2000'],
+        ]);
+
+        foreach (['book_type', 'customer_name', 'customer_phone', 'nrc_no', 'township',
+            'state_region', 'item_code', 'item_category', 'item_name', 'density',
+            'production_type', 'cashier_name', 'branch_manager_name', 'sale_name',
+            'operation_group', 'notes'] as $key) {
+            if (array_key_exists($key, $validated)) {
+                $v = trim((string) ($validated[$key] ?? ''));
+                $validated[$key] = $v === '' ? null : $v;
+            }
+        }
+
+        return $validated;
     }
 
     private function orgQuery(): Builder
@@ -93,22 +480,69 @@ class SalesInvoiceController extends Controller
             ->where('organization_id', $this->context->organizationId());
     }
 
-    private function validatePayload(Request $request, string $orgId, ?string $ignoreId = null): array
+    private function nullableStr(mixed $raw, int $max): ?string
     {
-        return $request->validate([
-            'invoice_no' => [
-                'required', 'string', 'max:60',
-                Rule::unique('fa_sr_sales_invoices', 'invoice_no')
-                    ->where('organization_id', $orgId)
-                    ->whereNull('deleted_at')
-                    ->ignore($ignoreId),
-            ],
-            'invoice_date' => ['required', 'date'],
-            'customer_name' => ['nullable', 'string', 'max:160'],
-            'customer_phone' => ['nullable', 'string', 'max:40'],
-            'total_amount' => ['nullable', 'numeric', 'min:0'],
-            'status' => ['nullable', 'string', Rule::in(['draft', 'issued', 'paid', 'cancelled'])],
-            'notes' => ['nullable', 'string', 'max:2000'],
-        ]);
+        $v = trim((string) ($raw ?? ''));
+
+        return $v === '' ? null : mb_substr($v, 0, $max);
+    }
+
+    private function nullableNum(mixed $raw): ?float
+    {
+        if ($raw === null || $raw === '') {
+            return null;
+        }
+        if (is_string($raw)) {
+            $raw = str_replace(',', '', trim($raw));
+            if ($raw === '') {
+                return null;
+            }
+        }
+
+        return is_numeric($raw) ? (float) $raw : null;
+    }
+
+    private function nullableDate(mixed $raw): ?string
+    {
+        $v = trim((string) ($raw ?? ''));
+        if ($v === '') {
+            return null;
+        }
+        if (is_numeric($v)) {
+            try {
+                return \PhpOffice\PhpSpreadsheet\Shared\Date::excelToDateTimeObject((float) $v)->format('Y-m-d');
+            } catch (\Throwable) {
+                return null;
+            }
+        }
+        foreach (['Y-m-d', 'd/m/Y', 'm/d/Y', 'Y/m/d'] as $fmt) {
+            $dt = \DateTime::createFromFormat($fmt, $v);
+            if ($dt) {
+                return $dt->format('Y-m-d');
+            }
+        }
+
+        return null;
+    }
+
+    private function streamSheet(string $filename, array $rows, string $format = 'xlsx'): StreamedResponse
+    {
+        $book = new Spreadsheet;
+        $sheet = $book->getActiveSheet();
+        foreach ($rows as $r => $columns) {
+            foreach ($columns as $c => $value) {
+                $text = (string) ($value ?? '');
+                if ($format === 'csv' && preg_match('/^[=+@\-\t\r]/', $text)) {
+                    $text = "'".$text;
+                }
+                $sheet->setCellValueExplicit([$c + 1, $r + 1], $text, DataType::TYPE_STRING);
+            }
+        }
+        $writer = $format === 'csv' ? new CsvWriter($book) : new XlsxWriter($book);
+
+        return response()->streamDownload(function () use ($writer, $book) {
+            $writer->save('php://output');
+            $book->disconnectWorksheets();
+        }, $filename, ['Content-Type' => $format === 'csv' ? 'text/csv' : 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet']);
     }
 }

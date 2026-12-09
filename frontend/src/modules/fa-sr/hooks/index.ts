@@ -54,6 +54,7 @@ import type {
   FaSrGoldInventoryInput,
   FaSrGoldInventoryLookup,
   FaSrGoldStockTransfer,
+  FaSrSaleItemLookup,
   FaSrSalesInvoice,
   FaSrSalesInvoiceInput,
 } from "@/modules/fa-sr/types";
@@ -1305,12 +1306,42 @@ export function useFaSrMasterLookupImportExport(kind: FaSrLookupKind, fallbackNa
   };
 }
 
-export function useFaSrSalesInvoices(search?: string, status?: string) {
-  const params = new URLSearchParams();
-  if (search) params.set("search", search);
-  if (status) params.set("status", status);
-  const qs = params.toString();
-  return useApi<FaSrSalesInvoice[]>(`/fa-sr/sales-invoices${qs ? `?${qs}` : ""}`);
+export interface SalesInvoiceFilters {
+  search?: string;
+  branchId?: string;
+  channel?: string;
+  dateFrom?: string;
+  dateTo?: string;
+}
+
+export function useFaSrSalesInvoices(filters: SalesInvoiceFilters = {}) {
+  const qs = new URLSearchParams();
+  if (filters.search) qs.set("search", filters.search);
+  if (filters.branchId) qs.set("branch_id", filters.branchId);
+  if (filters.channel && filters.channel !== "all") qs.set("channel", filters.channel);
+  if (filters.dateFrom) qs.set("date_from", filters.dateFrom);
+  if (filters.dateTo) qs.set("date_to", filters.dateTo);
+  const query = qs.toString();
+  return useApi<FaSrSalesInvoice[]>(`/fa-sr/sales-invoices${query ? `?${query}` : ""}`);
+}
+
+export function useFaSrSalesInvoice(id: string | null) {
+  return useApi<FaSrSalesInvoice>(id ? `/fa-sr/sales-invoices/${id}` : null);
+}
+
+export async function lookupSaleInvoiceItem(
+  itemCode: string,
+): Promise<FaSrSaleItemLookup | null> {
+  const code = itemCode.trim();
+  if (!code) return null;
+  try {
+    const res = await api.get<FaSrSaleItemLookup | null>(
+      `/fa-sr/sales-invoices/lookup-item/${encodeURIComponent(code)}`,
+    );
+    return res.data ?? null;
+  } catch {
+    return null;
+  }
 }
 
 export function useFaSrSalesInvoiceMutations() {
@@ -1326,4 +1357,8 @@ export function useFaSrSalesInvoiceMutations() {
     mutate(`/fa-sr/sales-invoices/${id}`, "DELETE", undefined, "Invoice deleted");
 
   return { createInvoice, updateInvoice, deleteInvoice, loading };
+}
+
+export function useFaSrSalesInvoiceFileIo() {
+  return useMasterFileIo("/fa-sr/sales-invoices", "sales-invoices");
 }

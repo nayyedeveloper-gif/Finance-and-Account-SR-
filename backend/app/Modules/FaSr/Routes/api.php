@@ -391,6 +391,14 @@ Route::middleware(['auth:sanctum', 'org.context'])->prefix('fa-sr')->group(funct
     Route::prefix('sales-invoices')->group(function () {
         Route::get('/', [SalesInvoiceController::class, 'index'])
             ->middleware('permission:fa_sr.sales_invoices.view');
+        Route::get('/lookup-item/{itemCode}', [SalesInvoiceController::class, 'lookupItem'])
+            ->middleware('permission:fa_sr.sales_invoices.view');
+        Route::get('/template', [SalesInvoiceController::class, 'template'])
+            ->middleware('permission:fa_sr.sales_invoices.view');
+        Route::get('/export', [SalesInvoiceController::class, 'export'])
+            ->middleware('permission:fa_sr.sales_invoices.view');
+        Route::post('/import', [SalesInvoiceController::class, 'import'])
+            ->middleware('permission:fa_sr.sales_invoices.create');
         Route::post('/', [SalesInvoiceController::class, 'store'])
             ->middleware('permission:fa_sr.sales_invoices.create');
         Route::get('/{id}', [SalesInvoiceController::class, 'show'])

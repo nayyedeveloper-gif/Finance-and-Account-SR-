@@ -1,0 +1,1097 @@
+"use client";
+
+import { useEffect, useMemo, useRef, useState } from "react";
+import {
+  lookupSaleInvoiceItem,
+  useFaSrAccountingMasters,
+  useFaSrBranches,
+  useFaSrDiamondInventories,
+  useFaSrSalesInvoice,
+  useFaSrSalesInvoiceMutations,
+} from "@/modules/fa-sr/hooks";
+import {
+  type DraftRow,
+  type PaymentDraft,
+  decompose,
+  derive,
+  emptyDraft,
+  emptyPayment,
+  formatMoney,
+  fromApi,
+  patchPayment,
+  payloadOf,
+  withItemWeights,
+} from "@/modules/fa-sr/components/sales-invoice-model";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { SearchableSelect } from "@/components/ui/searchable-select";
+import { Loader2, Pencil, Plus, Trash2, X } from "lucide-react";
+import { trField } from "@/lib/i18n/i18n-store";
+import { cn } from "@/lib/utils";
+import { toast } from "sonner";
+
+export type SalesInvoiceDrawerRequest = {
+  /** null id = create */
+  id: string | null;
+  mode: "view" | "edit";
+};
+
+interface Props {
+  request: SalesInvoiceDrawerRequest | null;
+  onClose: () => void;
+  onSaved: () => void;
+}
+
+const CHANNEL_OPTIONS = [
+  { value: "offline", label: "Offline" },
+  { value: "online", label: "Online" },
+];
+
+const PAID_TYPE_OPTIONS = [
+  { value: "Cash", label: "Cash" },
+  { value: "Bank", label: "Bank" },
+];
+
+const SALE_TYPES: { value: string; label: string }[] = [
+  { value: "normal", label: "ပုံမှန်အရောင်း" },
+  { value: "promotion", label: "Promotion အရောင်း" },
+  { value: "exchange", label: "ပစ္စည်းအလဲ" },
+  { value: "sale", label: "ပစ္စည်းအရောင်း" },
+];
+
+function Field({ label, children, required }: { label: string; children: React.ReactNode; required?: boolean }) {
+  return (
+    <div className="space-y-1">
+      <Label className="text-xs text-muted-foreground">
+        {label} {required ? <span className="text-destructive">*</span> : null}
+      </Label>
+      {children}
+    </div>
+  );
+}
+
+function ReadOnly({ value }: { value: string | number | null | undefined }) {
+  return (
+    <div className="flex h-9 items-center rounded-md border border-border/60 bg-muted/40 px-3 text-sm text-foreground">
+      {value === null || value === undefined || value === "" ? "—" : value}
+    </div>
+  );
+}
+
+const inputCls = "h-9 text-sm";
+const numCls = "h-9 text-sm text-right tabular-nums";
+
+const parseNum = (raw: string): number | null => {
+  const v = raw.trim().replace(/,/g, "");
+  if (v === "") return null;
+  const n = Number(v);
+  return Number.isFinite(n) ? n : null;
+};
+
+export function SalesInvoiceDrawer({ request, onClose, onSaved }: Props) {
+  const rendered = request !== null;
+  const [visible, setVisible] = useState(false);
+  const [mode, setMode] = useState<"view" | "edit">("edit");
+  const [row, setRow] = useState<DraftRow | null>(null);
+  const dirtyRef = useRef(false);
+
+  const invoiceId = request?.id ?? null;
+  const { data: invoice, loading: initialLoading } = useFaSrSalesInvoice(rendered ? invoiceId : null);
+  const { createInvoice, updateInvoice, loading: saving } = useFaSrSalesInvoiceMutations();
+  const { data: branches } = useFaSrBranches();
+  const { data: inventories } = useFaSrDiamondInventories({ stockView: "in_stock" });
+  const { data: coaRows } = useFaSrAccountingMasters("chart-of-accounts");
+  const { data: bankRows } = useFaSrAccountingMasters("bank-accounts");
+
+  const isNew = invoiceId === null;
+  const editable = mode === "edit";
+
+  useEffect(() => {
+    if (!request) return;
+    setMode(request.mode);
+    setRow(request.id === null ? emptyDraft() : null);
+    dirtyRef.current = false;
+    const t = requestAnimationFrame(() => setVisible(true));
+    return () => cancelAnimationFrame(t);
+  }, [request]);
+
+  useEffect(() => {
+    if (!visible) {
+      const t = setTimeout(() => {
+        if (!visible) onClose();
+      }, 200);
+      return () => clearTimeout(t);
+    }
+  }, [visible, onClose]);
+
+  useEffect(() => {
+    if (invoice && request?.id) {
+      setRow(fromApi(invoice));
+      dirtyRef.current = false;
+    }
+  }, [invoice, request?.id]);
+
+  const patch = (partial: Partial<DraftRow>) => {
+    if (!editable) return;
+    dirtyRef.current = true;
+    setRow((prev) => (prev ? { ...prev, ...partial } : prev));
+  };
+
+  const requestClose = () => setVisible(false);
+
+  const d = useMemo(() => (row ? derive(row) : null), [row]);
+
+  const branchOptions = useMemo(
+    () =>
+      (branches ?? []).map((b) => ({
+        value: b.id,
+        label: b.name ?? b.code ?? b.id,
+      })),
+    [branches],
+  );
+
+  const itemCodeOptions = useMemo(() => {
+    const seen = new Set<string>();
+    const opts: { value: string; label: string }[] = [];
+    for (const inv of inventories ?? []) {
+      const code = inv.item_code?.trim();
+      if (code && !seen.has(code)) {
+        seen.add(code);
+        opts.push({ value: code, label: code });
+      }
+    }
+    return opts;
+  }, [inventories]);
+
+  const coaOptions = useMemo(
+    () =>
+      (coaRows ?? [])
+        .filter((r) => r.account_id)
+        .map((r) => ({
+          value: r.account_id!,
+          label: `${r.account_id} — ${r.account_name ?? ""}`,
+        })),
+    [coaRows],
+  );
+
+  const bankOptions = useMemo(
+    () =>
+      (bankRows ?? [])
+        .filter((r) => r.bank_code)
+        .map((r) => ({
+          value: r.bank_code!,
+          label: `${r.bank_code} — ${r.bank_name ?? ""}`,
+        })),
+    [bankRows],
+  );
+
+  const onItemCode = async (code: string) => {
+    patch({ item_code: code || null });
+    if (!code) return;
+    const info = await lookupSaleInvoiceItem(code);
+    if (!info) return;
+    setRow((prev) =>
+      prev
+        ? withItemWeights({
+            ...prev,
+            item_code: code,
+            inventory_id: info.inventory_id,
+            item_category: info.item_category ?? null,
+            item_name: info.item_name ?? null,
+            density: info.density ?? null,
+            production_type: info.production_type ?? null,
+            goldsmith_date: info.goldsmith_date ?? null,
+            diamond_qty: info.diamond_qty ?? null,
+            gem_qty: info.gem_qty ?? null,
+            diamond_carat: info.diamond_carat ?? null,
+            gem_carat: info.gem_carat ?? null,
+            item_total_gram: info.total_gram ?? null,
+            ready_to_sale_price: info.ready_to_sale_price ?? null,
+            sale_amount: prev.sale_amount ?? info.ready_to_sale_price ?? null,
+            branch_id: prev.branch_id ?? info.branch_id ?? null,
+          })
+        : prev,
+    );
+    dirtyRef.current = true;
+  };
+
+  const patchPay = (key: string, partial: Partial<PaymentDraft>) => {
+    if (!editable) return;
+    dirtyRef.current = true;
+    setRow((prev) => (prev ? patchPayment(prev, key, partial) : prev));
+  };
+
+  const onCoaSelect = (key: string, accountId: string) => {
+    const coa = (coaRows ?? []).find((r) => r.account_id === accountId);
+    patchPay(key, { account_id: accountId || null, account_name: coa?.account_name ?? null });
+  };
+
+  const onBankSelect = (key: string, bankCode: string) => {
+    const bank = (bankRows ?? []).find((r) => r.bank_code === bankCode);
+    patchPay(key, {
+      bank_code: bankCode || null,
+      bank_name: bank?.bank_name ?? null,
+      holder_name: bank?.holder_name ?? null,
+      bank_account: bank?.account_no ?? null,
+    });
+  };
+
+  const save = async () => {
+    if (!row) return;
+    if (!row.invoice_no?.trim()) {
+      toast.error(trField("Enter the voucher number"));
+      return;
+    }
+    if (!row.invoice_date) {
+      toast.error(trField("Pick the date"));
+      return;
+    }
+    const payload = {
+      ...payloadOf(row),
+      w_gold_gram: d?.wGold ?? null,
+      w_total_gram: d?.wTotal ?? null,
+      grand_receipt: d?.grandReceipt ?? 0,
+      grand_payment: d?.grandPayment ?? 0,
+      net_receipt_amount: d?.netReceipt ?? 0,
+      total_amount: d?.netReceipt ?? row.sale_amount ?? 0,
+    };
+    const res = isNew ? await createInvoice(payload) : await updateInvoice(invoiceId!, payload);
+    if (res) {
+      dirtyRef.current = false;
+      onSaved();
+      requestClose();
+    }
+  };
+
+  const wRow = (
+    label: string,
+    gram: number | null | undefined,
+    onGram?: (v: number | null) => void,
+    highlight = false,
+  ) => {
+    const parts = decompose(gram);
+    return (
+      <tr className={cn("border-b border-border/50", highlight && "bg-muted/30 font-medium")}>
+        <td className="px-2 py-1.5 text-sm">{label}</td>
+        <td className="px-2 py-1.5 text-right text-sm tabular-nums">{parts ? parts.kyat : "—"}</td>
+        <td className="px-2 py-1.5 text-right text-sm tabular-nums">{parts ? parts.pe : "—"}</td>
+        <td className="px-2 py-1.5 text-right text-sm tabular-nums">
+          {parts ? parts.ywe.toFixed(3) : "—"}
+        </td>
+        <td className="px-2 py-1">
+          {editable && onGram ? (
+            <Input
+              className={numCls}
+              inputMode="decimal"
+              value={gram ?? ""}
+              onChange={(e) => onGram(parseNum(e.target.value))}
+            />
+          ) : (
+            <div className="px-1 py-1.5 text-right text-sm tabular-nums">
+              {gram == null ? "—" : gram.toFixed(3)}
+            </div>
+          )}
+        </td>
+      </tr>
+    );
+  };
+
+  const priceRow = (
+    label: React.ReactNode,
+    calc: number | null | undefined,
+    voucher: number | null | undefined,
+    onVoucher?: (v: number | null) => void,
+    highlight = false,
+  ) => {
+    const diff = voucher != null && calc != null ? voucher - calc : null;
+    return (
+      <tr className={cn("border-b border-border/50", highlight && "bg-muted/30 font-medium")}>
+        <td className="px-2 py-1.5 text-sm">{label}</td>
+        <td className="px-2 py-1.5 text-right text-sm tabular-nums">
+          {calc == null ? "—" : calc.toLocaleString("en-US", { maximumFractionDigits: 0 })}
+        </td>
+        <td className="px-2 py-1">
+          {editable && onVoucher ? (
+            <Input
+              className={numCls}
+              inputMode="decimal"
+              value={voucher ?? ""}
+              onChange={(e) => onVoucher(parseNum(e.target.value))}
+            />
+          ) : (
+            <div className="px-1 py-1.5 text-right text-sm tabular-nums">
+              {voucher == null ? "—" : voucher.toLocaleString("en-US", { maximumFractionDigits: 0 })}
+            </div>
+          )}
+        </td>
+        <td
+          className={cn(
+            "px-2 py-1.5 text-right text-sm tabular-nums",
+            diff != null && Math.abs(diff) > 0.5 && "text-amber-600 dark:text-amber-400",
+          )}
+        >
+          {diff == null ? "—" : diff.toLocaleString("en-US", { maximumFractionDigits: 0 })}
+        </td>
+      </tr>
+    );
+  };
+
+  const groupCard = (title: string, children: React.ReactNode, cls?: string) => (
+    <section className={cn("rounded-xl border border-border/80 bg-card", cls)}>
+      <div className="border-b border-border/60 px-4 py-2.5">
+        <h3 className="text-sm font-semibold text-foreground">{title}</h3>
+      </div>
+      <div className="p-4">{children}</div>
+    </section>
+  );
+
+  const loadingRow = !isNew && initialLoading && !row;
+  const titleCode = row?.invoice_no?.trim() || "…";
+
+  return (
+    <div className={cn("fixed inset-0 z-[80]", !rendered && "pointer-events-none hidden")}>
+      <div
+        className={cn(
+          "absolute inset-0 bg-black/45 transition-opacity duration-200",
+          visible ? "opacity-100" : "opacity-0",
+        )}
+        onClick={requestClose}
+      />
+      <aside
+        className={cn(
+          "absolute right-0 top-0 flex h-full w-full max-w-5xl flex-col bg-background shadow-2xl transition-transform duration-200 ease-out",
+          visible ? "translate-x-0" : "translate-x-full",
+        )}
+      >
+        {/* Header */}
+        <div className="flex items-start justify-between gap-3 border-b border-border/80 px-5 py-4">
+          <div>
+            <p className="text-xs uppercase tracking-wide text-muted-foreground">
+              Diamond Sale Invoice
+            </p>
+            <h2 className="text-lg font-semibold text-foreground">
+              {isNew
+                ? `+ ${trField("New Sale Invoice")}`
+                : `${editable ? trField("Edit") : trField("View")} — ${titleCode}`}
+            </h2>
+          </div>
+          <div className="flex items-center gap-2">
+            {!editable && row ? (
+              <Button type="button" variant="outline" size="sm" onClick={() => setMode("edit")}>
+                <Pencil className="mr-1.5 h-3.5 w-3.5" />
+                {trField("Edit")}
+              </Button>
+            ) : null}
+            <Button type="button" variant="ghost" size="icon" className="h-8 w-8" onClick={requestClose}>
+              <X className="h-4 w-4" />
+            </Button>
+          </div>
+        </div>
+
+        {/* Body */}
+        <div className="flex-1 space-y-4 overflow-y-auto px-5 py-4">
+          {loadingRow ? (
+            <div className="flex h-40 items-center justify-center text-muted-foreground">
+              <Loader2 className="h-5 w-5 animate-spin" />
+            </div>
+          ) : row ? (
+            <>
+              {/* Group 1 + 2 */}
+              <div className="grid gap-4 lg:grid-cols-2">
+                {groupCard(
+                  "ပြေစာ အချက်အလက်များ",
+                  <div className="grid grid-cols-2 gap-3">
+                    <Field label="ဆိုင်ခွဲအမှတ်">
+                      {editable ? (
+                        <SearchableSelect
+                          value={row.branch_id ?? ""}
+                          onChange={(v) => patch({ branch_id: v || null })}
+                          options={branchOptions}
+                          placeholder={trField("Select branch")}
+                          searchThreshold={6}
+                        />
+                      ) : (
+                        <ReadOnly
+                          value={branchOptions.find((b) => b.value === row.branch_id)?.label as string}
+                        />
+                      )}
+                    </Field>
+                    <Field label="ပြေစာအမှတ်" required>
+                      {editable ? (
+                        <Input
+                          className={inputCls}
+                          value={row.invoice_no ?? ""}
+                          onChange={(e) => patch({ invoice_no: e.target.value })}
+                        />
+                      ) : (
+                        <ReadOnly value={row.invoice_no} />
+                      )}
+                    </Field>
+                    <Field label="ရက်စွဲ" required>
+                      {editable ? (
+                        <Input
+                          type="date"
+                          className={inputCls}
+                          value={row.invoice_date ?? ""}
+                          onChange={(e) => patch({ invoice_date: e.target.value })}
+                        />
+                      ) : (
+                        <ReadOnly value={row.invoice_date} />
+                      )}
+                    </Field>
+                    <Field label="Online/Offline">
+                      {editable ? (
+                        <SearchableSelect
+                          value={row.channel ?? "offline"}
+                          onChange={(v) => patch({ channel: v as "online" | "offline" })}
+                          options={CHANNEL_OPTIONS}
+                          searchThreshold={99}
+                        />
+                      ) : (
+                        <ReadOnly value={row.channel} />
+                      )}
+                    </Field>
+                    <Field label="Book Type">
+                      {editable ? (
+                        <Input
+                          className={inputCls}
+                          value={row.book_type ?? ""}
+                          onChange={(e) => patch({ book_type: e.target.value || null })}
+                        />
+                      ) : (
+                        <ReadOnly value={row.book_type} />
+                      )}
+                    </Field>
+                  </div>,
+                )}
+                {groupCard(
+                  "ဖောက်သည်အချက်အလက်များ",
+                  <div className="grid grid-cols-2 gap-3">
+                    <Field label="ဝယ်ယူသူအမည်">
+                      {editable ? (
+                        <Input
+                          className={inputCls}
+                          value={row.customer_name ?? ""}
+                          onChange={(e) => patch({ customer_name: e.target.value || null })}
+                        />
+                      ) : (
+                        <ReadOnly value={row.customer_name} />
+                      )}
+                    </Field>
+                    <Field label="နိုင်ငံသားစိစစ်ရေးကဒ်အမှတ်">
+                      {editable ? (
+                        <Input
+                          className={inputCls}
+                          value={row.nrc_no ?? ""}
+                          onChange={(e) => patch({ nrc_no: e.target.value || null })}
+                        />
+                      ) : (
+                        <ReadOnly value={row.nrc_no} />
+                      )}
+                    </Field>
+                    <Field label="ဖုန်းနံမှတ်">
+                      {editable ? (
+                        <Input
+                          className={inputCls}
+                          value={row.customer_phone ?? ""}
+                          onChange={(e) => patch({ customer_phone: e.target.value || null })}
+                        />
+                      ) : (
+                        <ReadOnly value={row.customer_phone} />
+                      )}
+                    </Field>
+                    <Field label="မြို့နယ်">
+                      {editable ? (
+                        <Input
+                          className={inputCls}
+                          value={row.township ?? ""}
+                          onChange={(e) => patch({ township: e.target.value || null })}
+                        />
+                      ) : (
+                        <ReadOnly value={row.township} />
+                      )}
+                    </Field>
+                    <Field label="တိုင်း/ပြည်နယ်">
+                      {editable ? (
+                        <Input
+                          className={inputCls}
+                          value={row.state_region ?? ""}
+                          onChange={(e) => patch({ state_region: e.target.value || null })}
+                        />
+                      ) : (
+                        <ReadOnly value={row.state_region} />
+                      )}
+                    </Field>
+                    <Field label="လိပ်စာ">
+                      {editable ? (
+                        <Input
+                          className={inputCls}
+                          value={row.address ?? ""}
+                          onChange={(e) => patch({ address: e.target.value || null })}
+                        />
+                      ) : (
+                        <ReadOnly value={row.address} />
+                      )}
+                    </Field>
+                  </div>,
+                )}
+              </div>
+
+              {/* Group 3 — item */}
+              {groupCard(
+                "ပစ္စည်းအချက်အလက်များ",
+                <div className="space-y-3">
+                  <div className="max-w-sm">
+                    <Field label="Item Code">
+                      {editable ? (
+                        <SearchableSelect
+                          value={row.item_code ?? ""}
+                          onChange={onItemCode}
+                          options={itemCodeOptions}
+                          placeholder={trField("Select item code")}
+                          searchThreshold={3}
+                        />
+                      ) : (
+                        <ReadOnly value={row.item_code} />
+                      )}
+                    </Field>
+                  </div>
+                  <div className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4">
+                    <Field label="Item Category"><ReadOnly value={row.item_category} /></Field>
+                    <Field label="Item Name"><ReadOnly value={row.item_name} /></Field>
+                    <Field label="Density"><ReadOnly value={row.density} /></Field>
+                    <Field label="Production Type"><ReadOnly value={row.production_type} /></Field>
+                    <Field label="Goldsmith Date"><ReadOnly value={row.goldsmith_date} /></Field>
+                    <Field label="Diamond Qty"><ReadOnly value={row.diamond_qty} /></Field>
+                    <Field label="Gem Qty"><ReadOnly value={row.gem_qty} /></Field>
+                    <Field label="Diamond Carat"><ReadOnly value={row.diamond_carat} /></Field>
+                    <Field label="Gem Carat"><ReadOnly value={row.gem_carat} /></Field>
+                    <Field label="Total Gram"><ReadOnly value={row.item_total_gram} /></Field>
+                    <Field label="Ready to Sale Price"><ReadOnly value={formatMoney(row.ready_to_sale_price)} /></Field>
+                  </div>
+                </div>,
+              )}
+
+              {/* Group 4 — weight + pricing */}
+              {groupCard(
+                "အလေးချိန်နှင့်ဈေးနှုန်းတွက်ချက်မှု",
+                <div className="grid gap-4 lg:grid-cols-5">
+                  <div className="lg:col-span-2">
+                    <table className="w-full border-collapse">
+                      <thead>
+                        <tr className="border-b border-border/80 text-left text-xs text-muted-foreground">
+                          <th className="px-2 py-1.5 font-medium">အမျိုးအမည်</th>
+                          <th className="px-2 py-1.5 text-right font-medium">ကျပ်</th>
+                          <th className="px-2 py-1.5 text-right font-medium">ပဲ</th>
+                          <th className="px-2 py-1.5 text-right font-medium">ရွေး</th>
+                          <th className="px-2 py-1.5 text-right font-medium">ဂရမ်</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {wRow("စိန်/ကျောတ်+ရွှေအလေးချိန်", d?.wDiamondGold ?? null, (v) =>
+                          patch({ w_diamond_gold_gram: v }),
+                        )}
+                        {wRow("စိန်/ကျောတ် အလေးချိန်", d?.wDiamond ?? null, (v) =>
+                          patch({ w_diamond_gram: v }),
+                        )}
+                        {wRow("ရွှေအလေးချိန်", d?.wGold ?? null)}
+                        {wRow("အလျော့တွက် အလေးချိန်", d?.wDeduction ?? null, (v) =>
+                          patch({ w_deduction_gram: v }),
+                        )}
+                        {wRow("စုစုပေါင်းအလေးချိန်", d?.wTotal ?? null, undefined, true)}
+                      </tbody>
+                    </table>
+                  </div>
+                  <div className="lg:col-span-3">
+                    <table className="w-full border-collapse">
+                      <thead>
+                        <tr className="border-b border-border/80 text-left text-xs text-muted-foreground">
+                          <th className="px-2 py-1.5 font-medium">Descriptions</th>
+                          <th className="px-2 py-1.5 text-right font-medium">Calculation</th>
+                          <th className="w-28 px-2 py-1.5 text-right font-medium">Voucher Amount</th>
+                          <th className="px-2 py-1.5 text-right font-medium">Different</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        <tr className="border-b border-border/50">
+                          <td className="px-2 py-1.5 text-sm">ရွှေဈေးနူန်း</td>
+                          <td className="px-2 py-1.5 text-right text-sm text-muted-foreground">—</td>
+                          <td className="px-2 py-1">
+                            {editable ? (
+                              <Input
+                                className={numCls}
+                                inputMode="decimal"
+                                value={row.gold_rate ?? ""}
+                                onChange={(e) => patch({ gold_rate: parseNum(e.target.value) })}
+                              />
+                            ) : (
+                              <div className="px-1 py-1.5 text-right text-sm tabular-nums">
+                                {formatMoney(row.gold_rate)}
+                              </div>
+                            )}
+                          </td>
+                          <td className="px-2 py-1.5 text-right text-sm text-muted-foreground">—</td>
+                        </tr>
+                        {priceRow("ရွှေဖိုးကျသင့်ငွေ", d?.goldCostCalc ?? null, row.gold_cost_voucher, (v) =>
+                          patch({ gold_cost_voucher: v }),
+                        )}
+                        <tr className="border-b border-border/50">
+                          <td className="px-2 py-1.5 text-sm">စိန်/ကျောတ်တန်ဖိုး ကျသင့်ငွေ</td>
+                          <td className="w-28 px-2 py-1">
+                            {editable ? (
+                              <Input
+                                className={numCls}
+                                inputMode="decimal"
+                                value={row.diamond_cost_calc ?? ""}
+                                onChange={(e) => patch({ diamond_cost_calc: parseNum(e.target.value) })}
+                              />
+                            ) : (
+                              <div className="px-1 py-1.5 text-right text-sm tabular-nums">
+                                {formatMoney(row.diamond_cost_calc)}
+                              </div>
+                            )}
+                          </td>
+                          <td className="px-2 py-1">
+                            {editable ? (
+                              <Input
+                                className={numCls}
+                                inputMode="decimal"
+                                value={row.diamond_cost_voucher ?? ""}
+                                onChange={(e) => patch({ diamond_cost_voucher: parseNum(e.target.value) })}
+                              />
+                            ) : (
+                              <div className="px-1 py-1.5 text-right text-sm tabular-nums">
+                                {formatMoney(row.diamond_cost_voucher)}
+                              </div>
+                            )}
+                          </td>
+                          <td className="px-2 py-1.5 text-right text-sm tabular-nums">
+                            {row.diamond_cost_voucher != null && d?.diamondCostCalc != null
+                              ? (row.diamond_cost_voucher - d.diamondCostCalc).toLocaleString("en-US", { maximumFractionDigits: 0 })
+                              : "—"}
+                          </td>
+                        </tr>
+                        {priceRow("ပစ္စည်းတန်ဖိုးကျသင့်ငွေ", d?.itemValueCalc ?? null, row.item_value_voucher, (v) =>
+                          patch({ item_value_voucher: v }),
+                        )}
+                        {priceRow("အလျော့တွက်သင့်ငွေ", d?.deductionCostCalc ?? null, row.deduction_cost_voucher, (v) =>
+                          patch({ deduction_cost_voucher: v }),
+                        )}
+                        <tr className="border-b border-border/50">
+                          <td className="px-2 py-1.5 text-sm">လက်ခသင့်ငွေ</td>
+                          <td className="w-28 px-2 py-1">
+                            {editable ? (
+                              <Input
+                                className={numCls}
+                                inputMode="decimal"
+                                value={row.service_cost_calc ?? ""}
+                                onChange={(e) => patch({ service_cost_calc: parseNum(e.target.value) })}
+                              />
+                            ) : (
+                              <div className="px-1 py-1.5 text-right text-sm tabular-nums">
+                                {formatMoney(row.service_cost_calc)}
+                              </div>
+                            )}
+                          </td>
+                          <td className="px-2 py-1">
+                            {editable ? (
+                              <Input
+                                className={numCls}
+                                inputMode="decimal"
+                                value={row.service_cost_voucher ?? ""}
+                                onChange={(e) => patch({ service_cost_voucher: parseNum(e.target.value) })}
+                              />
+                            ) : (
+                              <div className="px-1 py-1.5 text-right text-sm tabular-nums">
+                                {formatMoney(row.service_cost_voucher)}
+                              </div>
+                            )}
+                          </td>
+                          <td className="px-2 py-1.5 text-right text-sm tabular-nums">
+                            {row.service_cost_voucher != null && d?.serviceCostCalc != null
+                              ? (row.service_cost_voucher - d.serviceCostCalc).toLocaleString("en-US", { maximumFractionDigits: 0 })
+                              : "—"}
+                          </td>
+                        </tr>
+                        <tr className="border-b border-border/50">
+                          <td className="px-2 py-1.5 text-sm">
+                            <span className="flex items-center gap-1.5">
+                              အခွန်
+                              {editable ? (
+                                <Input
+                                  className="h-7 w-16 text-right text-xs tabular-nums"
+                                  inputMode="decimal"
+                                  value={row.tax_percent ?? ""}
+                                  onChange={(e) => patch({ tax_percent: parseNum(e.target.value) })}
+                                />
+                              ) : (
+                                <span className="tabular-nums">{row.tax_percent ?? 5}</span>
+                              )}
+                              %
+                            </span>
+                          </td>
+                          <td className="px-2 py-1.5 text-right text-sm tabular-nums">
+                            {d?.taxCalc == null ? "—" : d.taxCalc.toLocaleString("en-US", { maximumFractionDigits: 0 })}
+                          </td>
+                          <td className="px-2 py-1">
+                            {editable ? (
+                              <Input
+                                className={numCls}
+                                inputMode="decimal"
+                                value={row.tax_voucher ?? ""}
+                                onChange={(e) => patch({ tax_voucher: parseNum(e.target.value) })}
+                              />
+                            ) : (
+                              <div className="px-1 py-1.5 text-right text-sm tabular-nums">
+                                {formatMoney(row.tax_voucher)}
+                              </div>
+                            )}
+                          </td>
+                          <td className="px-2 py-1.5 text-right text-sm tabular-nums">
+                            {row.tax_voucher != null && d?.taxCalc != null
+                              ? (row.tax_voucher - d.taxCalc).toLocaleString("en-US", { maximumFractionDigits: 0 })
+                              : "—"}
+                          </td>
+                        </tr>
+                        {priceRow(
+                          "စုစုပေါင်းကျသင့်ငွေ",
+                          d?.totalDueCalc ?? null,
+                          row.total_due_voucher,
+                          (v) => patch({ total_due_voucher: v }),
+                          true,
+                        )}
+                      </tbody>
+                    </table>
+                    <div className="mt-3 grid grid-cols-3 gap-3">
+                      <Field label="Sale Amount">
+                        {editable ? (
+                          <Input
+                            className={numCls}
+                            inputMode="decimal"
+                            value={row.sale_amount ?? ""}
+                            onChange={(e) => patch({ sale_amount: parseNum(e.target.value) })}
+                          />
+                        ) : (
+                          <ReadOnly value={formatMoney(row.sale_amount)} />
+                        )}
+                      </Field>
+                      <Field label="Discount Amount">
+                        {editable ? (
+                          <Input
+                            className={numCls}
+                            inputMode="decimal"
+                            value={row.discount_amount ?? ""}
+                            onChange={(e) => patch({ discount_amount: parseNum(e.target.value) })}
+                          />
+                        ) : (
+                          <ReadOnly value={formatMoney(row.discount_amount)} />
+                        )}
+                      </Field>
+                      <Field label="Discount %">
+                        <ReadOnly value={d?.discountPct == null ? "—" : `${d.discountPct.toFixed(2)}%`} />
+                      </Field>
+                    </div>
+                  </div>
+                </div>,
+              )}
+
+              {/* Group 5 */}
+              <div className="grid gap-4 lg:grid-cols-2">
+                {groupCard(
+                  "တာဝန်ခံများ",
+                  <div className="grid grid-cols-2 gap-3">
+                    {(
+                      [
+                        ["cashier_name", "Cashier Name"],
+                        ["branch_manager_name", "Branch Manager Name"],
+                        ["sale_name", "Sale Name"],
+                        ["operation_group", "Operation Group"],
+                      ] as const
+                    ).map(([key, label]) => (
+                      <Field key={key} label={label}>
+                        {editable ? (
+                          <Input
+                            className={inputCls}
+                            value={(row[key] as string | null) ?? ""}
+                            onChange={(e) => patch({ [key]: e.target.value || null })}
+                          />
+                        ) : (
+                          <ReadOnly value={row[key] as string | null} />
+                        )}
+                      </Field>
+                    ))}
+                  </div>,
+                )}
+                {groupCard(
+                  "အကြောင်းအရာ",
+                  <div className="space-y-3">
+                    <div className="flex flex-wrap gap-2">
+                      {SALE_TYPES.map((t) => (
+                        <button
+                          key={t.value}
+                          type="button"
+                          disabled={!editable}
+                          onClick={() => patch({ sale_type: t.value as DraftRow["sale_type"] })}
+                          className={cn(
+                            "rounded-full border px-3 py-1.5 text-xs font-medium transition-colors",
+                            row.sale_type === t.value
+                              ? "border-primary bg-primary/10 text-primary"
+                              : "border-border/70 text-muted-foreground hover:bg-muted/50",
+                            !editable && "cursor-default opacity-80",
+                          )}
+                        >
+                          {t.label}
+                        </button>
+                      ))}
+                    </div>
+                    <Field label="မှတ်ချက်">
+                      {editable ? (
+                        <Input
+                          className={inputCls}
+                          value={row.notes ?? ""}
+                          onChange={(e) => patch({ notes: e.target.value || null })}
+                        />
+                      ) : (
+                        <ReadOnly value={row.notes} />
+                      )}
+                    </Field>
+                  </div>,
+                )}
+              </div>
+
+              {/* Group 6 — payments */}
+              {groupCard(
+                "ငွေပေးချေမှု အချက်အလက်များ",
+                <div className="space-y-2">
+                  <div className="overflow-x-auto">
+                    <table className="w-full min-w-[900px] border-collapse">
+                      <thead>
+                        <tr className="border-b border-border/80 text-left text-xs text-muted-foreground">
+                          <th className="w-40 px-1.5 py-1.5 font-medium">Account ID</th>
+                          <th className="w-44 px-1.5 py-1.5 font-medium">Account Name</th>
+                          <th className="w-24 px-1.5 py-1.5 font-medium">Paid Type</th>
+                          <th className="w-32 px-1.5 py-1.5 font-medium">Bank Code</th>
+                          <th className="w-32 px-1.5 py-1.5 font-medium">Bank Name</th>
+                          <th className="w-32 px-1.5 py-1.5 font-medium">Holder Name</th>
+                          <th className="w-32 px-1.5 py-1.5 font-medium">Bank Account</th>
+                          <th className="w-28 px-1.5 py-1.5 text-right font-medium">Receipt</th>
+                          <th className="w-28 px-1.5 py-1.5 text-right font-medium">Payment</th>
+                          <th className="w-32 px-1.5 py-1.5 font-medium">Remark</th>
+                          {editable ? <th className="w-8 px-1 py-1.5" /> : null}
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {row.payments.map((p) => (
+                          <tr key={p.clientKey} className="border-b border-border/40">
+                            <td className="px-1 py-1">
+                              {editable ? (
+                                <SearchableSelect
+                                  value={p.account_id ?? ""}
+                                  onChange={(v) => onCoaSelect(p.clientKey, v)}
+                                  options={coaOptions}
+                                  placeholder="—"
+                                  searchThreshold={4}
+                                />
+                              ) : (
+                                <div className="px-1.5 py-1.5 text-sm">{p.account_id ?? "—"}</div>
+                              )}
+                            </td>
+                            <td className="px-1 py-1">
+                              <div className="px-1.5 py-1.5 text-sm">{p.account_name ?? "—"}</div>
+                            </td>
+                            <td className="px-1 py-1">
+                              {editable ? (
+                                <SearchableSelect
+                                  value={p.paid_type ?? ""}
+                                  onChange={(v) => patchPay(p.clientKey, { paid_type: v || null })}
+                                  options={PAID_TYPE_OPTIONS}
+                                  placeholder="—"
+                                  searchThreshold={99}
+                                />
+                              ) : (
+                                <div className="px-1.5 py-1.5 text-sm">{p.paid_type ?? "—"}</div>
+                              )}
+                            </td>
+                            <td className="px-1 py-1">
+                              {editable ? (
+                                <SearchableSelect
+                                  value={p.bank_code ?? ""}
+                                  onChange={(v) => onBankSelect(p.clientKey, v)}
+                                  options={bankOptions}
+                                  placeholder="—"
+                                  searchThreshold={4}
+                                />
+                              ) : (
+                                <div className="px-1.5 py-1.5 text-sm">{p.bank_code ?? "—"}</div>
+                              )}
+                            </td>
+                            <td className="px-1 py-1">
+                              <div className="px-1.5 py-1.5 text-sm">{p.bank_name ?? "—"}</div>
+                            </td>
+                            <td className="px-1 py-1">
+                              {editable ? (
+                                <Input
+                                  className={inputCls}
+                                  value={p.holder_name ?? ""}
+                                  onChange={(e) =>
+                                    patchPay(p.clientKey, { holder_name: e.target.value || null })
+                                  }
+                                />
+                              ) : (
+                                <div className="px-1.5 py-1.5 text-sm">{p.holder_name ?? "—"}</div>
+                              )}
+                            </td>
+                            <td className="px-1 py-1">
+                              {editable ? (
+                                <Input
+                                  className={inputCls}
+                                  value={p.bank_account ?? ""}
+                                  onChange={(e) =>
+                                    patchPay(p.clientKey, { bank_account: e.target.value || null })
+                                  }
+                                />
+                              ) : (
+                                <div className="px-1.5 py-1.5 text-sm">{p.bank_account ?? "—"}</div>
+                              )}
+                            </td>
+                            <td className="px-1 py-1">
+                              {editable ? (
+                                <Input
+                                  className={numCls}
+                                  inputMode="decimal"
+                                  value={p.receipt ?? ""}
+                                  onChange={(e) =>
+                                    patchPay(p.clientKey, { receipt: parseNum(e.target.value) })
+                                  }
+                                />
+                              ) : (
+                                <div className="px-1.5 py-1.5 text-right text-sm tabular-nums">
+                                  {formatMoney(p.receipt)}
+                                </div>
+                              )}
+                            </td>
+                            <td className="px-1 py-1">
+                              {editable ? (
+                                <Input
+                                  className={numCls}
+                                  inputMode="decimal"
+                                  value={p.payment ?? ""}
+                                  onChange={(e) =>
+                                    patchPay(p.clientKey, { payment: parseNum(e.target.value) })
+                                  }
+                                />
+                              ) : (
+                                <div className="px-1.5 py-1.5 text-right text-sm tabular-nums">
+                                  {formatMoney(p.payment)}
+                                </div>
+                              )}
+                            </td>
+                            <td className="px-1 py-1">
+                              {editable ? (
+                                <Input
+                                  className={inputCls}
+                                  value={p.remark ?? ""}
+                                  onChange={(e) =>
+                                    patchPay(p.clientKey, { remark: e.target.value || null })
+                                  }
+                                />
+                              ) : (
+                                <div className="px-1.5 py-1.5 text-sm">{p.remark ?? "—"}</div>
+                              )}
+                            </td>
+                            {editable ? (
+                              <td className="px-1 py-1">
+                                <Button
+                                  type="button"
+                                  variant="ghost"
+                                  size="icon"
+                                  className="h-7 w-7 text-muted-foreground hover:text-destructive"
+                                  onClick={() =>
+                                    setRow((prev) =>
+                                      prev
+                                        ? {
+                                            ...prev,
+                                            payments: prev.payments.filter(
+                                              (x) => x.clientKey !== p.clientKey,
+                                            ),
+                                          }
+                                        : prev,
+                                    )
+                                  }
+                                >
+                                  <Trash2 className="h-3.5 w-3.5" />
+                                </Button>
+                              </td>
+                            ) : null}
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                  {editable ? (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() =>
+                        setRow((prev) =>
+                          prev ? { ...prev, payments: [...prev.payments, emptyPayment()] } : prev,
+                        )
+                      }
+                    >
+                      <Plus className="mr-1.5 h-3.5 w-3.5" />
+                      {trField("Add payment row")}
+                    </Button>
+                  ) : null}
+                </div>,
+              )}
+            </>
+          ) : null}
+        </div>
+
+        {/* Sticky footer */}
+        <div className="border-t border-border/80 bg-card/60 px-5 py-3.5">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-4 text-sm">
+              <div>
+                <span className="text-xs text-muted-foreground">Grand Total Receipt</span>
+                <div className="font-semibold tabular-nums text-emerald-600 dark:text-emerald-400">
+                  {formatMoney(d?.grandReceipt ?? 0)}
+                </div>
+              </div>
+              <div>
+                <span className="text-xs text-muted-foreground">Grand Total Payment</span>
+                <div className="font-semibold tabular-nums text-rose-600 dark:text-rose-400">
+                  {formatMoney(d?.grandPayment ?? 0)}
+                </div>
+              </div>
+              <div>
+                <span className="text-xs text-muted-foreground">Net Receipt Amount</span>
+                <div
+                  className={cn(
+                    "font-semibold tabular-nums",
+                    (d?.netReceipt ?? 0) < 0 && "text-destructive",
+                  )}
+                >
+                  {formatMoney(d?.netReceipt ?? 0)}
+                </div>
+              </div>
+            </div>
+            <div className="flex items-center gap-2">
+              <Button type="button" variant="outline" onClick={requestClose}>
+                {editable ? trField("Cancel") : trField("Close")}
+              </Button>
+              {editable ? (
+                <Button type="button" onClick={save} disabled={saving || loadingRow}>
+                  {saving ? <Loader2 className="mr-1.5 h-4 w-4 animate-spin" /> : null}
+                  {trField("Save Sale Invoice")}
+                </Button>
+              ) : null}
+            </div>
+          </div>
+        </div>
+      </aside>
+    </div>
+  );
+}
