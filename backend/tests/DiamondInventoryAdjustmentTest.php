@@ -1,6 +1,7 @@
 <?php
 
 use App\Modules\Core\Models\Branch;
+use App\Modules\FaSr\Controllers\DiamondAdjustmentController;
 use App\Modules\FaSr\Controllers\DiamondInventoryController;
 use App\Modules\FaSr\Controllers\DiamondStockTransferController;
 use App\Modules\FaSr\Models\DiamondAdjustment;
@@ -688,5 +689,32 @@ final class DiamondInventoryAdjustmentTest extends TestCase
 
         self::assertEquals(250.5, $rows[(string) $first->id]['adjustment']);
         self::assertEquals(250.5, $rows[(string) $second->id]['adjustment']);
+    }
+
+    public function test_rebinding_shared_adjustment_keeps_other_rows_last_applied_amount(): void
+    {
+        $first = $this->inventory();
+        $second = DiamondInventory::create([
+            'organization_id' => 'org-a', 'item_code' => 'MEE-10048262',
+            'diamond_qty' => 2, 'total_gram' => 2.0,
+            'original_price' => 2000, 'adjustment' => 40, 'opening_qty' => 1,
+        ]);
+
+        // A shared (code-level) adjustment syncs its amount onto every row.
+        $shared = $this->adjustment();
+        $controller = app()->make(DiamondAdjustmentController::class);
+        $controller->update(Request::create('/', 'PUT', ['item_code' => 'MEE-10048262']), (string) $shared->id);
+        self::assertEquals(250.5, $first->fresh()->adjustment);
+        self::assertEquals(250.5, $second->fresh()->adjustment);
+
+        // Rebinding it to one row must not wipe the sibling row's amount —
+        // that row keeps the last value applied to it.
+        $controller->update(Request::create('/', 'PUT', [
+            'item_code' => 'MEE-10048262',
+            'inventory_id' => $second->id,
+        ]), (string) $shared->id);
+
+        self::assertEquals(250.5, $second->fresh()->adjustment);
+        self::assertEquals(250.5, $first->fresh()->adjustment);
     }
 }

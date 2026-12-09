@@ -353,7 +353,9 @@ class PlatinumAdjustmentController extends Controller
             ->get(['id'])
             ->each(function (PlatinumInventory $row) use ($byRow, $codeLevel) {
                 $latest = $byRow[(string) $row->id] ?? $codeLevel;
-                $row->update(['adjustment_gram' => $latest?->adj_gram]);
+                if ($latest !== null) {
+                    $row->update(['adjustment_gram' => $latest->adj_gram]);
+                }
             });
     }
 

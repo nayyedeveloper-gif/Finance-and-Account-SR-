@@ -301,10 +301,7 @@ export function DiamondAdjustmentDrawer({
         searchKeywords: row?.inventory_branch ?? "",
       });
     }
-    return [
-      { value: "", label: trField("Shared (all rows)"), searchKeywords: "shared all none" },
-      ...opts,
-    ];
+    return opts;
   }, [stockRows, row?.inventory_id, row?.inventory_branch]);
 
   const boundBranch =
@@ -502,7 +499,7 @@ export function DiamondAdjustmentDrawer({
                       <SearchableSelect
                         value={row.inventory_id ?? ""}
                         disabled={busy || !row.item_code}
-                        placeholder={trField("Shared (all rows)")}
+                        placeholder={trField("Select branch")}
                         searchPlaceholder="Search branch…"
                         options={stockRowOptions}
                         triggerClassName="h-9 bg-background"

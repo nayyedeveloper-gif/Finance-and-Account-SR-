@@ -376,7 +376,9 @@ class DiamondAdjustmentController extends Controller
     /**
      * Keep each inventory row's stored Adjustment amount equal to what
      * withAdjustment() displays: the latest row-bound record's adj amount,
-     * falling back to the latest code-level (unbound) record, or null.
+     * falling back to the latest code-level (unbound) record. Rows with no
+     * applicable record keep their last applied value — rebinding a shared
+     * adjustment to another row must not wipe the previous row's amount.
      */
     private function resyncInventoryAdjustment(string $orgId, ?string $itemCode): void
     {
@@ -410,7 +412,9 @@ class DiamondAdjustmentController extends Controller
             ->get(['id'])
             ->each(function (DiamondInventory $row) use ($byRow, $codeLevel) {
                 $latest = $byRow[(string) $row->id] ?? $codeLevel;
-                $row->update(['adjustment' => $latest?->adj_amount]);
+                if ($latest !== null) {
+                    $row->update(['adjustment' => $latest->adj_amount]);
+                }
             });
     }
 

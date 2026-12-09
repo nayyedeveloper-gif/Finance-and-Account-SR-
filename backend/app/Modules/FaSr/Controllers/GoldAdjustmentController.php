@@ -423,7 +423,9 @@ class GoldAdjustmentController extends Controller
             ->get(['id'])
             ->each(function (GoldInventory $row) use ($byRow, $codeLevel) {
                 $latest = $byRow[(string) $row->id] ?? $codeLevel;
-                $row->update(['adjustment_gram' => $latest?->adj_gram]);
+                if ($latest !== null) {
+                    $row->update(['adjustment_gram' => $latest->adj_gram]);
+                }
             });
     }
 
