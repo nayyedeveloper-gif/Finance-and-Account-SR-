@@ -11,6 +11,15 @@ import {
   useFaSrSalesInvoiceMutations,
 } from "@/modules/fa-sr/hooks";
 import {
+  NRC_CITIZENSHIPS,
+  NRC_STATES,
+  NRC_TOWNSHIPS,
+  type NrcParts,
+  composeNrc,
+  parseNrc,
+  toMmDigits,
+} from "@/modules/fa-sr/nrc-data";
+import {
   type DraftRow,
   type PaymentDraft,
   decompose,
@@ -96,6 +105,7 @@ export function SalesInvoiceDrawer({ request, onClose, onSaved }: Props) {
   const [visible, setVisible] = useState(false);
   const [mode, setMode] = useState<"view" | "edit">("edit");
   const [row, setRow] = useState<DraftRow | null>(null);
+  const [nrc, setNrc] = useState<NrcParts>({ state: "", township: "", citizenship: "", digits: "" });
   const dirtyRef = useRef(false);
 
   const invoiceId = request?.id ?? null;
@@ -114,6 +124,7 @@ export function SalesInvoiceDrawer({ request, onClose, onSaved }: Props) {
     if (!request) return;
     setMode(request.mode);
     setRow(request.id === null ? emptyDraft() : null);
+    setNrc({ state: "", township: "", citizenship: "", digits: "" });
     dirtyRef.current = false;
     const t = requestAnimationFrame(() => setVisible(true));
     return () => cancelAnimationFrame(t);
@@ -130,7 +141,16 @@ export function SalesInvoiceDrawer({ request, onClose, onSaved }: Props) {
 
   useEffect(() => {
     if (invoice && request?.id) {
-      setRow(fromApi(invoice));
+      const draft = fromApi(invoice);
+      setRow(draft);
+      setNrc(
+        parseNrc(draft.nrc_no) ?? {
+          state: "",
+          township: "",
+          citizenship: "",
+          digits: "",
+        },
+      );
       dirtyRef.current = false;
     }
   }, [invoice, request?.id]);
@@ -139,6 +159,23 @@ export function SalesInvoiceDrawer({ request, onClose, onSaved }: Props) {
     if (!editable) return;
     dirtyRef.current = true;
     setRow((prev) => (prev ? { ...prev, ...partial } : prev));
+  };
+
+  /** NRC sub-field change — recomposes the stored normalized code. */
+  const patchNrc = (partial: Partial<NrcParts>) => {
+    if (!editable) return;
+    dirtyRef.current = true;
+    setNrc((prev) => {
+      const next = { ...prev, ...partial };
+      // changing state clears an incompatible township
+      if (partial.state !== undefined && partial.state !== prev.state) {
+        const tw = NRC_TOWNSHIPS.find((t) => t.mm === next.township || t.en === next.township);
+        const st = NRC_STATES.find((s) => s.mm === next.state || s.en === next.state);
+        if (tw && st && tw.state !== st.value) next.township = "";
+      }
+      setRow((r) => (r ? { ...r, nrc_no: composeNrc(next) } : r));
+      return next;
+    });
   };
 
   const requestClose = () => setVisible(false);
@@ -171,6 +208,36 @@ export function SalesInvoiceDrawer({ request, onClose, onSaved }: Props) {
     }
     return opts;
   }, [inventories]);
+
+  const nrcStateOptions = useMemo(
+    () =>
+      NRC_STATES.map((s) => ({
+        value: s.mm,
+        label: `${s.mm} — ${s.stateMm}`,
+        searchKeywords: `${s.en} ${s.stateEn}`,
+      })),
+    [],
+  );
+
+  const nrcTownshipOptions = useMemo(() => {
+    const st = NRC_STATES.find((s) => s.mm === nrc.state || s.en === nrc.state);
+    if (!st) return [];
+    return NRC_TOWNSHIPS.filter((t) => t.state === st.value).map((t) => ({
+      value: t.mm,
+      label: t.mm,
+      searchKeywords: t.en,
+    }));
+  }, [nrc.state]);
+
+  const nrcCitizenOptions = useMemo(
+    () =>
+      NRC_CITIZENSHIPS.map((c) => ({
+        value: c.mm,
+        label: `(${c.en}) ${c.mm}`,
+        searchKeywords: c.en,
+      })),
+    [],
+  );
 
   const coaOptions = useMemo(
     () =>
@@ -542,17 +609,56 @@ export function SalesInvoiceDrawer({ request, onClose, onSaved }: Props) {
                         <ReadOnly value={row.customer_name} />
                       )}
                     </Field>
-                    <Field label="နိုင်ငံသားစိစစ်ရေးကဒ်အမှတ်">
-                      {editable ? (
-                        <Input
-                          className={inputCls}
-                          value={row.nrc_no ?? ""}
-                          onChange={(e) => patch({ nrc_no: e.target.value || null })}
-                        />
-                      ) : (
-                        <ReadOnly value={row.nrc_no} />
-                      )}
-                    </Field>
+                    <div className="col-span-2">
+                      <Field label="နိုင်ငံသားစိစစ်ရေးကဒ်အမှတ်">
+                        {editable ? (
+                          <div className="grid grid-cols-[5.5rem_6rem_5.5rem_1fr] gap-1.5">
+                            <SearchableSelect
+                              value={nrc.state}
+                              onChange={(v) => patchNrc({ state: v })}
+                              options={nrcStateOptions}
+                              placeholder="တိုင်း"
+                              searchThreshold={3}
+                            />
+                            <SearchableSelect
+                              value={nrc.township}
+                              onChange={(v) => patchNrc({ township: v })}
+                              options={nrcTownshipOptions}
+                              placeholder="မြို့နယ်"
+                              searchThreshold={4}
+                            />
+                            <SearchableSelect
+                              value={nrc.citizenship}
+                              onChange={(v) => patchNrc({ citizenship: v })}
+                              options={nrcCitizenOptions}
+                              placeholder="(နိုင်)"
+                              searchThreshold={99}
+                            />
+                            <Input
+                              className={cn(inputCls, "tabular-nums")}
+                              inputMode="numeric"
+                              placeholder="၁၂၃၄၅၆"
+                              value={nrc.digits}
+                              onChange={(e) =>
+                                patchNrc({
+                                  digits: toMmDigits(
+                                    e.target.value.replace(/[^0-9၀-၉]/g, ""),
+                                  ).slice(0, 6),
+                                })
+                              }
+                            />
+                          </div>
+                        ) : (
+                          <ReadOnly
+                            value={
+                              nrc.state || nrc.township
+                                ? `${nrc.state}/${nrc.township}(${nrc.citizenship})${nrc.digits}`
+                                : row.nrc_no
+                            }
+                          />
+                        )}
+                      </Field>
+                    </div>
                     <Field label="ဖုန်းနံမှတ်">
                       {editable ? (
                         <Input
