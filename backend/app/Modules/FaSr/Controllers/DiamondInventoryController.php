@@ -28,36 +28,6 @@ class DiamondInventoryController extends Controller
 {
     private const IMPORTED_ADJUSTMENT_REMARK = 'Imported from Diamond Inventory';
 
-    /** Writable columns for template / import (computed S/U/AB/AC are export-only). */
-    private const IMPORT_HEADERS = [
-        'Register Date',
-        'Goldsmith Date',
-        'Item Code',
-        'Item Group',
-        'Item Type',
-        'Item Category',
-        'Item Name',
-        'Density',
-        'Density Prefix',
-        'Production Type',
-        'Smith Name',
-        'Every long string/ring',
-        'Diamond Qty',
-        'Gem Qty',
-        'Diamond Carat',
-        'Gem Carat',
-        'Total Gram',
-        'Original Price',
-        'Adjustment',
-        'Internal Purchase',
-        'Stock Branch',
-        'Opening Qty',
-        'Purchase Qty',
-        'Out Of Date',
-        'Out Qty',
-        'Out Type',
-    ];
-
     private const EXPORT_HEADERS = [
         'Register Date',
         'Goldsmith Date',
@@ -763,8 +733,10 @@ class DiamondInventoryController extends Controller
 
     public function template(): StreamedResponse
     {
+        // Full table layout (same as export). Computed columns carry live
+        // Excel formulas mirroring the model: U=R+S+T, AC=X+Y-AA, AD=AC*U.
         return $this->streamSheet('Diamond Inventory Template.xlsx', [
-            self::IMPORT_HEADERS,
+            self::EXPORT_HEADERS,
             [
                 '2026-12-01',
                 '2026-12-02',
@@ -784,7 +756,9 @@ class DiamondInventoryController extends Controller
                 '',
                 0.88,
                 969000,
+                150000,
                 '',
+                '=R2+S2+T2',
                 'ဆိုင်အမှတ်-၁',
                 'ဆိုင်အမှတ်-၁',
                 '',
@@ -792,6 +766,8 @@ class DiamondInventoryController extends Controller
                 '',
                 '',
                 '',
+                '=X2+Y2-AA2',
+                '=AC2*U2',
             ],
         ]);
     }

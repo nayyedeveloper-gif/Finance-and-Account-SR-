@@ -18,26 +18,6 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 class DiamondAdjustmentController extends Controller
 {
     /** Writable columns for template / import. */
-    private const IMPORT_HEADERS = [
-        'Adjustment Date',
-        'Repair Invoice',
-        'Item Code',
-        'Item Category',
-        'Original Diamond Qty',
-        'Original Gem Qty',
-        'Original Diamond Carat',
-        'Original Gem Carat',
-        'Original Total Gram',
-        'Original Amount',
-        'Finish Diamond Qty',
-        'Finish Gem Qty',
-        'Finish Diamond Carat',
-        'Finish Gem Carat',
-        'Finish Total Gram',
-        'Finish Amount',
-        'Remark',
-    ];
-
     private const EXPORT_HEADERS = [
         'Adjustment Date',
         'Repair Invoice',
@@ -194,8 +174,10 @@ class DiamondAdjustmentController extends Controller
 
     public function template(): StreamedResponse
     {
+        // Full table layout (same as export). Adj columns carry live
+        // Finish−Original formulas mirroring the model's diff() accessors.
         return $this->streamSheet('Diamond Adjustment Template.xlsx', [
-            self::IMPORT_HEADERS,
+            self::EXPORT_HEADERS,
             [
                 '2026-12-01',
                 'RI-001',
@@ -213,6 +195,12 @@ class DiamondAdjustmentController extends Controller
                 '',
                 0.90,
                 980000,
+                '=K2-E2',
+                '=L2-F2',
+                '=M2-G2',
+                '=N2-H2',
+                '=O2-I2',
+                '=P2-J2',
                 '',
             ],
         ]);

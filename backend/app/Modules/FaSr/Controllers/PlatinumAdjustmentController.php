@@ -18,16 +18,6 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 class PlatinumAdjustmentController extends Controller
 {
     /** Writable columns for template / import (computed Adjustment Gram is export-only). */
-    private const IMPORT_HEADERS = [
-        'Adjustment Date',
-        'Repair Invoice',
-        'Item Code',
-        'Item Category',
-        'Original Gram',
-        'Repair Finish Gram',
-        'Remark',
-    ];
-
     private const EXPORT_HEADERS = [
         'Adjustment Date',
         'Repair Invoice',
@@ -174,8 +164,10 @@ class PlatinumAdjustmentController extends Controller
 
     public function template(): StreamedResponse
     {
+        // Full table layout (same as export). Adjustment Gram is a live
+        // Finish−Original formula mirroring the model's diff() accessor.
         return $this->streamSheet('Platinum Adjustment Template.xlsx', [
-            self::IMPORT_HEADERS,
+            self::EXPORT_HEADERS,
             [
                 '2026-12-05',
                 'RI-001',
@@ -183,6 +175,7 @@ class PlatinumAdjustmentController extends Controller
                 'လက်စွပ်',
                 5.5,
                 5.62,
+                '=F2-E2',
                 '',
             ],
         ]);
