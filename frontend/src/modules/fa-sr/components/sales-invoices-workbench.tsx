@@ -17,7 +17,14 @@ import { CrudRowActions } from "@/modules/fa-sr/components/crud-row-actions";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { NativeSelect } from "@/components/ui/native-select";
+import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import {
   Table,
   TableBody,
@@ -34,7 +41,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { Loader2, Plus, ReceiptText, RotateCcw } from "lucide-react";
+import { Loader2, Plus, ReceiptText } from "lucide-react";
 import { trField, useI18n } from "@/lib/i18n/i18n-store";
 import { cn } from "@/lib/utils";
 
@@ -44,6 +51,8 @@ const METAL_TABS = [
   { key: "gold", label: "Gold", ready: false },
   { key: "gem", label: "Gem", ready: false },
 ] as const;
+
+const ALL_BRANCHES = "__all__";
 
 const fmtMoney = (n: number | null | undefined) =>
   n == null
@@ -193,56 +202,80 @@ export function SalesInvoicesWorkbench() {
       ) : (
         <>
           {/* Filter bar */}
-          <div className="rounded-xl border border-border/80 bg-card/40 p-3">
-            <div className="grid gap-2 md:grid-cols-[1fr_10rem_9rem_9.5rem_9.5rem_auto]">
-              <Input
-                placeholder={trField("ပြေစာအမှတ် / Item code / Customer / Phone")}
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-              />
-              <NativeSelect
-                className="h-9 bg-card"
-                value={branchId}
-                onChange={(e) => setBranchId(e.target.value)}
-              >
-                <option value="">{trField("ဆိုင်ခွဲအမှတ်")}</option>
-                {(branches ?? []).map((b) => (
-                  <option key={b.id} value={b.id}>
-                    {b.name ?? b.code ?? b.id}
-                  </option>
-                ))}
-              </NativeSelect>
-              <NativeSelect
-                className="h-9 bg-card"
-                value={channel}
-                onChange={(e) => setChannel(e.target.value)}
-              >
-                <option value="all">{trField("All")}</option>
-                <option value="online">Online</option>
-                <option value="offline">Offline</option>
-              </NativeSelect>
-              <Input
-                type="date"
-                title={trField("Date From")}
-                value={dateFrom}
-                onChange={(e) => setDateFrom(e.target.value)}
-              />
-              <Input
-                type="date"
-                title={trField("Date To")}
-                value={dateTo}
-                onChange={(e) => setDateTo(e.target.value)}
-              />
-              <Button
-                variant="outline"
-                size="sm"
-                className="h-9"
-                disabled={!hasFilters}
-                onClick={resetFilters}
-              >
-                <RotateCcw className="mr-1.5 h-3.5 w-3.5" />
-                {trField("Reset")}
-              </Button>
+          <div className="relative z-30 rounded-xl border border-border/80 bg-card/40 p-4">
+            <div className="grid gap-4 sm:grid-cols-12">
+              <div className="space-y-1.5 sm:col-span-6">
+                <Label htmlFor="si-search">{t("common.search")}</Label>
+                <Input
+                  id="si-search"
+                  placeholder={trField("ပြေစာအမှတ် / Item code / Customer / Phone")}
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                />
+              </div>
+              <div className="space-y-1.5 sm:col-span-3">
+                <Label htmlFor="si-branch">{t("faSr.branch")}</Label>
+                <Select value={branchId || ALL_BRANCHES} onValueChange={(v) => setBranchId(v === ALL_BRANCHES ? "" : v)}>
+                  <SelectTrigger id="si-branch" className="w-full bg-background">
+                    <SelectValue placeholder={t("faSr.allBranches")} />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value={ALL_BRANCHES}>{t("faSr.allBranches")}</SelectItem>
+                    {(branches ?? []).map((b) => (
+                      <SelectItem key={b.id} value={b.id}>
+                        {b.name ?? b.code ?? b.id}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-1.5 sm:col-span-3">
+                <Label htmlFor="si-channel">Online/Offline</Label>
+                <Select value={channel} onValueChange={setChannel}>
+                  <SelectTrigger id="si-channel" className="w-full bg-background">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">{trField("All")}</SelectItem>
+                    <SelectItem value="online">Online</SelectItem>
+                    <SelectItem value="offline">Offline</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-1.5 sm:col-span-3">
+                <Label htmlFor="si-date-from">{trField("Date From")}</Label>
+                <Input
+                  id="si-date-from"
+                  type="date"
+                  value={dateFrom}
+                  onChange={(e) => setDateFrom(e.target.value)}
+                />
+              </div>
+              <div className="space-y-1.5 sm:col-span-3">
+                <Label htmlFor="si-date-to">{trField("Date To")}</Label>
+                <Input
+                  id="si-date-to"
+                  type="date"
+                  value={dateTo}
+                  onChange={(e) => setDateTo(e.target.value)}
+                />
+              </div>
+            </div>
+            <div className="mt-3 flex items-center justify-between border-t border-border/60 pt-3">
+              <p className="text-xs text-muted-foreground">
+                {loading && !rows.length
+                  ? t("faSr.searching")
+                  : t("faSr.filterFoundCount", { count: rows.length })}
+              </p>
+              {hasFilters ? (
+                <button
+                  type="button"
+                  onClick={resetFilters}
+                  className="text-xs font-medium text-muted-foreground underline-offset-2 hover:text-foreground hover:underline"
+                >
+                  {t("common.clearFilters")}
+                </button>
+              ) : null}
             </div>
           </div>
 
