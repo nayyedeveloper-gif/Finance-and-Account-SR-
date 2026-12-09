@@ -834,11 +834,18 @@ class GoldInventoryController extends Controller
                 'pan_theim_fee', 'let_khar_fee', 'let_lee_fee',
                 'gem_opening', 'gem_amount', 'plate_fee', 'gold_price',
             ]);
+            // Ready-to-sale (original + adjustment) becomes the destination's
+            // original weight; adjustments stay scoped to the source row.
+            $updateParts = GoldWeight::decompose($source->update_gram);
             // Internal Purchase records where this hop arrived from (the source's
             // current stock location); Stock Branch becomes the destination.
             $target = GoldInventory::create([
                 ...$attrs,
                 'organization_id' => $orgId,
+                'original_kyat' => $updateParts['kyat'] ?? null,
+                'original_pe' => $updateParts['pe'] ?? null,
+                'original_ywe' => $updateParts['ywe'] ?? null,
+                'adjustment_gram' => null,
                 'sort_order' => $maxSort + 10,
                 'register_date' => $date,
                 'goldsmith_date' => $source->goldsmith_date,

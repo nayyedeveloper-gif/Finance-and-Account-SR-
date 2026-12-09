@@ -256,6 +256,28 @@ final class DiamondInventoryAdjustmentTest extends TestCase
         self::assertCount(0, $this->transferHistory->index(Request::create('/', 'GET', ['branch' => 'Other']))->getData(true)['data']);
     }
 
+    public function test_transfer_carries_ready_to_sale_as_new_original_and_drops_adjustment(): void
+    {
+        $purchase = $this->controller->purchase(Request::create('/', 'POST', [
+            'item_code' => 'MEE-TRF-3', 'internal_purchase' => 'Main', 'original_price' => 500000,
+            'register_date' => '2026-12-01',
+        ]))->getData(true)['data'];
+
+        // Row has an applied adjustment (stored snapshot) → ready to sale 650000.
+        $row = DiamondInventory::findOrFail($purchase['id']);
+        $row->adjustment = 150000;
+        $row->save();
+
+        $response = $this->controller->transfer(Request::create('/', 'POST', [
+            'destination_branch' => 'Shan Shan', 'movement_date' => '2026-12-02',
+        ]), $purchase['id'])->getData(true)['data'];
+
+        self::assertEquals(650000, (float) $response['target']['original_price']);
+        self::assertNull($response['target']['adjustment']);
+        // Source row keeps its own adjustment snapshot.
+        self::assertEquals(150000, (float) $response['source']['adjustment']);
+    }
+
     public function test_second_transfer_records_previous_stock_branch_as_internal_purchase(): void
     {
         Branch::create(['organization_id' => 'org-a', 'name' => 'Yangon', 'code' => 'Yangon', 'status' => 'active']);

@@ -727,11 +727,16 @@ class PlatinumInventoryController extends Controller
                 'density', 'density_prefix', 'production_type', 'smith_name', 'colour_type',
                 'every_long_string_ring', 'original_gram', 'adjustment_gram', 'gram_price',
             ]);
+            // Ready-to-sale (original + adjustment) becomes the destination's
+            // original weight; adjustments stay scoped to the source row.
+            $readyToSaleGram = $source->ready_to_sale_gram;
             // Internal Purchase records where this hop arrived from (the source's
             // current stock location); Stock Branch becomes the destination.
             $target = PlatinumInventory::create([
                 ...$attrs,
                 'organization_id' => $orgId,
+                'original_gram' => $readyToSaleGram,
+                'adjustment_gram' => null,
                 'sort_order' => $maxSort + 10,
                 'register_date' => $date,
                 'goldsmith_date' => $source->goldsmith_date,

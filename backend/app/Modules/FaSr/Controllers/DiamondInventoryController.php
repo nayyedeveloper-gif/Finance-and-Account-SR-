@@ -793,13 +793,20 @@ class DiamondInventoryController extends Controller
                 'item_code', 'item_group', 'item_type', 'item_category', 'item_name',
                 'density', 'density_prefix', 'production_type', 'smith_name',
                 'every_long_string_ring', 'diamond_qty', 'gem_qty', 'diamond_carat',
-                'gem_carat', 'total_gram', 'original_price', 'adjustment',
+                'gem_carat', 'total_gram',
             ]);
+            // Ready-to-sale (original + adjustment) becomes the destination's
+            // original price; adjustments stay scoped to the source row.
+            $readyToSale = $source->adjustment !== null
+                ? (float) ($source->original_price ?? 0) + (float) $source->adjustment
+                : $source->original_price;
             // Internal Purchase records where this hop arrived from (the source's
             // current stock location); Stock Branch becomes the destination.
             $target = DiamondInventory::create([
                 ...$attrs,
                 'organization_id' => $orgId,
+                'original_price' => $readyToSale,
+                'adjustment' => null,
                 'sort_order' => $maxSort + 10,
                 'register_date' => $date,
                 'goldsmith_date' => $source->goldsmith_date,
