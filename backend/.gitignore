@@ -27,3 +27,7 @@ erp_update/
 # Local runtime artifacts
 /storage/framework/views/
 /storage/app/*.bak-*
+
+# Local sqlite database (Postgres is the default connection)
+/database/*.sqlite
+/database/*.sqlite-*
