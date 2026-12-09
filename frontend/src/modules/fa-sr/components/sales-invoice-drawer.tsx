@@ -15,6 +15,7 @@ import {
   type PaymentDraft,
   decompose,
   derive,
+  gramOf,
   emptyDraft,
   emptyPayment,
   formatMoney,
@@ -215,7 +216,6 @@ export function SalesInvoiceDrawer({ request, onClose, onSaved }: Props) {
             gem_carat: info.gem_carat ?? null,
             item_total_gram: info.total_gram ?? null,
             ready_to_sale_price: info.ready_to_sale_price ?? null,
-            sale_amount: prev.sale_amount ?? info.ready_to_sale_price ?? null,
             branch_id: prev.branch_id ?? info.branch_id ?? null,
           })
         : prev,
@@ -256,12 +256,17 @@ export function SalesInvoiceDrawer({ request, onClose, onSaved }: Props) {
     }
     const payload = {
       ...payloadOf(row),
-      w_gold_gram: d?.wGold ?? null,
+      w_diamond_gold_gram: d?.wDiamondGold ?? null,
       w_total_gram: d?.wTotal ?? null,
+      item_value_voucher: d?.itemValueVoucher ?? null,
+      tax_voucher: d?.taxVoucher ?? null,
+      total_due_voucher: d?.totalDueVoucher ?? null,
+      sale_amount: d?.saleAmount ?? null,
+      discount_amount: d?.discountAmount ?? null,
       grand_receipt: d?.grandReceipt ?? 0,
       grand_payment: d?.grandPayment ?? 0,
       net_receipt_amount: d?.netReceipt ?? 0,
-      total_amount: d?.netReceipt ?? row.sale_amount ?? 0,
+      total_amount: d?.netReceipt ?? d?.saleAmount ?? 0,
     };
     const res = isNew ? await createInvoice(payload) : await updateInvoice(invoiceId!, payload);
     if (res) {
@@ -271,35 +276,78 @@ export function SalesInvoiceDrawer({ request, onClose, onSaved }: Props) {
     }
   };
 
-  const wRow = (
+  const fmtYwe = (v: number) => Math.round(v * 100) / 100;
+
+  /** Manual weight row — all 4 cells editable, kyat/pe/ywe ⇄ gram bi-directional. */
+  const wManualRow = (
     label: string,
     gram: number | null | undefined,
-    onGram?: (v: number | null) => void,
-    highlight = false,
+    setGram: (v: number | null) => void,
   ) => {
+    const parts = decompose(gram) ?? { kyat: 0, pe: 0, ywe: 0 };
+    const setParts = (k: number | null, p: number | null, y: number | null) =>
+      setGram(gramOf(k, p, y));
+    if (!editable) {
+      return (
+        <tr className="border-b border-border/50">
+          <td className="px-2 py-1.5 text-sm">{label}</td>
+          <td className="px-2 py-1.5 text-right text-sm tabular-nums">{gram == null ? "—" : parts.kyat}</td>
+          <td className="px-2 py-1.5 text-right text-sm tabular-nums">{gram == null ? "—" : parts.pe}</td>
+          <td className="px-2 py-1.5 text-right text-sm tabular-nums">{gram == null ? "—" : fmtYwe(parts.ywe)}</td>
+          <td className="px-2 py-1.5 text-right text-sm tabular-nums">{gram == null ? "—" : gram.toFixed(3)}</td>
+        </tr>
+      );
+    }
+    return (
+      <tr className="border-b border-border/50">
+        <td className="px-2 py-1.5 text-sm">{label}</td>
+        <td className="w-16 px-1 py-1">
+          <Input
+            className={numCls}
+            inputMode="decimal"
+            value={gram == null ? "" : parts.kyat}
+            onChange={(e) => setParts(parseNum(e.target.value), parts.pe || null, parts.ywe || null)}
+          />
+        </td>
+        <td className="w-16 px-1 py-1">
+          <Input
+            className={numCls}
+            inputMode="decimal"
+            value={gram == null ? "" : parts.pe}
+            onChange={(e) => setParts(parts.kyat || null, parseNum(e.target.value), parts.ywe || null)}
+          />
+        </td>
+        <td className="w-16 px-1 py-1">
+          <Input
+            className={numCls}
+            inputMode="decimal"
+            value={gram == null ? "" : fmtYwe(parts.ywe)}
+            onChange={(e) => setParts(parts.kyat || null, parts.pe || null, parseNum(e.target.value))}
+          />
+        </td>
+        <td className="w-24 px-1 py-1">
+          <Input
+            className={numCls}
+            inputMode="decimal"
+            value={gram ?? ""}
+            onChange={(e) => setGram(parseNum(e.target.value))}
+          />
+        </td>
+      </tr>
+    );
+  };
+
+  /** Computed weight row — shaded read-only. */
+  const wCalcRow = (label: string, gram: number | null | undefined, highlight = false) => {
     const parts = decompose(gram);
+    const cell = "px-2 py-1.5 text-right text-sm tabular-nums";
     return (
       <tr className={cn("border-b border-border/50", highlight && "bg-muted/30 font-medium")}>
         <td className="px-2 py-1.5 text-sm">{label}</td>
-        <td className="px-2 py-1.5 text-right text-sm tabular-nums">{parts ? parts.kyat : "—"}</td>
-        <td className="px-2 py-1.5 text-right text-sm tabular-nums">{parts ? parts.pe : "—"}</td>
-        <td className="px-2 py-1.5 text-right text-sm tabular-nums">
-          {parts ? parts.ywe.toFixed(3) : "—"}
-        </td>
-        <td className="px-2 py-1">
-          {editable && onGram ? (
-            <Input
-              className={numCls}
-              inputMode="decimal"
-              value={gram ?? ""}
-              onChange={(e) => onGram(parseNum(e.target.value))}
-            />
-          ) : (
-            <div className="px-1 py-1.5 text-right text-sm tabular-nums">
-              {gram == null ? "—" : gram.toFixed(3)}
-            </div>
-          )}
-        </td>
+        <td className={cn(cell, "bg-muted/30")}>{parts ? parts.kyat : "—"}</td>
+        <td className={cn(cell, "bg-muted/30")}>{parts ? parts.pe : "—"}</td>
+        <td className={cn(cell, "bg-muted/30")}>{parts ? fmtYwe(parts.ywe) : "—"}</td>
+        <td className={cn(cell, "bg-muted/30")}>{gram == null ? "—" : gram.toFixed(3)}</td>
       </tr>
     );
   };
@@ -308,10 +356,10 @@ export function SalesInvoiceDrawer({ request, onClose, onSaved }: Props) {
     label: React.ReactNode,
     calc: number | null | undefined,
     voucher: number | null | undefined,
-    onVoucher?: (v: number | null) => void,
+    onVoucher?: ((v: number | null) => void) | "auto",
     highlight = false,
   ) => {
-    const diff = voucher != null && calc != null ? voucher - calc : null;
+    const diff = voucher != null && calc != null ? calc - voucher : null;
     return (
       <tr className={cn("border-b border-border/50", highlight && "bg-muted/30 font-medium")}>
         <td className="px-2 py-1.5 text-sm">{label}</td>
@@ -319,7 +367,7 @@ export function SalesInvoiceDrawer({ request, onClose, onSaved }: Props) {
           {calc == null ? "—" : calc.toLocaleString("en-US", { maximumFractionDigits: 0 })}
         </td>
         <td className="px-2 py-1">
-          {editable && onVoucher ? (
+          {editable && onVoucher && onVoucher !== "auto" ? (
             <Input
               className={numCls}
               inputMode="decimal"
@@ -327,7 +375,7 @@ export function SalesInvoiceDrawer({ request, onClose, onSaved }: Props) {
               onChange={(e) => onVoucher(parseNum(e.target.value))}
             />
           ) : (
-            <div className="px-1 py-1.5 text-right text-sm tabular-nums">
+            <div className={cn("px-1 py-1.5 text-right text-sm tabular-nums", onVoucher === "auto" && "bg-muted/30 rounded")}>
               {voucher == null ? "—" : voucher.toLocaleString("en-US", { maximumFractionDigits: 0 })}
             </div>
           )}
@@ -572,18 +620,26 @@ export function SalesInvoiceDrawer({ request, onClose, onSaved }: Props) {
                       )}
                     </Field>
                   </div>
-                  <div className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4">
-                    <Field label="Item Category"><ReadOnly value={row.item_category} /></Field>
-                    <Field label="Item Name"><ReadOnly value={row.item_name} /></Field>
-                    <Field label="Density"><ReadOnly value={row.density} /></Field>
-                    <Field label="Production Type"><ReadOnly value={row.production_type} /></Field>
-                    <Field label="Goldsmith Date"><ReadOnly value={row.goldsmith_date} /></Field>
-                    <Field label="Diamond Qty"><ReadOnly value={row.diamond_qty} /></Field>
-                    <Field label="Gem Qty"><ReadOnly value={row.gem_qty} /></Field>
-                    <Field label="Diamond Carat"><ReadOnly value={row.diamond_carat} /></Field>
-                    <Field label="Gem Carat"><ReadOnly value={row.gem_carat} /></Field>
-                    <Field label="Total Gram"><ReadOnly value={row.item_total_gram} /></Field>
-                    <Field label="Ready to Sale Price"><ReadOnly value={formatMoney(row.ready_to_sale_price)} /></Field>
+                  <div className="grid gap-x-6 gap-y-3 md:grid-cols-2">
+                    <div className="space-y-3">
+                      <Field label="Item Category"><ReadOnly value={row.item_category} /></Field>
+                      <Field label="Item Name"><ReadOnly value={row.item_name} /></Field>
+                      <Field label="Density"><ReadOnly value={row.density} /></Field>
+                      <Field label="Production Type"><ReadOnly value={row.production_type} /></Field>
+                      <Field label="Goldsmith Date"><ReadOnly value={row.goldsmith_date} /></Field>
+                    </div>
+                    <div className="space-y-3">
+                      <Field label="Diamond Qty"><ReadOnly value={row.diamond_qty} /></Field>
+                      <Field label="Gem Qty"><ReadOnly value={row.gem_qty} /></Field>
+                      <Field label="Diamond Carat"><ReadOnly value={row.diamond_carat} /></Field>
+                      <Field label="Gem Carat"><ReadOnly value={row.gem_carat} /></Field>
+                      <Field label="Total Gram"><ReadOnly value={row.item_total_gram} /></Field>
+                      <Field label="Ready to Sale Price">
+                        <div className="flex h-9 items-center rounded-md border border-primary/40 bg-primary/10 px-3 text-sm font-semibold text-primary">
+                          {formatMoney(row.ready_to_sale_price)}
+                        </div>
+                      </Field>
+                    </div>
                   </div>
                 </div>,
               )}
@@ -604,17 +660,17 @@ export function SalesInvoiceDrawer({ request, onClose, onSaved }: Props) {
                         </tr>
                       </thead>
                       <tbody>
-                        {wRow("စိန်/ကျောတ်+ရွှေအလေးချိန်", d?.wDiamondGold ?? null, (v) =>
-                          patch({ w_diamond_gold_gram: v }),
-                        )}
-                        {wRow("စိန်/ကျောတ် အလေးချိန်", d?.wDiamond ?? null, (v) =>
+                        {wManualRow("စိန်/ကျောတ် အလေးချိန်", d?.wDiamond ?? null, (v) =>
                           patch({ w_diamond_gram: v }),
                         )}
-                        {wRow("ရွှေအလေးချိန်", d?.wGold ?? null)}
-                        {wRow("အလျော့တွက် အလေးချိန်", d?.wDeduction ?? null, (v) =>
+                        {wManualRow("ရွှေအလေးချိန်", d?.wGold ?? null, (v) =>
+                          patch({ w_gold_gram: v }),
+                        )}
+                        {wCalcRow("စိန်/ကျောတ်+ရွှေအလေးချိန်", d?.wDiamondGold ?? null)}
+                        {wManualRow("အလျော့တွက် အလေးချိန်", d?.wDeduction ?? null, (v) =>
                           patch({ w_deduction_gram: v }),
                         )}
-                        {wRow("စုစုပေါင်းအလေးချိန်", d?.wTotal ?? null, undefined, true)}
+                        {wCalcRow("စုစုပေါင်းအလေးချိန်", d?.wTotal ?? null, true)}
                       </tbody>
                     </table>
                   </div>
@@ -683,13 +739,11 @@ export function SalesInvoiceDrawer({ request, onClose, onSaved }: Props) {
                           </td>
                           <td className="px-2 py-1.5 text-right text-sm tabular-nums">
                             {row.diamond_cost_voucher != null && d?.diamondCostCalc != null
-                              ? (row.diamond_cost_voucher - d.diamondCostCalc).toLocaleString("en-US", { maximumFractionDigits: 0 })
+                              ? (d.diamondCostCalc - row.diamond_cost_voucher).toLocaleString("en-US", { maximumFractionDigits: 0 })
                               : "—"}
                           </td>
                         </tr>
-                        {priceRow("ပစ္စည်းတန်ဖိုးကျသင့်ငွေ", d?.itemValueCalc ?? null, row.item_value_voucher, (v) =>
-                          patch({ item_value_voucher: v }),
-                        )}
+                        {priceRow("ပစ္စည်းတန်ဖိုးကျသင့်ငွေ", d?.itemValueCalc ?? null, d?.itemValueVoucher ?? null, "auto")}
                         {priceRow("အလျော့တွက်သင့်ငွေ", d?.deductionCostCalc ?? null, row.deduction_cost_voucher, (v) =>
                           patch({ deduction_cost_voucher: v }),
                         )}
@@ -725,7 +779,7 @@ export function SalesInvoiceDrawer({ request, onClose, onSaved }: Props) {
                           </td>
                           <td className="px-2 py-1.5 text-right text-sm tabular-nums">
                             {row.service_cost_voucher != null && d?.serviceCostCalc != null
-                              ? (row.service_cost_voucher - d.serviceCostCalc).toLocaleString("en-US", { maximumFractionDigits: 0 })
+                              ? (d.serviceCostCalc - row.service_cost_voucher).toLocaleString("en-US", { maximumFractionDigits: 0 })
                               : "—"}
                           </td>
                         </tr>
@@ -750,58 +804,31 @@ export function SalesInvoiceDrawer({ request, onClose, onSaved }: Props) {
                             {d?.taxCalc == null ? "—" : d.taxCalc.toLocaleString("en-US", { maximumFractionDigits: 0 })}
                           </td>
                           <td className="px-2 py-1">
-                            {editable ? (
-                              <Input
-                                className={numCls}
-                                inputMode="decimal"
-                                value={row.tax_voucher ?? ""}
-                                onChange={(e) => patch({ tax_voucher: parseNum(e.target.value) })}
-                              />
-                            ) : (
-                              <div className="px-1 py-1.5 text-right text-sm tabular-nums">
-                                {formatMoney(row.tax_voucher)}
-                              </div>
-                            )}
+                            <div className="px-1 py-1.5 text-right text-sm tabular-nums bg-muted/30 rounded">
+                              {formatMoney(d?.taxVoucher ?? null)}
+                            </div>
                           </td>
                           <td className="px-2 py-1.5 text-right text-sm tabular-nums">
-                            {row.tax_voucher != null && d?.taxCalc != null
-                              ? (row.tax_voucher - d.taxCalc).toLocaleString("en-US", { maximumFractionDigits: 0 })
+                            {d?.taxCalc != null && d?.taxVoucher != null
+                              ? (d.taxCalc - d.taxVoucher).toLocaleString("en-US", { maximumFractionDigits: 0 })
                               : "—"}
                           </td>
                         </tr>
                         {priceRow(
                           "စုစုပေါင်းကျသင့်ငွေ",
                           d?.totalDueCalc ?? null,
-                          row.total_due_voucher,
-                          (v) => patch({ total_due_voucher: v }),
+                          d?.totalDueVoucher ?? null,
+                          "auto",
                           true,
                         )}
                       </tbody>
                     </table>
                     <div className="mt-3 grid grid-cols-3 gap-3">
                       <Field label="Sale Amount">
-                        {editable ? (
-                          <Input
-                            className={numCls}
-                            inputMode="decimal"
-                            value={row.sale_amount ?? ""}
-                            onChange={(e) => patch({ sale_amount: parseNum(e.target.value) })}
-                          />
-                        ) : (
-                          <ReadOnly value={formatMoney(row.sale_amount)} />
-                        )}
+                        <ReadOnly value={formatMoney(d?.saleAmount ?? null)} />
                       </Field>
                       <Field label="Discount Amount">
-                        {editable ? (
-                          <Input
-                            className={numCls}
-                            inputMode="decimal"
-                            value={row.discount_amount ?? ""}
-                            onChange={(e) => patch({ discount_amount: parseNum(e.target.value) })}
-                          />
-                        ) : (
-                          <ReadOnly value={formatMoney(row.discount_amount)} />
-                        )}
+                        <ReadOnly value={formatMoney(d?.discountAmount ?? null)} />
                       </Field>
                       <Field label="Discount %">
                         <ReadOnly value={d?.discountPct == null ? "—" : `${d.discountPct.toFixed(2)}%`} />

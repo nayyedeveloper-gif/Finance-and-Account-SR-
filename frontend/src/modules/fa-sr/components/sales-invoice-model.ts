@@ -10,6 +10,18 @@ export const CARAT_TO_GRAM = 0.2;
 
 export { decompose };
 
+/** Excel: ((((ywe/8)+pe)/16)+kyat)*16.329 ; null when all parts blank. */
+export function gramOf(
+  kyat: number | null | undefined,
+  pe: number | null | undefined,
+  ywe: number | null | undefined,
+): number | null {
+  if (kyat == null && pe == null && ywe == null) return null;
+  return (
+    ((Number(ywe ?? 0) / 8 + Number(pe ?? 0)) / 16 + Number(kyat ?? 0)) * GRAM_PER_KYAT
+  );
+}
+
 export interface PaymentDraft extends FaSrSalesInvoicePayment {
   clientKey: string;
 }
@@ -131,6 +143,11 @@ export interface InvoiceDerived {
   serviceCostCalc: number | null;
   taxCalc: number | null;
   totalDueCalc: number | null;
+  itemValueVoucher: number | null;
+  taxVoucher: number | null;
+  totalDueVoucher: number | null;
+  saleAmount: number | null;
+  discountAmount: number | null;
   discountPct: number | null;
   grandReceipt: number;
   grandPayment: number;
@@ -147,30 +164,52 @@ const sum = (parts: (number | null)[]): number | null =>
  * Total due = item value + deduction + service + tax.
  */
 export function derive(row: DraftRow): InvoiceDerived {
-  const wDG = num(row.w_diamond_gold_gram);
   const wD = num(row.w_diamond_gram);
+  const wG = num(row.w_gold_gram);
   const wDed = num(row.w_deduction_gram);
-  // Excel formulas: ရွှေ = စိန်+ရွှေ − စိန် ; စုစုပေါင်း = စိန်+ရွှေ + အလျော့တွက်
-  const wG = wDG != null || wD != null ? (wDG ?? 0) - (wD ?? 0) : null;
+  // Excel formulas: စိန်+ရွှေ = စိန် ဂရမ် + ရွှေ ဂရမ် ; စုစုပေါင်း = (စိန်+ရွှေ) + အလျော့တွက်
+  const wDG = wD != null || wG != null ? (wD ?? 0) + (wG ?? 0) : null;
   const wT = wDG != null || wDed != null ? (wDG ?? 0) + (wDed ?? 0) : null;
   const rate = num(row.gold_rate);
   const pct = num(row.tax_percent) ?? 0;
 
-  const perKyat = (gram: number | null) => (gram != null && rate != null ? (gram / GRAM_PER_KYAT) * rate : null);
+  const perKyat = (gram: number | null) =>
+    gram != null && rate != null ? (gram / GRAM_PER_KYAT) * rate : null;
 
+  // Calculation column
   const goldCostCalc = perKyat(wG);
   const diamondCostCalc = num(row.diamond_cost_calc);
   const itemValueCalc = sum([goldCostCalc, diamondCostCalc]);
   const deductionCostCalc = perKyat(wDed);
   const serviceCostCalc = num(row.service_cost_calc);
-  const taxBase = sum([itemValueCalc, deductionCostCalc, serviceCostCalc]);
-  const taxCalc = taxBase == null ? null : (taxBase * pct) / 100;
+  const taxBaseCalc = sum([itemValueCalc, deductionCostCalc, serviceCostCalc]);
+  const taxCalc = taxBaseCalc == null ? null : (taxBaseCalc * pct) / 100;
   const totalDueCalc = sum([itemValueCalc, deductionCostCalc, serviceCostCalc, taxCalc]);
 
-  const sale = num(row.sale_amount);
-  const discount = num(row.discount_amount);
-  const base = sale != null || discount != null ? (sale ?? 0) + (discount ?? 0) : num(row.ready_to_sale_price);
-  const discountPct = discount != null && base ? (discount / base) * 100 : null;
+  // Voucher column — item value / tax / total are auto sums of manual entries
+  const goldVoucher = num(row.gold_cost_voucher);
+  const diamondVoucher = num(row.diamond_cost_voucher);
+  const deductionVoucher = num(row.deduction_cost_voucher);
+  const serviceVoucher = num(row.service_cost_voucher);
+  const itemValueVoucher = sum([goldVoucher, diamondVoucher]);
+  const taxBaseVoucher = sum([itemValueVoucher, deductionVoucher, serviceVoucher]);
+  const taxVoucher = taxBaseVoucher == null ? null : (taxBaseVoucher * pct) / 100;
+  const totalDueVoucher = sum([
+    itemValueVoucher,
+    deductionVoucher,
+    serviceVoucher,
+    taxVoucher,
+  ]);
+
+  // Bottom summary — Sale = voucher ပစ္စည်း+အလျော့+လက်ခ ; Discount = Ready−Sale
+  const saleAmount = taxBaseVoucher;
+  const ready = num(row.ready_to_sale_price);
+  const discountAmount =
+    ready != null && saleAmount != null ? ready - saleAmount : null;
+  const discountPct =
+    ready != null && ready > 0 && discountAmount != null
+      ? (discountAmount / ready) * 100
+      : null;
 
   let grandReceipt = 0;
   let grandPayment = 0;
@@ -192,6 +231,11 @@ export function derive(row: DraftRow): InvoiceDerived {
     serviceCostCalc,
     taxCalc,
     totalDueCalc,
+    itemValueVoucher,
+    taxVoucher,
+    totalDueVoucher,
+    saleAmount,
+    discountAmount,
     discountPct,
     grandReceipt,
     grandPayment,
@@ -203,16 +247,12 @@ export function derive(row: DraftRow): InvoiceDerived {
 export function withItemWeights(row: DraftRow): DraftRow {
   const total = num(row.item_total_gram);
   const carats = sum([num(row.diamond_carat), num(row.gem_carat)]);
-  const wDG = total;
   const wD = carats == null ? null : carats * CARAT_TO_GRAM;
-  const wG = wDG != null && wD != null ? wDG - wD : wDG;
-  const wDed = num(row.w_deduction_gram);
+  const wG = total != null && wD != null ? total - wD : total;
   return {
     ...row,
-    w_diamond_gold_gram: wDG,
     w_diamond_gram: wD,
     w_gold_gram: wG,
-    w_total_gram: wDG != null && wDed != null ? wDG + wDed : wDG,
   };
 }
 
