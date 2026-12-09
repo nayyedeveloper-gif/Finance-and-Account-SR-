@@ -12,6 +12,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use PhpOffice\PhpSpreadsheet\IOFactory;
 use PhpOffice\PhpSpreadsheet\Cell\DataType;
@@ -143,7 +144,7 @@ class SalesInvoiceController extends Controller
     {
         $validated = $request->validate([
             'ids' => ['required', 'array', 'min:1', 'max:500'],
-            'ids.*' => ['required', 'string', 'max:64'],
+            'ids.*' => ['required', 'string', 'uuid'],
         ]);
 
         $deleted = 0;
@@ -246,7 +247,10 @@ class SalesInvoiceController extends Controller
 
         $rows = [array_values(self::EXPORT_FIELDS)];
         $query = $this->filtered($request);
-        $ids = array_filter(array_map('trim', explode(',', (string) $request->query('ids', ''))));
+        $ids = array_filter(
+            array_map('trim', explode(',', (string) $request->query('ids', ''))),
+            fn ($id) => Str::isUuid($id),
+        );
         if ($ids) {
             $query->whereIn('id', $ids);
         }
