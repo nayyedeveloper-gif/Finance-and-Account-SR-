@@ -31,6 +31,7 @@ final class DiamondInventoryAdjustmentTest extends TestCase
         config(['database.default' => 'sqlite', 'database.connections.sqlite.database' => ':memory:']);
         DB::purge('sqlite');
         (require __DIR__.'/../app/Modules/Core/Migrations/2025_01_01_000001_create_core_tables.php')->up();
+        (require __DIR__.'/../app/Modules/Audit/Migrations/2025_01_01_000002_create_audit_logs_table.php')->up();
         (require __DIR__.'/../app/Modules/FaSr/Migrations/2026_11_30_000001_add_shop_license_fields_to_branches.php')->up();
         foreach ([
             '2026_12_01_000004_create_fa_sr_diamond_adjustments_table.php',
@@ -537,5 +538,82 @@ final class DiamondInventoryAdjustmentTest extends TestCase
 
         self::assertNotNull(DiamondAdjustment::withTrashed()->find($independent->id)->deleted_at);
         self::assertNull(DiamondAdjustment::withTrashed()->find($cascade->id)->deleted_at);
+    }
+
+    public function test_permanent_destroy_purges_row_and_cascade_stamped_records(): void
+    {
+        $inventory = $this->inventory();
+        $movement = StockMovement::create([
+            'organization_id' => 'org-a', 'inventory_id' => $inventory->id,
+            'item_code' => 'MEE-10048262', 'movement_type' => 'purchase',
+            'quantity' => 2, 'movement_date' => '2026-12-01',
+        ]);
+        $cascade = $this->adjustment();
+        $independent = $this->adjustment();
+        $independent->deleted_at = '2020-01-01 00:00:00';
+        $independent->save();
+        $gia = GiaPrice::create(['organization_id' => 'org-a', 'item_code' => 'MEE-10048262']);
+        $card = $gia->cards()->create(['gia_card_qty' => 1, 'other_plus' => 250]);
+        $otherCode = $this->adjustment(['item_code' => 'OTHER']);
+
+        $this->controller->destroy($this->adminRequest(), $inventory->id);
+        $response = $this->controller->permanentDestroy($this->adminRequest(), $inventory->id);
+
+        self::assertSame(200, $response->getStatusCode());
+        self::assertNull(DiamondInventory::withTrashed()->find($inventory->id));
+        self::assertNull(DiamondAdjustment::withTrashed()->find($cascade->id));
+        self::assertNull(GiaPrice::withTrashed()->find($gia->id));
+        self::assertNull(GiaPriceCard::withTrashed()->find($card->id));
+        // Records stamped with a different deleted_at and other codes survive.
+        self::assertNotNull(DiamondAdjustment::withTrashed()->find($independent->id));
+        self::assertNotNull(DiamondAdjustment::withTrashed()->find($otherCode->id));
+        // Movement history always stays.
+        self::assertNotNull(StockMovement::withTrashed()->find($movement->id));
+    }
+
+    public function test_permanent_destroy_requires_super_admin_and_trashed_row(): void
+    {
+        $inventory = $this->inventory();
+
+        $nonAdmin = Request::create('/', 'DELETE');
+        $nonAdmin->setUserResolver(fn () => (object) ['id' => 'u-1', 'is_super_admin' => false]);
+        $response = $this->controller->permanentDestroy($nonAdmin, $inventory->id);
+        self::assertSame(403, $response->getStatusCode());
+        self::assertNull(DiamondInventory::withTrashed()->find($inventory->id)->deleted_at);
+
+        // A live row cannot be purged — it must be archived first.
+        try {
+            $this->controller->permanentDestroy($this->adminRequest(), $inventory->id);
+            self::fail('Live rows must not be permanently deleted.');
+        } catch (\Illuminate\Database\Eloquent\ModelNotFoundException) {
+        }
+    }
+
+    public function test_bulk_permanent_destroy_purges_archived_rows(): void
+    {
+        $first = $this->inventory();
+        $second = DiamondInventory::create([
+            'organization_id' => 'org-a', 'item_code' => 'MEE-20000000',
+            'internal_purchase' => 'Shan Shan', 'opening_qty' => 1,
+        ]);
+        $live = DiamondInventory::create([
+            'organization_id' => 'org-a', 'item_code' => 'MEE-30000000',
+            'internal_purchase' => 'Shan Shan', 'opening_qty' => 1,
+        ]);
+
+        $this->controller->destroy($this->adminRequest(), $first->id);
+        $this->controller->destroy($this->adminRequest(), $second->id);
+
+        $request = Request::create('/', 'POST', ['ids' => [$first->id, $second->id, $live->id]]);
+        $request->setUserResolver(fn () => (object) ['id' => 'admin-1', 'is_super_admin' => true]);
+        $response = $this->controller->bulkPermanentDestroy($request);
+        $data = $response->getData(true);
+
+        self::assertSame(200, $response->getStatusCode());
+        self::assertCount(2, $data['data']['deleted']);
+        self::assertNull(DiamondInventory::withTrashed()->find($first->id));
+        self::assertNull(DiamondInventory::withTrashed()->find($second->id));
+        // The live row passed in the payload is untouched — purge needs the archive.
+        self::assertNull(DiamondInventory::withTrashed()->find($live->id)->deleted_at);
     }
 }

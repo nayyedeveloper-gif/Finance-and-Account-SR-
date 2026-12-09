@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { AlertTriangle, CheckCircle2, Download, Loader2, Trash2 } from "lucide-react";
+import { AlertTriangle, CheckCircle2, Download, Loader2, RotateCcw, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -26,13 +26,19 @@ export function InventoryBulkActionBar({
   onClear,
   onExport,
   onDelete,
+  onRestore,
+  onPermanentDelete,
 }: {
   count: number;
   busy?: boolean;
   onClear: () => void;
-  onExport: () => void | Promise<void>;
+  onExport?: () => void | Promise<void>;
   /** Omit for read-only tables (e.g. transfer history) — no delete affordance. */
   onDelete?: () => void;
+  /** Deleted view: restore the selected archived rows. */
+  onRestore?: () => void;
+  /** Deleted view, super admin: purge the selected rows forever. */
+  onPermanentDelete?: () => void;
 }) {
   const { t } = useI18n();
   if (count === 0) return null;
@@ -47,10 +53,24 @@ export function InventoryBulkActionBar({
         <Button type="button" variant="ghost" size="sm" disabled={busy} onClick={onClear}>
           {t("faSr.clearSelection")}
         </Button>
-        <Button type="button" variant="ghost" size="sm" disabled={busy} onClick={() => void onExport()}>
-          <Download className="mr-1.5 h-4 w-4" />
-          {t("faSr.exportSelected")}
-        </Button>
+        {onExport ? (
+          <Button type="button" variant="ghost" size="sm" disabled={busy} onClick={() => void onExport()}>
+            <Download className="mr-1.5 h-4 w-4" />
+            {t("faSr.exportSelected")}
+          </Button>
+        ) : null}
+        {onRestore ? (
+          <Button type="button" variant="outline" size="sm" disabled={busy} onClick={onRestore}>
+            <RotateCcw className="mr-1.5 h-4 w-4" />
+            {t("faSr.restoreSelected", { count })}
+          </Button>
+        ) : null}
+        {onPermanentDelete ? (
+          <Button type="button" variant="destructive" size="sm" disabled={busy} onClick={onPermanentDelete}>
+            <Trash2 className="mr-1.5 h-4 w-4" />
+            {t("faSr.purgeSelected", { count })}
+          </Button>
+        ) : null}
         {onDelete ? (
           <Button type="button" variant="destructive" size="sm" disabled={busy} onClick={onDelete}>
             <Trash2 className="mr-1.5 h-4 w-4" />
@@ -259,6 +279,111 @@ export function InventoryBulkDeleteDialog({
               <Trash2 className="mr-1.5 h-4 w-4" />
             )}
             {t("faSr.deleteNRows", { count: targetCount })}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+type InventoryPermanentDeleteDialogProps = {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  /** Item codes (or ids as fallback) of the rows about to be purged. */
+  labels: string[];
+  count: number;
+  busy?: boolean;
+  onConfirm: () => void | Promise<void>;
+};
+
+/**
+ * Irreversible purge confirmation for archived rows — type DELETE to enable.
+ * No dependency check: archived rows are already isolated, and purging takes
+ * their cascade-stamped code records (adjustments/GIA) with them.
+ */
+export function InventoryPermanentDeleteDialog({
+  open,
+  onOpenChange,
+  labels,
+  count,
+  busy = false,
+  onConfirm,
+}: InventoryPermanentDeleteDialogProps) {
+  const { t } = useI18n();
+  const [confirmText, setConfirmText] = useState("");
+
+  useEffect(() => {
+    if (open) setConfirmText("");
+  }, [open]);
+
+  const confirmMatch = confirmText.trim() === "DELETE";
+  const preview = labels.slice(0, 5).join(", ");
+  const moreCount = labels.length - 5;
+
+  return (
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        if (!busy) onOpenChange(next);
+      }}
+    >
+      <DialogContent className="sm:max-w-md" showCloseButton>
+        <DialogHeader>
+          <DialogTitle>{t("faSr.purgeTitle", { count })}</DialogTitle>
+          <DialogDescription>{t("faSr.purgeDesc")}</DialogDescription>
+        </DialogHeader>
+
+        <div className="space-y-3">
+          <div className="rounded-md border border-destructive/40 bg-destructive/5 px-3 py-2.5 text-sm">
+            <div className="flex items-start gap-2.5">
+              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-destructive" />
+              <div className="min-w-0">
+                <p className="font-medium text-destructive">
+                  {t("faSr.purgeWarning", { count })}
+                </p>
+                {preview ? (
+                  <p className="mt-1 break-words text-xs text-muted-foreground">
+                    {t("faSr.bulkCodes")} {preview}
+                    {moreCount > 0 ? ` ${t("faSr.moreCount", { count: moreCount })}` : ""}
+                  </p>
+                ) : null}
+              </div>
+            </div>
+          </div>
+
+          <div className="space-y-2">
+            <Label className="text-xs">{t("faSr.bulkTypeDelete", { count })}</Label>
+            <Input
+              value={confirmText}
+              onChange={(e) => setConfirmText(e.target.value)}
+              placeholder="DELETE"
+              disabled={busy}
+              autoComplete="off"
+            />
+          </div>
+        </div>
+
+        <DialogFooter>
+          <Button
+            type="button"
+            variant="outline"
+            disabled={busy}
+            onClick={() => onOpenChange(false)}
+          >
+            {t("common.cancel")}
+          </Button>
+          <Button
+            type="button"
+            variant="destructive"
+            disabled={busy || count === 0 || !confirmMatch}
+            onClick={() => void onConfirm()}
+          >
+            {busy ? (
+              <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />
+            ) : (
+              <Trash2 className="mr-1.5 h-4 w-4" />
+            )}
+            {t("faSr.purgeNRows", { count })}
           </Button>
         </DialogFooter>
       </DialogContent>

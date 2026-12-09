@@ -380,6 +380,114 @@ class DiamondInventoryController extends Controller
         ]);
     }
 
+    /**
+     * Permanently purge an archived row — Super Admin only, and only rows that
+     * are already soft-deleted (the archive is the staging area for purges).
+     * The cascade-stamped code records go with it; movements stay (history).
+     */
+    public function permanentDestroy(Request $request, string $id)
+    {
+        if (! $request->user()?->is_super_admin) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Only Super Admin can permanently delete rows',
+            ], 403);
+        }
+
+        $row = $this->orgQuery()->onlyTrashed()->findOrFail($id);
+        $this->purgeCodeRecords($row);
+        $row->forceDelete();
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Diamond inventory row permanently deleted',
+        ]);
+    }
+
+    /** Irreversibly purge multiple archived rows — Super Admin only. */
+    public function bulkPermanentDestroy(Request $request)
+    {
+        if (! $request->user()?->is_super_admin) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Only Super Admin can permanently delete rows',
+            ], 403);
+        }
+
+        $validated = $request->validate([
+            'ids' => ['required', 'array', 'min:1', 'max:500'],
+            'ids.*' => ['required', 'string', 'max:64'],
+        ]);
+
+        $user = $request->user();
+        $purged = [];
+
+        DB::transaction(function () use ($validated, $user, &$purged) {
+            $rows = $this->orgQuery()
+                ->onlyTrashed()
+                ->whereIn('id', $validated['ids'])
+                ->get();
+
+            foreach ($rows as $row) {
+                $this->purgeCodeRecords($row);
+                $row->forceDelete();
+                $purged[] = ['id' => $row->id, 'item_code' => $row->item_code];
+            }
+
+            if ($purged !== []) {
+                $this->audit->log(
+                    'fa_sr.diamond_inventory.bulk_permanent_delete',
+                    'fa_sr',
+                    null,
+                    null,
+                    [
+                        'ids' => array_column($purged, 'id'),
+                        'item_codes' => array_values(array_filter(array_column($purged, 'item_code'))),
+                    ],
+                    'warning',
+                    null,
+                    [
+                        'message' => sprintf('Permanently deleted %d Diamond inventory row(s) by %s', count($purged), $user?->name ?? 'unknown user'),
+                        'deleted_count' => count($purged),
+                    ],
+                );
+            }
+        });
+
+        return response()->json([
+            'success' => true,
+            'data' => ['deleted' => $purged],
+            'message' => sprintf('Permanently deleted %d diamond inventory row(s)', count($purged)),
+        ]);
+    }
+
+    /** Hard-delete the code-level records this row's delete cascade stamped. */
+    private function purgeCodeRecords(DiamondInventory $row): void
+    {
+        $orgId = $this->context->organizationId();
+        $code = trim((string) ($row->item_code ?? ''));
+        $stamp = $row->deleted_at;
+        if ($code === '' || $stamp === null) {
+            return;
+        }
+
+        DiamondAdjustment::withTrashed()
+            ->where('organization_id', $orgId)
+            ->where('item_code', $code)
+            ->where('deleted_at', $stamp)
+            ->forceDelete();
+
+        $giaIds = GiaPrice::withTrashed()
+            ->where('organization_id', $orgId)
+            ->where('item_code', $code)
+            ->where('deleted_at', $stamp)
+            ->pluck('id');
+        if ($giaIds->isNotEmpty()) {
+            GiaPriceCard::withTrashed()->whereIn('gia_price_id', $giaIds)->forceDelete();
+            GiaPrice::withTrashed()->whereIn('id', $giaIds)->forceDelete();
+        }
+    }
+
     /** Super Admin or a user holding this module's delete permission. */
     private function canManageDeleted(Request $request): bool
     {

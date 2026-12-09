@@ -25,6 +25,9 @@ import {
   fetchFaSrInventoryDeleteCheck,
   fetchFaSrInventoryBulkDeleteCheck,
   bulkDeleteFaSrInventories,
+  restoreFaSrInventory,
+  permanentlyDeleteFaSrInventory,
+  bulkPermanentDeleteFaSrInventories,
 } from "@/modules/fa-sr/hooks";
 import type {
   FaSrBranch,
@@ -34,7 +37,7 @@ import type {
 } from "@/modules/fa-sr/types";
 import { ImportExportButtons } from "@/modules/fa-sr/components/import-export-buttons";
 import { InventoryDeleteDialog } from "@/modules/fa-sr/components/inventory-delete-dialog";
-import { InventoryBulkActionBar, InventoryBulkDeleteDialog } from "@/modules/fa-sr/components/inventory-bulk-delete-dialog";
+import { InventoryBulkActionBar, InventoryBulkDeleteDialog, InventoryPermanentDeleteDialog } from "@/modules/fa-sr/components/inventory-bulk-delete-dialog";
 import { useAuthStore } from "@/lib/auth-store";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -640,6 +643,7 @@ export function PlatinumInventoryWorkbench() {
   const [selectedIds, setSelectedIds] = useState<ReadonlySet<string>>(new Set());
   const [bulkDeleteOpen, setBulkDeleteOpen] = useState(false);
   const [bulkBusy, setBulkBusy] = useState(false);
+  const [purgeTarget, setPurgeTarget] = useState<{ ids: string[]; labels: string[] } | null>(null);
   const headerCheckRef = useRef<HTMLInputElement>(null);
   const [saleForm, setSaleForm] = useState({ movement_date: "", out_type: "Sale", reference_no: "", notes: "" });
   const [saleSaving, setSaleSaving] = useState(false);
@@ -734,10 +738,18 @@ export function PlatinumInventoryWorkbench() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [rows, stockView]);
 
-  // Bulk selection — persisted rows that are not already in the archive.
+  const isDeletedView = stockView === "deleted";
+
+  // Bulk selection — live rows in normal views; archived rows in the deleted
+  // view become selectable too (bulk restore / super-admin purge).
   const selectableIds = useMemo(
-    () => new Set(visibleRows.filter((r) => r.id && !r.deleted_at).map((r) => r.id as string)),
-    [visibleRows],
+    () =>
+      new Set(
+        visibleRows
+          .filter((r) => r.id && (!r.deleted_at || (isDeletedView && canManageDeleted)))
+          .map((r) => r.id as string),
+      ),
+    [visibleRows, isDeletedView, canManageDeleted],
   );
   const selectedVisible = useMemo(
     () => [...selectedIds].filter((id) => selectableIds.has(id)),
@@ -1015,6 +1027,55 @@ export function PlatinumInventoryWorkbench() {
     if (!row.id) return;
     const ok = await restoreInventory(row.id);
     if (ok) await refetch();
+  };
+
+  const confirmBulkRestore = async () => {
+    if (!selectedVisible.length || bulkBusy) return;
+    setBulkBusy(true);
+    try {
+      let restored = 0;
+      for (const id of selectedVisible) {
+        if (await restoreFaSrInventory("platinum", id)) restored += 1;
+      }
+      setSelectedIds(new Set());
+      if (restored > 0) {
+        toast.success(t("faSr.restoredNRows", { count: restored }));
+      }
+      await refetch();
+    } finally {
+      setBulkBusy(false);
+    }
+  };
+
+  const openPurge = (row: DraftRow) => {
+    if (!row.id) return;
+    setPurgeTarget({ ids: [row.id], labels: [row.item_code?.trim() || row.id] });
+  };
+
+  const openBulkPurge = () => {
+    const labels = visibleRows
+      .filter((r) => r.id && selectedIds.has(r.id))
+      .map((r) => r.item_code?.trim() || (r.id as string));
+    setPurgeTarget({ ids: [...selectedVisible], labels });
+  };
+
+  const confirmPurge = async () => {
+    if (!purgeTarget?.ids.length || bulkBusy) return;
+    setBulkBusy(true);
+    try {
+      const count = purgeTarget.ids.length;
+      const ok =
+        count === 1
+          ? await permanentlyDeleteFaSrInventory("platinum", purgeTarget.ids[0])
+          : !!(await bulkPermanentDeleteFaSrInventories("platinum", purgeTarget.ids));
+      if (!ok) return;
+      setPurgeTarget(null);
+      setSelectedIds(new Set());
+      toast.success(t("faSr.purgedNRows", { count }));
+      await refetch();
+    } finally {
+      setBulkBusy(false);
+    }
   };
 
   const openTransfer = (row: DraftRow) => {
@@ -1512,7 +1573,7 @@ export function PlatinumInventoryWorkbench() {
                 className={cn("group", rowBg, (transferred || deleted) && "text-slate-400 dark:text-slate-500")}
               >
                 <TableCell className={cn(CHECK_CELL, stickyBg)}>
-                  {row.id && !deleted ? (
+                  {row.id && selectableIds.has(row.id) ? (
                     <input
                       type="checkbox"
                       className="h-4 w-4 cursor-pointer accent-slate-600"
@@ -1698,6 +1759,16 @@ export function PlatinumInventoryWorkbench() {
                             {t("faSr.restore")}
                           </DropdownMenuItem>
                         ) : null}
+                        {deleted && authUser?.is_super_admin ? (
+                          <DropdownMenuItem
+                            variant="destructive"
+                            disabled={busy}
+                            onClick={() => openPurge(row)}
+                          >
+                            <Trash2 className="h-4 w-4" />
+                            {t("faSr.deleteForever")}
+                          </DropdownMenuItem>
+                        ) : null}
                         <DropdownMenuSeparator />
                         <DropdownMenuItem
                           variant="destructive"
@@ -1722,8 +1793,16 @@ export function PlatinumInventoryWorkbench() {
         count={selectedVisible.length}
         busy={bulkBusy || ioBusy}
         onClear={() => setSelectedIds(new Set())}
-        onExport={() => exportInventories("xlsx", { ids: selectedVisible.join(",") })}
-        onDelete={() => setBulkDeleteOpen(true)}
+        onExport={
+          isDeletedView
+            ? undefined
+            : () => exportInventories("xlsx", { ids: selectedVisible.join(",") })
+        }
+        onDelete={isDeletedView ? undefined : () => setBulkDeleteOpen(true)}
+        onRestore={isDeletedView && canManageDeleted ? () => void confirmBulkRestore() : undefined}
+        onPermanentDelete={
+          isDeletedView && authUser?.is_super_admin ? openBulkPurge : undefined
+        }
       />
 
       {/* View drawer — read-only card layout, Edit toggle in the header */}
@@ -2261,6 +2340,17 @@ export function PlatinumInventoryWorkbench() {
         canForce={!!authUser?.is_super_admin}
         check={(ids) => fetchFaSrInventoryBulkDeleteCheck("platinum", ids)}
         onConfirm={confirmBulkDelete}
+      />
+
+      <InventoryPermanentDeleteDialog
+        open={!!purgeTarget}
+        onOpenChange={(open) => {
+          if (!open) setPurgeTarget(null);
+        }}
+        labels={purgeTarget?.labels ?? []}
+        count={purgeTarget?.ids.length ?? 0}
+        busy={bulkBusy}
+        onConfirm={confirmPurge}
       />
 
       <InventoryDeleteDialog

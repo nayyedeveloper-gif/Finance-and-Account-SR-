@@ -642,6 +642,53 @@ export async function bulkDeleteFaSrInventories(
   }
 }
 
+export interface FaSrInventoryBulkPurgeResult {
+  deleted: { id: string; item_code: string | null }[];
+}
+
+/** Quiet per-row restore — bulk restore loops this without per-row toasts. */
+export async function restoreFaSrInventory(
+  metal: 'diamond' | 'platinum' | 'gold',
+  id: string,
+): Promise<boolean> {
+  try {
+    await api.post(`/fa-sr/${metal}-inventories/${id}/restore`);
+    return true;
+  } catch (e) {
+    toast.error(e instanceof ApiError ? e.message : "Restore failed");
+    return false;
+  }
+}
+
+export async function permanentlyDeleteFaSrInventory(
+  metal: 'diamond' | 'platinum' | 'gold',
+  id: string,
+): Promise<boolean> {
+  try {
+    await api.delete(`/fa-sr/${metal}-inventories/${id}/permanent`);
+    return true;
+  } catch (e) {
+    toast.error(e instanceof ApiError ? e.message : "Permanent delete failed");
+    return false;
+  }
+}
+
+export async function bulkPermanentDeleteFaSrInventories(
+  metal: 'diamond' | 'platinum' | 'gold',
+  ids: string[],
+): Promise<FaSrInventoryBulkPurgeResult | null> {
+  try {
+    const res = await api.post<FaSrInventoryBulkPurgeResult>(
+      `/fa-sr/${metal}-inventories/bulk-permanent`,
+      { ids },
+    );
+    return res.data ?? null;
+  } catch (e) {
+    toast.error(e instanceof ApiError ? e.message : "Permanent delete failed");
+    return null;
+  }
+}
+
 export function useFaSrDiamondInventories(
   params: {
     search?: string;
