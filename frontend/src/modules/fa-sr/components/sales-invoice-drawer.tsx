@@ -20,6 +20,10 @@ import {
   toMmDigits,
 } from "@/modules/fa-sr/nrc-data";
 import {
+  getTownshipsForRegion,
+  MYANMAR_REGIONS,
+} from "@/modules/fa-sr/myanmar-locations";
+import {
   type DraftRow,
   type PaymentDraft,
   decompose,
@@ -37,6 +41,7 @@ import {
 } from "@/modules/fa-sr/components/sales-invoice-model";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { Loader2, Pencil, Plus, Trash2, X } from "lucide-react";
@@ -262,6 +267,42 @@ export function SalesInvoiceDrawer({ request, onClose, onSaved }: Props) {
         })),
     [bankRows],
   );
+
+  const regionOptions = useMemo(() => {
+    const opts = MYANMAR_REGIONS.map((r) => ({
+      value: r.value,
+      label: r.label,
+      searchKeywords: r.label,
+    }));
+    if (
+      row?.state_region &&
+      !MYANMAR_REGIONS.some((r) => r.value === row.state_region)
+    ) {
+      opts.unshift({
+        value: row.state_region,
+        label: row.state_region,
+        searchKeywords: row.state_region,
+      });
+    }
+    return opts;
+  }, [row?.state_region]);
+
+  const townshipOptions = useMemo(() => {
+    const townships = getTownshipsForRegion(row?.state_region ?? "");
+    const opts = townships.map((t) => ({
+      value: t.value,
+      label: t.label,
+      searchKeywords: t.label,
+    }));
+    if (row?.township && !townships.some((t) => t.value === row.township)) {
+      opts.unshift({
+        value: row.township,
+        label: row.township,
+        searchKeywords: row.township,
+      });
+    }
+    return opts;
+  }, [row?.state_region, row?.township]);
 
   const onItemCode = async (code: string) => {
     patch({ item_code: code || null });
@@ -680,34 +721,57 @@ export function SalesInvoiceDrawer({ request, onClose, onSaved }: Props) {
                         <ReadOnly value={row.customer_phone} />
                       )}
                     </Field>
-                    <Field label="မြို့နယ်">
-                      {editable ? (
-                        <Input
-                          className={inputCls}
-                          value={row.township ?? ""}
-                          onChange={(e) => patch({ township: e.target.value || null })}
-                        />
-                      ) : (
-                        <ReadOnly value={row.township} />
-                      )}
-                    </Field>
                     <Field label="တိုင်း/ပြည်နယ်">
                       {editable ? (
-                        <Input
-                          className={inputCls}
+                        <SearchableSelect
                           value={row.state_region ?? ""}
-                          onChange={(e) => patch({ state_region: e.target.value || null })}
+                          onChange={(v) => {
+                            const townshipValid =
+                              !!row.township &&
+                              getTownshipsForRegion(v).some(
+                                (t) => t.value === row.township,
+                              );
+                            patch({
+                              state_region: v || null,
+                              township: townshipValid ? row.township : null,
+                            });
+                          }}
+                          options={regionOptions}
+                          placeholder="တိုင်း/ပြည်နယ် ရွေးပါ"
+                          searchPlaceholder="တိုင်း/ပြည်နယ် ရှာပါ (မြန်မာ / English)…"
+                          searchThreshold={6}
                         />
                       ) : (
                         <ReadOnly value={row.state_region} />
                       )}
                     </Field>
+                    <Field label="မြို့နယ်">
+                      {editable ? (
+                        <SearchableSelect
+                          value={row.township ?? ""}
+                          onChange={(v) => patch({ township: v || null })}
+                          options={townshipOptions}
+                          placeholder={
+                            row.state_region
+                              ? "မြို့နယ် ရွေးပါ"
+                              : "တိုင်း/ပြည်နယ် အရင်ရွေးပါ"
+                          }
+                          searchPlaceholder="မြို့နယ် ရှာပါ (မြန်မာ / English)…"
+                          disabled={!row.state_region}
+                          searchThreshold={6}
+                        />
+                      ) : (
+                        <ReadOnly value={row.township} />
+                      )}
+                    </Field>
                     <Field label="လိပ်စာ">
                       {editable ? (
-                        <Input
+                        <Textarea
                           className={inputCls}
+                          rows={2}
                           value={row.address ?? ""}
                           onChange={(e) => patch({ address: e.target.value || null })}
+                          placeholder="ဥပမာ - အမှတ် (၁၂)၊ ဗညားဒလလမ်း၊ ကျောက်မြောင်းရပ်ကွက်"
                         />
                       ) : (
                         <ReadOnly value={row.address} />
