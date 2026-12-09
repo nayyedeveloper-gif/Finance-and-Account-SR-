@@ -7,6 +7,7 @@ import {
   useFaSrBranches,
   useFaSrDiamondInventories,
   useFaSrSalesInvoice,
+  useFaSrSalesInvoiceBookTypes,
   useFaSrSalesInvoiceMutations,
 } from "@/modules/fa-sr/hooks";
 import {
@@ -103,6 +104,7 @@ export function SalesInvoiceDrawer({ request, onClose, onSaved }: Props) {
   const { data: inventories } = useFaSrDiamondInventories({ stockView: "in_stock" });
   const { data: coaRows } = useFaSrAccountingMasters("chart-of-accounts");
   const { data: bankRows } = useFaSrAccountingMasters("bank-accounts");
+  const { data: bookTypes } = useFaSrSalesInvoiceBookTypes();
 
   const isNew = invoiceId === null;
   const editable = mode === "edit";
@@ -459,11 +461,19 @@ export function SalesInvoiceDrawer({ request, onClose, onSaved }: Props) {
                     </Field>
                     <Field label="Book Type">
                       {editable ? (
-                        <Input
-                          className={inputCls}
-                          value={row.book_type ?? ""}
-                          onChange={(e) => patch({ book_type: e.target.value || null })}
-                        />
+                        <>
+                          <Input
+                            className={inputCls}
+                            list="si-book-types"
+                            value={row.book_type ?? ""}
+                            onChange={(e) => patch({ book_type: e.target.value || null })}
+                          />
+                          <datalist id="si-book-types">
+                            {(bookTypes ?? []).map((bt) => (
+                              <option key={bt} value={bt} />
+                            ))}
+                          </datalist>
+                        </>
                       ) : (
                         <ReadOnly value={row.book_type} />
                       )}

@@ -1329,6 +1329,10 @@ export function useFaSrSalesInvoice(id: string | null) {
   return useApi<FaSrSalesInvoice>(id ? `/fa-sr/sales-invoices/${id}` : null);
 }
 
+export function useFaSrSalesInvoiceBookTypes() {
+  return useApi<string[]>("/fa-sr/sales-invoices/book-types");
+}
+
 export async function lookupSaleInvoiceItem(
   itemCode: string,
 ): Promise<FaSrSaleItemLookup | null> {

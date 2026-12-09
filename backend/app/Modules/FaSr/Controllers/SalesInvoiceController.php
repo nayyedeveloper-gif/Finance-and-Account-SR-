@@ -169,6 +169,19 @@ class SalesInvoiceController extends Controller
      * diamond stock row's values (with the bound adjustment applied) plus
      * the GIA-summed ready-to-sale price.
      */
+    /** Distinct previously-used book types for the searchable combo. */
+    public function bookTypes()
+    {
+        $values = $this->orgQuery()
+            ->whereNotNull('book_type')
+            ->where('book_type', '!=', '')
+            ->distinct()
+            ->orderBy('book_type')
+            ->pluck('book_type');
+
+        return response()->json(['success' => true, 'data' => $values]);
+    }
+
     public function lookupItem(string $itemCode)
     {
         $code = trim(urldecode($itemCode));

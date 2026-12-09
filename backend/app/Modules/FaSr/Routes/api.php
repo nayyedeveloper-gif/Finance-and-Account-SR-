@@ -393,6 +393,8 @@ Route::middleware(['auth:sanctum', 'org.context'])->prefix('fa-sr')->group(funct
             ->middleware('permission:fa_sr.sales_invoices.view');
         Route::get('/lookup-item/{itemCode}', [SalesInvoiceController::class, 'lookupItem'])
             ->middleware('permission:fa_sr.sales_invoices.view');
+        Route::get('/book-types', [SalesInvoiceController::class, 'bookTypes'])
+            ->middleware('permission:fa_sr.sales_invoices.view');
         Route::get('/template', [SalesInvoiceController::class, 'template'])
             ->middleware('permission:fa_sr.sales_invoices.view');
         Route::get('/export', [SalesInvoiceController::class, 'export'])
