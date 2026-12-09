@@ -259,6 +259,10 @@ export function GoldAdjustmentSheet({
 
   const save = async () => {
     if (!row || saving) return;
+    if (!row.inventory_id) {
+      toast.error(t("faSr.branchRequired"));
+      return;
+    }
     setSaving(true);
     try {
       const payload = payloadOf(row);

@@ -50,6 +50,7 @@ final class DiamondInventoryAdjustmentTest extends TestCase
             '2026_12_10_000020_add_soft_deletes_to_fa_sr_stock_tables.php',
             '2026_12_11_000021_add_deleted_by_to_fa_sr_stock_tables.php',
             '2026_12_13_000002_add_inventory_id_to_fa_sr_adjustments_tables.php',
+            '2026_12_14_000003_require_inventory_id_on_fa_sr_adjustments_tables.php',
         ] as $migration) {
             (require __DIR__.'/../app/Modules/FaSr/Migrations/'.$migration)->up();
         }
@@ -91,6 +92,13 @@ final class DiamondInventoryAdjustmentTest extends TestCase
 
     private function adjustment(array $attributes = []): DiamondAdjustment
     {
+        if (! array_key_exists('inventory_id', $attributes)) {
+            $attributes['inventory_id'] = DiamondInventory::query()
+                ->where('organization_id', 'org-a')
+                ->orderBy('created_at')
+                ->value('id');
+        }
+
         return DiamondAdjustment::create(array_replace([
             'organization_id' => 'org-a', 'item_code' => 'MEE-10048262',
             'adjustment_date' => '2026-12-01', 'original_amount' => 1000,
@@ -356,7 +364,7 @@ final class DiamondInventoryAdjustmentTest extends TestCase
             'item_code' => 'MEE-DEL-1', 'internal_purchase' => 'Main', 'original_price' => 1000,
             'item_name' => 'Delete me', 'register_date' => '2026-12-01',
         ]))->getData(true)['data'];
-        DiamondAdjustment::create(['organization_id' => 'org-a', 'item_code' => 'MEE-DEL-1']);
+        DiamondAdjustment::create(['organization_id' => 'org-a', 'item_code' => 'MEE-DEL-1', 'inventory_id' => $purchase['id']]);
         GiaPrice::create(['organization_id' => 'org-a', 'item_code' => 'MEE-DEL-1']);
         self::assertNotNull(ItemMaster::where('item_code', 'MEE-DEL-1')->first());
         self::assertSame(1, StockMovement::where('item_code', 'MEE-DEL-1')->count());
@@ -673,7 +681,7 @@ final class DiamondInventoryAdjustmentTest extends TestCase
         self::assertEquals(10, $rows[(string) $first->id]['adjustment']);
     }
 
-    public function test_code_level_adjustment_still_applies_to_all_rows_of_code(): void
+    public function test_adjustment_resync_is_scoped_to_each_stock_row(): void
     {
         $first = $this->inventory();
         $second = DiamondInventory::create([
@@ -681,40 +689,61 @@ final class DiamondInventoryAdjustmentTest extends TestCase
             'diamond_qty' => 2, 'total_gram' => 2.0,
             'original_price' => 2000, 'adjustment' => 40, 'opening_qty' => 1,
         ]);
-
-        // Unbound (code-level) adjustments keep legacy shared behavior.
-        $this->adjustment();
-
-        $rows = collect($this->rows())->keyBy('id');
-
-        self::assertEquals(250.5, $rows[(string) $first->id]['adjustment']);
-        self::assertEquals(250.5, $rows[(string) $second->id]['adjustment']);
-    }
-
-    public function test_rebinding_shared_adjustment_keeps_other_rows_last_applied_amount(): void
-    {
-        $first = $this->inventory();
-        $second = DiamondInventory::create([
-            'organization_id' => 'org-a', 'item_code' => 'MEE-10048262',
-            'diamond_qty' => 2, 'total_gram' => 2.0,
-            'original_price' => 2000, 'adjustment' => 40, 'opening_qty' => 1,
-        ]);
-
-        // A shared (code-level) adjustment syncs its amount onto every row.
-        $shared = $this->adjustment();
         $controller = app()->make(DiamondAdjustmentController::class);
-        $controller->update(Request::create('/', 'PUT', ['item_code' => 'MEE-10048262']), (string) $shared->id);
-        self::assertEquals(250.5, $first->fresh()->adjustment);
-        self::assertEquals(250.5, $second->fresh()->adjustment);
 
-        // Rebinding it to one row must not wipe the sibling row's amount —
-        // that row keeps the last value applied to it.
+        $adj = $this->adjustment(['inventory_id' => $first->id]);
+        $controller->update(Request::create('/', 'PUT', [
+            'item_code' => 'MEE-10048262',
+            'inventory_id' => $first->id,
+        ]), (string) $adj->id);
+        self::assertEquals(250.5, $first->fresh()->adjustment);
+        self::assertNull($second->fresh()->adjustment);
+
+        // Rebinding to the other row moves the amount — the first row is
+        // strictly derived and no longer carries it.
         $controller->update(Request::create('/', 'PUT', [
             'item_code' => 'MEE-10048262',
             'inventory_id' => $second->id,
-        ]), (string) $shared->id);
-
+        ]), (string) $adj->id);
+        self::assertNull($first->fresh()->adjustment);
         self::assertEquals(250.5, $second->fresh()->adjustment);
-        self::assertEquals(250.5, $first->fresh()->adjustment);
+
+        // Deleting clears the row's derived amount.
+        $controller->destroy((string) $adj->id);
+        self::assertNull($second->fresh()->adjustment);
+    }
+
+    public function test_adjustment_requires_a_stock_row_and_matching_code(): void
+    {
+        $first = $this->inventory();
+        $other = DiamondInventory::create([
+            'organization_id' => 'org-a', 'item_code' => 'OTHER-CODE',
+            'diamond_qty' => 2, 'total_gram' => 2.0,
+            'original_price' => 2000, 'opening_qty' => 1,
+        ]);
+        $controller = app()->make(DiamondAdjustmentController::class);
+
+        try {
+            $controller->store(Request::create('/', 'POST', ['item_code' => 'MEE-10048262']));
+            self::fail('Missing inventory_id should be rejected');
+        } catch (ValidationException $e) {
+            self::assertArrayHasKey('inventory_id', $e->errors());
+        }
+
+        try {
+            $controller->store(Request::create('/', 'POST', [
+                'item_code' => 'MEE-10048262',
+                'inventory_id' => $other->id,
+            ]));
+            self::fail('A stock row of another item code should be rejected');
+        } catch (ValidationException $e) {
+            self::assertArrayHasKey('inventory_id', $e->errors());
+        }
+
+        $controller->store(Request::create('/', 'POST', [
+            'item_code' => 'MEE-10048262',
+            'inventory_id' => $first->id,
+        ]));
+        self::assertEquals(1, DiamondAdjustment::where('item_code', 'MEE-10048262')->count());
     }
 }

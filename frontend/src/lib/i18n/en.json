@@ -801,6 +801,7 @@
     "adjSaved": "Adjustment saved",
     "adjCreated": "Adjustment created",
     "itemNotFoundStock": "Item code \"{code}\" not found in {source}",
+    "branchRequired": "Select the branch (stock row) this adjustment belongs to",
     "viewAdjustmentRecord": "View adjustment record",
     "imSearchPh": "Item code / name / category / smith",
     "imGroupPh": "Select group…",

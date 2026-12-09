@@ -803,6 +803,7 @@
     "adjSaved": "ပြင်ဆင်မှု သိမ်းပြီး",
     "adjCreated": "ပြင်ဆင်မှု ဖန်တီးပြီး",
     "itemNotFoundStock": "\"{code}\" ကို {source} တွင် မတွေ့ပါ",
+    "branchRequired": "ဤပြင်ဆင်မှု သက်ဆိုင်ရာ ဆိုင်ခွဲ (stock row) ကို ရွေးချယ်ပါ",
     "viewAdjustmentRecord": "ပြင်ဆင်မှု ကြည့်ရန်",
     "imSearchPh": "ပစ္စည်းကုဒ် / အမည် / အမျိုးအစား / ပန်းတိမ်",
     "imGroupPh": "အုပ်စု ရွေးပါ…",

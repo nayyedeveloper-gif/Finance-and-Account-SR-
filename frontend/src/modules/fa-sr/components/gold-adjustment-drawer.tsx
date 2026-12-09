@@ -326,6 +326,10 @@ export function GoldAdjustmentDrawer({
 
   const save = async () => {
     if (!row || saving) return;
+    if (!row.inventory_id) {
+      toast.error(t("faSr.branchRequired"));
+      return;
+    }
     setSaving(true);
     try {
       const payload = payloadOf(row);
@@ -452,7 +456,7 @@ export function GoldAdjustmentDrawer({
                 </div>
                 <div className="space-y-1">
                   <Label className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
-                    {trField("Stock Row")} ({trField("Branch")})
+                    {trField("Stock Row")} ({trField("Branch")}) <span className="text-destructive">*</span>
                   </Label>
                   {editable ? (
                     <SearchableSelect

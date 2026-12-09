@@ -1531,20 +1531,16 @@ class GoldInventoryController extends Controller
             ->get();
 
         $byRow = [];
-        $byCode = [];
         foreach ($adjustments as $adj) {
             if ($adj->inventory_id !== null) {
                 $byRow[(string) $adj->inventory_id] ??= $adj;
-            } else {
-                $byCode[trim((string) $adj->item_code)] ??= $adj;
             }
         }
 
         $latest = [];
         foreach ($byId as $id => $row) {
-            $adj = $byRow[$id] ?? $byCode[trim((string) ($row->item_code ?? ''))] ?? null;
-            if ($adj !== null) {
-                $latest[$id] = $adj;
+            if (isset($byRow[$id])) {
+                $latest[$id] = $byRow[$id];
             }
         }
 
@@ -1552,8 +1548,9 @@ class GoldInventoryController extends Controller
     }
 
     /**
-     * Latest code-level (unbound) adjustment for a code — used by the
-     * new-row lookup where no inventory row exists yet.
+     * Latest adjustment for a code regardless of row binding — used as the
+     * baseline suggestion by the new-row lookup where no inventory row
+     * exists yet.
      */
     private function latestAdjustmentForCode(string $code): ?GoldAdjustment
     {
@@ -1565,7 +1562,6 @@ class GoldInventoryController extends Controller
         return GoldAdjustment::query()
             ->where('organization_id', $this->context->organizationId())
             ->where('item_code', $code)
-            ->whereNull('inventory_id')
             ->orderByDesc('adjustment_date')
             ->orderByDesc('created_at')
             ->orderByDesc('sort_order')

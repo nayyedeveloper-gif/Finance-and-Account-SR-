@@ -9,6 +9,7 @@ use App\Support\OrganizationContext;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use PhpOffice\PhpSpreadsheet\IOFactory;
 use PhpOffice\PhpSpreadsheet\Shared\Date as ExcelDate;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
@@ -295,10 +296,24 @@ class PlatinumAdjustmentController extends Controller
                 }
             }
 
+            // Adjustments must bind to a stock row — bind to the earliest
+            // live row of the code, or skip when the code has none.
+            $inventoryId = $attrs['item_code']
+                ? PlatinumInventory::query()
+                    ->where('organization_id', $orgId)
+                    ->where('item_code', $attrs['item_code'])
+                    ->orderBy('created_at')
+                    ->value('id')
+                : null;
+            if ($inventoryId === null) {
+                continue;
+            }
+
             $maxSort += 10;
             PlatinumAdjustment::create([
                 ...$attrs,
                 'organization_id' => $orgId,
+                'inventory_id' => $inventoryId,
                 'sort_order' => $maxSort,
             ]);
             $imported++;
@@ -328,34 +343,27 @@ class PlatinumAdjustmentController extends Controller
             return;
         }
 
-        $adjustments = PlatinumAdjustment::query()
+        $byRow = [];
+        PlatinumAdjustment::query()
             ->where('organization_id', $orgId)
             ->where('item_code', $code)
             ->orderByDesc('adjustment_date')
             ->orderByDesc('created_at')
             ->orderByDesc('sort_order')
             ->orderByDesc('id')
-            ->get();
-
-        $byRow = [];
-        $codeLevel = null;
-        foreach ($adjustments as $adj) {
-            if ($adj->inventory_id !== null) {
-                $byRow[(string) $adj->inventory_id] ??= $adj;
-            } else {
-                $codeLevel ??= $adj;
-            }
-        }
+            ->get()
+            ->each(function (PlatinumAdjustment $adj) use (&$byRow) {
+                if ($adj->inventory_id !== null) {
+                    $byRow[(string) $adj->inventory_id] ??= $adj;
+                }
+            });
 
         PlatinumInventory::query()
             ->where('organization_id', $orgId)
             ->where('item_code', $code)
             ->get(['id'])
-            ->each(function (PlatinumInventory $row) use ($byRow, $codeLevel) {
-                $latest = $byRow[(string) $row->id] ?? $codeLevel;
-                if ($latest !== null) {
-                    $row->update(['adjustment_gram' => $latest->adj_gram]);
-                }
+            ->each(function (PlatinumInventory $row) use ($byRow) {
+                $row->update(['adjustment_gram' => ($byRow[(string) $row->id] ?? null)?->adj_gram]);
             });
     }
 
@@ -375,7 +383,7 @@ class PlatinumAdjustmentController extends Controller
             'repair_invoice' => ['nullable', 'string', 'max:120'],
             'item_code' => ['nullable', 'string', 'max:120'],
             'inventory_id' => [
-                'nullable',
+                'required',
                 'uuid',
                 Rule::exists('fa_sr_platinum_inventories', 'id')
                     ->where('organization_id', $this->context->organizationId()),
@@ -385,6 +393,18 @@ class PlatinumAdjustmentController extends Controller
             'finish_gram' => ['nullable', 'numeric'],
             'remark' => ['nullable', 'string', 'max:500'],
         ]);
+
+        // The bound stock row must belong to the same item code.
+        if (($validated['inventory_id'] ?? null) && trim((string) ($validated['item_code'] ?? '')) !== '') {
+            $rowCode = PlatinumInventory::query()
+                ->where('id', $validated['inventory_id'])
+                ->value('item_code');
+            if (trim((string) $rowCode) !== trim((string) $validated['item_code'])) {
+                throw ValidationException::withMessages([
+                    'inventory_id' => 'The selected stock row does not belong to this item code.',
+                ]);
+            }
+        }
 
         foreach ([
             'repair_invoice',

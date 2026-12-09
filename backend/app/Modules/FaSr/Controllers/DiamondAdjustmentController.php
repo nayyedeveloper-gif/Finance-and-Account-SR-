@@ -9,6 +9,7 @@ use App\Support\OrganizationContext;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use PhpOffice\PhpSpreadsheet\IOFactory;
 use PhpOffice\PhpSpreadsheet\Shared\Date as ExcelDate;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
@@ -347,10 +348,24 @@ class DiamondAdjustmentController extends Controller
                 }
             }
 
+            // Adjustments must bind to a stock row — bind to the earliest
+            // live row of the code, or skip when the code has none.
+            $inventoryId = $attrs['item_code']
+                ? DiamondInventory::query()
+                    ->where('organization_id', $orgId)
+                    ->where('item_code', $attrs['item_code'])
+                    ->orderBy('created_at')
+                    ->value('id')
+                : null;
+            if ($inventoryId === null) {
+                continue;
+            }
+
             $maxSort += 10;
             DiamondAdjustment::create([
                 ...$attrs,
                 'organization_id' => $orgId,
+                'inventory_id' => $inventoryId,
                 'sort_order' => $maxSort,
             ]);
             $imported++;
@@ -374,11 +389,9 @@ class DiamondAdjustmentController extends Controller
      * (or cleared when none remain).
      */
     /**
-     * Keep each inventory row's stored Adjustment amount equal to what
-     * withAdjustment() displays: the latest row-bound record's adj amount,
-     * falling back to the latest code-level (unbound) record. Rows with no
-     * applicable record keep their last applied value — rebinding a shared
-     * adjustment to another row must not wipe the previous row's amount.
+     * Keep each inventory row's stored Adjustment amount equal to the latest
+     * adjustment bound to that row, or null when none exists. The amount is
+     * strictly derived per row — create, edit, rebind and delete all resync.
      */
     private function resyncInventoryAdjustment(string $orgId, ?string $itemCode): void
     {
@@ -387,34 +400,27 @@ class DiamondAdjustmentController extends Controller
             return;
         }
 
-        $adjustments = DiamondAdjustment::query()
+        $byRow = [];
+        DiamondAdjustment::query()
             ->where('organization_id', $orgId)
             ->where('item_code', $code)
             ->orderByDesc('adjustment_date')
             ->orderByDesc('created_at')
             ->orderByDesc('sort_order')
             ->orderByDesc('id')
-            ->get();
-
-        $byRow = [];
-        $codeLevel = null;
-        foreach ($adjustments as $adj) {
-            if ($adj->inventory_id !== null) {
-                $byRow[(string) $adj->inventory_id] ??= $adj;
-            } else {
-                $codeLevel ??= $adj;
-            }
-        }
+            ->get()
+            ->each(function (DiamondAdjustment $adj) use (&$byRow) {
+                if ($adj->inventory_id !== null) {
+                    $byRow[(string) $adj->inventory_id] ??= $adj;
+                }
+            });
 
         DiamondInventory::query()
             ->where('organization_id', $orgId)
             ->where('item_code', $code)
             ->get(['id'])
-            ->each(function (DiamondInventory $row) use ($byRow, $codeLevel) {
-                $latest = $byRow[(string) $row->id] ?? $codeLevel;
-                if ($latest !== null) {
-                    $row->update(['adjustment' => $latest->adj_amount]);
-                }
+            ->each(function (DiamondInventory $row) use ($byRow) {
+                $row->update(['adjustment' => ($byRow[(string) $row->id] ?? null)?->adj_amount]);
             });
     }
 
@@ -453,7 +459,7 @@ class DiamondAdjustmentController extends Controller
             'repair_invoice' => ['nullable', 'string', 'max:120'],
             'item_code' => ['nullable', 'string', 'max:120'],
             'inventory_id' => [
-                'nullable',
+                'required',
                 'uuid',
                 Rule::exists('fa_sr_diamond_inventories', 'id')
                     ->where('organization_id', $this->context->organizationId()),
@@ -473,6 +479,18 @@ class DiamondAdjustmentController extends Controller
             'finish_amount' => ['nullable', 'numeric'],
             'remark' => ['nullable', 'string', 'max:500'],
         ]);
+
+        // The bound stock row must belong to the same item code.
+        if (($validated['inventory_id'] ?? null) && trim((string) ($validated['item_code'] ?? '')) !== '') {
+            $rowCode = DiamondInventory::query()
+                ->where('id', $validated['inventory_id'])
+                ->value('item_code');
+            if (trim((string) $rowCode) !== trim((string) $validated['item_code'])) {
+                throw ValidationException::withMessages([
+                    'inventory_id' => 'The selected stock row does not belong to this item code.',
+                ]);
+            }
+        }
 
         foreach ([
             'repair_invoice',
