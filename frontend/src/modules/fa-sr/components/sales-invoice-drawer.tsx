@@ -29,6 +29,7 @@ import {
   emptyPayment,
   formatMoney,
   fromApi,
+  normalizePhone,
   patchPayment,
   payloadOf,
   withItemWeights,
@@ -665,6 +666,9 @@ export function SalesInvoiceDrawer({ request, onClose, onSaved }: Props) {
                           className={inputCls}
                           value={row.customer_phone ?? ""}
                           onChange={(e) => patch({ customer_phone: e.target.value || null })}
+                          onBlur={(e) =>
+                            patch({ customer_phone: normalizePhone(e.target.value) })
+                          }
                         />
                       ) : (
                         <ReadOnly value={row.customer_phone} />

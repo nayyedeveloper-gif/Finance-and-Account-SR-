@@ -317,7 +317,7 @@ class SalesInvoiceController extends Controller
                 'channel' => strtolower(trim((string) $channel)) === 'online' ? 'online' : 'offline',
                 'book_type' => $this->nullableStr($bookType, 60),
                 'customer_name' => $this->nullableStr($customerName, 160),
-                'customer_phone' => $this->nullableStr($customerPhone, 40),
+                'customer_phone' => $this->normalizePhone($customerPhone),
                 'item_code' => $this->nullableStr($itemCode, 120),
                 'item_category' => $this->nullableStr($itemCategory, 120),
                 'sale_amount' => $this->nullableNum($saleAmount),
@@ -516,6 +516,9 @@ class SalesInvoiceController extends Controller
                 $validated[$key] = $v === '' ? null : $v;
             }
         }
+        if (array_key_exists('customer_phone', $validated)) {
+            $validated['customer_phone'] = $this->normalizePhone($validated['customer_phone']);
+        }
 
         return $validated;
     }
@@ -524,6 +527,23 @@ class SalesInvoiceController extends Controller
     {
         return SalesInvoice::query()
             ->where('organization_id', $this->context->organizationId());
+    }
+
+    /**
+     * Myanmar digits → ASCII, strip separators, +959… / 959… → 09….
+     */
+    private function normalizePhone(mixed $raw): ?string
+    {
+        $v = strtr(trim((string) ($raw ?? '')), [
+            '၀' => '0', '၁' => '1', '၂' => '2', '၃' => '3', '၄' => '4',
+            '၅' => '5', '၆' => '6', '၇' => '7', '၈' => '8', '၉' => '9',
+        ]);
+        $v = preg_replace('/[\s\-().]/', '', $v) ?? '';
+        if ($v === '') {
+            return null;
+        }
+
+        return mb_substr((string) preg_replace('/^\+?959/', '0', $v, 1), 0, 40);
     }
 
     private function nullableStr(mixed $raw, int $max): ?string

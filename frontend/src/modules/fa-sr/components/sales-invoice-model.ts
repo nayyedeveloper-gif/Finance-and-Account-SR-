@@ -1,4 +1,5 @@
 import { decompose } from "@/modules/fa-sr/components/gold-adjustment-model";
+import { toEnDigits } from "@/modules/fa-sr/nrc-data";
 import type {
   FaSrSalesInvoice,
   FaSrSalesInvoiceInput,
@@ -263,10 +264,21 @@ export function patchPayment(row: DraftRow, key: string, partial: Partial<Paymen
   };
 }
 
+/**
+ * Normalize a phone number: Myanmar digits → ASCII, strip separators,
+ * +959… / 959… → 09…. Returns null for blank input.
+ */
+export function normalizePhone(raw: string | null | undefined): string | null {
+  const v = toEnDigits((raw ?? "").trim()).replace(/[\s\-().]/g, "");
+  if (!v) return null;
+  return v.replace(/^\+?959/, "0");
+}
+
 export function payloadOf(row: DraftRow): FaSrSalesInvoiceInput {
   const { id: _id, payments, ...rest } = row;
   return {
     ...rest,
+    customer_phone: normalizePhone(rest.customer_phone),
     payments: payments.map(({ clientKey: _k, ...p }) => p),
   };
 }
