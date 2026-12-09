@@ -142,14 +142,19 @@ export function SalesInvoiceDrawer({ request, onClose, onSaved }: Props) {
 
   const d = useMemo(() => (row ? derive(row) : null), [row]);
 
-  const branchOptions = useMemo(
-    () =>
-      (branches ?? []).map((b) => ({
-        value: b.id,
-        label: b.name ?? b.code ?? b.id,
-      })),
-    [branches],
-  );
+  const branchOptions = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const b of branches ?? []) {
+      counts.set(b.name.trim(), (counts.get(b.name.trim()) ?? 0) + 1);
+    }
+    return (branches ?? []).map((b) => ({
+      value: b.id,
+      label:
+        (counts.get(b.name.trim()) ?? 0) > 1 && b.township?.trim()
+          ? `${b.name} (${b.township})`
+          : b.name,
+    }));
+  }, [branches]);
 
   const itemCodeOptions = useMemo(() => {
     const seen = new Set<string>();

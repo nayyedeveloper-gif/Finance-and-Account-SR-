@@ -7,7 +7,7 @@ import {
   useFaSrSalesInvoiceMutations,
   useFaSrSalesInvoices,
 } from "@/modules/fa-sr/hooks";
-import type { FaSrSalesInvoice } from "@/modules/fa-sr/types";
+import type { FaSrBranch, FaSrSalesInvoice } from "@/modules/fa-sr/types";
 import {
   type SalesInvoiceDrawerRequest,
   SalesInvoiceDrawer,
@@ -133,8 +133,23 @@ export function SalesInvoicesWorkbench() {
     }
   };
 
-  const branchLabel = (row: FaSrSalesInvoice) =>
-    row.branch_name ?? branches?.find((b) => b.id === row.branch_id)?.name ?? "—";
+  const duplicateBranchNames = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const b of branches ?? []) {
+      counts.set(b.name.trim(), (counts.get(b.name.trim()) ?? 0) + 1);
+    }
+    return new Set([...counts.entries()].filter(([, c]) => c > 1).map(([n]) => n));
+  }, [branches]);
+
+  const branchLabel = (b: FaSrBranch): string =>
+    duplicateBranchNames.has(b.name.trim()) && b.township?.trim()
+      ? `${b.name} (${b.township})`
+      : b.name;
+
+  const rowBranch = (row: FaSrSalesInvoice) => {
+    const b = branches?.find((x) => x.id === row.branch_id);
+    return b ? branchLabel(b) : (row.branch_name ?? "—");
+  };
 
   const kpiCard = (label: string, value: string, accent?: string) => (
     <div className="rounded-xl border border-border/80 bg-card/50 px-4 py-3">
@@ -223,7 +238,7 @@ export function SalesInvoicesWorkbench() {
                     <SelectItem value={ALL_BRANCHES}>{t("faSr.allBranches")}</SelectItem>
                     {(branches ?? []).map((b) => (
                       <SelectItem key={b.id} value={b.id}>
-                        {b.name ?? b.code ?? b.id}
+                        {branchLabel(b)}
                       </SelectItem>
                     ))}
                   </SelectContent>
@@ -335,7 +350,7 @@ export function SalesInvoicesWorkbench() {
                         </div>
                       </TableCell>
                       <TableCell>{row.invoice_date?.slice(0, 10)}</TableCell>
-                      <TableCell>{branchLabel(row)}</TableCell>
+                      <TableCell>{rowBranch(row)}</TableCell>
                       <TableCell>
                         <div className="font-medium">{row.customer_name || "—"}</div>
                         {row.customer_phone ? (
