@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   useFaSrBranches,
   useFaSrSaleAdvanceMutations,
@@ -34,7 +34,6 @@ import {
   Pencil,
   Plus,
   RotateCcw,
-  Search,
   Trash2,
   Undo2,
 } from "lucide-react";
@@ -67,12 +66,21 @@ function kpiCard(label: string, value: string, tone?: string) {
 }
 
 export function SaleAdvanceWorkbench() {
-  const [draft, setDraft] = useState<SaleAdvanceFilters>({});
-  const [applied, setApplied] = useState<SaleAdvanceFilters>({});
+  const [filters, setFilters] = useState<SaleAdvanceFilters>({});
+  const [searchText, setSearchText] = useState("");
   const [drawerReq, setDrawerReq] = useState<SaleAdvanceDrawerRequest | null>(null);
   const [refundTarget, setRefundTarget] = useState<FaSrSaleAdvanceVoucher | null>(null);
 
-  const { data, loading, refetch } = useFaSrSaleAdvanceVouchers(applied);
+  // Type-to-search: debounce the free-text field; selects/dates apply instantly.
+  useEffect(() => {
+    const t = setTimeout(
+      () => setFilters((f) => ({ ...f, search: searchText.trim() || undefined })),
+      300,
+    );
+    return () => clearTimeout(t);
+  }, [searchText]);
+
+  const { data, loading, refetch } = useFaSrSaleAdvanceVouchers(filters);
   const { data: branches } = useFaSrBranches();
   const { deleteVoucher } = useFaSrSaleAdvanceMutations();
 
@@ -87,6 +95,14 @@ export function SaleAdvanceWorkbench() {
   );
 
   const rows = data ?? [];
+  const hasFilters = !!(
+    searchText ||
+    filters.branchId ||
+    filters.coaId ||
+    filters.status ||
+    filters.dateFrom ||
+    filters.dateTo
+  );
   const summary = useMemo(
     () => ({
       total_vouchers: rows.length,
@@ -122,8 +138,8 @@ export function SaleAdvanceWorkbench() {
         </Button>
       </div>
 
-      {/* Filters */}
-      <div className="grid grid-cols-2 gap-2 rounded-lg border border-border/70 bg-card/40 p-3 sm:grid-cols-3 lg:grid-cols-7">
+      {/* Filters — applied live; Reset only appears once something is set */}
+      <div className="grid grid-cols-2 gap-2 rounded-lg border border-border/70 bg-card/40 p-3 sm:grid-cols-3 lg:grid-cols-6">
         <div className="col-span-2 space-y-1 sm:col-span-1">
           <Label className="text-[10px] uppercase tracking-wide text-muted-foreground">
             {trField("Search")}
@@ -131,8 +147,8 @@ export function SaleAdvanceWorkbench() {
           <Input
             className={inputCls}
             placeholder="Voucher / customer / phone / NRC"
-            value={draft.search ?? ""}
-            onChange={(e) => setDraft((d) => ({ ...d, search: e.target.value }))}
+            value={searchText}
+            onChange={(e) => setSearchText(e.target.value)}
           />
         </div>
         <div className="space-y-1">
@@ -140,8 +156,8 @@ export function SaleAdvanceWorkbench() {
             {trField("Branch")}
           </Label>
           <SearchableSelect
-            value={draft.branchId ?? ""}
-            onChange={(v) => setDraft((d) => ({ ...d, branchId: v || undefined }))}
+            value={filters.branchId ?? ""}
+            onChange={(v) => setFilters((d) => ({ ...d, branchId: v || undefined }))}
             options={branchOptions}
             placeholder={trField("All")}
             searchThreshold={6}
@@ -150,8 +166,8 @@ export function SaleAdvanceWorkbench() {
         <div className="space-y-1">
           <Label className="text-[10px] uppercase tracking-wide text-muted-foreground">COA</Label>
           <SearchableSelect
-            value={draft.coaId ?? ""}
-            onChange={(v) => setDraft((d) => ({ ...d, coaId: v || undefined }))}
+            value={filters.coaId ?? ""}
+            onChange={(v) => setFilters((d) => ({ ...d, coaId: v || undefined }))}
             options={[
               { value: "2003", label: "2003 - Cash Book" },
               { value: "2037", label: "2037 - Director Office Book" },
@@ -165,8 +181,8 @@ export function SaleAdvanceWorkbench() {
             {trField("Status")}
           </Label>
           <SearchableSelect
-            value={draft.status ?? ""}
-            onChange={(v) => setDraft((d) => ({ ...d, status: v || undefined }))}
+            value={filters.status ?? ""}
+            onChange={(v) => setFilters((d) => ({ ...d, status: v || undefined }))}
             options={["Open", "Partially Used", "Closed", "Refunded"].map((s) => ({
               value: s,
               label: s,
@@ -182,37 +198,35 @@ export function SaleAdvanceWorkbench() {
           <Input
             type="date"
             className={inputCls}
-            value={draft.dateFrom ?? ""}
-            onChange={(e) => setDraft((d) => ({ ...d, dateFrom: e.target.value }))}
-          />
-        </div>
-        <div className="space-y-1">
-          <Label className="text-[10px] uppercase tracking-wide text-muted-foreground">
-            {trField("To")}
-          </Label>
-          <Input
-            type="date"
-            className={inputCls}
-            value={draft.dateTo ?? ""}
-            onChange={(e) => setDraft((d) => ({ ...d, dateTo: e.target.value }))}
+            value={filters.dateFrom ?? ""}
+            onChange={(e) => setFilters((d) => ({ ...d, dateFrom: e.target.value }))}
           />
         </div>
         <div className="flex items-end gap-2">
-          <Button size="sm" onClick={() => setApplied({ ...draft })}>
-            <Search className="mr-1.5 h-3.5 w-3.5" />
-            {trField("Search")}
-          </Button>
-          <Button
-            size="sm"
-            variant="outline"
-            onClick={() => {
-              setDraft({});
-              setApplied({});
-            }}
-          >
-            <RotateCcw className="mr-1.5 h-3.5 w-3.5" />
-            {trField("Reset")}
-          </Button>
+          <div className="flex-1 space-y-1">
+            <Label className="text-[10px] uppercase tracking-wide text-muted-foreground">
+              {trField("To")}
+            </Label>
+            <Input
+              type="date"
+              className={inputCls}
+              value={filters.dateTo ?? ""}
+              onChange={(e) => setFilters((d) => ({ ...d, dateTo: e.target.value }))}
+            />
+          </div>
+          {hasFilters ? (
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => {
+                setSearchText("");
+                setFilters({});
+              }}
+            >
+              <RotateCcw className="mr-1.5 h-3.5 w-3.5" />
+              {trField("Reset")}
+            </Button>
+          ) : null}
         </div>
       </div>
 
