@@ -63,6 +63,7 @@ class SalesInvoice extends Model
         'sale_name',
         'operation_group',
         'sale_type',
+        'sale_reason',
         'grand_receipt',
         'grand_payment',
         'net_receipt_amount',
@@ -74,6 +75,7 @@ class SalesInvoice extends Model
 
     protected $casts = [
         'invoice_date' => 'date:Y-m-d',
+        'sale_reason' => 'array',
         'goldsmith_date' => 'date:Y-m-d',
         'diamond_qty' => 'float',
         'gem_qty' => 'float',

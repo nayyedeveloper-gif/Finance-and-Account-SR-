@@ -615,6 +615,7 @@ class SalesInvoiceController extends Controller
             'sale_name' => ['nullable', 'string', 'max:160'],
             'operation_group' => ['nullable', 'string', 'max:160'],
             'sale_type' => ['nullable', 'string', Rule::in(['normal', 'promotion', 'exchange', 'sale'])],
+            'sale_reason' => ['nullable', 'array'],
             'status' => ['nullable', 'string', Rule::in(['draft', 'issued', 'paid', 'cancelled', 'void'])],
             'notes' => ['nullable', 'string', 'max:2000'],
         ]);
@@ -632,7 +633,52 @@ class SalesInvoiceController extends Controller
             $validated['customer_phone'] = $this->normalizePhone($validated['customer_phone']);
         }
 
+        if (array_key_exists('sale_reason', $validated)) {
+            $validated['sale_reason'] = $this->sanitizeSaleReason($validated['sale_reason']);
+            $checked = collect($validated['sale_reason'] ?? [])
+                ->filter(fn ($r) => ($r['on'] ?? false) === true)
+                ->keys();
+            $validated['sale_type'] = $checked->count() === 1 ? $checked->first() : null;
+        }
+
         return $validated;
+    }
+
+    /**
+     * Normalize the အကြောင်းအရာ rows: only ပုံမှန်အရောင်း / Promotion အရောင်း,
+     * percent values clamped to 0–100, remark trimmed. Null when nothing
+     * is selected and no value was entered.
+     */
+    private function sanitizeSaleReason(mixed $raw): ?array
+    {
+        if (! is_array($raw)) {
+            return null;
+        }
+        $out = [];
+        foreach (['normal', 'promotion'] as $type) {
+            $row = $raw[$type] ?? null;
+            if (! is_array($row)) {
+                continue;
+            }
+            $clean = [
+                'on' => filter_var($row['on'] ?? false, FILTER_VALIDATE_BOOLEAN),
+                'exchange_pct' => $this->nullableNum($row['exchange_pct'] ?? null),
+                'sale_pct' => $this->nullableNum($row['sale_pct'] ?? null),
+                'remark' => $this->nullableStr($row['remark'] ?? null, 500),
+            ];
+            foreach (['exchange_pct', 'sale_pct'] as $key) {
+                if ($clean[$key] !== null) {
+                    $clean[$key] = min(100, max(0, $clean[$key]));
+                }
+            }
+            if (! $clean['on'] && $clean['exchange_pct'] === null
+                && $clean['sale_pct'] === null && $clean['remark'] === null) {
+                continue;
+            }
+            $out[$type] = $clean;
+        }
+
+        return $out ?: null;
     }
 
     private function orgQuery(): Builder

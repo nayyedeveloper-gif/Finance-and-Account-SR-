@@ -837,6 +837,19 @@ export type FaSrInvoiceChannel = "online" | "offline";
 
 export type FaSrSaleType = "normal" | "promotion" | "exchange" | "sale";
 
+/** အကြောင်းအရာ row — % values for ပစ္စည်းအလဲ / ပစ္စည်းအရောင်း + remark. */
+export interface FaSrSaleReasonRow {
+  on?: boolean;
+  exchange_pct?: number | null;
+  sale_pct?: number | null;
+  remark?: string | null;
+}
+
+export interface FaSrSaleReason {
+  normal?: FaSrSaleReasonRow;
+  promotion?: FaSrSaleReasonRow;
+}
+
 export interface FaSrSalesInvoicePayment {
   id?: string;
   account_id: string | null;
@@ -902,6 +915,7 @@ export interface FaSrSalesInvoice {
   sale_name: string | null;
   operation_group: string | null;
   sale_type: FaSrSaleType | null;
+  sale_reason: FaSrSaleReason | null;
   grand_receipt: number;
   grand_payment: number;
   net_receipt_amount: number;
@@ -963,6 +977,7 @@ export interface FaSrSalesInvoiceInput {
   sale_name?: string | null;
   operation_group?: string | null;
   sale_type?: FaSrSaleType | null;
+  sale_reason?: FaSrSaleReason | null;
   status?: FaSrSalesInvoiceStatus;
   notes?: string | null;
   payments?: FaSrSalesInvoicePayment[];
