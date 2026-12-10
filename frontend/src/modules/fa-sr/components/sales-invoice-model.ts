@@ -215,9 +215,7 @@ export function derive(row: DraftRow): InvoiceDerived {
   let grandReceipt = 0;
   let grandPayment = 0;
   for (const p of row.payments) {
-    // Receipt is free text — only numeric values count toward the total.
-    const r = Number(String(p.receipt ?? "").replace(/,/g, ""));
-    if (Number.isFinite(r)) grandReceipt += r;
+    grandReceipt += Number(p.receipt ?? 0);
     grandPayment += Number(p.payment ?? 0);
   }
 
@@ -298,16 +296,31 @@ export function formatMoney(value: number | null | undefined): string {
   return Number(value).toLocaleString("en-US", { maximumFractionDigits: 2 });
 }
 
-/** Comma-grouped display for numeric inputs, e.g. 1000000 → "1,000,000". */
+/**
+ * Comma-grouped display for numeric inputs, rounded to 2 decimals when a
+ * fraction exists: 1000000 → "1,000,000" · 89.8978 → "89.90".
+ */
 export function formatAmountInput(value: number | null | undefined): string {
   if (value == null || !Number.isFinite(Number(value))) return "";
-  return Number(value).toLocaleString("en-US", { maximumFractionDigits: 2 });
+  const n = Number(value);
+  const hasFraction = Math.abs(n % 1) > 1e-9;
+  return n.toLocaleString("en-US", {
+    minimumFractionDigits: hasFraction ? 2 : 0,
+    maximumFractionDigits: 2,
+  });
 }
 
 /** Parse a possibly comma-grouped numeric input back to a number. */
 export function parseAmountInput(raw: string): number | null {
   const v = raw.replace(/,/g, "").trim();
-  if (v === "") return null;
+  if (v === "" || !/^-?\d*\.?\d*$/.test(v)) return null;
   const n = Number(v);
   return Number.isFinite(n) ? n : null;
+}
+
+/** Round to 2 decimals for storage. */
+export function round2(value: number | null | undefined): number | null {
+  return value == null || !Number.isFinite(Number(value))
+    ? null
+    : Math.round(Number(value) * 100) / 100;
 }

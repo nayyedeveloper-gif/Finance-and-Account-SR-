@@ -36,6 +36,7 @@ import {
   fromApi,
   normalizePhone,
   parseAmountInput,
+  round2,
   PHONE_CHARS,
   patchPayment,
   payloadOf,
@@ -357,6 +358,35 @@ export function SalesInvoiceDrawer({ request, onClose, onSaved }: Props) {
     dirtyRef.current = true;
     setRow((prev) => (prev ? patchPayment(prev, key, partial) : prev));
   };
+
+  // Raw text while a money input is focused; comma format + round(2dp) on blur.
+  const [amountEdit, setAmountEdit] = useState<{
+    key: string;
+    field: "receipt" | "payment";
+    text: string;
+  } | null>(null);
+
+  const amountInputProps = (
+    key: string,
+    field: "receipt" | "payment",
+    value: number | null,
+  ) => ({
+    value:
+      amountEdit?.key === key && amountEdit.field === field
+        ? amountEdit.text
+        : formatAmountInput(value),
+    onFocus: () =>
+      setAmountEdit({ key, field, text: value == null ? "" : String(value) }),
+    onChange: (e: React.ChangeEvent<HTMLInputElement>) => {
+      const text = e.target.value.replace(/[^\d.-]/g, "");
+      setAmountEdit({ key, field, text });
+      patchPay(key, { [field]: parseAmountInput(text) } as Partial<PaymentDraft>);
+    },
+    onBlur: () => {
+      patchPay(key, { [field]: round2(value) } as Partial<PaymentDraft>);
+      setAmountEdit(null);
+    },
+  });
 
   const onCoaSelect = (key: string, accountId: string) => {
     const coa = (coaRows ?? []).find((r) => r.account_id === accountId);
@@ -1207,14 +1237,14 @@ export function SalesInvoiceDrawer({ request, onClose, onSaved }: Props) {
                         <PayCell label="Receipt" span="col-span-2">
                           {editable ? (
                             <Input
-                              className={inputCls}
-                              value={p.receipt ?? ""}
-                              onChange={(e) =>
-                                patchPay(p.clientKey, { receipt: e.target.value || null })
-                              }
+                              className={numCls}
+                              inputMode="decimal"
+                              {...amountInputProps(p.clientKey, "receipt", p.receipt)}
                             />
                           ) : (
-                            <div className="px-1.5 py-1.5 text-sm">{p.receipt ?? "—"}</div>
+                            <div className="px-1.5 py-1.5 text-right text-sm tabular-nums">
+                              {formatMoney(p.receipt)}
+                            </div>
                           )}
                         </PayCell>
                         <PayCell label="Payment" span="col-span-2">
@@ -1222,12 +1252,7 @@ export function SalesInvoiceDrawer({ request, onClose, onSaved }: Props) {
                             <Input
                               className={numCls}
                               inputMode="decimal"
-                              value={formatAmountInput(p.payment)}
-                              onChange={(e) =>
-                                patchPay(p.clientKey, {
-                                  payment: parseAmountInput(e.target.value),
-                                })
-                              }
+                              {...amountInputProps(p.clientKey, "payment", p.payment)}
                             />
                           ) : (
                             <div className="px-1.5 py-1.5 text-right text-sm tabular-nums">

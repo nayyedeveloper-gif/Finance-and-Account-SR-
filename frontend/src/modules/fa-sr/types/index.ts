@@ -846,7 +846,7 @@ export interface FaSrSalesInvoicePayment {
   bank_name: string | null;
   holder_name: string | null;
   bank_account: string | null;
-  receipt: string | null;
+  receipt: number | null;
   payment: number | null;
   remark: string | null;
 }
