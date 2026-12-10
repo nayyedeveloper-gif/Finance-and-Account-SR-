@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useState, useEffect } from "react";
 import Link from "next/link";
 import {
   useFaSrDensities,
@@ -42,6 +42,11 @@ export function DensityMaster() {
   const { t } = useI18n();
   const [draftSearch, setDraftSearch] = useState("");
   const [search, setSearch] = useState("");
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => setSearch(draftSearch.trim()), 300);
+    return () => window.clearTimeout(timer);
+  }, [draftSearch]);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [dialogMode, setDialogMode] = useState<DialogMode>("create");
   const [editing, setEditing] = useState<FaSrDensity | null>(null);
@@ -160,10 +165,6 @@ export function DensityMaster() {
             placeholder={t("faSr.density")}
             value={draftSearch}
             onChange={(e) => setDraftSearch(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter") setSearch(draftSearch.trim());
-            }}
-            onBlur={() => setSearch(draftSearch.trim())}
           />
           <p className="text-xs text-muted-foreground">
             {loading && !rows.length

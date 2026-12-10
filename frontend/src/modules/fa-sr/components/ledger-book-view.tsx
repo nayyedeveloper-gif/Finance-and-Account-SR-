@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment, useMemo, useState } from "react";
+import { Fragment, useEffect, useMemo, useState } from "react";
 import {
   BookOpen,
   ChevronDown,
@@ -106,9 +106,15 @@ export function LedgerBookView({ bookType, title, description }: Props) {
   const { data: branches } = useFaSrBranches();
   const { data: coaRows } = useFaSrAccountingMasters("chart-of-accounts");
 
-  // Filter drafts (inputs) vs applied filters (query) — applied on Search click.
+  // Filter drafts (inputs) vs applied filters (query) — applied live with a
+  // short debounce so typing/selecting re-queries automatically.
   const [draft, setDraft] = useState<LedgerFilters>({});
   const [applied, setApplied] = useState<LedgerFilters>({});
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => setApplied({ ...draft }), 300);
+    return () => window.clearTimeout(timer);
+  }, [draft]);
   const [paymentTab, setPaymentTab] = useState<string>("all");
 
   const filters = useMemo(
@@ -155,7 +161,6 @@ export function LedgerBookView({ bookType, title, description }: Props) {
     !!applied.dateFrom ||
     !!applied.dateTo;
 
-  const applyFilters = () => setApplied({ ...draft });
   const resetFilters = () => {
     setDraft({});
     setApplied({});
@@ -297,7 +302,6 @@ export function LedgerBookView({ bookType, title, description }: Props) {
               placeholder={trField("ပြေစာအမှတ် / Item code / Customer / Remark")}
               value={draft.search ?? ""}
               onChange={(e) => setDraft((d) => ({ ...d, search: e.target.value }))}
-              onKeyDown={(e) => e.key === "Enter" && applyFilters()}
             />
           </div>
           <div className="space-y-1.5 sm:col-span-2">
@@ -361,9 +365,6 @@ export function LedgerBookView({ bookType, title, description }: Props) {
                 {trField("Reset")}
               </Button>
             ) : null}
-            <Button type="button" size="sm" onClick={applyFilters}>
-              {trField("Search")}
-            </Button>
           </div>
         </div>
       </div>

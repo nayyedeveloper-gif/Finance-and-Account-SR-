@@ -91,6 +91,11 @@ export function PlatinumTransferHistoryWorkbench() {
   const { data: masterBranches } = useFaSrBranches();
   const [draftSearch, setDraftSearch] = useState("");
   const [search, setSearch] = useState("");
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => setSearch(draftSearch.trim()), 300);
+    return () => window.clearTimeout(timer);
+  }, [draftSearch]);
   const [fromBranchKey, setFromBranchKey] = useState(ALL_BRANCHES);
   const [toBranchKey, setToBranchKey] = useState(ALL_BRANCHES);
   const [fromDate, setFromDate] = useState("");
@@ -258,10 +263,6 @@ export function PlatinumTransferHistoryWorkbench() {
               placeholder={t("faSr.thSearchPh")}
               value={draftSearch}
               onChange={(e) => setDraftSearch(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter") setSearch(draftSearch.trim());
-              }}
-              onBlur={() => setSearch(draftSearch.trim())}
             />
             <p className="text-xs text-muted-foreground">
               {loading && !rows.length

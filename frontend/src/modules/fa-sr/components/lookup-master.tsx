@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import Link from "next/link";
 import {
   useFaSrMasterLookupImportExport,
@@ -71,6 +71,11 @@ export function LookupMaster({
   const { t } = useI18n();
   const [draftSearch, setDraftSearch] = useState("");
   const [search, setSearch] = useState("");
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => setSearch(draftSearch.trim()), 300);
+    return () => window.clearTimeout(timer);
+  }, [draftSearch]);
   const [active, setActive] = useState<"all" | "yes" | "no">("all");
   const [dialogOpen, setDialogOpen] = useState(false);
   const [dialogMode, setDialogMode] = useState<DialogMode>("create");
@@ -192,10 +197,6 @@ export function LookupMaster({
               placeholder={t("faSr.branchFilterSearchPlaceholder")}
               value={draftSearch}
               onChange={(e) => setDraftSearch(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter") setSearch(draftSearch.trim());
-              }}
-              onBlur={() => setSearch(draftSearch.trim())}
             />
             <p className="text-xs text-muted-foreground">
               {loading && !rows.length

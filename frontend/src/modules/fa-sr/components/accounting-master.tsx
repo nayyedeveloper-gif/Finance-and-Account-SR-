@@ -86,6 +86,11 @@ export function AccountingMaster({ kind }: { kind: FaSrAccountingMasterKind }) {
   const isBank = kind === "bank-accounts";
   const [draftSearch, setDraftSearch] = useState("");
   const [search, setSearch] = useState("");
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => setSearch(draftSearch.trim()), 300);
+    return () => window.clearTimeout(timer);
+  }, [draftSearch]);
   const [drCr, setDrCr] = useState(ALL);
   const [statement, setStatement] = useState(ALL);
   const [accountType, setAccountType] = useState(ALL);
@@ -237,8 +242,6 @@ export function AccountingMaster({ kind }: { kind: FaSrAccountingMasterKind }) {
               value={draftSearch}
               placeholder={isCoa ? t("faSr.filterSearchPlaceholder") : t(config.title)}
               onChange={(event) => setDraftSearch(event.target.value)}
-              onKeyDown={(event) => { if (event.key === "Enter") setSearch(draftSearch.trim()); }}
-              onBlur={() => setSearch(draftSearch.trim())}
             />
           </div>
           {isCoa ? (

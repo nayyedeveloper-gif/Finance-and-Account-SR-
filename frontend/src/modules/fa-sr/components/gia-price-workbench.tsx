@@ -37,6 +37,11 @@ export function GiaPriceWorkbench() {
   const { t } = useI18n();
   const [draftSearch, setDraftSearch] = useState("");
   const [search, setSearch] = useState("");
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => setSearch(draftSearch.trim()), 300);
+    return () => window.clearTimeout(timer);
+  }, [draftSearch]);
   const [rows, setRows] = useState<DraftEntry[]>([]);
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
   const [drawerReq, setDrawerReq] = useState<GiaPriceDrawerRequest | null>(null);
@@ -111,10 +116,6 @@ export function GiaPriceWorkbench() {
             placeholder={t("faSr.giaSearchPh")}
             value={draftSearch}
             onChange={(e) => setDraftSearch(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter") setSearch(draftSearch.trim());
-            }}
-            onBlur={() => setSearch(draftSearch.trim())}
           />
           <p className="text-xs text-muted-foreground">
             {loading && !rows.length

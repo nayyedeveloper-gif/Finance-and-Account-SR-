@@ -106,6 +106,11 @@ export function GoldAdjustmentWorkbench() {
   const { t } = useI18n();
   const [draftSearch, setDraftSearch] = useState("");
   const [search, setSearch] = useState("");
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => setSearch(draftSearch.trim()), 300);
+    return () => window.clearTimeout(timer);
+  }, [draftSearch]);
   const [rows, setRows] = useState<DraftRow[]>([]);
   const [drawerReq, setDrawerReq] = useState<AdjustmentDrawerRequest | null>(null);
   const [flashKey, setFlashKey] = useState<string | null>(null);
@@ -198,10 +203,6 @@ export function GoldAdjustmentWorkbench() {
               placeholder={t("faSr.adjSearchPh")}
               value={draftSearch}
               onChange={(e) => setDraftSearch(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter") setSearch(draftSearch.trim());
-              }}
-              onBlur={() => setSearch(draftSearch.trim())}
             />
             <p className="text-xs text-muted-foreground">
               {loading && !rows.length
