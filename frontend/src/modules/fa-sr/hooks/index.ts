@@ -1444,7 +1444,7 @@ export interface LedgerFilters {
   search?: string;
   branchId?: string;
   transactionType?: string;
-  accountId?: string;
+  coaId?: string;
   paymentTab?: string;
   dateFrom?: string;
   dateTo?: string;
@@ -1456,7 +1456,7 @@ function ledgerQuery(bookType: FaSrLedgerBookType, filters: LedgerFilters): stri
   if (filters.branchId) qs.set("branch_id", filters.branchId);
   if (filters.transactionType && filters.transactionType !== "all")
     qs.set("transaction_type", filters.transactionType);
-  if (filters.accountId) qs.set("account_id", filters.accountId);
+  if (filters.coaId) qs.set("coa_id", filters.coaId);
   if (filters.paymentTab && filters.paymentTab !== "all")
     qs.set("payment_tab", filters.paymentTab);
   if (filters.dateFrom) qs.set("date_from", filters.dateFrom);

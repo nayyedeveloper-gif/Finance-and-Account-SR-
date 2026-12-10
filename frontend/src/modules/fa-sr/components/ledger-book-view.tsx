@@ -21,6 +21,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { TruncatedText } from "@/components/ui/truncated-text";
 import {
   exportFaSrLedgerEntries,
   useFaSrAccountingMasters,
@@ -46,38 +47,29 @@ const inputCls =
 const ALL = "__all__";
 
 const EXPORT_COLUMNS = [
-  { key: "entry_date", label: "Date" },
   { key: "branch_name", label: "Branch" },
+  { key: "entry_date", label: "Date" },
   { key: "voucher_no", label: "Voucher No" },
-  { key: "product_code_ref", label: "Product Code/Reference" },
+  { key: "product_code_ref", label: "Product Code/ Reference" },
   { key: "customer_name", label: "Customer Name" },
-  { key: "account_id", label: "COA ID" },
-  { key: "account_name", label: "COA Name" },
-  { key: "payment_method", label: "Payment Method" },
+  { key: "descriptions", label: "Descriptions" },
+  { key: "coa_id", label: "COA ID" },
+  { key: "coa_name", label: "COA Name" },
+  { key: "method", label: "Method" },
   { key: "bank_code", label: "Bank Code" },
   { key: "bank_name", label: "Bank Name" },
   { key: "holder_name", label: "Holder Name" },
   { key: "bank_account", label: "Bank Account" },
-  { key: "income_amount", label: "Income" },
-  { key: "expense_amount", label: "Expense" },
-  { key: "transaction_type", label: "Transaction Type" },
+  { key: "receipt_amount", label: "Receipt" },
+  { key: "payment_amount", label: "Payment" },
+  { key: "remark", label: "Remark" },
   { key: "for_cash_flow", label: "For Cash Flow" },
+  { key: "transaction_type", label: "Transaction Type" },
   { key: "daily_opening", label: "Opening Balance" },
   { key: "balance", label: "Balance" },
-  { key: "remark", label: "Remark" },
 ] as const;
 
-const DEFAULT_COLUMNS = [
-  "entry_date",
-  "voucher_no",
-  "product_code_ref",
-  "customer_name",
-  "account_name",
-  "payment_method",
-  "income_amount",
-  "expense_amount",
-  "balance",
-];
+const DEFAULT_COLUMNS = EXPORT_COLUMNS.slice(0, 17).map((c) => c.key);
 
 const PAYMENT_TABS = [
   { key: "all", label: "All Transactions" },
@@ -160,7 +152,7 @@ export function LedgerBookView({ bookType, title, description }: Props) {
     !!applied.search ||
     !!applied.branchId ||
     !!applied.transactionType ||
-    !!applied.accountId ||
+    !!applied.coaId ||
     !!applied.dateFrom ||
     !!applied.dateTo;
 
@@ -333,9 +325,9 @@ export function LedgerBookView({ bookType, title, description }: Props) {
           <div className="space-y-1.5 sm:col-span-2">
             <Label>{trField("COA Account")}</Label>
             <SearchableSelect
-              value={draft.accountId ?? ""}
+              value={draft.coaId ?? ""}
               onChange={(v) =>
-                setDraft((d) => ({ ...d, accountId: v || undefined }))
+                setDraft((d) => ({ ...d, coaId: v || undefined }))
               }
               options={[{ value: "", label: trField("All") }, ...coaOptions]}
               searchThreshold={4}
@@ -400,13 +392,13 @@ export function LedgerBookView({ bookType, title, description }: Props) {
       <div className="grid gap-3 sm:grid-cols-4">
         {kpiCard(trField("Opening Balance"), fmtMoney(summary?.opening_balance ?? 0))}
         {kpiCard(
-          trField("Total Income"),
-          fmtMoney(summary?.total_income ?? 0),
+          trField("Total Receipt"),
+          fmtMoney(summary?.total_receipt ?? 0),
           "text-emerald-600 dark:text-emerald-400",
         )}
         {kpiCard(
-          trField("Total Expense"),
-          fmtMoney(summary?.total_expense ?? 0),
+          trField("Total Payment"),
+          fmtMoney(summary?.total_payment ?? 0),
           "text-destructive",
         )}
         {kpiCard(
@@ -421,29 +413,36 @@ export function LedgerBookView({ bookType, title, description }: Props) {
         <Table>
           <TableHeader>
             <TableRow className="hover:bg-transparent">
-              <TableHead className="text-xs uppercase tracking-wide">DATE</TableHead>
               <TableHead className="text-xs uppercase tracking-wide">BRANCH</TableHead>
-              <TableHead className="text-xs uppercase tracking-wide">VOUCHER</TableHead>
-              <TableHead className="text-xs uppercase tracking-wide">CODE / DESCRIPTION</TableHead>
-              <TableHead className="text-xs uppercase tracking-wide">NAME</TableHead>
-              <TableHead className="text-xs uppercase tracking-wide">ACCOUNT ID</TableHead>
-              <TableHead className="text-xs uppercase tracking-wide">ACCOUNT NAME</TableHead>
-              <TableHead className="text-xs uppercase tracking-wide">METHOD / BANK</TableHead>
-              <TableHead className="text-right text-xs uppercase tracking-wide">INCOME</TableHead>
-              <TableHead className="text-right text-xs uppercase tracking-wide">EXPENSE</TableHead>
+              <TableHead className="text-xs uppercase tracking-wide">DATE</TableHead>
+              <TableHead className="text-xs uppercase tracking-wide">VOUCHER NO</TableHead>
+              <TableHead className="text-xs uppercase tracking-wide">PRODUCT CODE/ REFERENCE</TableHead>
+              <TableHead className="text-xs uppercase tracking-wide">CUSTOMER NAME</TableHead>
+              <TableHead className="text-xs uppercase tracking-wide">DESCRIPTIONS</TableHead>
+              <TableHead className="text-xs uppercase tracking-wide">COA ID</TableHead>
+              <TableHead className="text-xs uppercase tracking-wide">COA NAME</TableHead>
+              <TableHead className="text-xs uppercase tracking-wide">METHOD</TableHead>
+              <TableHead className="text-xs uppercase tracking-wide">BANK CODE</TableHead>
+              <TableHead className="text-xs uppercase tracking-wide">BANK NAME</TableHead>
+              <TableHead className="text-xs uppercase tracking-wide">HOLDER NAME</TableHead>
+              <TableHead className="text-xs uppercase tracking-wide">BANK ACCOUNT</TableHead>
+              <TableHead className="text-right text-xs uppercase tracking-wide">RECEIPT</TableHead>
+              <TableHead className="text-right text-xs uppercase tracking-wide">PAYMENT</TableHead>
+              <TableHead className="text-xs uppercase tracking-wide">REMARK</TableHead>
+              <TableHead className="text-xs uppercase tracking-wide">FOR CASH FLOW</TableHead>
               <TableHead className="w-14 text-center text-xs uppercase tracking-wide">ACTIONS</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             {loading && !groups.length ? (
               <TableRow>
-                <TableCell colSpan={11} className="py-10 text-center text-muted-foreground">
+                <TableCell colSpan={18} className="py-10 text-center text-muted-foreground">
                   <Loader2 className="mx-auto h-5 w-5 animate-spin" />
                 </TableCell>
               </TableRow>
             ) : !groups.length ? (
               <TableRow>
-                <TableCell colSpan={11} className="py-10 text-center text-muted-foreground">
+                <TableCell colSpan={18} className="py-10 text-center text-muted-foreground">
                   {trField("No ledger entries found")}
                 </TableCell>
               </TableRow>
@@ -454,7 +453,7 @@ export function LedgerBookView({ bookType, title, description }: Props) {
                     className="bg-muted/40 hover:bg-muted/40"
                   >
                     <TableCell
-                      colSpan={11}
+                      colSpan={18}
                       className="py-1.5 text-xs font-medium text-muted-foreground"
                     >
                       {group.date} — {trField("Daily Opening Balance")}:{" "}
@@ -465,13 +464,13 @@ export function LedgerBookView({ bookType, title, description }: Props) {
                   </TableRow>
                   {group.entries.map((entry) => (
                     <TableRow key={entry.id}>
-                      <TableCell className="whitespace-nowrap text-sm">
-                        {entry.entry_date}
-                      </TableCell>
                       <TableCell className="text-sm">
                         {(entry.branch_id && branchById.get(entry.branch_id)
                           ? branchLabel(branchById.get(entry.branch_id)!)
                           : entry.branch_name) ?? "—"}
+                      </TableCell>
+                      <TableCell className="whitespace-nowrap text-sm">
+                        {entry.entry_date}
                       </TableCell>
                       <TableCell className="text-sm">
                         {entry.source_type === "sale_invoice" ? (
@@ -492,36 +491,42 @@ export function LedgerBookView({ bookType, title, description }: Props) {
                       <TableCell className="text-sm">
                         {entry.customer_name ?? "—"}
                       </TableCell>
-                      <TableCell className="text-sm">{entry.account_id ?? "—"}</TableCell>
+                      <TableCell className="max-w-[14rem] text-sm">
+                        <TruncatedText>{entry.descriptions ?? "—"}</TruncatedText>
+                      </TableCell>
+                      <TableCell className="text-sm">{entry.coa_id ?? "—"}</TableCell>
                       <TableCell className="text-sm">
-                        {entry.account_name ?? "—"}
+                        {entry.coa_name ?? "—"}
                       </TableCell>
                       <TableCell className="text-sm">
-                        <div className="flex items-center gap-1.5">
-                          {entry.payment_method ? (
-                            <Badge
-                              className={cn(
-                                "rounded-full px-2 py-0 text-[10px] font-medium",
-                                METHOD_BADGE[entry.payment_method] ?? "bg-muted text-muted-foreground",
-                              )}
-                            >
-                              {entry.payment_method}
-                            </Badge>
-                          ) : (
-                            "—"
-                          )}
-                          {entry.bank_code ? (
-                            <span className="text-xs text-muted-foreground">
-                              {entry.bank_code}
-                            </span>
-                          ) : null}
-                        </div>
+                        {entry.method ? (
+                          <Badge
+                            className={cn(
+                              "rounded-full px-2 py-0 text-[10px] font-medium",
+                              METHOD_BADGE[entry.method] ?? "bg-muted text-muted-foreground",
+                            )}
+                          >
+                            {entry.method}
+                          </Badge>
+                        ) : (
+                          "—"
+                        )}
                       </TableCell>
+                      <TableCell className="text-sm">{entry.bank_code ?? "—"}</TableCell>
+                      <TableCell className="text-sm">{entry.bank_name ?? "—"}</TableCell>
+                      <TableCell className="text-sm">{entry.holder_name ?? "—"}</TableCell>
+                      <TableCell className="text-sm">{entry.bank_account ?? "—"}</TableCell>
                       <TableCell className="text-right text-sm tabular-nums text-emerald-600 dark:text-emerald-400">
-                        {entry.income_amount ? fmtMoney(entry.income_amount) : "—"}
+                        {entry.receipt_amount ? fmtMoney(entry.receipt_amount) : "—"}
                       </TableCell>
                       <TableCell className="text-right text-sm tabular-nums text-destructive">
-                        {entry.expense_amount ? fmtMoney(entry.expense_amount) : "—"}
+                        {entry.payment_amount ? fmtMoney(entry.payment_amount) : "—"}
+                      </TableCell>
+                      <TableCell className="max-w-[10rem] text-sm">
+                        <TruncatedText>{entry.remark ?? "—"}</TruncatedText>
+                      </TableCell>
+                      <TableCell className="text-sm">
+                        {entry.for_cash_flow ? trField("Yes") : "—"}
                       </TableCell>
                       <TableCell className="text-center">
                         {entry.source_type === "sale_invoice" ? (
@@ -542,7 +547,7 @@ export function LedgerBookView({ bookType, title, description }: Props) {
                   ))}
                   <TableRow className="bg-muted/40 hover:bg-muted/40">
                     <TableCell
-                      colSpan={11}
+                      colSpan={18}
                       className="border-t border-border/70 py-1.5 text-xs font-medium text-muted-foreground"
                     >
                       <div className="flex items-center justify-between gap-4">
@@ -553,21 +558,21 @@ export function LedgerBookView({ bookType, title, description }: Props) {
                           </span>
                         </span>
                         <span className="shrink-0 tabular-nums">
-                          {trField("Income")}:{" "}
+                          {trField("Receipt")}:{" "}
                           <span className="font-semibold text-emerald-600 dark:text-emerald-400">
                             {fmtMoney(
                               group.entries.reduce(
-                                (s, e) => s + (e.income_amount ?? 0),
+                                (s, e) => s + (e.receipt_amount ?? 0),
                                 0,
                               ),
                             )}
                           </span>
                           {" · "}
-                          {trField("Expense")}:{" "}
+                          {trField("Payment")}:{" "}
                           <span className="font-semibold text-destructive">
                             {fmtMoney(
                               group.entries.reduce(
-                                (s, e) => s + (e.expense_amount ?? 0),
+                                (s, e) => s + (e.payment_amount ?? 0),
                                 0,
                               ),
                             )}

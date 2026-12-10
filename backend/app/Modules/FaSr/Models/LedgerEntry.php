@@ -31,15 +31,16 @@ class LedgerEntry extends Model
         'voucher_no',
         'product_code_ref',
         'customer_name',
-        'account_id',
-        'account_name',
-        'payment_method',
+        'descriptions',
+        'coa_id',
+        'coa_name',
+        'method',
         'bank_code',
         'bank_name',
         'holder_name',
         'bank_account',
-        'income_amount',
-        'expense_amount',
+        'receipt_amount',
+        'payment_amount',
         'transaction_type',
         'for_cash_flow',
         'remark',
@@ -48,8 +49,8 @@ class LedgerEntry extends Model
 
     protected $casts = [
         'entry_date' => 'date:Y-m-d',
-        'income_amount' => 'float',
-        'expense_amount' => 'float',
+        'receipt_amount' => 'float',
+        'payment_amount' => 'float',
         'for_cash_flow' => 'boolean',
     ];
 
