@@ -7,6 +7,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { TruncatedText } from "@/components/ui/truncated-text";
 import {
   Dialog,
   DialogContent,
@@ -178,8 +179,8 @@ export function UpdateHistory() {
                     <Badge variant="secondary">{h.version}</Badge>
                   </TableCell>
                   <TableCell className="font-medium">{h.title}</TableCell>
-                  <TableCell className="max-w-xs truncate text-muted-foreground" title={h.update_notes ?? ""}>
-                    {h.update_notes || "—"}
+                  <TableCell className="max-w-xs text-muted-foreground">
+                    <TruncatedText>{h.update_notes || "—"}</TruncatedText>
                   </TableCell>
                   <TableCell className="text-muted-foreground">{h.updater?.name || "—"}</TableCell>
                   <TableCell className="text-muted-foreground whitespace-nowrap">{formatDateTime(h.created_at)}</TableCell>

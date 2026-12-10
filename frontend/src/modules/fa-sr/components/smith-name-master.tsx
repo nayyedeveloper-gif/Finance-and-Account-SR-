@@ -22,6 +22,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { TruncatedText } from "@/components/ui/truncated-text";
 import {
   Dialog,
   DialogContent,
@@ -229,8 +230,8 @@ export function SmithNameMaster() {
                     <TableCell className="text-muted-foreground">
                       {row.phone_number?.trim() ? row.phone_number : "—"}
                     </TableCell>
-                    <TableCell className="max-w-[22rem] truncate text-muted-foreground">
-                      {row.address?.trim() ? row.address : "—"}
+                    <TableCell className="max-w-[22rem] text-muted-foreground">
+                      <TruncatedText>{row.address?.trim() ? row.address : "—"}</TruncatedText>
                     </TableCell>
                     <TableCell>
                       <CrudRowActions

@@ -6,6 +6,7 @@ import { Check, ChevronDown, Search, X } from "lucide-react";
 
 import { cn } from "@/lib/utils";
 import { trField } from "@/lib/i18n/i18n-store";
+import { TruncatedText } from "@/components/ui/truncated-text";
 
 /* ------------------------------------------------------------------ */
 /*  Types                                                              */
@@ -214,16 +215,11 @@ export const SearchableSelect = React.forwardRef<
             className,
           )}
         >
-          <span
-            className={cn("truncate", !selectedOption && "text-muted-foreground")}
-            title={
-              selectedOption && typeof selectedOption.label === "string"
-                ? selectedOption.label
-                : undefined
-            }
+          <TruncatedText
+            className={cn(!selectedOption && "text-muted-foreground")}
           >
             {selectedOption ? selectedOption.label : placeholder}
-          </span>
+          </TruncatedText>
           <BaseSelect.Icon render={<ChevronDown className="h-4 w-4 opacity-50" />} />
         </BaseSelect.Trigger>
 

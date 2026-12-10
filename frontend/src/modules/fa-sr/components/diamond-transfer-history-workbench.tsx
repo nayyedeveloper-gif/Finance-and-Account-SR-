@@ -21,6 +21,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { TruncatedText } from "@/components/ui/truncated-text";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -459,11 +460,8 @@ export function DiamondTransferHistoryWorkbench() {
                       </span>
                     </TableCell>
                     <TableCell>{displayText(row.reference_no)}</TableCell>
-                    <TableCell
-                      className="max-w-[16rem] truncate"
-                      title={row.notes ?? undefined}
-                    >
-                      {displayText(row.notes)}
+                    <TableCell className="max-w-[16rem]">
+                      <TruncatedText>{displayText(row.notes)}</TruncatedText>
                     </TableCell>
                     <TableCell className="text-right">
                       <Button

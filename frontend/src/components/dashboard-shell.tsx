@@ -35,6 +35,7 @@ import { cn } from "@/lib/utils";
 import { navItems, type NavItem } from "@/lib/nav-config";
 import { useI18n } from "@/lib/i18n/i18n-store";
 import { ThemeToggle } from "@/components/theme-toggle";
+import { TruncatedText } from "@/components/ui/truncated-text";
 import { useIntegrationSidebarSections } from "@/modules/integration/hooks";
 import { getSectionIcon } from "@/lib/sections-config";
 import { getAuthToken } from "@/lib/auth-token";
@@ -226,7 +227,7 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
               )}
             >
               <Icon />
-              <span className="truncate">{label}</span>
+              <TruncatedText side="right">{label}</TruncatedText>
               {chevron}
             </SidebarMenuButton>
             {isOpen && (
@@ -247,7 +248,7 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
             onClick={() => toggleMenu(item.href)}
           >
             <Icon />
-            <span className="truncate">{label}</span>
+            <TruncatedText side="right">{label}</TruncatedText>
             {chevron}
           </SidebarMenuSubButton>
           {isOpen && (
@@ -269,7 +270,7 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
             onClick={item.disabled ? undefined : closeMobileSidebar}
           >
             <Icon />
-            <span className="truncate">{label}</span>
+            <TruncatedText side="right">{label}</TruncatedText>
             {item.disabled && soonTag}
           </SidebarMenuSubButton>
         </SidebarMenuSubItem>
@@ -286,7 +287,7 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
           onClick={item.disabled ? undefined : closeMobileSidebar}
         >
           <Icon />
-          <span className="truncate">{label}</span>
+          <TruncatedText side="right">{label}</TruncatedText>
           {item.disabled && soonTag}
         </SidebarMenuButton>
       </SidebarMenuItem>
@@ -302,8 +303,8 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
               <Image src="/logo.png" alt="29 Jewellery" width={292} height={387} priority className="h-full w-auto object-contain" />
             </div>
             <div className="min-w-0 group-data-[collapsible=icon]:hidden">
-              <p className="truncate font-heading text-sm font-semibold leading-tight text-sidebar-accent-foreground">{t("common.appName")}</p>
-              <p className="mt-0.5 truncate text-xs leading-tight text-sidebar-foreground/60">{t("common.appSubtitle")}</p>
+              <TruncatedText side="right" className="font-heading text-sm font-semibold leading-tight text-sidebar-accent-foreground">{t("common.appName")}</TruncatedText>
+              <TruncatedText side="right" className="mt-0.5 text-xs leading-tight text-sidebar-foreground/60">{t("common.appSubtitle")}</TruncatedText>
             </div>
           </div>
         </SidebarHeader>
@@ -322,8 +323,8 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
               {user?.name?.charAt(0) || "U"}
             </div>
             <div className="min-w-0 flex-1">
-              <p className="truncate text-sm font-medium leading-tight text-sidebar-foreground">{user?.name}</p>
-              <p className="mt-0.5 truncate text-xs text-sidebar-foreground/60">{user?.email}</p>
+              <TruncatedText side="right" className="text-sm font-medium leading-tight text-sidebar-foreground">{user?.name}</TruncatedText>
+              <TruncatedText side="right" className="mt-0.5 text-xs text-sidebar-foreground/60">{user?.email}</TruncatedText>
             </div>
           </div>
           <SidebarMenu>

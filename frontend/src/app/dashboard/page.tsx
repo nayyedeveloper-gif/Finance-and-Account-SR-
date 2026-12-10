@@ -4,6 +4,7 @@ import { useAuthStore } from "@/lib/auth-store";
 import { useI18n } from "@/lib/i18n/i18n-store";
 import Link from "next/link";
 import { Card, CardContent } from "@/components/ui/card";
+import { TruncatedText } from "@/components/ui/truncated-text";
 import {
   Shield,
   ChevronRight, Package, type LucideIcon,
@@ -78,10 +79,10 @@ export default function DashboardPage() {
                       </div>
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center gap-2">
-                          <h3 className="truncate text-sm font-semibold text-foreground">{t(card.labelKey)}</h3>
+                          <h3 className="text-sm font-semibold text-foreground"><TruncatedText>{t(card.labelKey)}</TruncatedText></h3>
                           <span className="rounded-full bg-muted px-2 py-0.5 text-[11px] font-medium text-muted-foreground">{t("common.soon")}</span>
                         </div>
-                        <p className="mt-0.5 truncate text-xs text-muted-foreground">{t(card.descKey)}</p>
+                        <p className="mt-0.5 text-xs text-muted-foreground"><TruncatedText>{t(card.descKey)}</TruncatedText></p>
                       </div>
                     </div>
                   </Card>
@@ -94,8 +95,8 @@ export default function DashboardPage() {
                       <Icon className="h-5 w-5" />
                     </div>
                     <div className="min-w-0 flex-1">
-                      <h3 className="truncate text-sm font-semibold text-foreground">{t(card.labelKey)}</h3>
-                      <p className="mt-0.5 truncate text-xs text-muted-foreground">{t(card.descKey)}</p>
+                      <h3 className="text-sm font-semibold text-foreground"><TruncatedText>{t(card.labelKey)}</TruncatedText></h3>
+                      <p className="mt-0.5 text-xs text-muted-foreground"><TruncatedText>{t(card.descKey)}</TruncatedText></p>
                     </div>
                     <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5 group-hover:text-primary" />
                   </Link>

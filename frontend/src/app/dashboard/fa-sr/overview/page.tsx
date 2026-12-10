@@ -12,6 +12,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { Card } from "@/components/ui/card";
+import { TruncatedText } from "@/components/ui/truncated-text";
 import { useI18n } from "@/lib/i18n/i18n-store";
 
 const CARDS: Array<{
@@ -89,11 +90,11 @@ export default function FaSrOverviewPage() {
                   <Icon className="h-5 w-5" />
                 </div>
                 <div className="min-w-0 flex-1">
-                  <h3 className="truncate text-sm font-semibold text-foreground">
-                    {t(card.titleKey)}
+                  <h3 className="text-sm font-semibold text-foreground">
+                    <TruncatedText>{t(card.titleKey)}</TruncatedText>
                   </h3>
-                  <p className="mt-0.5 line-clamp-2 text-xs text-muted-foreground">
-                    {t(card.descKey)}
+                  <p className="mt-0.5 text-xs text-muted-foreground">
+                    <TruncatedText multiline>{t(card.descKey)}</TruncatedText>
                   </p>
                 </div>
                 <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5 group-hover:text-primary" />

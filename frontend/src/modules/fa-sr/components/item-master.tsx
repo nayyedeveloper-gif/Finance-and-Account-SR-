@@ -27,6 +27,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { TruncatedText } from "@/components/ui/truncated-text";
 import {
   Dialog,
   DialogContent,
@@ -377,15 +378,15 @@ export function ItemMasterWorkbench() {
                   <TableCell>{row.item_group || "—"}</TableCell>
                   <TableCell>{row.item_type || "—"}</TableCell>
                   <TableCell>{row.item_category || "—"}</TableCell>
-                  <TableCell className="max-w-[12rem] truncate">
-                    {row.item_name || "—"}
+                  <TableCell className="max-w-[12rem]">
+                    <TruncatedText>{row.item_name || "—"}</TruncatedText>
                   </TableCell>
                   <TableCell>{row.density || "—"}</TableCell>
                   <TableCell>{row.density_prefix || "—"}</TableCell>
                   <TableCell>{row.production_type || "—"}</TableCell>
                   <TableCell>{row.smith_name || "—"}</TableCell>
-                  <TableCell className="max-w-[10rem] truncate">
-                    {row.every_long_string_ring || "—"}
+                  <TableCell className="max-w-[10rem]">
+                    <TruncatedText>{row.every_long_string_ring || "—"}</TruncatedText>
                   </TableCell>
                   <TableCell className="tabular-nums">{formatNum(row.dia_qty)}</TableCell>
                   <TableCell className="tabular-nums">{formatNum(row.gems_qty)}</TableCell>
