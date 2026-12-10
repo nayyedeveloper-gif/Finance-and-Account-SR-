@@ -6,6 +6,7 @@ import {
   useFaSrAccountingMasters,
   useFaSrBranches,
   useFaSrDiamondInventories,
+  useFaSrOpenSaleAdvances,
   useFaSrSalesInvoice,
   useFaSrSalesInvoiceMutations,
 } from "@/modules/fa-sr/hooks";
@@ -51,6 +52,7 @@ import { SearchableSelect } from "@/components/ui/searchable-select";
 import { TruncatedText } from "@/components/ui/truncated-text";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { Loader2, Pencil, Plus, Trash2, X } from "lucide-react";
+import { useAuthStore } from "@/lib/auth-store";
 import { trField } from "@/lib/i18n/i18n-store";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
@@ -75,7 +77,13 @@ const CHANNEL_OPTIONS = [
 const PAID_TYPE_OPTIONS = [
   { value: "Cash", label: "Cash" },
   { value: "Bank", label: "Bank" },
+  { value: "Advance", label: "Advance" },
 ];
+
+const ADVANCE_COA_LABEL: Record<string, string> = {
+  "2003": "Sale Advance",
+  "2037": "Sale Advance-DO",
+};
 
 const BOOK_TYPE_OPTIONS = [
   { value: "Cash Book", label: "Cash Book" },
@@ -178,6 +186,11 @@ export function SalesInvoiceDrawer({ request, onClose, onSaved }: Props) {
   });
   const { data: coaRows } = useFaSrAccountingMasters("chart-of-accounts");
   const { data: bankRows } = useFaSrAccountingMasters("bank-accounts");
+  const authUser = useAuthStore((s) => s.user);
+  const canUseAdvance =
+    !!authUser?.is_super_admin ||
+    (authUser?.permissions ?? []).includes("fa_sr.sale_advance.view");
+  const { data: openAdvances } = useFaSrOpenSaleAdvances(canUseAdvance);
   const bookTypes = useMemo(() => {
     const legacy =
       row?.book_type && !BOOK_TYPE_OPTIONS.some((o) => o.value === row.book_type)
@@ -447,6 +460,79 @@ export function SalesInvoiceDrawer({ request, onClose, onSaved }: Props) {
       holder_name: bank?.holder_name ?? null,
       bank_account: bank?.account_no ?? null,
     });
+  };
+
+  /** Vouchers linked on OTHER payment rows are filtered out per-row below. */
+  const advanceOptions = useMemo(
+    () =>
+      (openAdvances ?? []).map((v) => ({
+        value: v.id,
+        label: `${v.voucher_no} — ${v.customer_name ?? ""} (${trField("Bal")}: ${formatMoney(v.balance_amount)})`,
+        searchKeywords: `${v.voucher_no} ${v.customer_name ?? ""}`,
+      })),
+    [openAdvances],
+  );
+
+  /** First open advance whose phone / NRC / name matches this customer. */
+  const matchedAdvance = useMemo(() => {
+    if (!row || !(openAdvances ?? []).length) return null;
+    const phone = normalizePhone(row.customer_phone);
+    const nrc = (row.nrc_no ?? "").trim();
+    const name = (row.customer_name ?? "").trim().toLowerCase();
+    return (openAdvances ?? []).find(
+      (v) =>
+        (phone && phone.length >= 7 && v.phone === phone) ||
+        (nrc && v.nrc_no === nrc) ||
+        (name && (v.customer_name ?? "").trim().toLowerCase() === name),
+    ) ?? null;
+  }, [row, openAdvances]);
+
+  const applyAdvance = (
+    voucherId: string,
+    existingKey?: string,
+  ) => {
+    const v = (openAdvances ?? []).find((x) => x.id === voucherId);
+    if (!v) return;
+    const patch: Partial<PaymentDraft> = {
+      paid_type: "Advance",
+      sale_advance_voucher_id: v.id,
+      account_id: v.coa_id,
+      account_name: ADVANCE_COA_LABEL[v.coa_id] ?? "Sale Advance",
+      bank_code: null,
+      bank_name: null,
+      holder_name: null,
+      bank_account: null,
+    };
+    if (existingKey) {
+      const existing = row?.payments.find((p) => p.clientKey === existingKey);
+      patchPay(existingKey, {
+        ...patch,
+        ...(!(existing?.receipt ?? 0) ? { receipt: v.balance_amount } : {}),
+      });
+    } else {
+      setRow((prev) =>
+        prev
+          ? {
+              ...prev,
+              payments: [
+                ...prev.payments,
+                { ...emptyPayment(), ...patch, receipt: v.balance_amount },
+              ],
+            }
+          : prev,
+      );
+      dirtyRef.current = true;
+    }
+  };
+
+  /** Balance still open on the advance linked to this payment row (receipt cap). */
+  const advanceBalanceFor = (p: PaymentDraft): number | null => {
+    if (p.paid_type !== "Advance" || !p.sale_advance_voucher_id) return null;
+    const v = (openAdvances ?? []).find((x) => x.id === p.sale_advance_voucher_id);
+    // When editing an existing invoice the voucher's own usage on THIS invoice
+    // is already in used_amount — recompute would be circular, so cap on the
+    // raw balance anyway (backend re-validates atomically).
+    return v?.balance_amount ?? null;
   };
 
   const save = async () => {
@@ -1388,6 +1474,30 @@ export function SalesInvoiceDrawer({ request, onClose, onSaved }: Props) {
                   ငွေပေးချေမှု အချက်အလက်များ <span className="text-destructive">*</span>
                 </>,
                 <div className="space-y-2">
+                  {editable && matchedAdvance &&
+                  !row.payments.some(
+                    (p) => p.sale_advance_voucher_id === matchedAdvance.id,
+                  ) ? (
+                    <div className="flex flex-wrap items-center gap-2 rounded-md border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs">
+                      <span className="text-amber-700 dark:text-amber-300">
+                        {trField("Open Sale Advance found")}:{" "}
+                        <span className="font-mono font-semibold">
+                          {matchedAdvance.voucher_no}
+                        </span>{" "}
+                        ({trField("Available Balance")}:{" "}
+                        {formatMoney(matchedAdvance.balance_amount)})
+                      </span>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        className="h-7 border-amber-500/50 text-amber-700 dark:text-amber-300"
+                        onClick={() => applyAdvance(matchedAdvance.id)}
+                      >
+                        {trField("Apply Advance")}
+                      </Button>
+                    </div>
+                  ) : null}
                   {row.payments.map((p) => (
                     <div
                       key={p.clientKey}
@@ -1416,6 +1526,38 @@ export function SalesInvoiceDrawer({ request, onClose, onSaved }: Props) {
                         </Button>
                       ) : null}
                       <div className="grid grid-cols-12 gap-x-2 gap-y-2">
+                        {p.paid_type === "Advance" ? (
+                          <div className="col-span-12 rounded-md border border-amber-500/40 bg-amber-500/5 p-2">
+                            <div className="mb-0.5 text-[10px] text-muted-foreground">
+                              {trField("Sale Advance Voucher")}
+                            </div>
+                            {editable ? (
+                              <SearchableSelect
+                                value={p.sale_advance_voucher_id ?? ""}
+                                onChange={(v) => v && applyAdvance(v, p.clientKey)}
+                                options={advanceOptions.filter(
+                                  (o) =>
+                                    o.value === p.sale_advance_voucher_id ||
+                                    !row.payments.some(
+                                      (x) =>
+                                        x.clientKey !== p.clientKey &&
+                                        x.sale_advance_voucher_id === o.value,
+                                    ),
+                                )}
+                                placeholder={trField("Select open advance…")}
+                                searchThreshold={3}
+                              />
+                            ) : (
+                              <div className="px-1.5 py-1.5 font-mono text-sm">
+                                {p.sale_advance_voucher_id
+                                  ? (openAdvances ?? []).find(
+                                      (v) => v.id === p.sale_advance_voucher_id,
+                                    )?.voucher_no ?? p.sale_advance_voucher_id
+                                  : "—"}
+                              </div>
+                            )}
+                          </div>
+                        ) : null}
                         <PayCell
                           label="Account ID"
                           span="col-span-3"
@@ -1424,7 +1566,7 @@ export function SalesInvoiceDrawer({ request, onClose, onSaved }: Props) {
                             p.account_id
                           }
                         >
-                          {editable ? (
+                          {editable && p.paid_type !== "Advance" ? (
                             <SearchableSelect
                               value={p.account_id ?? ""}
                               onChange={(v) => onCoaSelect(p.clientKey, v)}
@@ -1455,9 +1597,16 @@ export function SalesInvoiceDrawer({ request, onClose, onSaved }: Props) {
                                         holder_name: null,
                                         bank_account: null,
                                       }),
+                                  ...(v === "Advance"
+                                    ? {}
+                                    : { sale_advance_voucher_id: null }),
                                 })
                               }
-                              options={PAID_TYPE_OPTIONS}
+                              options={
+                                canUseAdvance
+                                  ? PAID_TYPE_OPTIONS
+                                  : PAID_TYPE_OPTIONS.filter((o) => o.value !== "Advance")
+                              }
                             />
                           ) : (
                             <div className="px-1.5 py-1.5 text-sm">{p.paid_type ?? "—"}</div>
@@ -1517,11 +1666,18 @@ export function SalesInvoiceDrawer({ request, onClose, onSaved }: Props) {
                         </PayCell>
                         <PayCell label="Receipt" span="col-span-2">
                           {editable ? (
-                            <Input
-                              className={numCls}
-                              inputMode="decimal"
-                              {...amountInputProps(p.clientKey, "receipt", p.receipt)}
-                            />
+                            <>
+                              <Input
+                                className={numCls}
+                                inputMode="decimal"
+                                {...amountInputProps(p.clientKey, "receipt", p.receipt)}
+                              />
+                              {advanceBalanceFor(p) !== null ? (
+                                <div className="mt-0.5 text-right text-[10px] text-amber-600 dark:text-amber-400">
+                                  {trField("Available")}: {formatMoney(advanceBalanceFor(p))}
+                                </div>
+                              ) : null}
+                            </>
                           ) : (
                             <div className="px-1.5 py-1.5 text-right text-sm tabular-nums">
                               {formatMoney(p.receipt)}
@@ -1558,19 +1714,45 @@ export function SalesInvoiceDrawer({ request, onClose, onSaved }: Props) {
                     </div>
                   ))}
                   {editable ? (
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      onClick={() =>
-                        setRow((prev) =>
-                          prev ? { ...prev, payments: [...prev.payments, emptyPayment()] } : prev,
-                        )
-                      }
-                    >
-                      <Plus className="mr-1.5 h-3.5 w-3.5" />
-                      {trField("Add payment row")}
-                    </Button>
+                    <div className="flex flex-wrap gap-2">
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() =>
+                          setRow((prev) =>
+                            prev ? { ...prev, payments: [...prev.payments, emptyPayment()] } : prev,
+                          )
+                        }
+                      >
+                        <Plus className="mr-1.5 h-3.5 w-3.5" />
+                        {trField("Add payment row")}
+                      </Button>
+                      {canUseAdvance ? (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        className="border-amber-500/50 text-amber-700 dark:text-amber-300"
+                        onClick={() =>
+                          setRow((prev) =>
+                            prev
+                              ? {
+                                  ...prev,
+                                  payments: [
+                                    ...prev.payments,
+                                    { ...emptyPayment(), paid_type: "Advance" },
+                                  ],
+                                }
+                              : prev,
+                          )
+                        }
+                      >
+                        <Plus className="mr-1.5 h-3.5 w-3.5" />
+                        {trField("Use Sale Advance")}
+                      </Button>
+                      ) : null}
+                    </div>
                   ) : null}
                 </div>,
               )}
@@ -1605,6 +1787,30 @@ export function SalesInvoiceDrawer({ request, onClose, onSaved }: Props) {
                   {formatMoney(d?.netReceipt ?? 0)}
                 </div>
               </div>
+              {(row?.payments ?? []).some((p) => p.paid_type === "Advance") ? (
+                <>
+                  <div className="border-l border-border/60 pl-4">
+                    <span className="text-xs text-muted-foreground">Advance Used</span>
+                    <div className="font-semibold tabular-nums text-amber-600 dark:text-amber-400">
+                      {formatMoney(
+                        (row?.payments ?? [])
+                          .filter((p) => p.paid_type === "Advance")
+                          .reduce((s, p) => s + (p.receipt ?? 0), 0),
+                      )}
+                    </div>
+                  </div>
+                  <div>
+                    <span className="text-xs text-muted-foreground">Paid Today (Cash/Bank)</span>
+                    <div className="font-semibold tabular-nums">
+                      {formatMoney(
+                        (row?.payments ?? [])
+                          .filter((p) => p.paid_type !== "Advance")
+                          .reduce((s, p) => s + (p.receipt ?? 0), 0),
+                      )}
+                    </div>
+                  </div>
+                </>
+              ) : null}
             </div>
             <div className="flex items-center gap-2">
               <Button type="button" variant="outline" onClick={requestClose}>

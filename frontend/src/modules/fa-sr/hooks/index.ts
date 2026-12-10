@@ -63,6 +63,10 @@ import type {
   FaSrSaleItemLookup,
   FaSrSalesInvoice,
   FaSrSalesInvoiceInput,
+  FaSrSaleAdvanceInput,
+  FaSrSaleAdvanceRefundInput,
+  FaSrSaleAdvanceVoucher,
+  FaSrOpenSaleAdvance,
 } from "@/modules/fa-sr/types";
 import { toast } from "sonner";
 
@@ -1516,4 +1520,80 @@ export async function exportFaSrLedgerEntries(
   } catch (e) {
     toast.error(e instanceof Error ? e.message : "Export failed");
   }
+}
+
+/* ---------- Sale Advance Voucher ---------- */
+
+export interface SaleAdvanceFilters {
+  search?: string;
+  branchId?: string;
+  coaId?: string;
+  status?: string;
+  dateFrom?: string;
+  dateTo?: string;
+}
+
+export function useFaSrSaleAdvanceVouchers(filters: SaleAdvanceFilters = {}) {
+  const qs = new URLSearchParams();
+  if (filters.search) qs.set("search", filters.search);
+  if (filters.branchId) qs.set("branch_id", filters.branchId);
+  if (filters.coaId && filters.coaId !== "all") qs.set("coa_id", filters.coaId);
+  if (filters.status && filters.status !== "all") qs.set("status", filters.status);
+  if (filters.dateFrom) qs.set("date_from", filters.dateFrom);
+  if (filters.dateTo) qs.set("date_to", filters.dateTo);
+  const query = qs.toString();
+  return useApi<FaSrSaleAdvanceVoucher[]>(
+    `/fa-sr/sale-advance-vouchers${query ? `?${query}` : ""}`,
+  );
+}
+
+export function useFaSrSaleAdvanceVoucher(id: string | null) {
+  return useApi<FaSrSaleAdvanceVoucher>(
+    id ? `/fa-sr/sale-advance-vouchers/${id}` : null,
+  );
+}
+
+/** All open advances (balance > 0) for the invoice drawer's picker. */
+export function useFaSrOpenSaleAdvances(enabled = true) {
+  return useApi<FaSrOpenSaleAdvance[]>(
+    enabled ? "/fa-sr/sale-advance-vouchers/open" : null,
+  );
+}
+
+export function useFaSrSaleAdvanceMutations() {
+  const { mutate, loading } = useApiMutation();
+
+  const createVoucher = (input: FaSrSaleAdvanceInput) =>
+    mutate<FaSrSaleAdvanceVoucher>(
+      "/fa-sr/sale-advance-vouchers",
+      "POST",
+      input,
+      "Advance voucher created",
+    );
+
+  const updateVoucher = (id: string, input: FaSrSaleAdvanceInput) =>
+    mutate<FaSrSaleAdvanceVoucher>(
+      `/fa-sr/sale-advance-vouchers/${id}`,
+      "PUT",
+      input,
+      "Advance voucher updated",
+    );
+
+  const deleteVoucher = (id: string) =>
+    mutate(
+      `/fa-sr/sale-advance-vouchers/${id}`,
+      "DELETE",
+      undefined,
+      "Advance voucher voided",
+    );
+
+  const refundVoucher = (id: string, input: FaSrSaleAdvanceRefundInput) =>
+    mutate<FaSrSaleAdvanceVoucher>(
+      `/fa-sr/sale-advance-vouchers/${id}/refund`,
+      "POST",
+      input,
+      "Refund posted",
+    );
+
+  return { createVoucher, updateVoucher, deleteVoucher, refundVoucher, loading };
 }

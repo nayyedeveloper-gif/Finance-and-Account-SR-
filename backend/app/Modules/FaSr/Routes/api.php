@@ -22,6 +22,7 @@ use App\Modules\FaSr\Controllers\PlatinumInventoryController;
 use App\Modules\FaSr\Controllers\PlatinumStockTransferController;
 use App\Modules\FaSr\Controllers\ProductionTypeController;
 use App\Modules\FaSr\Controllers\PurchaseInvoiceController;
+use App\Modules\FaSr\Controllers\SaleAdvanceVoucherController;
 use App\Modules\FaSr\Controllers\SalesInvoiceController;
 use App\Modules\FaSr\Controllers\SmithNameController;
 use Illuminate\Support\Facades\Route;
@@ -438,6 +439,23 @@ Route::middleware(['auth:sanctum', 'org.context'])->prefix('fa-sr')->group(funct
             ->middleware('permission:fa_sr.purchase_invoices.update');
         Route::delete('/{id}', [PurchaseInvoiceController::class, 'destroy'])
             ->middleware('permission:fa_sr.purchase_invoices.delete');
+    });
+
+    Route::prefix('sale-advance-vouchers')->group(function () {
+        Route::get('/', [SaleAdvanceVoucherController::class, 'index'])
+            ->middleware('permission:fa_sr.sale_advance.view');
+        Route::get('/open', [SaleAdvanceVoucherController::class, 'open'])
+            ->middleware('permission:fa_sr.sale_advance.view');
+        Route::post('/', [SaleAdvanceVoucherController::class, 'store'])
+            ->middleware('permission:fa_sr.sale_advance.create');
+        Route::get('/{id}', [SaleAdvanceVoucherController::class, 'show'])
+            ->middleware('permission:fa_sr.sale_advance.view');
+        Route::put('/{id}', [SaleAdvanceVoucherController::class, 'update'])
+            ->middleware('permission:fa_sr.sale_advance.update');
+        Route::delete('/{id}', [SaleAdvanceVoucherController::class, 'destroy'])
+            ->middleware('permission:fa_sr.sale_advance.delete');
+        Route::post('/{id}/refund', [SaleAdvanceVoucherController::class, 'refund'])
+            ->middleware('permission:fa_sr.sale_advance.update');
     });
 
     Route::prefix('ledger-entries')->group(function () {

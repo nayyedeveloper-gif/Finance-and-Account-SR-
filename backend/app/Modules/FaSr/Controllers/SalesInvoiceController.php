@@ -49,11 +49,13 @@ class SalesInvoiceController extends Controller
     private const PAYMENT_FIELDS = [
         'account_id', 'account_name', 'paid_type', 'bank_code', 'bank_name',
         'holder_name', 'bank_account', 'receipt', 'payment', 'remark',
+        'sale_advance_voucher_id',
     ];
 
     public function __construct(
         private OrganizationContext $context,
         private SaleInvoiceLedgerService $ledger,
+        private \App\Modules\FaSr\Support\SaleAdvanceService $advance,
     ) {}
 
     public function index(Request $request)
@@ -107,6 +109,8 @@ class SalesInvoiceController extends Controller
             ]);
         }
 
+        $this->advance->validateAdvanceLines($orgId, $payments);
+
         $row = DB::transaction(function () use ($orgId, $validated, $payments, $request) {
             $invoice = SalesInvoice::create([
                 ...$validated,
@@ -115,6 +119,10 @@ class SalesInvoiceController extends Controller
                 'status' => $validated['status'] ?? 'issued',
             ]);
             $this->replacePayments($invoice, $payments);
+            $this->advance->recomputeUsageFor(
+                $orgId,
+                collect($payments)->pluck('sale_advance_voucher_id'),
+            );
             $this->syncItemSale($invoice);
             $this->ledger->sync($invoice);
 
@@ -140,11 +148,27 @@ class SalesInvoiceController extends Controller
             ]);
         }
 
-        DB::transaction(function () use ($row, $validated, $payments) {
+        if ($payments !== null) {
+            $this->advance->validateAdvanceLines($orgId, $payments);
+        }
+
+        DB::transaction(function () use ($row, $validated, $payments, $orgId) {
+            $oldAdvanceIds = $row->payments()
+                ->whereNotNull('sale_advance_voucher_id')
+                ->pluck('sale_advance_voucher_id');
             $row->update($validated);
             if ($payments !== null) {
                 $this->replacePayments($row, $payments);
             }
+            // Recompute old ∪ new voucher ids — covers payment swaps AND
+            // status-only voids (voided invoices release their advance usage).
+            $this->advance->recomputeUsageFor(
+                $orgId,
+                $oldAdvanceIds->merge(
+                    $row->payments()->whereNotNull('sale_advance_voucher_id')
+                        ->pluck('sale_advance_voucher_id')
+                ),
+            );
             $this->syncItemSale($row);
             $this->ledger->sync($row->refresh());
         });
@@ -161,9 +185,13 @@ class SalesInvoiceController extends Controller
         $row = $this->orgQuery()->findOrFail($id);
 
         DB::transaction(function () use ($row) {
+            $oldAdvanceIds = $row->payments()
+                ->whereNotNull('sale_advance_voucher_id')
+                ->pluck('sale_advance_voucher_id');
             $this->restoreItemSale($row);
             $this->ledger->unsync($row);
             $row->payments()->delete();
+            $this->advance->recomputeUsageFor($row->organization_id, $oldAdvanceIds);
             $row->delete();
         });
 
@@ -184,9 +212,13 @@ class SalesInvoiceController extends Controller
         DB::transaction(function () use ($validated, &$deleted) {
             $rows = $this->orgQuery()->whereIn('id', $validated['ids'])->get();
             foreach ($rows as $row) {
+                $oldAdvanceIds = $row->payments()
+                    ->whereNotNull('sale_advance_voucher_id')
+                    ->pluck('sale_advance_voucher_id');
                 $this->restoreItemSale($row);
                 $this->ledger->unsync($row);
                 $row->payments()->delete();
+                $this->advance->recomputeUsageFor($row->organization_id, $oldAdvanceIds);
                 $row->delete();
                 $deleted++;
             }
@@ -573,9 +605,13 @@ class SalesInvoiceController extends Controller
             $out['bank_account'] = $this->nullableStr($out['bank_account'], 120);
             $out['paid_type'] = $this->nullableStr($out['paid_type'], 20);
             $out['remark'] = $this->nullableStr($out['remark'], 500);
+            $out['sale_advance_voucher_id'] = ($out['paid_type'] === 'Advance')
+                ? ($line['sale_advance_voucher_id'] ?? null)
+                : null;
 
             return $out;
         })->filter(fn ($line) => $line['account_id'] !== null
+            || $line['sale_advance_voucher_id'] !== null
             || $line['receipt'] != 0
             || $line['payment'] != 0)->values()->all();
     }

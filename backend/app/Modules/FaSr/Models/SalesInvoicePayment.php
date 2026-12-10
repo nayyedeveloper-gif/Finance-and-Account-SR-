@@ -14,6 +14,7 @@ class SalesInvoicePayment extends Model
 
     protected $fillable = [
         'invoice_id',
+        'sale_advance_voucher_id',
         'sort_order',
         'account_id',
         'account_name',

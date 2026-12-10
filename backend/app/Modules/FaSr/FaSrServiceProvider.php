@@ -40,6 +40,10 @@ class FaSrServiceProvider extends ModuleServiceProvider
             'display' => 'Accounting Management',
             'actions' => ['view', 'create'],
         ],
+        'sale_advance' => [
+            'display' => 'Sale Advance Voucher',
+            'actions' => ['view', 'create', 'update', 'delete'],
+        ],
     ];
 
     public function boot(): void

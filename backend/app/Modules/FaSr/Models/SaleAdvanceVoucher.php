@@ -1,0 +1,114 @@
+<?php
+
+namespace App\Modules\FaSr\Models;
+
+use App\Support\HasUuid;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\SoftDeletes;
+
+class SaleAdvanceVoucher extends Model
+{
+    use HasUuid, SoftDeletes;
+
+    protected $table = 'fa_sr_sale_advance_vouchers';
+
+    public const COA_CASH_BOOK = '2003';
+    public const COA_DIRECTOR_OFFICE = '2037';
+    public const COA_LABELS = [
+        self::COA_CASH_BOOK => 'Sale Advance',
+        self::COA_DIRECTOR_OFFICE => 'Sale Advance-DO',
+    ];
+
+    public const STATUS_OPEN = 'Open';
+    public const STATUS_PARTIAL = 'Partially Used';
+    public const STATUS_CLOSED = 'Closed';
+    public const STATUS_REFUNDED = 'Refunded';
+
+    protected $fillable = [
+        'organization_id',
+        'voucher_no',
+        'coa_id',
+        'book_target',
+        'entry_date',
+        'branch_id',
+        'customer_name',
+        'nrc_no',
+        'phone',
+        'township',
+        'region',
+        'address',
+        'gold_price',
+        'total_receipt_amount',
+        'used_amount',
+        'refund_amount',
+        'balance_amount',
+        'status',
+        'use_date',
+        'invoice_no',
+        'cashier_by',
+        'paid_by',
+        'check_by',
+        'account_by',
+        'created_by',
+    ];
+
+    protected $casts = [
+        'entry_date' => 'date:Y-m-d',
+        'use_date' => 'date:Y-m-d',
+        'gold_price' => 'float',
+        'total_receipt_amount' => 'float',
+        'used_amount' => 'float',
+        'refund_amount' => 'float',
+        'balance_amount' => 'float',
+    ];
+
+    /** COA 2003 → Cash Book, 2037 → Director Office Book. */
+    public static function bookTargetForCoa(?string $coaId): string
+    {
+        return trim((string) $coaId) === self::COA_DIRECTOR_OFFICE
+            ? 'director_office_book'
+            : 'cash_book';
+    }
+
+    /** Recompute balance + status after used/refund changes. */
+    public function refreshTotals(): void
+    {
+        $this->balance_amount = round(
+            (float) $this->total_receipt_amount
+            - (float) $this->used_amount
+            - (float) $this->refund_amount,
+            2,
+        );
+
+        $used = (float) $this->used_amount;
+        $refund = (float) $this->refund_amount;
+        if ($this->balance_amount <= 0.00001) {
+            $this->status = $refund > 0 && $used <= 0
+                ? self::STATUS_REFUNDED
+                : self::STATUS_CLOSED;
+        } elseif ($used > 0 || $refund > 0) {
+            $this->status = self::STATUS_PARTIAL;
+        } else {
+            $this->status = self::STATUS_OPEN;
+        }
+    }
+
+    public function branch(): BelongsTo
+    {
+        return $this->belongsTo(\App\Modules\Core\Models\Branch::class, 'branch_id');
+    }
+
+    public function lines(): HasMany
+    {
+        return $this->hasMany(SaleAdvanceLine::class, 'sale_advance_voucher_id')
+            ->orderBy('line_no');
+    }
+
+    public function refunds(): HasMany
+    {
+        return $this->hasMany(SaleAdvanceRefund::class, 'sale_advance_voucher_id')
+            ->orderBy('refund_date');
+    }
+}

@@ -264,6 +264,14 @@ export const navItems: NavItem[] = [
             section: "purchase_invoices",
             i18nKey: "nav.purchaseInvoices",
           },
+          {
+            label: "Sale Advance Voucher",
+            href: "/dashboard/fa-sr/vouchers/sale-advance",
+            icon: ReceiptText,
+            module: "fa_sr",
+            section: "sale_advance",
+            i18nKey: "nav.saleAdvanceVoucher",
+          },
         ],
       },
       {

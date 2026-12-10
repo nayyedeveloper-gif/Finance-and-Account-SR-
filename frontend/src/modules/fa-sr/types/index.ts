@@ -852,6 +852,8 @@ export interface FaSrSaleReason {
 
 export interface FaSrSalesInvoicePayment {
   id?: string;
+  /** Set when paid_type = "Advance" — links to the redeemed voucher. */
+  sale_advance_voucher_id?: string | null;
   account_id: string | null;
   account_name: string | null;
   paid_type: string | null;
@@ -1216,5 +1218,134 @@ export interface FaSrLedgerEntryInput {
   payment_amount?: number | null;
   transaction_type?: string | null;
   for_cash_flow?: boolean;
+  remark?: string | null;
+}
+
+/* ---------- Sale Advance Voucher ---------- */
+
+export type FaSrSaleAdvanceStatus =
+  | "Open"
+  | "Partially Used"
+  | "Closed"
+  | "Refunded";
+
+export interface FaSrSaleAdvanceLine {
+  id?: string;
+  line_no?: number;
+  descriptions: string | null;
+  gold_price: number | null;
+  method: "Cash" | "Bank" | "Currency" | null;
+  bank_code: string | null;
+  bank_name: string | null;
+  holder_name: string | null;
+  bank_account: string | null;
+  receipt_amount: number;
+  remark: string | null;
+}
+
+export interface FaSrSaleAdvanceRefund {
+  id: string;
+  sale_advance_voucher_id: string;
+  refund_date: string;
+  refund_amount: number;
+  method: "Cash" | "Bank" | null;
+  bank_code: string | null;
+  bank_name: string | null;
+  holder_name: string | null;
+  bank_account: string | null;
+  remark: string | null;
+  created_at: string;
+}
+
+export interface FaSrSaleAdvanceVoucher {
+  id: string;
+  organization_id: string;
+  voucher_no: string;
+  coa_id: "2003" | "2037";
+  book_target: FaSrLedgerBookType;
+  entry_date: string;
+  branch_id: string | null;
+  branch_name?: string | null;
+  customer_name: string | null;
+  nrc_no: string | null;
+  phone: string | null;
+  township: string | null;
+  region: string | null;
+  address: string | null;
+  gold_price: number | null;
+  total_receipt_amount: number;
+  used_amount: number;
+  refund_amount: number;
+  balance_amount: number;
+  status: FaSrSaleAdvanceStatus;
+  use_date: string | null;
+  invoice_no: string | null;
+  cashier_by: string | null;
+  paid_by: string | null;
+  check_by: string | null;
+  account_by: string | null;
+  /** joined from lines on list rows */
+  descriptions?: string | null;
+  lines?: FaSrSaleAdvanceLine[];
+  refunds?: FaSrSaleAdvanceRefund[];
+  created_at: string;
+  updated_at: string;
+}
+
+export interface FaSrOpenSaleAdvance {
+  id: string;
+  voucher_no: string;
+  coa_id: "2003" | "2037";
+  book_target: FaSrLedgerBookType;
+  customer_name: string | null;
+  phone?: string | null;
+  nrc_no?: string | null;
+  branch_id: string | null;
+  branch_name?: string | null;
+  total_receipt_amount: number;
+  used_amount: number;
+  refund_amount: number;
+  balance_amount: number;
+  status: FaSrSaleAdvanceStatus;
+}
+
+export interface FaSrSaleAdvanceLineInput {
+  descriptions?: string | null;
+  gold_price?: number | null;
+  method?: "Cash" | "Bank" | "Currency" | null;
+  bank_code?: string | null;
+  bank_name?: string | null;
+  holder_name?: string | null;
+  bank_account?: string | null;
+  receipt_amount: number;
+  remark?: string | null;
+}
+
+export interface FaSrSaleAdvanceInput {
+  coa_id: "2003" | "2037";
+  entry_date: string;
+  branch_id: string;
+  customer_name: string;
+  nrc_no?: string | null;
+  phone?: string | null;
+  township?: string | null;
+  region?: string | null;
+  address?: string | null;
+  gold_price?: number | null;
+  cashier_by?: string | null;
+  paid_by?: string | null;
+  check_by?: string | null;
+  account_by?: string | null;
+  lines: FaSrSaleAdvanceLineInput[];
+}
+
+export interface FaSrSaleAdvanceRefundInput {
+  refund_date: string;
+  refund_amount: number;
+  method: "Cash" | "Bank";
+  bank_code?: string | null;
+  bank_name?: string | null;
+  holder_name?: string | null;
+  bank_account?: string | null;
   remark?: string | null;
 }

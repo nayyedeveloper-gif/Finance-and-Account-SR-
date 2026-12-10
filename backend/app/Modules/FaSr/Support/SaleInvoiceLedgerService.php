@@ -26,6 +26,11 @@ class SaleInvoiceLedgerService
         }
 
         foreach ($invoice->payments()->get() as $payment) {
+            // Advance lines redeem an earlier deposit — the cash already hit
+            // the book on the advance voucher, so no fresh receipt is posted.
+            if (($payment->paid_type ?? '') === 'Advance') {
+                continue;
+            }
             LedgerEntry::create([
                 'organization_id' => $invoice->organization_id,
                 'book_type' => LedgerEntry::bookTargetOf($invoice->book_target ?? $invoice->book_type),
