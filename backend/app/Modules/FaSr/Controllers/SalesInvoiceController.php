@@ -8,6 +8,7 @@ use App\Modules\FaSr\Models\GiaPrice;
 use App\Modules\FaSr\Models\SalesInvoice;
 use App\Modules\FaSr\Models\SalesInvoicePayment;
 use App\Modules\FaSr\Models\StockMovement;
+use App\Modules\FaSr\Support\Nrc;
 use App\Support\OrganizationContext;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
@@ -34,6 +35,7 @@ class SalesInvoiceController extends Controller
         'book_type' => 'BOOK TYPE',
         'customer_name' => 'ဝယ်ယူသူအမည်',
         'customer_phone' => 'ဖုန်းနံမှတ်',
+        'nrc_no' => 'နိုင်ငံသားစိစစ်ရေးကဒ်အမှတ်',
         'item_code' => 'ITEM CODE',
         'item_category' => 'Item Category',
         'sale_amount' => 'SALE AMOUNT',
@@ -316,8 +318,8 @@ class SalesInvoiceController extends Controller
             }
 
             [$invoiceDate, $branchName, $channel, $bookType, $customerName, $customerPhone,
-                $itemCode, $itemCategory, $saleAmount, $discountAmount, , $remark] = array_pad(
-                array_slice($row, 1, 12), 12, null
+                $nrcNo, $itemCode, $itemCategory, $saleAmount, $discountAmount, , $remark] = array_pad(
+                array_slice($row, 1, 13), 13, null
             );
 
             if (SalesInvoice::where('organization_id', $orgId)->where('invoice_no', $invoiceNo)->exists()) {
@@ -342,6 +344,7 @@ class SalesInvoiceController extends Controller
                 'book_type' => $this->nullableStr($bookType, 60),
                 'customer_name' => $this->nullableStr($customerName, 160),
                 'customer_phone' => $this->normalizePhone($customerPhone),
+                'nrc_no' => Nrc::normalizeBurmese($this->nullableStr($nrcNo, 120)),
                 'item_code' => $this->nullableStr($itemCode, 120),
                 'item_category' => $this->nullableStr($itemCategory, 120),
                 'sale_amount' => $this->nullableNum($saleAmount),
@@ -645,6 +648,9 @@ class SalesInvoiceController extends Controller
         }
         if (array_key_exists('customer_phone', $validated)) {
             $validated['customer_phone'] = $this->normalizePhone($validated['customer_phone']);
+        }
+        if (array_key_exists('nrc_no', $validated)) {
+            $validated['nrc_no'] = Nrc::normalizeBurmese($validated['nrc_no']);
         }
 
         if (array_key_exists('sale_reason', $validated)) {

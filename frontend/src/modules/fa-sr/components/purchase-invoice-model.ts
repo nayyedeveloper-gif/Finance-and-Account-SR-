@@ -1,5 +1,5 @@
 import { decompose } from "@/modules/fa-sr/components/gold-adjustment-model";
-import { toEnDigits } from "@/modules/fa-sr/nrc-data";
+import { normalizeBurmeseNrc, toEnDigits } from "@/modules/fa-sr/nrc-data";
 import type {
   FaSrPurchaseInvoice,
   FaSrPurchaseInvoiceInput,
@@ -265,6 +265,7 @@ export function payloadOf(row: DraftRow): FaSrPurchaseInvoiceInput {
   return {
     ...rest,
     customer_phone: normalizePhone(rest.customer_phone),
+    nrc_no: normalizeBurmeseNrc(rest.nrc_no),
     payments: payments.map(({ clientKey: _k, ...p }) => p),
   };
 }

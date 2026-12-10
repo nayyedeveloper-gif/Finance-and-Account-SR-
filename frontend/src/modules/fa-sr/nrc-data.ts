@@ -487,6 +487,36 @@ const townshipByAny = (v: string) =>
 const citizenshipByAny = (v: string) =>
   NRC_CITIZENSHIPS.find((c) => c.mm === v || c.en === v.toUpperCase());
 
+const EN_TO_MM_TOWNSHIP = new Map(
+  NRC_TOWNSHIPS.map((t) => [t.en.toLowerCase(), t.mm]),
+);
+
+const CITIZEN_EN_TO_MM: Record<string, string> = {
+  n: "နိုင်",
+  e: "ဧည့်",
+  p: "ပြု",
+  t: "သာသနာ",
+  y: "ယာယီ",
+  s: "စ",
+};
+
+/**
+ * Normalize any NRC-ish input to the stored Burmese form:
+ * "(n)"/"(N)" → "(နိုင်)", English township codes → mm (mayana → မရန),
+ * ASCII digits → Myanmar digits. Returns null for blank input.
+ * "12/TAMANA(N)123456" → "၁၂/တမန(နိုင်)၁၂၃၄၅၆"
+ */
+export function normalizeBurmeseNrc(raw: string | null | undefined): string | null {
+  let v = (raw ?? "").trim();
+  if (!v) return null;
+  v = v.replace(
+    /[(（]\s*([nNeEpPtTyYsS])\s*[)）]/g,
+    (_, c) => `(${CITIZEN_EN_TO_MM[String(c).toLowerCase()]})`,
+  );
+  v = v.replace(/[A-Za-z]+/g, (m) => EN_TO_MM_TOWNSHIP.get(m.toLowerCase()) ?? m);
+  return toMmDigits(v);
+}
+
 /** Compose the normalized stored format: "12/TAMANA(N)123456". */
 export function composeNrc(parts: NrcParts): string | null {
   const state = stateByAny(parts.state);

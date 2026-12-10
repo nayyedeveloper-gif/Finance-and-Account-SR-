@@ -16,6 +16,7 @@ import {
   NRC_TOWNSHIPS,
   type NrcParts,
   composeNrc,
+  normalizeBurmeseNrc,
   parseNrc,
   toMmDigits,
 } from "@/modules/fa-sr/nrc-data";
@@ -133,6 +134,7 @@ export function SalesInvoiceDrawer({ request, onClose, onSaved }: Props) {
   const [mode, setMode] = useState<"view" | "edit">("edit");
   const [row, setRow] = useState<DraftRow | null>(null);
   const [nrc, setNrc] = useState<NrcParts>({ state: "", township: "", citizenship: "", digits: "" });
+  const [nrcMode, setNrcMode] = useState<"registered" | "other">("registered");
   const dirtyRef = useRef(false);
   /** Branch of the item picked this session — stale item is cleared on branch switch. */
   const itemBranchRef = useRef<string | null>(null);
@@ -157,6 +159,7 @@ export function SalesInvoiceDrawer({ request, onClose, onSaved }: Props) {
     setMode(request.mode);
     setRow(request.id === null ? emptyDraft() : null);
     setNrc({ state: "", township: "", citizenship: "", digits: "" });
+    setNrcMode("registered");
     itemBranchRef.current = null;
     dirtyRef.current = false;
     const t = requestAnimationFrame(() => setVisible(true));
@@ -176,14 +179,16 @@ export function SalesInvoiceDrawer({ request, onClose, onSaved }: Props) {
     if (invoice && request?.id) {
       const draft = fromApi(invoice);
       setRow(draft);
+      const parsed = parseNrc(draft.nrc_no);
       setNrc(
-        parseNrc(draft.nrc_no) ?? {
+        parsed ?? {
           state: "",
           township: "",
           citizenship: "",
           digits: "",
         },
       );
+      setNrcMode(parsed || !draft.nrc_no?.trim() ? "registered" : "other");
       dirtyRef.current = false;
     }
   }, [invoice, request?.id]);
@@ -766,9 +771,44 @@ export function SalesInvoiceDrawer({ request, onClose, onSaved }: Props) {
                         <ReadOnly value={row.customer_name} />
                       )}
                     </Field>
-                    <div className="col-span-2">
-                      <Field label="နိုင်ငံသားစိစစ်ရေးကဒ်အမှတ်">
+                    <div className="col-span-2 space-y-1">
+                      <div className="flex items-center justify-between gap-2">
+                        <Label className="text-xs text-muted-foreground">နိုင်ငံသားစိစစ်ရေးကဒ်အမှတ်</Label>
                         {editable ? (
+                          <div className="flex rounded-md border border-border/70 p-0.5 text-[11px]">
+                            {(
+                              [
+                                ["registered", "မှတ်ပုံတင်ရှိ"],
+                                ["other", "မရှိ / အခြား"],
+                              ] as const
+                            ).map(([key, label]) => (
+                              <button
+                                key={key}
+                                type="button"
+                                onClick={() => {
+                                  setNrcMode(key);
+                                  if (key === "other") {
+                                    patch({
+                                      nrc_no:
+                                        normalizeBurmeseNrc(row.nrc_no) ?? "",
+                                    });
+                                  }
+                                }}
+                                className={cn(
+                                  "rounded px-2 py-0.5 font-medium transition-colors",
+                                  nrcMode === key
+                                    ? "bg-primary/15 text-primary"
+                                    : "text-muted-foreground hover:bg-muted/50",
+                                )}
+                              >
+                                {label}
+                              </button>
+                            ))}
+                          </div>
+                        ) : null}
+                      </div>
+                      {editable ? (
+                        nrcMode === "registered" ? (
                           <div className="grid grid-cols-[5.5rem_6rem_5.5rem_1fr] gap-1.5">
                             <SearchableSelect
                               value={nrc.state}
@@ -806,15 +846,58 @@ export function SalesInvoiceDrawer({ request, onClose, onSaved }: Props) {
                             />
                           </div>
                         ) : (
-                          <ReadOnly
-                            value={
-                              nrc.state || nrc.township
-                                ? `${nrc.state}/${nrc.township}(${nrc.citizenship})${nrc.digits}`
-                                : row.nrc_no
-                            }
-                          />
-                        )}
-                      </Field>
+                          <div className="space-y-1.5">
+                            <Input
+                              className={inputCls}
+                              value={row.nrc_no ?? ""}
+                              onChange={(e) =>
+                                patch({ nrc_no: e.target.value || null })
+                              }
+                              placeholder="ဥပမာ - မှတ်ပုံတင်မရှိသေးပါ / Passport / မွေးစာရင်းအမှတ်"
+                            />
+                            <div className="flex flex-wrap gap-1">
+                              {["မှတ်ပုံတင်မရှိသေးပါ", "Passport", "မွေးစာရင်း"].map(
+                                (label) => (
+                                  <button
+                                    key={label}
+                                    type="button"
+                                    onClick={() => patch({ nrc_no: label })}
+                                    className="rounded-full border border-border/70 px-2 py-0.5 text-[11px] text-muted-foreground transition-colors hover:bg-muted/50 hover:text-foreground"
+                                  >
+                                    {label}
+                                  </button>
+                                ),
+                              )}
+                            </div>
+                          </div>
+                        )
+                      ) : (
+                        <ReadOnly
+                          value={
+                            nrcMode === "registered" &&
+                            (nrc.state || nrc.township)
+                              ? `${nrc.state}/${nrc.township}(${nrc.citizenship})${nrc.digits}`
+                              : row.nrc_no
+                          }
+                        />
+                      )}
+                      {(() => {
+                        const preview =
+                          nrcMode === "registered"
+                            ? nrc.state || nrc.township || nrc.digits
+                              ? normalizeBurmeseNrc(composeNrc(nrc))
+                              : null
+                            : normalizeBurmeseNrc(row.nrc_no);
+                        if (!preview) return null;
+                        return (
+                          <div className="rounded border border-slate-700/70 bg-slate-800/60 px-3 py-1.5 text-xs">
+                            <span className="text-muted-foreground">
+                              သိမ်းဆည်းမည့်ပုံစံ (Saved NRC):{" "}
+                            </span>
+                            <span className="font-mono font-semibold">{preview}</span>
+                          </div>
+                        );
+                      })()}
                     </div>
                     <Field label="ဖုန်းနံမှတ်">
                       {editable ? (
