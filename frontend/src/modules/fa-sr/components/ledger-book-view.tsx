@@ -7,7 +7,6 @@ import {
   Eye,
   FileSpreadsheet,
   Loader2,
-  Plus,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -34,7 +33,6 @@ import type {
   FaSrLedgerBookType,
   FaSrLedgerEntry,
 } from "@/modules/fa-sr/types";
-import { LedgerEntryDrawer } from "@/modules/fa-sr/components/ledger-entry-drawer";
 import {
   SalesInvoiceDrawer,
   type SalesInvoiceDrawerRequest,
@@ -128,7 +126,6 @@ export function LedgerBookView({ bookType, title, description }: Props) {
   );
   const { data, loading, refetch } = useFaSrLedgerEntries(bookType, filters);
 
-  const [entryDrawer, setEntryDrawer] = useState(false);
   const [invoiceReq, setInvoiceReq] = useState<SalesInvoiceDrawerRequest | null>(null);
 
   const [exportOpen, setExportOpen] = useState(false);
@@ -224,10 +221,6 @@ export function LedgerBookView({ bookType, title, description }: Props) {
             <p className="text-sm text-muted-foreground">{description}</p>
           ) : null}
         </div>
-        <Button onClick={() => setEntryDrawer(true)}>
-          <Plus className="mr-1 h-4 w-4" />
-          {trField("New Entry")}
-        </Button>
       </div>
 
       {/* Excel export column selector */}
@@ -571,11 +564,6 @@ export function LedgerBookView({ bookType, title, description }: Props) {
         </Table>
       </div>
 
-      <LedgerEntryDrawer
-        request={entryDrawer ? { bookType } : null}
-        onClose={() => setEntryDrawer(false)}
-        onSaved={() => refetch()}
-      />
       <SalesInvoiceDrawer
         request={invoiceReq}
         onClose={() => setInvoiceReq(null)}
