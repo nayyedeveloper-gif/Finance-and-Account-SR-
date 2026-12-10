@@ -546,15 +546,38 @@ export function LedgerBookView({ bookType, title, description }: Props) {
                   ))}
                   <TableRow className="bg-muted/40 hover:bg-muted/40">
                     <TableCell
-                      colSpan={8}
-                      className="py-1.5 text-right text-xs font-medium text-muted-foreground"
+                      colSpan={11}
+                      className="border-t border-border/70 py-1.5 text-xs font-medium text-muted-foreground"
                     >
-                      {trField("Daily Closing Balance")}
-                    </TableCell>
-                    <TableCell colSpan={3} className="py-1.5 text-xs">
-                      <span className="font-semibold tabular-nums text-foreground">
-                        {fmtMoney(group.daily_closing)}
-                      </span>
+                      <div className="flex items-center justify-between gap-4">
+                        <span>
+                          {group.date} — {trField("Daily Closing Balance")}:{" "}
+                          <span className="font-semibold tabular-nums text-foreground">
+                            {fmtMoney(group.daily_closing)}
+                          </span>
+                        </span>
+                        <span className="shrink-0 tabular-nums">
+                          {trField("Income")}:{" "}
+                          <span className="font-semibold text-emerald-600 dark:text-emerald-400">
+                            {fmtMoney(
+                              group.entries.reduce(
+                                (s, e) => s + (e.income_amount ?? 0),
+                                0,
+                              ),
+                            )}
+                          </span>
+                          {" · "}
+                          {trField("Expense")}:{" "}
+                          <span className="font-semibold text-destructive">
+                            {fmtMoney(
+                              group.entries.reduce(
+                                (s, e) => s + (e.expense_amount ?? 0),
+                                0,
+                              ),
+                            )}
+                          </span>
+                        </span>
+                      </div>
                     </TableCell>
                   </TableRow>
                 </Fragment>
