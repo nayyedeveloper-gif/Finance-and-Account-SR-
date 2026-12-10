@@ -1131,113 +1131,124 @@ export function SalesInvoiceDrawer({ request, onClose, onSaved }: Props) {
                 )}
                 {groupCard(
                   "အကြောင်းအရာ",
-                  <table className="w-full border-collapse">
-                    <thead>
-                      <tr className="border-b border-border/80 text-left text-xs text-muted-foreground">
-                        <th className="px-2 py-1.5 font-medium">အကြောင်းအရာ</th>
-                        <th className="w-20 px-2 py-1.5 text-right font-medium">ပစ္စည်းအလဲ</th>
-                        <th className="w-20 px-2 py-1.5 text-right font-medium">ပစ္စည်းအရောင်း</th>
-                        <th className="px-2 py-1.5 font-medium">မှတ်ချက်</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {REASON_ROWS.map(({ key, label }) => {
-                        const r = row.sale_reason?.[key];
-                        const on = r?.on === true;
-                        const patchReason = (
-                          partial: Partial<NonNullable<typeof r>>,
-                        ) =>
-                          patch({
+                  (() => {
+                    const reason = row.sale_reason ?? {};
+                    const selected: "normal" | "promotion" | null = reason.normal?.on
+                      ? "normal"
+                      : reason.promotion?.on
+                        ? "promotion"
+                        : null;
+                    const active = selected ? (reason[selected] ?? null) : null;
+                    const patchReason = (partial: Record<string, unknown>) =>
+                      selected
+                        ? patch({
                             sale_reason: {
-                              ...(row.sale_reason ?? {}),
-                              [key]: {
-                                on: false,
+                              [selected]: {
+                                on: true,
                                 exchange_pct: null,
                                 sale_pct: null,
                                 remark: null,
-                                ...(r ?? {}),
+                                ...(active ?? {}),
                                 ...partial,
                               },
                             },
-                          });
-                        const pctInput = (
-                          value: number | null | undefined,
-                          set: (v: number | null) => void,
-                        ) => (
-                          <div className="relative">
-                            <Input
-                              className={cn(numCls, "pr-6")}
-                              inputMode="decimal"
-                              disabled={!on}
-                              value={on ? (value ?? "") : ""}
-                              onChange={(e) => {
-                                const n = parseNum(e.target.value);
-                                set(n == null ? null : Math.min(100, Math.max(0, n)));
-                              }}
-                            />
-                            <span className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-xs text-muted-foreground">
-                              %
-                            </span>
-                          </div>
-                        );
-                        return (
-                          <tr key={key} className="border-b border-border/50">
-                            <td className="px-2 py-1.5 text-sm">
-                              <label
-                                className={cn(
-                                  "flex items-center gap-2",
-                                  editable ? "cursor-pointer" : "cursor-default",
-                                )}
-                              >
-                                <input
-                                  type="checkbox"
-                                  className="h-4 w-4 shrink-0 accent-primary"
-                                  disabled={!editable}
-                                  checked={on}
-                                  onChange={(e) => patchReason({ on: e.target.checked })}
-                                />
-                                {label}
-                              </label>
-                            </td>
-                            <td className="px-1 py-1">
-                              {editable
-                                ? pctInput(r?.exchange_pct, (v) => patchReason({ exchange_pct: v }))
-                                : (
-                                    <div className="px-1 py-1.5 text-right text-sm tabular-nums">
-                                      {on && r?.exchange_pct != null ? `${r.exchange_pct}%` : "—"}
-                                    </div>
-                                  )}
-                            </td>
-                            <td className="px-1 py-1">
-                              {editable
-                                ? pctInput(r?.sale_pct, (v) => patchReason({ sale_pct: v }))
-                                : (
-                                    <div className="px-1 py-1.5 text-right text-sm tabular-nums">
-                                      {on && r?.sale_pct != null ? `${r.sale_pct}%` : "—"}
-                                    </div>
-                                  )}
-                            </td>
-                            <td className="px-1 py-1">
-                              {editable ? (
-                                <Input
-                                  className={inputCls}
-                                  disabled={!on}
-                                  value={on ? (r?.remark ?? "") : ""}
-                                  onChange={(e) =>
-                                    patchReason({ remark: e.target.value || null })
-                                  }
-                                />
-                              ) : (
-                                <div className="px-1 py-1.5 text-sm">
-                                  {on ? (r?.remark ?? "—") : "—"}
-                                </div>
+                          })
+                        : undefined;
+                    const selectReason = (key: "normal" | "promotion") => {
+                      if (!editable) return;
+                      if (selected === key) {
+                        // toggle off
+                        patch({ sale_reason: { [key]: { ...(active ?? {}), on: false } } });
+                        return;
+                      }
+                      // carry typed values over to the newly selected option
+                      patch({
+                        sale_reason: {
+                          [key]: {
+                            on: true,
+                            exchange_pct: active?.exchange_pct ?? null,
+                            sale_pct: active?.sale_pct ?? null,
+                            remark: active?.remark ?? null,
+                          },
+                        },
+                      });
+                    };
+                    const pctInput = (
+                      value: number | null | undefined,
+                      set: (v: number | null) => void,
+                    ) => (
+                      <div className="relative">
+                        <Input
+                          className={cn(numCls, "pr-6")}
+                          inputMode="decimal"
+                          disabled={!selected}
+                          value={selected ? (value ?? "") : ""}
+                          onChange={(e) => {
+                            const n = parseNum(e.target.value);
+                            set(n == null ? null : Math.min(100, Math.max(0, n)));
+                          }}
+                        />
+                        <span className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-xs text-muted-foreground">
+                          %
+                        </span>
+                      </div>
+                    );
+                    return (
+                      <div className="space-y-3">
+                        <div className="flex gap-2">
+                          {REASON_ROWS.map(({ key, label }) => (
+                            <button
+                              key={key}
+                              type="button"
+                              disabled={!editable}
+                              onClick={() => selectReason(key)}
+                              className={cn(
+                                "flex-1 rounded-lg border px-3 py-2 text-sm font-medium transition-colors",
+                                selected === key
+                                  ? "border-primary bg-primary/10 text-primary"
+                                  : "border-border/70 text-muted-foreground hover:bg-muted/50",
+                                !editable && "cursor-default",
                               )}
-                            </td>
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>,
+                            >
+                              {label}
+                            </button>
+                          ))}
+                        </div>
+                        <div className="grid grid-cols-[6rem_6rem_1fr] items-end gap-3">
+                          <Field label="ပစ္စည်းအလဲ">
+                            {editable
+                              ? pctInput(active?.exchange_pct, (v) => patchReason({ exchange_pct: v }))
+                              : (
+                                  <ReadOnly
+                                    value={active?.exchange_pct != null ? `${active.exchange_pct}%` : "—"}
+                                  />
+                                )}
+                          </Field>
+                          <Field label="ပစ္စည်းအရောင်း">
+                            {editable
+                              ? pctInput(active?.sale_pct, (v) => patchReason({ sale_pct: v }))
+                              : (
+                                  <ReadOnly
+                                    value={active?.sale_pct != null ? `${active.sale_pct}%` : "—"}
+                                  />
+                                )}
+                          </Field>
+                          <Field label="မှတ်ချက်">
+                            {editable ? (
+                              <Input
+                                className={inputCls}
+                                disabled={!selected}
+                                value={selected ? (active?.remark ?? "") : ""}
+                                onChange={(e) => patchReason({ remark: e.target.value || null })}
+                              />
+                            ) : (
+                              <ReadOnly value={active?.remark} />
+                            )}
+                          </Field>
+                        </div>
+                      </div>
+                    );
+                  })(),
                 )}
               </div>
 
