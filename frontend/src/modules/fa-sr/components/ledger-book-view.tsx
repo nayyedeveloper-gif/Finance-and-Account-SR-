@@ -75,7 +75,6 @@ const PAYMENT_TABS = [
   { key: "all", label: "All Transactions" },
   { key: "cash", label: "Cash" },
   { key: "bank", label: "Bank" },
-  { key: "currency", label: "Currency" },
 ] as const;
 
 const TRANSACTION_TYPES = [

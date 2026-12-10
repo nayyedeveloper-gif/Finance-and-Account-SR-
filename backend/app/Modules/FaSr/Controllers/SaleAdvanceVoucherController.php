@@ -322,7 +322,7 @@ class SaleAdvanceVoucherController extends Controller
             'lines' => ['required', 'array', 'min:1'],
             'lines.*.descriptions' => ['nullable', 'string', 'max:500'],
             'lines.*.gold_price' => ['nullable', 'numeric'],
-            'lines.*.method' => ['nullable', 'string', Rule::in(['Cash', 'Bank', 'Currency'])],
+            'lines.*.method' => ['nullable', 'string', Rule::in(['Cash', 'Bank'])],
             'lines.*.bank_code' => ['nullable', 'string', 'max:60'],
             'lines.*.bank_name' => ['nullable', 'string', 'max:160'],
             'lines.*.holder_name' => ['nullable', 'string', 'max:160'],

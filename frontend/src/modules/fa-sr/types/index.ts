@@ -1166,7 +1166,7 @@ export interface FaSrLedgerEntry {
   descriptions: string | null;
   coa_id: string | null;
   coa_name: string | null;
-  method: "Cash" | "Bank" | "Currency" | null;
+  method: "Cash" | "Bank" | null;
   bank_code: string | null;
   bank_name: string | null;
   holder_name: string | null;
@@ -1209,7 +1209,7 @@ export interface FaSrLedgerEntryInput {
   descriptions?: string | null;
   coa_id?: string | null;
   coa_name?: string | null;
-  method?: "Cash" | "Bank" | "Currency" | null;
+  method?: "Cash" | "Bank" | null;
   bank_code?: string | null;
   bank_name?: string | null;
   holder_name?: string | null;
@@ -1234,7 +1234,7 @@ export interface FaSrSaleAdvanceLine {
   line_no?: number;
   descriptions: string | null;
   gold_price: number | null;
-  method: "Cash" | "Bank" | "Currency" | null;
+  method: "Cash" | "Bank" | null;
   bank_code: string | null;
   bank_name: string | null;
   holder_name: string | null;
@@ -1312,7 +1312,7 @@ export interface FaSrOpenSaleAdvance {
 export interface FaSrSaleAdvanceLineInput {
   descriptions?: string | null;
   gold_price?: number | null;
-  method?: "Cash" | "Bank" | "Currency" | null;
+  method?: "Cash" | "Bank" | null;
   bank_code?: string | null;
   bank_name?: string | null;
   holder_name?: string | null;

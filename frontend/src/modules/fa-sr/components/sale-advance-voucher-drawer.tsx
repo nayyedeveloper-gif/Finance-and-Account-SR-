@@ -64,7 +64,6 @@ const COA_OPTIONS = [
 const METHOD_OPTIONS = [
   { value: "Cash", label: "Cash" },
   { value: "Bank", label: "Bank" },
-  { value: "Currency", label: "Currency" },
 ];
 
 const inputCls = "h-9 text-sm";

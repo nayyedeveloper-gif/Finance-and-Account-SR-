@@ -84,7 +84,7 @@ class LedgerEntryController extends Controller
             'descriptions' => ['nullable', 'string', 'max:2000'],
             'coa_id' => ['nullable', 'string', 'max:120'],
             'coa_name' => ['nullable', 'string', 'max:255'],
-            'method' => ['nullable', 'string', Rule::in(['Cash', 'Bank', 'Currency'])],
+            'method' => ['nullable', 'string', Rule::in(['Cash', 'Bank'])],
             'bank_code' => ['nullable', 'string', 'max:60'],
             'bank_name' => ['nullable', 'string', 'max:160'],
             'holder_name' => ['nullable', 'string', 'max:160'],
@@ -181,7 +181,7 @@ class LedgerEntryController extends Controller
             $query->where('coa_id', $request->query('coa_id'));
         }
         if ($request->filled('payment_tab') && $request->query('payment_tab') !== 'all') {
-            $map = ['cash' => 'Cash', 'bank' => 'Bank', 'currency' => 'Currency'];
+            $map = ['cash' => 'Cash', 'bank' => 'Bank'];
             $method = $map[$request->query('payment_tab')] ?? null;
             if ($method) {
                 $query->where('method', $method);
@@ -224,7 +224,7 @@ class LedgerEntryController extends Controller
             }
         }
         if ($request->filled('payment_tab') && $request->query('payment_tab') !== 'all') {
-            $map = ['cash' => 'Cash', 'bank' => 'Bank', 'currency' => 'Currency'];
+            $map = ['cash' => 'Cash', 'bank' => 'Bank'];
             if ($m = $map[$request->query('payment_tab')] ?? null) {
                 $query->where('method', $m);
             }
