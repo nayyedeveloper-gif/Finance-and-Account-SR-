@@ -47,12 +47,8 @@ export const emptyPayment = (over: Partial<PaymentDraft> = {}): PaymentDraft => 
   ...over,
 });
 
-/** Voucher.xlsx pre-seeded COA lines. */
-export const defaultPayments = (): PaymentDraft[] => [
-  emptyPayment({ account_id: "4001", account_name: "Sale - Diamond (F.G)", paid_type: "Cash" }),
-  emptyPayment({ account_id: "1612", account_name: "Stamp Duty", paid_type: "Bank" }),
-  emptyPayment({ account_id: "7062", account_name: "Tax Surplus / Shortage", paid_type: "Cash" }),
-];
+/** New invoices start with a single blank payment row (no pre-seeded lines). */
+export const defaultPayments = (): PaymentDraft[] => [emptyPayment()];
 
 export function emptyDraft(): DraftRow {
   return {

@@ -416,12 +416,42 @@ export function SalesInvoiceDrawer({ request, onClose, onSaved }: Props) {
 
   const save = async () => {
     if (!row) return;
+    if (!row.branch_id) {
+      toast.error(trField("Select the branch (ဆိုင်ခွဲအမှတ်)"));
+      return;
+    }
     if (!row.invoice_no?.trim()) {
       toast.error(trField("Enter the voucher number"));
       return;
     }
     if (!row.invoice_date) {
       toast.error(trField("Pick the date"));
+      return;
+    }
+    if (!row.book_type?.trim()) {
+      toast.error(trField("Enter the book type"));
+      return;
+    }
+    if (!row.customer_name?.trim()) {
+      toast.error(trField("Enter the customer name (ဝယ်ယူသူအမည်)"));
+      return;
+    }
+    if (!row.item_code?.trim()) {
+      toast.error(trField("Select the item code"));
+      return;
+    }
+    const hasPayment = row.payments.some(
+      (p) =>
+        (p.account_id ?? "").trim() !== "" ||
+        Number(p.receipt ?? 0) > 0 ||
+        Number(p.payment ?? 0) > 0,
+    );
+    if (!hasPayment) {
+      toast.error(trField("Fill at least one payment row"));
+      return;
+    }
+    if (!(row.sale_reason?.normal?.on || row.sale_reason?.promotion?.on)) {
+      toast.error(trField("Select an အကြောင်းအရာ option"));
       return;
     }
     const payload = {
@@ -562,7 +592,7 @@ export function SalesInvoiceDrawer({ request, onClose, onSaved }: Props) {
     );
   };
 
-  const groupCard = (title: string, children: React.ReactNode, cls?: string) => (
+  const groupCard = (title: React.ReactNode, children: React.ReactNode, cls?: string) => (
     <section className={cn("rounded-xl border border-border/80 bg-card", cls)}>
       <div className="border-b border-border/60 px-4 py-2.5">
         <h3 className="text-sm font-semibold text-foreground">{title}</h3>
@@ -627,7 +657,7 @@ export function SalesInvoiceDrawer({ request, onClose, onSaved }: Props) {
                 {groupCard(
                   "ပြေစာ အချက်အလက်များ",
                   <div className="grid grid-cols-2 gap-3">
-                    <Field label="ဆိုင်ခွဲအမှတ်">
+                    <Field label="ဆိုင်ခွဲအမှတ်" required>
                       {editable ? (
                         <SearchableSelect
                           value={row.branch_id ?? ""}
@@ -701,7 +731,7 @@ export function SalesInvoiceDrawer({ request, onClose, onSaved }: Props) {
                         <ReadOnly value={row.channel} />
                       )}
                     </Field>
-                    <Field label="Book Type">
+                    <Field label="Book Type" required>
                       {editable ? (
                         <>
                           <Input
@@ -725,7 +755,7 @@ export function SalesInvoiceDrawer({ request, onClose, onSaved }: Props) {
                 {groupCard(
                   "ဖောက်သည်အချက်အလက်များ",
                   <div className="grid grid-cols-2 gap-3">
-                    <Field label="ဝယ်ယူသူအမည်">
+                    <Field label="ဝယ်ယူသူအမည်" required>
                       {editable ? (
                         <Input
                           className={inputCls}
@@ -870,7 +900,7 @@ export function SalesInvoiceDrawer({ request, onClose, onSaved }: Props) {
                 "ပစ္စည်းအချက်အလက်များ",
                 <div className="space-y-3">
                   <div className="max-w-sm">
-                    <Field label="Item Code">
+                    <Field label="Item Code" required>
                       {editable ? (
                         <SearchableSelect
                           value={row.item_code ?? ""}
@@ -1130,7 +1160,9 @@ export function SalesInvoiceDrawer({ request, onClose, onSaved }: Props) {
                   </div>,
                 )}
                 {groupCard(
-                  "အကြောင်းအရာ",
+                  <>
+                    အကြောင်းအရာ <span className="text-destructive">*</span>
+                  </>,
                   (() => {
                     const reason = row.sale_reason ?? {};
                     const selected: "normal" | "promotion" | null = reason.normal?.on
@@ -1254,7 +1286,9 @@ export function SalesInvoiceDrawer({ request, onClose, onSaved }: Props) {
 
               {/* Group 6 — payments */}
               {groupCard(
-                "ငွေပေးချေမှု အချက်အလက်များ",
+                <>
+                  ငွေပေးချေမှု အချက်အလက်များ <span className="text-destructive">*</span>
+                </>,
                 <div className="space-y-2">
                   {row.payments.map((p) => (
                     <div

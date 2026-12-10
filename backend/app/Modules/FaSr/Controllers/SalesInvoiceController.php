@@ -86,6 +86,19 @@ class SalesInvoiceController extends Controller
         $orgId = $this->context->organizationId();
         $validated = $this->validatePayload($request, $orgId);
         $payments = $this->validatedPayments($request) ?? $this->defaultPayments();
+        if (count($payments) === 0) {
+            throw ValidationException::withMessages([
+                'payments' => ['At least one payment row is required.'],
+            ]);
+        }
+        $checked = collect($validated['sale_reason'] ?? [])
+            ->filter(fn ($r) => ($r['on'] ?? false) === true)
+            ->keys();
+        if ($checked->isEmpty()) {
+            throw ValidationException::withMessages([
+                'sale_reason' => ['Select ပုံမှန်အရောင်း or Promotion အရောင်း.'],
+            ]);
+        }
 
         $row = DB::transaction(function () use ($orgId, $validated, $payments, $request) {
             $invoice = SalesInvoice::create([
@@ -113,6 +126,11 @@ class SalesInvoiceController extends Controller
         $row = $this->orgQuery()->findOrFail($id);
         $validated = $this->validatePayload($request, $orgId, $row->id);
         $payments = $this->validatedPayments($request);
+        if ($payments !== null && count($payments) === 0) {
+            throw ValidationException::withMessages([
+                'payments' => ['At least one payment row is required.'],
+            ]);
+        }
 
         DB::transaction(function () use ($row, $validated, $payments) {
             $row->update($validated);
@@ -509,14 +527,10 @@ class SalesInvoiceController extends Controller
         $movement->delete();
     }
 
-    /** Pre-seeded payment lines from Voucher.xlsx (both columns start empty). */
+    /** New invoices start with blank payment lines (no pre-seeded COA rows). */
     private function defaultPayments(): array
     {
-        return [
-            ['account_id' => '4001', 'account_name' => 'Sale - Diamond (F.G)', 'paid_type' => 'Cash'],
-            ['account_id' => '1612', 'account_name' => 'Stamp Duty', 'paid_type' => 'Bank'],
-            ['account_id' => '7062', 'account_name' => 'Tax Surplus / Shortage', 'paid_type' => 'Cash'],
-        ];
+        return [];
     }
 
     /** @return array<int, array<string, mixed>>|null */
@@ -564,13 +578,13 @@ class SalesInvoiceController extends Controller
                     ->ignore($ignoreId),
             ],
             'branch_id' => [
-                'nullable', 'uuid',
+                'required', 'uuid',
                 Rule::exists('branches', 'id')->where('organization_id', $orgId),
             ],
             'invoice_date' => ['required', 'date'],
             'channel' => ['nullable', 'string', Rule::in(['online', 'offline'])],
-            'book_type' => ['nullable', 'string', 'max:60'],
-            'customer_name' => ['nullable', 'string', 'max:160'],
+            'book_type' => ['required', 'string', 'max:60'],
+            'customer_name' => ['required', 'string', 'max:160'],
             'customer_phone' => ['nullable', 'string', 'max:40'],
             'nrc_no' => ['nullable', 'string', 'max:120'],
             'township' => ['nullable', 'string', 'max:120'],
@@ -580,7 +594,7 @@ class SalesInvoiceController extends Controller
                 'nullable', 'uuid',
                 Rule::exists('fa_sr_diamond_inventories', 'id')->where('organization_id', $orgId),
             ],
-            'item_code' => ['nullable', 'string', 'max:120'],
+            'item_code' => ['required', 'string', 'max:120'],
             'item_category' => ['nullable', 'string', 'max:120'],
             'item_name' => ['nullable', 'string', 'max:255'],
             'density' => ['nullable', 'string', 'max:120'],
@@ -638,6 +652,11 @@ class SalesInvoiceController extends Controller
             $checked = collect($validated['sale_reason'] ?? [])
                 ->filter(fn ($r) => ($r['on'] ?? false) === true)
                 ->keys();
+            if ($checked->isEmpty()) {
+                throw ValidationException::withMessages([
+                    'sale_reason' => ['Select ပုံမှန်အရောင်း or Promotion အရောင်း.'],
+                ]);
+            }
             $validated['sale_type'] = $checked->count() === 1 ? $checked->first() : null;
         }
 
