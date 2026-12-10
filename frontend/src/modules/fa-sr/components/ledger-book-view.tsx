@@ -132,18 +132,12 @@ export function LedgerBookView({ bookType, title, description }: Props) {
   const [columns, setColumns] = useState<string[]>([...DEFAULT_COLUMNS]);
   const [exporting, setExporting] = useState(false);
 
-  const duplicateBranchNames = useMemo(() => {
-    const counts = new Map<string, number>();
-    for (const b of branches ?? []) {
-      counts.set(b.name.trim(), (counts.get(b.name.trim()) ?? 0) + 1);
-    }
-    return new Set([...counts.entries()].filter(([, c]) => c > 1).map(([n]) => n));
-  }, [branches]);
+  const branchLabel = (b: FaSrBranch): string => b.mtl_shop_no?.trim() || b.name;
 
-  const branchLabel = (b: FaSrBranch): string =>
-    duplicateBranchNames.has(b.name.trim()) && b.township?.trim()
-      ? `${b.name} (${b.township})`
-      : b.name;
+  const branchById = useMemo(
+    () => new Map((branches ?? []).map((b) => [b.id, b])),
+    [branches],
+  );
 
   const branchOptions = useMemo(
     () => (branches ?? []).map((b) => ({ value: b.id, label: branchLabel(b) })),
@@ -475,7 +469,9 @@ export function LedgerBookView({ bookType, title, description }: Props) {
                         {entry.entry_date}
                       </TableCell>
                       <TableCell className="text-sm">
-                        {entry.branch_name ?? "—"}
+                        {(entry.branch_id && branchById.get(entry.branch_id)
+                          ? branchLabel(branchById.get(entry.branch_id)!)
+                          : entry.branch_name) ?? "—"}
                       </TableCell>
                       <TableCell className="text-sm">
                         {entry.source_type === "sale_invoice" ? (

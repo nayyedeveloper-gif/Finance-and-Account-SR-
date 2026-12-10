@@ -818,19 +818,7 @@ export function DiamondInventoryWorkbench() {
     () => new Map((masterBranches ?? []).map((b) => [b.id, b])),
     [masterBranches],
   );
-  const duplicateBranchNames = useMemo(() => {
-    const counts = new Map<string, number>();
-    for (const b of masterBranches ?? []) {
-      const name = b.name.trim();
-      counts.set(name, (counts.get(name) ?? 0) + 1);
-    }
-    return new Set([...counts.entries()].filter(([, c]) => c > 1).map(([n]) => n));
-  }, [masterBranches]);
-
-  const branchLabel = (b: FaSrBranch): string =>
-    duplicateBranchNames.has(b.name.trim()) && b.township?.trim()
-      ? `${b.name} (${b.township})`
-      : b.name;
+  const branchLabel = (b: FaSrBranch): string => b.mtl_shop_no?.trim() || b.name;
 
   const displayPurchaseBranch = (row: DraftRow): string | null => {
     const linked = row.branch_id ? branchById.get(row.branch_id) : undefined;
@@ -854,7 +842,7 @@ export function DiamondInventoryWorkbench() {
       })),
     ],
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [masterBranches, duplicateBranchNames],
+    [masterBranches],
   );
 
   const nextSort = useMemo(

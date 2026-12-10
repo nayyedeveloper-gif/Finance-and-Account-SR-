@@ -141,19 +141,7 @@ export function DiamondTransferHistoryWorkbench() {
     () => new Map((masterBranches ?? []).map((b) => [b.id, b])),
     [masterBranches],
   );
-  const duplicateBranchNames = useMemo(() => {
-    const counts = new Map<string, number>();
-    for (const b of masterBranches ?? []) {
-      const name = b.name.trim();
-      counts.set(name, (counts.get(name) ?? 0) + 1);
-    }
-    return new Set([...counts.entries()].filter(([, c]) => c > 1).map(([n]) => n));
-  }, [masterBranches]);
-
-  const branchLabel = (b: FaSrBranch): string =>
-    duplicateBranchNames.has(b.name.trim()) && b.township?.trim()
-      ? `${b.name} (${b.township})`
-      : b.name;
+  const branchLabel = (b: FaSrBranch): string => b.mtl_shop_no?.trim() || b.name;
 
   const displayBranch = (id: string | null | undefined, fallback: string | null | undefined): string | null => {
     const linked = id ? branchById.get(id) : undefined;

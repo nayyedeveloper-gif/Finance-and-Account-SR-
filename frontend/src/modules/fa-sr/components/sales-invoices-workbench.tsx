@@ -192,18 +192,7 @@ export function SalesInvoicesWorkbench() {
   const exportSelected = () =>
     exportFile("xlsx", { ...exportQuery(), ids: selectedVisible.join(",") });
 
-  const duplicateBranchNames = useMemo(() => {
-    const counts = new Map<string, number>();
-    for (const b of branches ?? []) {
-      counts.set(b.name.trim(), (counts.get(b.name.trim()) ?? 0) + 1);
-    }
-    return new Set([...counts.entries()].filter(([, c]) => c > 1).map(([n]) => n));
-  }, [branches]);
-
-  const branchLabel = (b: FaSrBranch): string =>
-    duplicateBranchNames.has(b.name.trim()) && b.township?.trim()
-      ? `${b.name} (${b.township})`
-      : b.name;
+  const branchLabel = (b: FaSrBranch): string => b.mtl_shop_no?.trim() || b.name;
 
   const rowBranch = (row: FaSrSalesInvoice) => {
     const b = branches?.find((x) => x.id === row.branch_id);
