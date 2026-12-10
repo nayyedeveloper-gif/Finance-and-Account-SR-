@@ -99,7 +99,7 @@ export function emptyDraft(): DraftRow {
     sale_name: null,
     operation_group: null,
     sale_type: null,
-    sale_reason: null,
+    sale_reason: { normal: { on: true } },
     status: "issued",
     notes: null,
     payments: defaultPayments(),

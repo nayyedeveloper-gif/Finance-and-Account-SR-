@@ -597,10 +597,11 @@ export function SalesInvoiceDrawer({ request, onClose, onSaved }: Props) {
     );
   };
 
-  const groupCard = (title: React.ReactNode, children: React.ReactNode, cls?: string) => (
+  const groupCard = (title: React.ReactNode, children: React.ReactNode, cls?: string, headerRight?: React.ReactNode) => (
     <section className={cn("rounded-xl border border-border/80 bg-card", cls)}>
-      <div className="border-b border-border/60 px-4 py-2.5">
+      <div className="flex items-center justify-between gap-2 border-b border-border/60 px-4 py-2.5">
         <h3 className="text-sm font-semibold text-foreground">{title}</h3>
+        {headerRight}
       </div>
       <div className="p-4">{children}</div>
     </section>
@@ -1243,9 +1244,7 @@ export function SalesInvoiceDrawer({ request, onClose, onSaved }: Props) {
                   </div>,
                 )}
                 {groupCard(
-                  <>
-                    အကြောင်းအရာ <span className="text-destructive">*</span>
-                  </>,
+                  <>အကြောင်းအရာ</>,
                   (() => {
                     const reason = row.sale_reason ?? {};
                     const selected: "normal" | "promotion" | null = reason.normal?.on
@@ -1269,25 +1268,6 @@ export function SalesInvoiceDrawer({ request, onClose, onSaved }: Props) {
                             },
                           })
                         : undefined;
-                    const selectReason = (key: "normal" | "promotion") => {
-                      if (!editable) return;
-                      if (selected === key) {
-                        // toggle off
-                        patch({ sale_reason: { [key]: { ...(active ?? {}), on: false } } });
-                        return;
-                      }
-                      // carry typed values over to the newly selected option
-                      patch({
-                        sale_reason: {
-                          [key]: {
-                            on: true,
-                            exchange_pct: active?.exchange_pct ?? null,
-                            sale_pct: active?.sale_pct ?? null,
-                            remark: active?.remark ?? null,
-                          },
-                        },
-                      });
-                    };
                     const pctInput = (
                       value: number | null | undefined,
                       set: (v: number | null) => void,
@@ -1309,27 +1289,8 @@ export function SalesInvoiceDrawer({ request, onClose, onSaved }: Props) {
                       </div>
                     );
                     return (
-                      <div className="space-y-3">
-                        <div className="flex gap-2">
-                          {REASON_ROWS.map(({ key, label }) => (
-                            <button
-                              key={key}
-                              type="button"
-                              disabled={!editable}
-                              onClick={() => selectReason(key)}
-                              className={cn(
-                                "flex-1 rounded-lg border px-3 py-2 text-sm font-medium transition-colors",
-                                selected === key
-                                  ? "border-primary bg-primary/10 text-primary"
-                                  : "border-border/70 text-muted-foreground hover:bg-muted/50",
-                                !editable && "cursor-default",
-                              )}
-                            >
-                              {label}
-                            </button>
-                          ))}
-                        </div>
-                        <div className="grid grid-cols-[6rem_6rem_1fr] items-end gap-3">
+                      <div className="grid grid-cols-12 items-end gap-3">
+                        <div className="col-span-3">
                           <Field label="ပစ္စည်းအလဲ">
                             {editable
                               ? pctInput(active?.exchange_pct, (v) => patchReason({ exchange_pct: v }))
@@ -1339,6 +1300,8 @@ export function SalesInvoiceDrawer({ request, onClose, onSaved }: Props) {
                                   />
                                 )}
                           </Field>
+                        </div>
+                        <div className="col-span-3">
                           <Field label="ပစ္စည်းအရောင်း">
                             {editable
                               ? pctInput(active?.sale_pct, (v) => patchReason({ sale_pct: v }))
@@ -1348,6 +1311,8 @@ export function SalesInvoiceDrawer({ request, onClose, onSaved }: Props) {
                                   />
                                 )}
                           </Field>
+                        </div>
+                        <div className="col-span-6">
                           <Field label="မှတ်ချက်">
                             {editable ? (
                               <Input
@@ -1361,6 +1326,50 @@ export function SalesInvoiceDrawer({ request, onClose, onSaved }: Props) {
                             )}
                           </Field>
                         </div>
+                      </div>
+                    );
+                  })(),
+                  undefined,
+                  (() => {
+                    const reason = row.sale_reason ?? {};
+                    const selected: "normal" | "promotion" | null = reason.normal?.on
+                      ? "normal"
+                      : reason.promotion?.on
+                        ? "promotion"
+                        : null;
+                    const active = selected ? (reason[selected] ?? null) : null;
+                    return (
+                      <div className="flex rounded-md border border-border/70 p-0.5 text-[11px]">
+                        {REASON_ROWS.map(({ key, label }) => (
+                          <button
+                            key={key}
+                            type="button"
+                            disabled={!editable}
+                            onClick={() => {
+                              if (!editable || selected === key) return;
+                              // carry typed values over to the newly selected option
+                              patch({
+                                sale_reason: {
+                                  [key]: {
+                                    on: true,
+                                    exchange_pct: active?.exchange_pct ?? null,
+                                    sale_pct: active?.sale_pct ?? null,
+                                    remark: active?.remark ?? null,
+                                  },
+                                },
+                              });
+                            }}
+                            className={cn(
+                              "rounded px-2 py-0.5 font-medium transition-colors",
+                              selected === key
+                                ? "bg-primary/15 text-primary"
+                                : "text-muted-foreground hover:bg-muted/50",
+                              !editable && "cursor-default",
+                            )}
+                          >
+                            {label}
+                          </button>
+                        ))}
                       </div>
                     );
                   })(),
