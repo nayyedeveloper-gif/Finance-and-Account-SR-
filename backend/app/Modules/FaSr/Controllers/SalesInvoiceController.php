@@ -8,7 +8,9 @@ use App\Modules\FaSr\Models\GiaPrice;
 use App\Modules\FaSr\Models\SalesInvoice;
 use App\Modules\FaSr\Models\SalesInvoicePayment;
 use App\Modules\FaSr\Models\StockMovement;
+use App\Modules\FaSr\Models\LedgerEntry;
 use App\Modules\FaSr\Support\Nrc;
+use App\Modules\FaSr\Support\SaleInvoiceLedgerService;
 use App\Support\OrganizationContext;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
@@ -49,7 +51,10 @@ class SalesInvoiceController extends Controller
         'holder_name', 'bank_account', 'receipt', 'payment', 'remark',
     ];
 
-    public function __construct(private OrganizationContext $context) {}
+    public function __construct(
+        private OrganizationContext $context,
+        private SaleInvoiceLedgerService $ledger,
+    ) {}
 
     public function index(Request $request)
     {
@@ -111,6 +116,7 @@ class SalesInvoiceController extends Controller
             ]);
             $this->replacePayments($invoice, $payments);
             $this->syncItemSale($invoice);
+            $this->ledger->sync($invoice);
 
             return $invoice;
         });
@@ -140,6 +146,7 @@ class SalesInvoiceController extends Controller
                 $this->replacePayments($row, $payments);
             }
             $this->syncItemSale($row);
+            $this->ledger->sync($row->refresh());
         });
 
         return response()->json([
@@ -155,6 +162,7 @@ class SalesInvoiceController extends Controller
 
         DB::transaction(function () use ($row) {
             $this->restoreItemSale($row);
+            $this->ledger->unsync($row);
             $row->payments()->delete();
             $row->delete();
         });
@@ -177,6 +185,7 @@ class SalesInvoiceController extends Controller
             $rows = $this->orgQuery()->whereIn('id', $validated['ids'])->get();
             foreach ($rows as $row) {
                 $this->restoreItemSale($row);
+                $this->ledger->unsync($row);
                 $row->payments()->delete();
                 $row->delete();
                 $deleted++;
@@ -341,7 +350,8 @@ class SalesInvoiceController extends Controller
                 'invoice_date' => $this->nullableDate($invoiceDate) ?? now()->toDateString(),
                 'branch_id' => $branchId,
                 'channel' => strtolower(trim((string) $channel)) === 'online' ? 'online' : 'offline',
-                'book_type' => $this->nullableStr($bookType, 60),
+                'book_type' => LedgerEntry::BOOK_LABELS[LedgerEntry::bookTargetOf($bookType)],
+                'book_target' => LedgerEntry::bookTargetOf($bookType),
                 'customer_name' => $this->nullableStr($customerName, 160),
                 'customer_phone' => $this->normalizePhone($customerPhone),
                 'nrc_no' => Nrc::normalizeBurmese($this->nullableStr($nrcNo, 120)),
@@ -587,6 +597,7 @@ class SalesInvoiceController extends Controller
             'invoice_date' => ['required', 'date'],
             'channel' => ['nullable', 'string', Rule::in(['online', 'offline'])],
             'book_type' => ['required', 'string', 'max:60'],
+            'book_target' => ['nullable', 'string', Rule::in(['cash_book', 'director_office_book'])],
             'customer_name' => ['required', 'string', 'max:160'],
             'customer_phone' => ['nullable', 'string', 'max:40'],
             'nrc_no' => ['nullable', 'string', 'max:120'],
@@ -652,6 +663,13 @@ class SalesInvoiceController extends Controller
         if (array_key_exists('nrc_no', $validated)) {
             $validated['nrc_no'] = Nrc::normalizeBurmese($validated['nrc_no']);
         }
+
+        // Canonical book target + matching label — legacy book_type strings
+        // resolve to 'cash_book' unless they name the director office book.
+        $target = $validated['book_target']
+            ?? LedgerEntry::bookTargetOf($validated['book_type'] ?? null);
+        $validated['book_target'] = $target;
+        $validated['book_type'] = LedgerEntry::BOOK_LABELS[$target];
 
         if (array_key_exists('sale_reason', $validated)) {
             $validated['sale_reason'] = $this->sanitizeSaleReason($validated['sale_reason']);

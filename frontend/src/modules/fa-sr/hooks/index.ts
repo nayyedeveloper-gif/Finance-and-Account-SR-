@@ -56,6 +56,9 @@ import type {
   FaSrGoldStockTransfer,
   FaSrPurchaseInvoice,
   FaSrPurchaseInvoiceInput,
+  FaSrLedgerBookType,
+  FaSrLedgerEntryInput,
+  FaSrLedgerRegister,
   FaSrPurchaseItemLookup,
   FaSrSaleItemLookup,
   FaSrSalesInvoice,
@@ -1435,4 +1438,82 @@ export function useFaSrPurchaseInvoiceMutations() {
 
 export function useFaSrPurchaseInvoiceFileIo() {
   return useMasterFileIo("/fa-sr/purchase-invoices", "purchase-invoices");
+}
+
+export interface LedgerFilters {
+  search?: string;
+  branchId?: string;
+  transactionType?: string;
+  accountId?: string;
+  paymentTab?: string;
+  dateFrom?: string;
+  dateTo?: string;
+}
+
+function ledgerQuery(bookType: FaSrLedgerBookType, filters: LedgerFilters): string {
+  const qs = new URLSearchParams({ book_type: bookType });
+  if (filters.search) qs.set("search", filters.search);
+  if (filters.branchId) qs.set("branch_id", filters.branchId);
+  if (filters.transactionType && filters.transactionType !== "all")
+    qs.set("transaction_type", filters.transactionType);
+  if (filters.accountId) qs.set("account_id", filters.accountId);
+  if (filters.paymentTab && filters.paymentTab !== "all")
+    qs.set("payment_tab", filters.paymentTab);
+  if (filters.dateFrom) qs.set("date_from", filters.dateFrom);
+  if (filters.dateTo) qs.set("date_to", filters.dateTo);
+  return qs.toString();
+}
+
+export function useFaSrLedgerEntries(
+  bookType: FaSrLedgerBookType,
+  filters: LedgerFilters = {},
+) {
+  return useApi<FaSrLedgerRegister>(
+    `/fa-sr/ledger-entries?${ledgerQuery(bookType, filters)}`,
+  );
+}
+
+export function useFaSrLedgerMutations() {
+  const { mutate, loading } = useApiMutation();
+
+  const createEntry = (input: FaSrLedgerEntryInput) =>
+    mutate<FaSrLedgerEntryInput>("/fa-sr/ledger-entries", "POST", input, "Ledger entry created");
+
+  return { createEntry, loading };
+}
+
+/** POST /fa-sr/ledger-entries/export with the selected columns → xlsx download. */
+export async function exportFaSrLedgerEntries(
+  bookType: FaSrLedgerBookType,
+  filters: LedgerFilters,
+  columns: string[],
+): Promise<void> {
+  try {
+    const token = getAuthToken();
+    const res = await fetch(`${API_URL}/fa-sr/ledger-entries/export`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Accept: "application/octet-stream",
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      },
+      body: JSON.stringify({
+        book_type: bookType,
+        columns,
+        ...Object.fromEntries(
+          Object.entries(ledgerQuery(bookType, filters)).filter(
+            ([k]) => k !== "book_type",
+          ),
+        ),
+      }),
+    });
+    if (!res.ok) {
+      const data = await res.json().catch(() => null);
+      throw new Error(data?.message || `Export failed (${res.status})`);
+    }
+    await saveDownloadedFile(res, "ledger.xlsx");
+    toast.success("Export downloaded");
+  } catch (e) {
+    toast.error(e instanceof Error ? e.message : "Export failed");
+  }
 }

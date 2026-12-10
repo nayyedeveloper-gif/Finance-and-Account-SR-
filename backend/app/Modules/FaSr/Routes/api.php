@@ -15,6 +15,7 @@ use App\Modules\FaSr\Controllers\ItemCategoryController;
 use App\Modules\FaSr\Controllers\ItemGroupController;
 use App\Modules\FaSr\Controllers\ItemMasterController;
 use App\Modules\FaSr\Controllers\ItemTypeController;
+use App\Modules\FaSr\Controllers\LedgerEntryController;
 use App\Modules\FaSr\Controllers\MasterLookupController;
 use App\Modules\FaSr\Controllers\PlatinumAdjustmentController;
 use App\Modules\FaSr\Controllers\PlatinumInventoryController;
@@ -437,5 +438,14 @@ Route::middleware(['auth:sanctum', 'org.context'])->prefix('fa-sr')->group(funct
             ->middleware('permission:fa_sr.purchase_invoices.update');
         Route::delete('/{id}', [PurchaseInvoiceController::class, 'destroy'])
             ->middleware('permission:fa_sr.purchase_invoices.delete');
+    });
+
+    Route::prefix('ledger-entries')->group(function () {
+        Route::get('/', [LedgerEntryController::class, 'index'])
+            ->middleware('permission:fa_sr.accounting_books.view');
+        Route::post('/', [LedgerEntryController::class, 'store'])
+            ->middleware('permission:fa_sr.accounting_books.create');
+        Route::post('/export', [LedgerEntryController::class, 'export'])
+            ->middleware('permission:fa_sr.accounting_books.view');
     });
 });

@@ -21,6 +21,7 @@ class SalesInvoice extends Model
         'invoice_date',
         'channel',
         'book_type',
+        'book_target',
         'customer_name',
         'customer_phone',
         'nrc_no',

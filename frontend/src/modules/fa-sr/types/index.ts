@@ -1144,3 +1144,75 @@ export interface FaSrPurchaseItemLookup {
   branch_id: string | null;
   stock_branch: string | null;
 }
+
+/* ---------- Accounting Management (ledger books) ---------- */
+
+export type FaSrLedgerBookType = "cash_book" | "director_office_book";
+
+export interface FaSrLedgerEntry {
+  id: string;
+  book_type: FaSrLedgerBookType;
+  source_type: "sale_invoice" | "manual" | string;
+  source_id: string | null;
+  sale_invoice_payment_id: string | null;
+  entry_date: string | null;
+  branch_id: string | null;
+  branch_name?: string | null;
+  voucher_no: string | null;
+  product_code_ref: string | null;
+  customer_name: string | null;
+  account_id: string | null;
+  account_name: string | null;
+  payment_method: "Cash" | "Bank" | "Currency" | null;
+  bank_code: string | null;
+  bank_name: string | null;
+  holder_name: string | null;
+  bank_account: string | null;
+  income_amount: number;
+  expense_amount: number;
+  transaction_type: string | null;
+  for_cash_flow: boolean;
+  remark: string | null;
+  /** Running balance after this row (index response only). */
+  balance?: number;
+}
+
+export interface FaSrLedgerGroup {
+  date: string;
+  daily_opening: number;
+  daily_closing: number;
+  entries: FaSrLedgerEntry[];
+}
+
+export interface FaSrLedgerRegister {
+  book_type: FaSrLedgerBookType;
+  count: number;
+  summary: {
+    opening_balance: number;
+    total_income: number;
+    total_expense: number;
+    closing_balance: number;
+  };
+  groups: FaSrLedgerGroup[];
+}
+
+export interface FaSrLedgerEntryInput {
+  book_type: FaSrLedgerBookType;
+  entry_date: string;
+  branch_id?: string | null;
+  voucher_no?: string | null;
+  product_code_ref?: string | null;
+  customer_name?: string | null;
+  account_id?: string | null;
+  account_name?: string | null;
+  payment_method?: "Cash" | "Bank" | "Currency" | null;
+  bank_code?: string | null;
+  bank_name?: string | null;
+  holder_name?: string | null;
+  bank_account?: string | null;
+  income_amount?: number | null;
+  expense_amount?: number | null;
+  transaction_type?: string | null;
+  for_cash_flow?: boolean;
+  remark?: string | null;
+}
