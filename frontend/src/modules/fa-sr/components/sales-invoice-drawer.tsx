@@ -1443,7 +1443,14 @@ export function SalesInvoiceDrawer({ request, onClose, onSaved }: Props) {
                               onChange={(v) =>
                                 patchPay(p.clientKey, {
                                   paid_type: v,
-                                  ...(v === "Bank" ? {} : { bank_code: null, bank_name: null }),
+                                  ...(v === "Bank"
+                                    ? {}
+                                    : {
+                                        bank_code: null,
+                                        bank_name: null,
+                                        holder_name: null,
+                                        bank_account: null,
+                                      }),
                                 })
                               }
                               options={PAID_TYPE_OPTIONS}
@@ -1480,6 +1487,7 @@ export function SalesInvoiceDrawer({ request, onClose, onSaved }: Props) {
                           {editable ? (
                             <Input
                               className={inputCls}
+                              disabled={p.paid_type !== "Bank"}
                               value={p.holder_name ?? ""}
                               onChange={(e) =>
                                 patchPay(p.clientKey, { holder_name: e.target.value || null })
@@ -1493,6 +1501,7 @@ export function SalesInvoiceDrawer({ request, onClose, onSaved }: Props) {
                           {editable ? (
                             <Input
                               className={inputCls}
+                              disabled={p.paid_type !== "Bank"}
                               value={p.bank_account ?? ""}
                               onChange={(e) =>
                                 patchPay(p.clientKey, { bank_account: e.target.value || null })
