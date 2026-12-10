@@ -136,12 +136,17 @@ export function SalesInvoiceDrawer({ request, onClose, onSaved }: Props) {
   const [row, setRow] = useState<DraftRow | null>(null);
   const [nrc, setNrc] = useState<NrcParts>({ state: "", township: "", citizenship: "", digits: "" });
   const dirtyRef = useRef(false);
+  /** Branch of the item picked this session — stale item is cleared on branch switch. */
+  const itemBranchRef = useRef<string | null>(null);
 
   const invoiceId = request?.id ?? null;
   const { data: invoice, loading: initialLoading } = useFaSrSalesInvoice(rendered ? invoiceId : null);
   const { createInvoice, updateInvoice, loading: saving } = useFaSrSalesInvoiceMutations();
   const { data: branches } = useFaSrBranches();
-  const { data: inventories } = useFaSrDiamondInventories({ stockView: "in_stock" });
+  const { data: inventories } = useFaSrDiamondInventories({
+    stockView: "in_stock",
+    branchId: row?.branch_id ?? undefined,
+  });
   const { data: coaRows } = useFaSrAccountingMasters("chart-of-accounts");
   const { data: bankRows } = useFaSrAccountingMasters("bank-accounts");
   const { data: bookTypes } = useFaSrSalesInvoiceBookTypes();
@@ -154,6 +159,7 @@ export function SalesInvoiceDrawer({ request, onClose, onSaved }: Props) {
     setMode(request.mode);
     setRow(request.id === null ? emptyDraft() : null);
     setNrc({ state: "", township: "", citizenship: "", digits: "" });
+    itemBranchRef.current = null;
     dirtyRef.current = false;
     const t = requestAnimationFrame(() => setVisible(true));
     return () => cancelAnimationFrame(t);
@@ -235,8 +241,12 @@ export function SalesInvoiceDrawer({ request, onClose, onSaved }: Props) {
         opts.push({ value: code, label: code });
       }
     }
+    // keep the invoice's own item selectable even when already sold out
+    if (row?.item_code && !seen.has(row.item_code)) {
+      opts.unshift({ value: row.item_code, label: row.item_code });
+    }
     return opts;
-  }, [inventories]);
+  }, [inventories, row?.item_code]);
 
   const nrcStateOptions = useMemo(
     () =>
@@ -331,6 +341,7 @@ export function SalesInvoiceDrawer({ request, onClose, onSaved }: Props) {
     if (!code) return;
     const info = await lookupSaleInvoiceItem(code);
     if (!info) return;
+    itemBranchRef.current = info.branch_id ?? null;
     setRow((prev) =>
       prev
         ? withItemWeights({
@@ -622,7 +633,31 @@ export function SalesInvoiceDrawer({ request, onClose, onSaved }: Props) {
                       {editable ? (
                         <SearchableSelect
                           value={row.branch_id ?? ""}
-                          onChange={(v) => patch({ branch_id: v || null })}
+                          onChange={(v) => {
+                            const next = v || null;
+                            if (next && itemBranchRef.current && next !== itemBranchRef.current) {
+                              // picked item is stocked at another branch — reset the item group
+                              itemBranchRef.current = null;
+                              patch({
+                                branch_id: next,
+                                inventory_id: null,
+                                item_code: null,
+                                item_category: null,
+                                item_name: null,
+                                density: null,
+                                production_type: null,
+                                goldsmith_date: null,
+                                diamond_qty: null,
+                                gem_qty: null,
+                                diamond_carat: null,
+                                gem_carat: null,
+                                item_total_gram: null,
+                                ready_to_sale_price: null,
+                              });
+                            } else {
+                              patch({ branch_id: next });
+                            }
+                          }}
                           options={branchOptions}
                           placeholder={trField("Select branch")}
                           searchThreshold={6}

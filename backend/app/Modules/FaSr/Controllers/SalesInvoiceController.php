@@ -7,6 +7,7 @@ use App\Modules\FaSr\Models\DiamondInventory;
 use App\Modules\FaSr\Models\GiaPrice;
 use App\Modules\FaSr\Models\SalesInvoice;
 use App\Modules\FaSr\Models\SalesInvoicePayment;
+use App\Modules\FaSr\Models\StockMovement;
 use App\Support\OrganizationContext;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
@@ -14,6 +15,7 @@ use Illuminate\Routing\Controller;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use PhpOffice\PhpSpreadsheet\IOFactory;
 use PhpOffice\PhpSpreadsheet\Cell\DataType;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
@@ -93,6 +95,7 @@ class SalesInvoiceController extends Controller
                 'status' => $validated['status'] ?? 'issued',
             ]);
             $this->replacePayments($invoice, $payments);
+            $this->syncItemSale($invoice);
 
             return $invoice;
         });
@@ -116,6 +119,7 @@ class SalesInvoiceController extends Controller
             if ($payments !== null) {
                 $this->replacePayments($row, $payments);
             }
+            $this->syncItemSale($row);
         });
 
         return response()->json([
@@ -130,6 +134,7 @@ class SalesInvoiceController extends Controller
         $row = $this->orgQuery()->findOrFail($id);
 
         DB::transaction(function () use ($row) {
+            $this->restoreItemSale($row);
             $row->payments()->delete();
             $row->delete();
         });
@@ -151,6 +156,7 @@ class SalesInvoiceController extends Controller
         DB::transaction(function () use ($validated, &$deleted) {
             $rows = $this->orgQuery()->whereIn('id', $validated['ids'])->get();
             foreach ($rows as $row) {
+                $this->restoreItemSale($row);
                 $row->payments()->delete();
                 $row->delete();
                 $deleted++;
@@ -395,6 +401,112 @@ class SalesInvoiceController extends Controller
             'net_receipt_amount' => $receipt - $payment,
             'total_amount' => $receipt,
         ]);
+    }
+
+    /**
+     * Keep the linked diamond stock row in sync with this invoice:
+     * mark it sold/out on save, restore it when the item is detached or
+     * the invoice is deleted, and keep the sale movement's date/reference
+     * aligned with the invoice.
+     */
+    private function syncItemSale(SalesInvoice $invoice): void
+    {
+        $orgId = $invoice->organization_id;
+        $inventoryId = $invoice->inventory_id;
+
+        $movement = StockMovement::query()
+            ->where('organization_id', $orgId)
+            ->where('movement_type', 'sale')
+            ->where('meta->sale_invoice_id', $invoice->id)
+            ->latest('created_at')
+            ->first();
+
+        if ($movement && (! $inventoryId || $movement->inventory_id !== $inventoryId)) {
+            // item detached or swapped — return the previously sold row to stock
+            $this->restoreSaleMovement($movement);
+            $movement = null;
+        }
+
+        if (! $inventoryId) {
+            return;
+        }
+
+        if ($movement) {
+            $date = $invoice->invoice_date?->format('Y-m-d') ?? $movement->movement_date;
+            $movement->update([
+                'movement_date' => $date,
+                'reference_no' => $invoice->invoice_no,
+            ]);
+            DiamondInventory::query()
+                ->where('organization_id', $orgId)
+                ->whereKey($inventoryId)
+                ->update(['out_of_date' => $date]);
+
+            return;
+        }
+
+        $row = DiamondInventory::query()
+            ->where('organization_id', $orgId)
+            ->whereKey($inventoryId)
+            ->lockForUpdate()
+            ->first();
+        if (! $row) {
+            return;
+        }
+        if ((float) ($row->closing_qty ?? 0) < 1) {
+            throw ValidationException::withMessages([
+                'item_code' => ['Item is already sold out in stock inventory.'],
+            ]);
+        }
+
+        $date = $invoice->invoice_date?->format('Y-m-d') ?? now()->toDateString();
+        $row->out_qty = (float) ($row->out_qty ?? 0) + 1;
+        $row->out_of_date = $date;
+        $row->out_type = 'Sale';
+        $row->save();
+
+        StockMovement::create([
+            'organization_id' => $orgId,
+            'inventory_id' => $row->id,
+            'item_code' => $row->item_code,
+            'branch' => $row->stock_branch ?: $row->internal_purchase,
+            'branch_id' => $row->stock_branch_id ?: $row->branch_id,
+            'movement_type' => 'sale',
+            'quantity' => 1,
+            'movement_date' => $date,
+            'reference_no' => $invoice->invoice_no,
+            'notes' => 'Sale invoice '.$invoice->invoice_no,
+            'meta' => ['out_type' => 'Sale', 'sale_invoice_id' => $invoice->id],
+        ]);
+    }
+
+    /** Return the item(s) sold by this invoice to stock (on delete/void). */
+    private function restoreItemSale(SalesInvoice $invoice): void
+    {
+        StockMovement::query()
+            ->where('organization_id', $invoice->organization_id)
+            ->where('movement_type', 'sale')
+            ->where('meta->sale_invoice_id', $invoice->id)
+            ->get()
+            ->each(fn (StockMovement $movement) => $this->restoreSaleMovement($movement));
+    }
+
+    private function restoreSaleMovement(StockMovement $movement): void
+    {
+        $row = DiamondInventory::query()
+            ->where('organization_id', $movement->organization_id)
+            ->whereKey($movement->inventory_id)
+            ->lockForUpdate()
+            ->first();
+        if ($row) {
+            $row->out_qty = max(0, (float) ($row->out_qty ?? 0) - 1);
+            if ((float) $row->out_qty <= 0) {
+                $row->out_of_date = null;
+                $row->out_type = null;
+            }
+            $row->save();
+        }
+        $movement->delete();
     }
 
     /** Pre-seeded payment lines from Voucher.xlsx (both columns start empty). */
