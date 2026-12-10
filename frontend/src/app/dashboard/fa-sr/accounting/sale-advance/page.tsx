@@ -2,6 +2,6 @@
 
 import { SaleAdvanceWorkbench } from "@/modules/fa-sr/components/sale-advance-workbench";
 
-export default function VouchersSaleAdvancePage() {
+export default function AccountingSaleAdvancePage() {
   return <SaleAdvanceWorkbench />;
 }
