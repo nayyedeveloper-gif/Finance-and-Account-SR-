@@ -16,6 +16,8 @@ interface SegmentedPillToggleProps {
    * wide    — full-width h-9 control matching input height (Online/Offline style).
    */
   variant?: "compact" | "wide";
+  /** Stretch to the container width with equal-width segments. */
+  fill?: boolean;
   className?: string;
 }
 
@@ -26,6 +28,7 @@ export function SegmentedPillToggle({
   onChange,
   disabled = false,
   variant = "compact",
+  fill = false,
   className,
 }: SegmentedPillToggleProps) {
   const wide = variant === "wide";
@@ -34,6 +37,7 @@ export function SegmentedPillToggle({
       className={cn(
         "flex rounded-md border border-border/70 p-0.5",
         wide ? "h-9 w-full text-xs" : "text-[11px]",
+        !wide && fill && "w-full",
         className,
       )}
       role="group"
@@ -47,6 +51,7 @@ export function SegmentedPillToggle({
           className={cn(
             "rounded font-medium transition-colors",
             wide ? "flex-1 px-2" : "px-2 py-0.5",
+            !wide && fill && "flex-1",
             value === opt.value
               ? "bg-primary/15 text-primary"
               : "text-muted-foreground hover:bg-muted/50",

@@ -1438,6 +1438,7 @@ export function SalesInvoiceDrawer({ request, onClose, onSaved }: Props) {
                         <PayCell label="Paid Type" span="col-span-2" title={p.paid_type}>
                           {editable ? (
                             <SegmentedPillToggle
+                              fill
                               value={p.paid_type}
                               onChange={(v) =>
                                 patchPay(p.clientKey, {
