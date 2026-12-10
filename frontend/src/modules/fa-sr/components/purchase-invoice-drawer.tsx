@@ -48,6 +48,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { SearchableSelect } from "@/components/ui/searchable-select";
+import { SegmentedPillToggle } from "@/modules/fa-sr/components/segmented-pill-toggle";
 import { Loader2, Pencil, Plus, Trash2, X } from "lucide-react";
 import { trField } from "@/lib/i18n/i18n-store";
 import { cn } from "@/lib/utils";
@@ -702,36 +703,21 @@ export function PurchaseInvoiceDrawer({ request, onClose, onSaved }: Props) {
                       <div className="flex items-center justify-between gap-2">
                         <Label className="text-xs text-muted-foreground">နိုင်ငံသားစိစစ်ရေးကဒ်အမှတ်</Label>
                         {editable ? (
-                          <div className="flex rounded-md border border-border/70 p-0.5 text-[11px]">
-                            {(
-                              [
-                                ["registered", "မှတ်ပုံတင်ရှိ"],
-                                ["other", "မရှိ / အခြား"],
-                              ] as const
-                            ).map(([key, label]) => (
-                              <button
-                                key={key}
-                                type="button"
-                                onClick={() => {
-                                  setNrcMode(key);
-                                  if (key === "other") {
-                                    patch({
-                                      nrc_no:
-                                        normalizeBurmeseNrc(row.nrc_no) ?? "",
-                                    });
-                                  }
-                                }}
-                                className={cn(
-                                  "rounded px-2 py-0.5 font-medium transition-colors",
-                                  nrcMode === key
-                                    ? "bg-primary/15 text-primary"
-                                    : "text-muted-foreground hover:bg-muted/50",
-                                )}
-                              >
-                                {label}
-                              </button>
-                            ))}
-                          </div>
+                          <SegmentedPillToggle
+                            value={nrcMode}
+                            onChange={(key) => {
+                              setNrcMode(key as "registered" | "other");
+                              if (key === "other") {
+                                patch({
+                                  nrc_no: normalizeBurmeseNrc(row.nrc_no) ?? "",
+                                });
+                              }
+                            }}
+                            options={[
+                              { value: "registered", label: "မှတ်ပုံတင်ရှိ" },
+                              { value: "other", label: "မရှိ / အခြား" },
+                            ]}
+                          />
                         ) : null}
                       </div>
                       {editable ? (

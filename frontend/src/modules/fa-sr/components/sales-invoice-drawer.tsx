@@ -7,9 +7,9 @@ import {
   useFaSrBranches,
   useFaSrDiamondInventories,
   useFaSrSalesInvoice,
-  useFaSrSalesInvoiceBookTypes,
   useFaSrSalesInvoiceMutations,
 } from "@/modules/fa-sr/hooks";
+import { SegmentedPillToggle } from "@/modules/fa-sr/components/segmented-pill-toggle";
 import {
   NRC_CITIZENSHIPS,
   NRC_STATES,
@@ -74,6 +74,26 @@ const PAID_TYPE_OPTIONS = [
   { value: "Cash", label: "Cash" },
   { value: "Bank", label: "Bank" },
 ];
+
+const BOOK_TYPE_OPTIONS = [
+  { value: "Cash Book", label: "Cash Book" },
+  { value: "Director Office Book", label: "Director Office Book" },
+];
+
+const OPERATION_GROUP_OPTIONS = [
+  { value: "Operation Sale", label: "Operation Sale" },
+  { value: "Key Account Sale", label: "Key Account Sale" },
+];
+
+/** Append a legacy stored value as an extra option so it stays visible/selectable. */
+function withLegacyOption(
+  options: readonly { value: string; label: string }[],
+  value: string | null | undefined,
+): { value: string; label: string }[] {
+  return value && !options.some((o) => o.value === value)
+    ? [...options, { value, label: value }]
+    : [...options];
+}
 
 const REASON_ROWS = [
   { key: "normal", label: "ပုံမှန်အရောင်း" },
@@ -149,7 +169,13 @@ export function SalesInvoiceDrawer({ request, onClose, onSaved }: Props) {
   });
   const { data: coaRows } = useFaSrAccountingMasters("chart-of-accounts");
   const { data: bankRows } = useFaSrAccountingMasters("bank-accounts");
-  const { data: bookTypes } = useFaSrSalesInvoiceBookTypes();
+  const bookTypes = useMemo(() => {
+    const legacy =
+      row?.book_type && !BOOK_TYPE_OPTIONS.some((o) => o.value === row.book_type)
+        ? [{ value: row.book_type, label: row.book_type }]
+        : [];
+    return [...BOOK_TYPE_OPTIONS, ...legacy];
+  }, [row?.book_type]);
 
   const isNew = invoiceId === null;
   const editable = mode === "edit";
@@ -727,11 +753,11 @@ export function SalesInvoiceDrawer({ request, onClose, onSaved }: Props) {
                     </Field>
                     <Field label="Online/Offline">
                       {editable ? (
-                        <SearchableSelect
+                        <SegmentedPillToggle
+                          variant="wide"
                           value={row.channel ?? "offline"}
                           onChange={(v) => patch({ channel: v as "online" | "offline" })}
                           options={CHANNEL_OPTIONS}
-                          searchThreshold={99}
                         />
                       ) : (
                         <ReadOnly value={row.channel} />
@@ -739,19 +765,12 @@ export function SalesInvoiceDrawer({ request, onClose, onSaved }: Props) {
                     </Field>
                     <Field label="Book Type" required>
                       {editable ? (
-                        <>
-                          <Input
-                            className={inputCls}
-                            list="si-book-types"
-                            value={row.book_type ?? ""}
-                            onChange={(e) => patch({ book_type: e.target.value || null })}
-                          />
-                          <datalist id="si-book-types">
-                            {(bookTypes ?? []).map((bt) => (
-                              <option key={bt} value={bt} />
-                            ))}
-                          </datalist>
-                        </>
+                        <SegmentedPillToggle
+                          variant="wide"
+                          value={row.book_type}
+                          onChange={(v) => patch({ book_type: v })}
+                          options={bookTypes}
+                        />
                       ) : (
                         <ReadOnly value={row.book_type} />
                       )}
@@ -776,36 +795,21 @@ export function SalesInvoiceDrawer({ request, onClose, onSaved }: Props) {
                       <div className="flex items-center justify-between gap-2">
                         <Label className="text-xs text-muted-foreground">နိုင်ငံသားစိစစ်ရေးကဒ်အမှတ်</Label>
                         {editable ? (
-                          <div className="flex rounded-md border border-border/70 p-0.5 text-[11px]">
-                            {(
-                              [
-                                ["registered", "မှတ်ပုံတင်ရှိ"],
-                                ["other", "မရှိ / အခြား"],
-                              ] as const
-                            ).map(([key, label]) => (
-                              <button
-                                key={key}
-                                type="button"
-                                onClick={() => {
-                                  setNrcMode(key);
-                                  if (key === "other") {
-                                    patch({
-                                      nrc_no:
-                                        normalizeBurmeseNrc(row.nrc_no) ?? "",
-                                    });
-                                  }
-                                }}
-                                className={cn(
-                                  "rounded px-2 py-0.5 font-medium transition-colors",
-                                  nrcMode === key
-                                    ? "bg-primary/15 text-primary"
-                                    : "text-muted-foreground hover:bg-muted/50",
-                                )}
-                              >
-                                {label}
-                              </button>
-                            ))}
-                          </div>
+                          <SegmentedPillToggle
+                            value={nrcMode}
+                            onChange={(key) => {
+                              setNrcMode(key as "registered" | "other");
+                              if (key === "other") {
+                                patch({
+                                  nrc_no: normalizeBurmeseNrc(row.nrc_no) ?? "",
+                                });
+                              }
+                            }}
+                            options={[
+                              { value: "registered", label: "မှတ်ပုံတင်ရှိ" },
+                              { value: "other", label: "မရှိ / အခြား" },
+                            ]}
+                          />
                         ) : null}
                       </div>
                       {editable ? (
@@ -1226,7 +1230,6 @@ export function SalesInvoiceDrawer({ request, onClose, onSaved }: Props) {
                         ["cashier_name", "Cashier Name"],
                         ["branch_manager_name", "Branch Manager Name"],
                         ["sale_name", "Sale Name"],
-                        ["operation_group", "Operation Group"],
                       ] as const
                     ).map(([key, label]) => (
                       <Field key={key} label={label}>
@@ -1241,6 +1244,18 @@ export function SalesInvoiceDrawer({ request, onClose, onSaved }: Props) {
                         )}
                       </Field>
                     ))}
+                    <Field label="Operation Group">
+                      {editable ? (
+                        <SegmentedPillToggle
+                          variant="wide"
+                          value={row.operation_group}
+                          onChange={(v) => patch({ operation_group: v })}
+                          options={withLegacyOption(OPERATION_GROUP_OPTIONS, row.operation_group)}
+                        />
+                      ) : (
+                        <ReadOnly value={row.operation_group} />
+                      )}
+                    </Field>
                   </div>,
                 )}
                 {groupCard(
@@ -1339,38 +1354,25 @@ export function SalesInvoiceDrawer({ request, onClose, onSaved }: Props) {
                         : null;
                     const active = selected ? (reason[selected] ?? null) : null;
                     return (
-                      <div className="flex rounded-md border border-border/70 p-0.5 text-[11px]">
-                        {REASON_ROWS.map(({ key, label }) => (
-                          <button
-                            key={key}
-                            type="button"
-                            disabled={!editable}
-                            onClick={() => {
-                              if (!editable || selected === key) return;
-                              // carry typed values over to the newly selected option
-                              patch({
-                                sale_reason: {
-                                  [key]: {
-                                    on: true,
-                                    exchange_pct: active?.exchange_pct ?? null,
-                                    sale_pct: active?.sale_pct ?? null,
-                                    remark: active?.remark ?? null,
-                                  },
-                                },
-                              });
-                            }}
-                            className={cn(
-                              "rounded px-2 py-0.5 font-medium transition-colors",
-                              selected === key
-                                ? "bg-primary/15 text-primary"
-                                : "text-muted-foreground hover:bg-muted/50",
-                              !editable && "cursor-default",
-                            )}
-                          >
-                            {label}
-                          </button>
-                        ))}
-                      </div>
+                      <SegmentedPillToggle
+                        value={selected}
+                        disabled={!editable}
+                        onChange={(key) => {
+                          if (key === selected) return;
+                          // carry typed values over to the newly selected option
+                          patch({
+                            sale_reason: {
+                              [key]: {
+                                on: true,
+                                exchange_pct: active?.exchange_pct ?? null,
+                                sale_pct: active?.sale_pct ?? null,
+                                remark: active?.remark ?? null,
+                              },
+                            },
+                          });
+                        }}
+                        options={REASON_ROWS.map((r) => ({ value: r.key, label: r.label }))}
+                      />
                     );
                   })(),
                 )}
@@ -1435,12 +1437,15 @@ export function SalesInvoiceDrawer({ request, onClose, onSaved }: Props) {
                         </PayCell>
                         <PayCell label="Paid Type" span="col-span-2" title={p.paid_type}>
                           {editable ? (
-                            <SearchableSelect
-                              value={p.paid_type ?? ""}
-                              onChange={(v) => patchPay(p.clientKey, { paid_type: v || null })}
+                            <SegmentedPillToggle
+                              value={p.paid_type}
+                              onChange={(v) =>
+                                patchPay(p.clientKey, {
+                                  paid_type: v,
+                                  ...(v === "Bank" ? {} : { bank_code: null, bank_name: null }),
+                                })
+                              }
                               options={PAID_TYPE_OPTIONS}
-                              placeholder="—"
-                              searchThreshold={99}
                             />
                           ) : (
                             <div className="px-1.5 py-1.5 text-sm">{p.paid_type ?? "—"}</div>
@@ -1461,6 +1466,7 @@ export function SalesInvoiceDrawer({ request, onClose, onSaved }: Props) {
                               options={bankOptions}
                               placeholder="—"
                               searchThreshold={4}
+                              disabled={p.paid_type !== "Bank"}
                             />
                           ) : (
                             <div className="px-1.5 py-1.5 text-sm">{p.bank_code ?? "—"}</div>
