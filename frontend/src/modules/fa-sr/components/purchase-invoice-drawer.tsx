@@ -246,8 +246,8 @@ export function PurchaseInvoiceDrawer({ request, onClose, onSaved }: Props) {
     if (!st) return [];
     return NRC_TOWNSHIPS.filter((t) => t.state === st.value).map((t) => ({
       value: t.mm,
-      label: t.mm,
-      searchKeywords: t.en,
+      label: `(${t.en}) ${t.mm}`,
+      searchKeywords: `${t.en} ${t.mm}`,
     }));
   }, [nrc.state]);
 
