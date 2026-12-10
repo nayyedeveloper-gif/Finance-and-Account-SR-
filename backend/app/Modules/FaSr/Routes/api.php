@@ -20,6 +20,7 @@ use App\Modules\FaSr\Controllers\PlatinumAdjustmentController;
 use App\Modules\FaSr\Controllers\PlatinumInventoryController;
 use App\Modules\FaSr\Controllers\PlatinumStockTransferController;
 use App\Modules\FaSr\Controllers\ProductionTypeController;
+use App\Modules\FaSr\Controllers\PurchaseInvoiceController;
 use App\Modules\FaSr\Controllers\SalesInvoiceController;
 use App\Modules\FaSr\Controllers\SmithNameController;
 use Illuminate\Support\Facades\Route;
@@ -411,5 +412,30 @@ Route::middleware(['auth:sanctum', 'org.context'])->prefix('fa-sr')->group(funct
             ->middleware('permission:fa_sr.sales_invoices.update');
         Route::delete('/{id}', [SalesInvoiceController::class, 'destroy'])
             ->middleware('permission:fa_sr.sales_invoices.delete');
+    });
+
+    Route::prefix('purchase-invoices')->group(function () {
+        Route::get('/', [PurchaseInvoiceController::class, 'index'])
+            ->middleware('permission:fa_sr.purchase_invoices.view');
+        Route::get('/lookup-item/{itemCode}', [PurchaseInvoiceController::class, 'lookupItem'])
+            ->middleware('permission:fa_sr.purchase_invoices.view');
+        Route::get('/book-types', [PurchaseInvoiceController::class, 'bookTypes'])
+            ->middleware('permission:fa_sr.purchase_invoices.view');
+        Route::get('/template', [PurchaseInvoiceController::class, 'template'])
+            ->middleware('permission:fa_sr.purchase_invoices.view');
+        Route::get('/export', [PurchaseInvoiceController::class, 'export'])
+            ->middleware('permission:fa_sr.purchase_invoices.view');
+        Route::post('/import', [PurchaseInvoiceController::class, 'import'])
+            ->middleware('permission:fa_sr.purchase_invoices.create');
+        Route::post('/bulk-delete', [PurchaseInvoiceController::class, 'bulkDestroy'])
+            ->middleware('permission:fa_sr.purchase_invoices.delete');
+        Route::post('/', [PurchaseInvoiceController::class, 'store'])
+            ->middleware('permission:fa_sr.purchase_invoices.create');
+        Route::get('/{id}', [PurchaseInvoiceController::class, 'show'])
+            ->middleware('permission:fa_sr.purchase_invoices.view');
+        Route::put('/{id}', [PurchaseInvoiceController::class, 'update'])
+            ->middleware('permission:fa_sr.purchase_invoices.update');
+        Route::delete('/{id}', [PurchaseInvoiceController::class, 'destroy'])
+            ->middleware('permission:fa_sr.purchase_invoices.delete');
     });
 });

@@ -32,6 +32,10 @@ class FaSrServiceProvider extends ModuleServiceProvider
             'display' => 'Sales Invoices',
             'actions' => ['view', 'create', 'update', 'delete'],
         ],
+        'purchase_invoices' => [
+            'display' => 'Purchase Invoices',
+            'actions' => ['view', 'create', 'update', 'delete'],
+        ],
     ];
 
     public function boot(): void

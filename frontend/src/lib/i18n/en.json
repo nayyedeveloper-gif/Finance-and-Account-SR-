@@ -104,6 +104,7 @@
     "faSr": "F&A (SR)",
     "vouchersInvoices": "Vouchers & Invoices",
     "salesInvoices": "Sales Invoices",
+    "purchaseInvoices": "Purchase Invoices",
     "pod": "POD",
     "distribution": "Distribution",
     "costing": "Costing & Barcode",
@@ -879,6 +880,8 @@
   "vouchers": {
     "salesInvoicesTitle": "Sales Invoices",
     "salesInvoicesDesc": "Create and manage customer sales invoices.",
+    "purchaseInvoicesTitle": "Purchase Invoices",
+    "purchaseInvoicesDesc": "Create and manage supplier purchase invoices.",
     "newInvoice": "New Invoice",
     "editInvoice": "Edit Invoice",
     "viewInvoice": "Invoice Detail",

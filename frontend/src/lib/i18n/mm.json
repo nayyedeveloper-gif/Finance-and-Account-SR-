@@ -106,6 +106,7 @@
     "faSr": "F&A (SR)",
     "vouchersInvoices": "ဘောင်ချာနှင့် ပြေစာများ",
     "salesInvoices": "ရောင်းချမှု ပြေစာများ",
+    "purchaseInvoices": "ဝယ်ယူမှု ပြေစာများ",
     "pod": "POD",
     "distribution": "ဖြန့်ဖြူးရေး",
     "costing": "ကုန်ကျစရိတ်နှင့် ဘားကုဒ်",
@@ -881,6 +882,8 @@
   "vouchers": {
     "salesInvoicesTitle": "ရောင်းချမှု ပြေစာများ",
     "salesInvoicesDesc": "ဖောက်သည် ရောင်းချမှု ပြေစာများကို ဖန်တီးပြီး စီမံနိုင်သည်။",
+    "purchaseInvoicesTitle": "ဝယ်ယူမှု ပြေစာများ",
+    "purchaseInvoicesDesc": "ပေးသွင်းသူ ဝယ်ယူမှု ပြေစာများကို ဖန်တီးပြီး စီမံနိုင်သည်။",
     "newInvoice": "ပြေစာအသစ်",
     "editInvoice": "ပြေစာ ပြင်ဆင်မည်",
     "viewInvoice": "ပြေစာ အသေးစိတ်",

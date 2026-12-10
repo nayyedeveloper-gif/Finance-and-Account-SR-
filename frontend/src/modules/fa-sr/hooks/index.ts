@@ -54,6 +54,9 @@ import type {
   FaSrGoldInventoryInput,
   FaSrGoldInventoryLookup,
   FaSrGoldStockTransfer,
+  FaSrPurchaseInvoice,
+  FaSrPurchaseInvoiceInput,
+  FaSrPurchaseItemLookup,
   FaSrSaleItemLookup,
   FaSrSalesInvoice,
   FaSrSalesInvoiceInput,
@@ -1368,4 +1371,68 @@ export function useFaSrSalesInvoiceMutations() {
 
 export function useFaSrSalesInvoiceFileIo() {
   return useMasterFileIo("/fa-sr/sales-invoices", "sales-invoices");
+}
+
+export interface PurchaseInvoiceFilters {
+  search?: string;
+  branchId?: string;
+  channel?: string;
+  dateFrom?: string;
+  dateTo?: string;
+}
+
+export function useFaSrPurchaseInvoices(filters: PurchaseInvoiceFilters = {}) {
+  const qs = new URLSearchParams();
+  if (filters.search) qs.set("search", filters.search);
+  if (filters.branchId) qs.set("branch_id", filters.branchId);
+  if (filters.channel && filters.channel !== "all") qs.set("channel", filters.channel);
+  if (filters.dateFrom) qs.set("date_from", filters.dateFrom);
+  if (filters.dateTo) qs.set("date_to", filters.dateTo);
+  const query = qs.toString();
+  return useApi<FaSrPurchaseInvoice[]>(`/fa-sr/purchase-invoices${query ? `?${query}` : ""}`);
+}
+
+export function useFaSrPurchaseInvoice(id: string | null) {
+  return useApi<FaSrPurchaseInvoice>(id ? `/fa-sr/purchase-invoices/${id}` : null);
+}
+
+export function useFaSrPurchaseInvoiceBookTypes() {
+  return useApi<string[]>("/fa-sr/purchase-invoices/book-types");
+}
+
+export async function lookupPurchaseInvoiceItem(
+  itemCode: string,
+): Promise<FaSrPurchaseItemLookup | null> {
+  const code = itemCode.trim();
+  if (!code) return null;
+  try {
+    const res = await api.get<FaSrPurchaseItemLookup | null>(
+      `/fa-sr/purchase-invoices/lookup-item/${encodeURIComponent(code)}`,
+    );
+    return res.data ?? null;
+  } catch {
+    return null;
+  }
+}
+
+export function useFaSrPurchaseInvoiceMutations() {
+  const { mutate, loading } = useApiMutation();
+
+  const createInvoice = (input: FaSrPurchaseInvoiceInput) =>
+    mutate<FaSrPurchaseInvoice>("/fa-sr/purchase-invoices", "POST", input, "Invoice created");
+
+  const updateInvoice = (id: string, input: FaSrPurchaseInvoiceInput) =>
+    mutate<FaSrPurchaseInvoice>(`/fa-sr/purchase-invoices/${id}`, "PUT", input, "Invoice updated");
+
+  const deleteInvoice = (id: string) =>
+    mutate(`/fa-sr/purchase-invoices/${id}`, "DELETE", undefined, "Invoice deleted");
+
+  const bulkDeleteInvoices = (ids: string[]) =>
+    mutate(`/fa-sr/purchase-invoices/bulk-delete`, "POST", { ids }, "Invoices deleted");
+
+  return { createInvoice, updateInvoice, deleteInvoice, bulkDeleteInvoices, loading };
+}
+
+export function useFaSrPurchaseInvoiceFileIo() {
+  return useMasterFileIo("/fa-sr/purchase-invoices", "purchase-invoices");
 }
