@@ -103,14 +103,16 @@ function ReadOnly({ value }: { value: string | number | null | undefined }) {
 function PayCell({
   label,
   span,
+  title,
   children,
 }: {
   label: string;
   span: string;
+  title?: string | null;
   children: React.ReactNode;
 }) {
   return (
-    <div className={cn("min-w-0", span)}>
+    <div className={cn("min-w-0", span)} title={title ?? undefined}>
       <div className="mb-0.5 text-[10px] text-muted-foreground">{label}</div>
       {children}
     </div>
@@ -1163,7 +1165,14 @@ export function SalesInvoiceDrawer({ request, onClose, onSaved }: Props) {
                         </Button>
                       ) : null}
                       <div className="grid grid-cols-12 gap-x-2 gap-y-2">
-                        <PayCell label="Account ID" span="col-span-3">
+                        <PayCell
+                          label="Account ID"
+                          span="col-span-3"
+                          title={
+                            coaOptions.find((o) => o.value === p.account_id)?.label ??
+                            p.account_id
+                          }
+                        >
                           {editable ? (
                             <SearchableSelect
                               value={p.account_id ?? ""}
@@ -1176,10 +1185,10 @@ export function SalesInvoiceDrawer({ request, onClose, onSaved }: Props) {
                             <div className="px-1.5 py-1.5 text-sm">{p.account_id ?? "—"}</div>
                           )}
                         </PayCell>
-                        <PayCell label="Account Name" span="col-span-3">
-                          <div className="px-1.5 py-1.5 text-sm">{p.account_name ?? "—"}</div>
+                        <PayCell label="Account Name" span="col-span-3" title={p.account_name}>
+                          <div className="truncate px-1.5 py-1.5 text-sm">{p.account_name ?? "—"}</div>
                         </PayCell>
-                        <PayCell label="Paid Type" span="col-span-2">
+                        <PayCell label="Paid Type" span="col-span-2" title={p.paid_type}>
                           {editable ? (
                             <SearchableSelect
                               value={p.paid_type ?? ""}
@@ -1192,7 +1201,14 @@ export function SalesInvoiceDrawer({ request, onClose, onSaved }: Props) {
                             <div className="px-1.5 py-1.5 text-sm">{p.paid_type ?? "—"}</div>
                           )}
                         </PayCell>
-                        <PayCell label="Bank Code" span="col-span-2">
+                        <PayCell
+                          label="Bank Code"
+                          span="col-span-2"
+                          title={
+                            bankOptions.find((o) => o.value === p.bank_code)?.label ??
+                            p.bank_code
+                          }
+                        >
                           {editable ? (
                             <SearchableSelect
                               value={p.bank_code ?? ""}
@@ -1205,10 +1221,10 @@ export function SalesInvoiceDrawer({ request, onClose, onSaved }: Props) {
                             <div className="px-1.5 py-1.5 text-sm">{p.bank_code ?? "—"}</div>
                           )}
                         </PayCell>
-                        <PayCell label="Bank Name" span="col-span-2">
-                          <div className="px-1.5 py-1.5 text-sm">{p.bank_name ?? "—"}</div>
+                        <PayCell label="Bank Name" span="col-span-2" title={p.bank_name}>
+                          <div className="truncate px-1.5 py-1.5 text-sm">{p.bank_name ?? "—"}</div>
                         </PayCell>
-                        <PayCell label="Holder Name" span="col-span-3">
+                        <PayCell label="Holder Name" span="col-span-3" title={p.holder_name}>
                           {editable ? (
                             <Input
                               className={inputCls}
@@ -1218,10 +1234,10 @@ export function SalesInvoiceDrawer({ request, onClose, onSaved }: Props) {
                               }
                             />
                           ) : (
-                            <div className="px-1.5 py-1.5 text-sm">{p.holder_name ?? "—"}</div>
+                            <div className="truncate px-1.5 py-1.5 text-sm">{p.holder_name ?? "—"}</div>
                           )}
                         </PayCell>
-                        <PayCell label="Bank Account" span="col-span-3">
+                        <PayCell label="Bank Account" span="col-span-3" title={p.bank_account}>
                           {editable ? (
                             <Input
                               className={inputCls}
@@ -1231,7 +1247,7 @@ export function SalesInvoiceDrawer({ request, onClose, onSaved }: Props) {
                               }
                             />
                           ) : (
-                            <div className="px-1.5 py-1.5 text-sm">{p.bank_account ?? "—"}</div>
+                            <div className="truncate px-1.5 py-1.5 text-sm">{p.bank_account ?? "—"}</div>
                           )}
                         </PayCell>
                         <PayCell label="Receipt" span="col-span-2">
@@ -1260,7 +1276,7 @@ export function SalesInvoiceDrawer({ request, onClose, onSaved }: Props) {
                             </div>
                           )}
                         </PayCell>
-                        <PayCell label="Remark" span="col-span-2">
+                        <PayCell label="Remark" span="col-span-2" title={p.remark}>
                           {editable ? (
                             <Input
                               className={inputCls}
@@ -1270,7 +1286,7 @@ export function SalesInvoiceDrawer({ request, onClose, onSaved }: Props) {
                               }
                             />
                           ) : (
-                            <div className="px-1.5 py-1.5 text-sm">{p.remark ?? "—"}</div>
+                            <div className="truncate px-1.5 py-1.5 text-sm">{p.remark ?? "—"}</div>
                           )}
                         </PayCell>
                       </div>

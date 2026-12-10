@@ -216,6 +216,11 @@ export const SearchableSelect = React.forwardRef<
         >
           <span
             className={cn("truncate", !selectedOption && "text-muted-foreground")}
+            title={
+              selectedOption && typeof selectedOption.label === "string"
+                ? selectedOption.label
+                : undefined
+            }
           >
             {selectedOption ? selectedOption.label : placeholder}
           </span>
