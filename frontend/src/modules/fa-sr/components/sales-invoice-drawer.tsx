@@ -884,8 +884,8 @@ export function SalesInvoiceDrawer({ request, onClose, onSaved }: Props) {
                       {(() => {
                         const preview =
                           nrcMode === "registered"
-                            ? nrc.state || nrc.township || nrc.digits
-                              ? normalizeBurmeseNrc(composeNrc(nrc))
+                            ? nrc.state || nrc.township || nrc.citizenship || nrc.digits
+                              ? `${nrc.state}${nrc.township ? `/${nrc.township}` : ""}${nrc.citizenship ? `(${nrc.citizenship})` : ""}${nrc.digits}`
                               : null
                             : normalizeBurmeseNrc(row.nrc_no);
                         if (!preview) return null;
