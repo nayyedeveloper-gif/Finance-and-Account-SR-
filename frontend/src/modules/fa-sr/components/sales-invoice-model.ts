@@ -215,7 +215,9 @@ export function derive(row: DraftRow): InvoiceDerived {
   let grandReceipt = 0;
   let grandPayment = 0;
   for (const p of row.payments) {
-    grandReceipt += Number(p.receipt ?? 0);
+    // Receipt is free text — only numeric values count toward the total.
+    const r = Number(String(p.receipt ?? "").replace(/,/g, ""));
+    if (Number.isFinite(r)) grandReceipt += r;
     grandPayment += Number(p.payment ?? 0);
   }
 
@@ -294,4 +296,18 @@ export function payloadOf(row: DraftRow): FaSrSalesInvoiceInput {
 export function formatMoney(value: number | null | undefined): string {
   if (value == null || !Number.isFinite(Number(value))) return "—";
   return Number(value).toLocaleString("en-US", { maximumFractionDigits: 2 });
+}
+
+/** Comma-grouped display for numeric inputs, e.g. 1000000 → "1,000,000". */
+export function formatAmountInput(value: number | null | undefined): string {
+  if (value == null || !Number.isFinite(Number(value))) return "";
+  return Number(value).toLocaleString("en-US", { maximumFractionDigits: 2 });
+}
+
+/** Parse a possibly comma-grouped numeric input back to a number. */
+export function parseAmountInput(raw: string): number | null {
+  const v = raw.replace(/,/g, "").trim();
+  if (v === "") return null;
+  const n = Number(v);
+  return Number.isFinite(n) ? n : null;
 }

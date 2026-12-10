@@ -385,7 +385,7 @@ class SalesInvoiceController extends Controller
                 'invoice_id' => $invoice->id,
                 'sort_order' => $sort,
             ]);
-            $receipt += (float) ($line['receipt'] ?? 0);
+            $receipt += $this->receiptAmount($line['receipt'] ?? null);
             $payment += (float) ($line['payment'] ?? 0);
         }
 
@@ -395,6 +395,14 @@ class SalesInvoiceController extends Controller
             'net_receipt_amount' => $receipt - $payment,
             'total_amount' => $receipt,
         ]);
+    }
+
+    /** Receipt lines are free text — only numeric values count toward the grand total. */
+    private function receiptAmount(mixed $raw): float
+    {
+        $v = str_replace(',', '', trim((string) ($raw ?? '')));
+
+        return is_numeric($v) ? (float) $v : 0.0;
     }
 
     /** Pre-seeded payment lines from Voucher.xlsx (both columns start empty). */
@@ -423,7 +431,7 @@ class SalesInvoiceController extends Controller
             foreach (self::PAYMENT_FIELDS as $field) {
                 $out[$field] = $line[$field] ?? null;
             }
-            $out['receipt'] = $this->nullableNum($line['receipt'] ?? null) ?? 0;
+            $out['receipt'] = $this->nullableStr($line['receipt'] ?? null, 120);
             $out['payment'] = $this->nullableNum($line['payment'] ?? null) ?? 0;
             foreach (['account_id', 'bank_code'] as $key) {
                 $out[$key] = $this->nullableStr($out[$key], 40);
@@ -437,7 +445,7 @@ class SalesInvoiceController extends Controller
 
             return $out;
         })->filter(fn ($line) => $line['account_id'] !== null
-            || $line['receipt'] != 0
+            || $line['receipt'] !== null
             || $line['payment'] != 0)->values()->all();
     }
 

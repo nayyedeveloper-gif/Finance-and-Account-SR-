@@ -31,9 +31,11 @@ import {
   gramOf,
   emptyDraft,
   emptyPayment,
+  formatAmountInput,
   formatMoney,
   fromApi,
   normalizePhone,
+  parseAmountInput,
   PHONE_CHARS,
   patchPayment,
   payloadOf,
@@ -93,6 +95,23 @@ function ReadOnly({ value }: { value: string | number | null | undefined }) {
   return (
     <div className="flex h-9 items-center rounded-md border border-border/60 bg-muted/40 px-3 text-sm text-foreground">
       {value === null || value === undefined || value === "" ? "—" : value}
+    </div>
+  );
+}
+
+function PayCell({
+  label,
+  span,
+  children,
+}: {
+  label: string;
+  span: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <div className={cn("min-w-0", span)}>
+      <div className="mb-0.5 text-[10px] text-muted-foreground">{label}</div>
+      {children}
     </div>
   );
 }
@@ -1086,171 +1105,152 @@ export function SalesInvoiceDrawer({ request, onClose, onSaved }: Props) {
               {groupCard(
                 "ငွေပေးချေမှု အချက်အလက်များ",
                 <div className="space-y-2">
-                  <div className="overflow-x-auto">
-                    <table className="w-full min-w-[900px] border-collapse">
-                      <thead>
-                        <tr className="border-b border-border/80 text-left text-xs text-muted-foreground">
-                          <th className="w-40 px-1.5 py-1.5 font-medium">Account ID</th>
-                          <th className="w-44 px-1.5 py-1.5 font-medium">Account Name</th>
-                          <th className="w-24 px-1.5 py-1.5 font-medium">Paid Type</th>
-                          <th className="w-32 px-1.5 py-1.5 font-medium">Bank Code</th>
-                          <th className="w-32 px-1.5 py-1.5 font-medium">Bank Name</th>
-                          <th className="w-32 px-1.5 py-1.5 font-medium">Holder Name</th>
-                          <th className="w-32 px-1.5 py-1.5 font-medium">Bank Account</th>
-                          <th className="w-28 px-1.5 py-1.5 text-right font-medium">Receipt</th>
-                          <th className="w-28 px-1.5 py-1.5 text-right font-medium">Payment</th>
-                          <th className="w-32 px-1.5 py-1.5 font-medium">Remark</th>
-                          {editable ? <th className="w-8 px-1 py-1.5" /> : null}
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {row.payments.map((p) => (
-                          <tr key={p.clientKey} className="border-b border-border/40">
-                            <td className="px-1 py-1">
-                              {editable ? (
-                                <SearchableSelect
-                                  value={p.account_id ?? ""}
-                                  onChange={(v) => onCoaSelect(p.clientKey, v)}
-                                  options={coaOptions}
-                                  placeholder="—"
-                                  searchThreshold={4}
-                                />
-                              ) : (
-                                <div className="px-1.5 py-1.5 text-sm">{p.account_id ?? "—"}</div>
-                              )}
-                            </td>
-                            <td className="px-1 py-1">
-                              <div className="px-1.5 py-1.5 text-sm">{p.account_name ?? "—"}</div>
-                            </td>
-                            <td className="px-1 py-1">
-                              {editable ? (
-                                <SearchableSelect
-                                  value={p.paid_type ?? ""}
-                                  onChange={(v) => patchPay(p.clientKey, { paid_type: v || null })}
-                                  options={PAID_TYPE_OPTIONS}
-                                  placeholder="—"
-                                  searchThreshold={99}
-                                />
-                              ) : (
-                                <div className="px-1.5 py-1.5 text-sm">{p.paid_type ?? "—"}</div>
-                              )}
-                            </td>
-                            <td className="px-1 py-1">
-                              {editable ? (
-                                <SearchableSelect
-                                  value={p.bank_code ?? ""}
-                                  onChange={(v) => onBankSelect(p.clientKey, v)}
-                                  options={bankOptions}
-                                  placeholder="—"
-                                  searchThreshold={4}
-                                />
-                              ) : (
-                                <div className="px-1.5 py-1.5 text-sm">{p.bank_code ?? "—"}</div>
-                              )}
-                            </td>
-                            <td className="px-1 py-1">
-                              <div className="px-1.5 py-1.5 text-sm">{p.bank_name ?? "—"}</div>
-                            </td>
-                            <td className="px-1 py-1">
-                              {editable ? (
-                                <Input
-                                  className={inputCls}
-                                  value={p.holder_name ?? ""}
-                                  onChange={(e) =>
-                                    patchPay(p.clientKey, { holder_name: e.target.value || null })
+                  {row.payments.map((p) => (
+                    <div
+                      key={p.clientKey}
+                      className="relative rounded-md border border-border/60 bg-card/30 p-2 pr-9"
+                    >
+                      {editable ? (
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon"
+                          className="absolute right-1.5 top-1.5 h-7 w-7 text-muted-foreground hover:text-destructive"
+                          onClick={() =>
+                            setRow((prev) =>
+                              prev
+                                ? {
+                                    ...prev,
+                                    payments: prev.payments.filter(
+                                      (x) => x.clientKey !== p.clientKey,
+                                    ),
                                   }
-                                />
-                              ) : (
-                                <div className="px-1.5 py-1.5 text-sm">{p.holder_name ?? "—"}</div>
-                              )}
-                            </td>
-                            <td className="px-1 py-1">
-                              {editable ? (
-                                <Input
-                                  className={inputCls}
-                                  value={p.bank_account ?? ""}
-                                  onChange={(e) =>
-                                    patchPay(p.clientKey, { bank_account: e.target.value || null })
-                                  }
-                                />
-                              ) : (
-                                <div className="px-1.5 py-1.5 text-sm">{p.bank_account ?? "—"}</div>
-                              )}
-                            </td>
-                            <td className="px-1 py-1">
-                              {editable ? (
-                                <Input
-                                  className={numCls}
-                                  inputMode="decimal"
-                                  value={p.receipt ?? ""}
-                                  onChange={(e) =>
-                                    patchPay(p.clientKey, { receipt: parseNum(e.target.value) })
-                                  }
-                                />
-                              ) : (
-                                <div className="px-1.5 py-1.5 text-right text-sm tabular-nums">
-                                  {formatMoney(p.receipt)}
-                                </div>
-                              )}
-                            </td>
-                            <td className="px-1 py-1">
-                              {editable ? (
-                                <Input
-                                  className={numCls}
-                                  inputMode="decimal"
-                                  value={p.payment ?? ""}
-                                  onChange={(e) =>
-                                    patchPay(p.clientKey, { payment: parseNum(e.target.value) })
-                                  }
-                                />
-                              ) : (
-                                <div className="px-1.5 py-1.5 text-right text-sm tabular-nums">
-                                  {formatMoney(p.payment)}
-                                </div>
-                              )}
-                            </td>
-                            <td className="px-1 py-1">
-                              {editable ? (
-                                <Input
-                                  className={inputCls}
-                                  value={p.remark ?? ""}
-                                  onChange={(e) =>
-                                    patchPay(p.clientKey, { remark: e.target.value || null })
-                                  }
-                                />
-                              ) : (
-                                <div className="px-1.5 py-1.5 text-sm">{p.remark ?? "—"}</div>
-                              )}
-                            </td>
-                            {editable ? (
-                              <td className="px-1 py-1">
-                                <Button
-                                  type="button"
-                                  variant="ghost"
-                                  size="icon"
-                                  className="h-7 w-7 text-muted-foreground hover:text-destructive"
-                                  onClick={() =>
-                                    setRow((prev) =>
-                                      prev
-                                        ? {
-                                            ...prev,
-                                            payments: prev.payments.filter(
-                                              (x) => x.clientKey !== p.clientKey,
-                                            ),
-                                          }
-                                        : prev,
-                                    )
-                                  }
-                                >
-                                  <Trash2 className="h-3.5 w-3.5" />
-                                </Button>
-                              </td>
-                            ) : null}
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
+                                : prev,
+                            )
+                          }
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </Button>
+                      ) : null}
+                      <div className="grid grid-cols-12 gap-x-2 gap-y-2">
+                        <PayCell label="Account ID" span="col-span-3">
+                          {editable ? (
+                            <SearchableSelect
+                              value={p.account_id ?? ""}
+                              onChange={(v) => onCoaSelect(p.clientKey, v)}
+                              options={coaOptions}
+                              placeholder="—"
+                              searchThreshold={4}
+                            />
+                          ) : (
+                            <div className="px-1.5 py-1.5 text-sm">{p.account_id ?? "—"}</div>
+                          )}
+                        </PayCell>
+                        <PayCell label="Account Name" span="col-span-3">
+                          <div className="px-1.5 py-1.5 text-sm">{p.account_name ?? "—"}</div>
+                        </PayCell>
+                        <PayCell label="Paid Type" span="col-span-2">
+                          {editable ? (
+                            <SearchableSelect
+                              value={p.paid_type ?? ""}
+                              onChange={(v) => patchPay(p.clientKey, { paid_type: v || null })}
+                              options={PAID_TYPE_OPTIONS}
+                              placeholder="—"
+                              searchThreshold={99}
+                            />
+                          ) : (
+                            <div className="px-1.5 py-1.5 text-sm">{p.paid_type ?? "—"}</div>
+                          )}
+                        </PayCell>
+                        <PayCell label="Bank Code" span="col-span-2">
+                          {editable ? (
+                            <SearchableSelect
+                              value={p.bank_code ?? ""}
+                              onChange={(v) => onBankSelect(p.clientKey, v)}
+                              options={bankOptions}
+                              placeholder="—"
+                              searchThreshold={4}
+                            />
+                          ) : (
+                            <div className="px-1.5 py-1.5 text-sm">{p.bank_code ?? "—"}</div>
+                          )}
+                        </PayCell>
+                        <PayCell label="Bank Name" span="col-span-2">
+                          <div className="px-1.5 py-1.5 text-sm">{p.bank_name ?? "—"}</div>
+                        </PayCell>
+                        <PayCell label="Holder Name" span="col-span-3">
+                          {editable ? (
+                            <Input
+                              className={inputCls}
+                              value={p.holder_name ?? ""}
+                              onChange={(e) =>
+                                patchPay(p.clientKey, { holder_name: e.target.value || null })
+                              }
+                            />
+                          ) : (
+                            <div className="px-1.5 py-1.5 text-sm">{p.holder_name ?? "—"}</div>
+                          )}
+                        </PayCell>
+                        <PayCell label="Bank Account" span="col-span-3">
+                          {editable ? (
+                            <Input
+                              className={inputCls}
+                              value={p.bank_account ?? ""}
+                              onChange={(e) =>
+                                patchPay(p.clientKey, { bank_account: e.target.value || null })
+                              }
+                            />
+                          ) : (
+                            <div className="px-1.5 py-1.5 text-sm">{p.bank_account ?? "—"}</div>
+                          )}
+                        </PayCell>
+                        <PayCell label="Receipt" span="col-span-2">
+                          {editable ? (
+                            <Input
+                              className={inputCls}
+                              value={p.receipt ?? ""}
+                              onChange={(e) =>
+                                patchPay(p.clientKey, { receipt: e.target.value || null })
+                              }
+                            />
+                          ) : (
+                            <div className="px-1.5 py-1.5 text-sm">{p.receipt ?? "—"}</div>
+                          )}
+                        </PayCell>
+                        <PayCell label="Payment" span="col-span-2">
+                          {editable ? (
+                            <Input
+                              className={numCls}
+                              inputMode="decimal"
+                              value={formatAmountInput(p.payment)}
+                              onChange={(e) =>
+                                patchPay(p.clientKey, {
+                                  payment: parseAmountInput(e.target.value),
+                                })
+                              }
+                            />
+                          ) : (
+                            <div className="px-1.5 py-1.5 text-right text-sm tabular-nums">
+                              {formatMoney(p.payment)}
+                            </div>
+                          )}
+                        </PayCell>
+                        <PayCell label="Remark" span="col-span-2">
+                          {editable ? (
+                            <Input
+                              className={inputCls}
+                              value={p.remark ?? ""}
+                              onChange={(e) =>
+                                patchPay(p.clientKey, { remark: e.target.value || null })
+                              }
+                            />
+                          ) : (
+                            <div className="px-1.5 py-1.5 text-sm">{p.remark ?? "—"}</div>
+                          )}
+                        </PayCell>
+                      </div>
+                    </div>
+                  ))}
                   {editable ? (
                     <Button
                       type="button"

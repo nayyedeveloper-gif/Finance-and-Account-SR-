@@ -29,7 +29,7 @@ class SalesInvoicePayment extends Model
 
     protected $casts = [
         'sort_order' => 'integer',
-        'receipt' => 'float',
+        'receipt' => 'string',
         'payment' => 'float',
     ];
 
