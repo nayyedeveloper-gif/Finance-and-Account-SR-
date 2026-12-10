@@ -27,7 +27,7 @@ return new class extends Migration
             $table->decimal('used_amount', 18, 2)->default(0);
             $table->decimal('refund_amount', 18, 2)->default(0);
             $table->decimal('balance_amount', 18, 2)->default(0);
-            $table->string('status', 30)->default('Open')->index(); // Open | Partially Used | Closed | Refunded
+            $table->string('status', 30)->default('Pending')->index(); // Pending | Partial | Used | Refunded
             $table->date('use_date')->nullable();                // latest redemption date
             $table->string('invoice_no', 60)->nullable();        // latest redeeming invoice
             $table->string('cashier_by', 160)->nullable();

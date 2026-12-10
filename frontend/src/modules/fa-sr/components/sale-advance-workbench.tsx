@@ -44,9 +44,9 @@ const inputCls =
   "h-9 rounded-md border border-input bg-card px-3 text-sm shadow-sm dark:bg-input/30";
 
 const STATUS_BADGE: Record<string, string> = {
-  Open: "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400",
-  "Partially Used": "bg-amber-500/15 text-amber-600 dark:text-amber-400",
-  Closed: "bg-slate-500/15 text-slate-600 dark:text-slate-400",
+  Pending: "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400",
+  Partial: "bg-amber-500/15 text-amber-600 dark:text-amber-400",
+  Used: "bg-slate-500/15 text-slate-600 dark:text-slate-400",
   Refunded: "bg-rose-500/15 text-rose-600 dark:text-rose-400",
 };
 
@@ -98,7 +98,6 @@ export function SaleAdvanceWorkbench() {
   const hasFilters = !!(
     searchText ||
     filters.branchId ||
-    filters.coaId ||
     filters.status ||
     filters.dateFrom ||
     filters.dateTo
@@ -139,7 +138,7 @@ export function SaleAdvanceWorkbench() {
       </div>
 
       {/* Filters — applied live; Reset only appears once something is set */}
-      <div className="grid grid-cols-2 gap-2 rounded-lg border border-border/70 bg-card/40 p-3 sm:grid-cols-3 lg:grid-cols-6">
+      <div className="grid grid-cols-2 gap-2 rounded-lg border border-border/70 bg-card/40 p-3 sm:grid-cols-3 lg:grid-cols-5">
         <div className="col-span-2 space-y-1 sm:col-span-1">
           <Label className="text-[10px] uppercase tracking-wide text-muted-foreground">
             {trField("Search")}
@@ -164,26 +163,13 @@ export function SaleAdvanceWorkbench() {
           />
         </div>
         <div className="space-y-1">
-          <Label className="text-[10px] uppercase tracking-wide text-muted-foreground">COA</Label>
-          <SearchableSelect
-            value={filters.coaId ?? ""}
-            onChange={(v) => setFilters((d) => ({ ...d, coaId: v || undefined }))}
-            options={[
-              { value: "2003", label: "2003 - Cash Book" },
-              { value: "2037", label: "2037 - Director Office Book" },
-            ]}
-            placeholder={trField("All")}
-            searchThreshold={99}
-          />
-        </div>
-        <div className="space-y-1">
           <Label className="text-[10px] uppercase tracking-wide text-muted-foreground">
             {trField("Status")}
           </Label>
           <SearchableSelect
             value={filters.status ?? ""}
             onChange={(v) => setFilters((d) => ({ ...d, status: v || undefined }))}
-            options={["Open", "Partially Used", "Closed", "Refunded"].map((s) => ({
+            options={["Pending", "Partial", "Used", "Refunded"].map((s) => ({
               value: s,
               label: s,
             }))}

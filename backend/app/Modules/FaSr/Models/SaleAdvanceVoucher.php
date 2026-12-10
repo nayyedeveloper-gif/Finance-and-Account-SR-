@@ -21,9 +21,9 @@ class SaleAdvanceVoucher extends Model
         self::COA_DIRECTOR_OFFICE => 'Sale Advance-DO',
     ];
 
-    public const STATUS_OPEN = 'Open';
-    public const STATUS_PARTIAL = 'Partially Used';
-    public const STATUS_CLOSED = 'Closed';
+    public const STATUS_PENDING = 'Pending';
+    public const STATUS_PARTIAL = 'Partial';
+    public const STATUS_USED = 'Used';
     public const STATUS_REFUNDED = 'Refunded';
 
     protected $fillable = [
@@ -87,11 +87,11 @@ class SaleAdvanceVoucher extends Model
         if ($this->balance_amount <= 0.00001) {
             $this->status = $refund > 0 && $used <= 0
                 ? self::STATUS_REFUNDED
-                : self::STATUS_CLOSED;
+                : self::STATUS_USED;
         } elseif ($used > 0 || $refund > 0) {
             $this->status = self::STATUS_PARTIAL;
         } else {
-            $this->status = self::STATUS_OPEN;
+            $this->status = self::STATUS_PENDING;
         }
     }
 

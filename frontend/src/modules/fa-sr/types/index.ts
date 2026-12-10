@@ -1224,9 +1224,9 @@ export interface FaSrLedgerEntryInput {
 /* ---------- Sale Advance Voucher ---------- */
 
 export type FaSrSaleAdvanceStatus =
-  | "Open"
-  | "Partially Used"
-  | "Closed"
+  | "Pending"
+  | "Partial"
+  | "Used"
   | "Refunded";
 
 export interface FaSrSaleAdvanceLine {
