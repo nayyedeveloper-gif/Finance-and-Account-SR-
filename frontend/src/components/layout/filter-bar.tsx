@@ -1,8 +1,8 @@
-import type { ReactNode } from "react";
+import { Children, type ReactNode } from "react";
 
 import { cn } from "@/lib/utils";
 
-/** Shared filter section container: responsive 6-col grid on desktop. */
+/** Shared filter section container: grid columns adapt to the field count. */
 export function FilterBar({
   children,
   className,
@@ -10,6 +10,15 @@ export function FilterBar({
   children: ReactNode;
   className?: string;
 }) {
+  const count = Children.toArray(children).filter(Boolean).length;
+  const cols =
+    count === 1
+      ? "grid-cols-1"
+      : count === 2
+        ? "grid-cols-1 sm:grid-cols-2"
+        : count === 3
+          ? "grid-cols-1 sm:grid-cols-2 lg:grid-cols-3"
+          : "grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-6";
   return (
     <div
       className={cn(
@@ -17,9 +26,7 @@ export function FilterBar({
         className,
       )}
     >
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-6">
-        {children}
-      </div>
+      <div className={cn("grid gap-3 items-end", cols)}>{children}</div>
     </div>
   );
 }

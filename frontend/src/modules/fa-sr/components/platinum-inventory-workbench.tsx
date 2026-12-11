@@ -1427,7 +1427,7 @@ export function PlatinumInventoryWorkbench() {
       />
 
       <FilterBar className="relative z-30">
-          <FilterField label={t("common.search")}>
+          <FilterField label={t("common.search")} className="sm:col-span-2 lg:col-span-2">
             <Input
               id="di-search"
               placeholder={t("faSr.invSearchPh")}
@@ -1479,7 +1479,7 @@ export function PlatinumInventoryWorkbench() {
               </SelectContent>
             </Select>
           </FilterField>
-        <div className="mt-3 flex items-center justify-between border-t border-border/60 pt-3">
+        <div className="mt-1 flex items-center justify-between border-t border-border/60 pt-3 sm:col-span-2 md:col-span-3 lg:col-span-6">
           <p className="text-xs text-muted-foreground">
             {loading && !visibleRows.length
               ? t("faSr.searching")
