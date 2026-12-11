@@ -40,6 +40,10 @@ import {
   SalesInvoiceDrawer,
   type SalesInvoiceDrawerRequest,
 } from "@/modules/fa-sr/components/sales-invoice-drawer";
+import {
+  SaleAdvanceVoucherDrawer,
+  type SaleAdvanceDrawerRequest,
+} from "@/modules/fa-sr/components/sale-advance-voucher-drawer";
 import { trField, useI18n } from "@/lib/i18n/i18n-store";
 import { cn } from "@/lib/utils";
 
@@ -127,6 +131,7 @@ export function LedgerBookView({ bookType, title, description }: Props) {
   const { data, loading, refetch } = useFaSrLedgerEntries(bookType, filters);
 
   const [invoiceReq, setInvoiceReq] = useState<SalesInvoiceDrawerRequest | null>(null);
+  const [advanceReq, setAdvanceReq] = useState<SaleAdvanceDrawerRequest | null>(null);
 
   const [exportOpen, setExportOpen] = useState(false);
   const [columns, setColumns] = useState<string[]>([...DEFAULT_COLUMNS]);
@@ -188,8 +193,14 @@ export function LedgerBookView({ bookType, title, description }: Props) {
   const openVoucher = (entry: FaSrLedgerEntry) => {
     if (entry.source_type === "sale_invoice" && entry.source_id) {
       setInvoiceReq({ id: entry.source_id, mode: "view" });
+    } else if (entry.source_type === "sale_advance" && entry.source_id) {
+      setAdvanceReq({ id: entry.source_id, mode: "view" });
     }
   };
+
+  const hasVoucher = (entry: FaSrLedgerEntry) =>
+    (entry.source_type === "sale_invoice" || entry.source_type === "sale_advance") &&
+    !!entry.source_id;
 
   const kpiCard = (label: string, value: string, tone?: "emerald" | "rose" | "blue") => (
     <KpiCard label={label} value={value} unit="Ks" tone={tone} />
@@ -461,7 +472,7 @@ export function LedgerBookView({ bookType, title, description }: Props) {
                         {entry.entry_date}
                       </TableCell>
                       <TableCell className="text-sm">
-                        {entry.source_type === "sale_invoice" ? (
+                        {hasVoucher(entry) ? (
                           <button
                             type="button"
                             onClick={() => openVoucher(entry)}
@@ -517,7 +528,7 @@ export function LedgerBookView({ bookType, title, description }: Props) {
                         {entry.for_cash_flow ? trField("Yes") : "—"}
                       </TableCell>
                       <TableCell className="text-center">
-                        {entry.source_type === "sale_invoice" ? (
+                        {hasVoucher(entry) ? (
                           <Button
                             type="button"
                             variant="ghost"
@@ -579,6 +590,11 @@ export function LedgerBookView({ bookType, title, description }: Props) {
       <SalesInvoiceDrawer
         request={invoiceReq}
         onClose={() => setInvoiceReq(null)}
+        onSaved={() => refetch()}
+      />
+      <SaleAdvanceVoucherDrawer
+        request={advanceReq}
+        onClose={() => setAdvanceReq(null)}
         onSaved={() => refetch()}
       />
     </div>
