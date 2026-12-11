@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   useFaSrBranches,
   useFaSrSaleAdvanceMutations,
@@ -13,6 +13,7 @@ import {
   type SaleAdvanceDrawerRequest,
 } from "@/modules/fa-sr/components/sale-advance-voucher-drawer";
 import { SaleAdvanceRefundDrawer } from "@/modules/fa-sr/components/sale-advance-refund-drawer";
+import { InventoryBulkActionBar } from "@/modules/fa-sr/components/inventory-bulk-delete-dialog";
 import { formatMoney } from "@/modules/fa-sr/components/sales-invoice-model";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -86,7 +87,7 @@ function Th({
 }
 
 export function SaleAdvanceWorkbench() {
-  useI18n();
+  const { t } = useI18n();
   const [filters, setFilters] = useState<SaleAdvanceFilters>({});
   const [searchText, setSearchText] = useState("");
   const [drawerReq, setDrawerReq] = useState<SaleAdvanceDrawerRequest | null>(null);
@@ -135,6 +136,76 @@ export function SaleAdvanceWorkbench() {
     }),
     [rows],
   );
+
+  // Row selection (mirrors the inventory workbenches' checkbox column).
+  const [selectedIds, setSelectedIds] = useState<ReadonlySet<string>>(new Set());
+  const [bulkBusy, setBulkBusy] = useState(false);
+  const headerCheckRef = useRef<HTMLInputElement>(null);
+  const selectableIds = useMemo(
+    () => new Set(rows.map((v) => v.id)),
+    [rows],
+  );
+  const selectedVisible = useMemo(
+    () => [...selectedIds].filter((id) => selectableIds.has(id)),
+    [selectedIds, selectableIds],
+  );
+  const allVisibleSelected =
+    selectableIds.size > 0 && selectedVisible.length === selectableIds.size;
+
+  useEffect(() => {
+    if (headerCheckRef.current) {
+      headerCheckRef.current.indeterminate =
+        selectedVisible.length > 0 && !allVisibleSelected;
+    }
+  }, [selectedVisible.length, allVisibleSelected]);
+
+  useEffect(() => {
+    setSelectedIds((prev) => {
+      const keep = new Set([...prev].filter((id) => selectableIds.has(id)));
+      return keep.size === prev.size ? prev : keep;
+    });
+  }, [selectableIds]);
+
+  const toggleRowSelected = (id: string) => {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
+
+  const toggleAllVisible = () => {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      for (const id of selectableIds) {
+        if (allVisibleSelected) next.delete(id);
+        else next.add(id);
+      }
+      return next;
+    });
+  };
+
+  const onBulkDelete = async () => {
+    if (!selectedVisible.length || bulkBusy) return;
+    if (!(await confirm({
+      title: `Void ${selectedVisible.length} voucher(s)?`,
+      description: "Their ledger entries will be removed.",
+      confirmText: trField("Void"),
+      cancelText: trField("Cancel"),
+      variant: "destructive",
+    }))) return;
+    setBulkBusy(true);
+    try {
+      for (const id of selectedVisible) {
+        await deleteVoucher(id);
+      }
+      setSelectedIds(new Set());
+      refetch();
+    } finally {
+      setBulkBusy(false);
+    }
+  };
 
   const onDelete = async (v: FaSrSaleAdvanceVoucher) => {
     if (!(await confirm({
@@ -257,6 +328,17 @@ export function SaleAdvanceWorkbench() {
         <Table>
           <TableHeader>
             <TableRow className="hover:bg-transparent">
+              <TableHead className="w-9 min-w-9 text-center">
+                <input
+                  ref={headerCheckRef}
+                  type="checkbox"
+                  className="h-4 w-4 cursor-pointer accent-slate-600"
+                  checked={allVisibleSelected}
+                  disabled={selectableIds.size === 0}
+                  onChange={toggleAllVisible}
+                  title={t("faSr.selectAllRows")}
+                />
+              </TableHead>
               <Th label="Date" />
               <Th label="Voucher No" />
               <Th label="Branch" />
@@ -273,19 +355,34 @@ export function SaleAdvanceWorkbench() {
           <TableBody>
             {loading ? (
               <TableRow>
-                <TableCell colSpan={11} className="py-10 text-center text-muted-foreground">
+                <TableCell colSpan={12} className="py-10 text-center text-muted-foreground">
                   <Loader2 className="mx-auto h-5 w-5 animate-spin" />
                 </TableCell>
               </TableRow>
             ) : !rows.length ? (
               <TableRow>
-                <TableCell colSpan={11} className="py-10 text-center text-muted-foreground">
+                <TableCell colSpan={12} className="py-10 text-center text-muted-foreground">
                   {trField("No sale advance vouchers found")}
                 </TableCell>
               </TableRow>
             ) : (
               rows.map((v) => (
-                <TableRow key={v.id}>
+                <TableRow
+                  key={v.id}
+                  className={cn(
+                    "group",
+                    selectedIds.has(v.id) && "bg-blue-50/70 dark:bg-blue-500/10",
+                  )}
+                >
+                  <TableCell className="w-9 min-w-9 text-center">
+                    <input
+                      type="checkbox"
+                      className="h-4 w-4 cursor-pointer accent-slate-600"
+                      checked={selectedIds.has(v.id)}
+                      onChange={() => toggleRowSelected(v.id)}
+                      title={t("faSr.selectRow")}
+                    />
+                  </TableCell>
                   <TableCell className="whitespace-nowrap text-sm">{v.entry_date}</TableCell>
                   <TableCell className="whitespace-nowrap text-sm">
                     <button
@@ -384,6 +481,13 @@ export function SaleAdvanceWorkbench() {
           </TableBody>
         </Table>
       </div>
+
+      <InventoryBulkActionBar
+        count={selectedVisible.length}
+        busy={bulkBusy}
+        onClear={() => setSelectedIds(new Set())}
+        onDelete={() => void onBulkDelete()}
+      />
 
       <SaleAdvanceVoucherDrawer
         request={drawerReq}
