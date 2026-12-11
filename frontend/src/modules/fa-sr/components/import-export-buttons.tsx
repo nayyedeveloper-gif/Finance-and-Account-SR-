@@ -11,13 +11,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { useI18n } from "@/lib/i18n/i18n-store";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
-import { ChevronDown, Download, FileDown, FileSpreadsheet, Info, Loader2, Upload } from "lucide-react";
+import { Download, FileDown, FileSpreadsheet, Info, Loader2, Upload } from "lucide-react";
 
 /** Shared Branch-style import / export actions used across F&A (SR). */
 export function ImportExportButtons({
@@ -64,37 +58,11 @@ export function ImportExportButtons({
 
   return (
     <>
-      <div className="lg:hidden">
-        <DropdownMenu>
-          <DropdownMenuTrigger
-            render={
-              <Button variant="outline" size="sm" disabled={locked}>
-                <FileSpreadsheet className="mr-1.5 h-4 w-4" />
-                Excel
-                <ChevronDown className="ml-1.5 h-4 w-4" />
-              </Button>
-            }
-          />
-          <DropdownMenuContent align="end">
-            <DropdownMenuItem onClick={() => void onDownloadTemplate()}>
-              <FileDown className="mr-1.5 h-4 w-4" />
-              {t("faSr.downloadTemplateXlsx")}
-            </DropdownMenuItem>
-            <DropdownMenuItem onClick={() => setOpen(true)}>
-              <Upload className="mr-1.5 h-4 w-4" />
-              {t("faSr.importExcel")}
-            </DropdownMenuItem>
-            <DropdownMenuItem onClick={() => void onExport()}>
-              <Download className="mr-1.5 h-4 w-4" />
-              {t("faSr.exportExcel")}
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
-      </div>
-      <div className="hidden flex-wrap items-center gap-2 lg:flex">
+      <div className="flex flex-wrap items-center gap-2">
         <Button
           variant="outline"
           size="sm"
+          className="whitespace-nowrap"
           disabled={locked}
           onClick={() => onDownloadTemplate()}
         >
@@ -104,6 +72,7 @@ export function ImportExportButtons({
         <Button
           variant="outline"
           size="sm"
+          className="whitespace-nowrap"
           disabled={locked}
           onClick={() => setOpen(true)}
         >
@@ -113,6 +82,7 @@ export function ImportExportButtons({
         <Button
           variant="outline"
           size="sm"
+          className="whitespace-nowrap"
           disabled={locked}
           onClick={() => onExport()}
         >
