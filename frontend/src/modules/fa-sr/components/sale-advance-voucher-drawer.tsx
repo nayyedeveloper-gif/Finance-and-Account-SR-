@@ -207,8 +207,9 @@ function printReceipt(opts: {
     body { margin: 24px; color: #000; }
     h1 { text-align: center; font-size: 18px; margin: 0 0 4px; }
     .company { text-align: center; font-size: 15px; font-weight: 600; margin-bottom: 12px; }
-    .head { margin-bottom: 10px; }
+    .head { margin-bottom: 10px; width: 100%; }
     .head td { padding: 2px 8px 2px 0; vertical-align: top; }
+    .head td.rlab { text-align: right; padding-right: 6px; }
     .lbl { white-space: nowrap; }
     table.items, table.bank { width: 100%; border-collapse: collapse; margin-top: 8px; }
     .items th, .items td, .bank th, .bank td { border: 1px solid #333; padding: 4px 6px; }
@@ -222,15 +223,15 @@ function printReceipt(opts: {
     <h1>SALE ADVANCE RECEIPT</h1>
     <table class="head">
       <tr><td class="lbl">COA</td><td>${esc(opts.coaLabel)}</td>
-          <td class="lbl">Advance Receipt No</td><td><b>${esc(opts.voucherNo)}</b></td></tr>
+          <td class="lbl rlab">Advance Receipt No</td><td><b>${esc(opts.voucherNo)}</b></td></tr>
       <tr><td class="lbl">ရက်စွဲ</td><td>${esc(opts.date)}</td>
-          <td class="lbl">ဆိုင်ခွဲအမှတ်</td><td>${esc(opts.branch)}</td></tr>
+          <td class="lbl rlab">ဆိုင်ခွဲအမှတ်</td><td>${esc(opts.branch)}</td></tr>
       <tr><td class="lbl">ဝယ်ယူသူအမည်</td><td>${esc(opts.customer)}</td>
-          <td class="lbl">နိုင်ငံသားစိစစ်ရေးကဒ်အမှတ်</td><td>${esc(opts.nrc)}</td></tr>
+          <td class="lbl rlab">နိုင်ငံသားစိစစ်ရေးကဒ်အမှတ်</td><td>${esc(opts.nrc)}</td></tr>
       <tr><td class="lbl">ဖုန်းနံမှတ်</td><td>${esc(opts.phone)}</td>
-          <td class="lbl">မြို့နယ်</td><td>${esc(opts.township)}</td></tr>
+          <td class="lbl rlab">မြို့နယ်</td><td>${esc(opts.township)}</td></tr>
       <tr><td class="lbl">တိုင်း/ပြည်နယ်</td><td>${esc(opts.region)}</td>
-          <td class="lbl">လိပ်စာ</td><td>${esc(opts.address)}</td></tr>
+          <td class="lbl rlab">လိပ်စာ</td><td>${esc(opts.address)}</td></tr>
       <tr><td class="lbl">ရွှေဈေး</td><td colspan="3">${opts.goldPrice ? formatMoney(opts.goldPrice) : ""}</td></tr>
     </table>
     <table class="items"><tr><th>No</th><th>Descriptions</th><th>ရွှေဈေး</th><th>Method</th><th>Receipt Amount</th><th>Remark</th></tr>
