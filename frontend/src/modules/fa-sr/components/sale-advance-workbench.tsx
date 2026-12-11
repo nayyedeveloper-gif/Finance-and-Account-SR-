@@ -245,11 +245,11 @@ export function SaleAdvanceWorkbench() {
 
       {/* KPI strip */}
       <KpiGrid columns={5}>
-        {kpiCard(trField("Vouchers"), String(summary?.total_vouchers ?? 0), undefined, false)}
-        {kpiCard(trField("Total Receipt"), formatMoney(summary?.total_receipt ?? 0), "emerald")}
-        {kpiCard(trField("Used"), formatMoney(summary?.total_used ?? 0))}
-        {kpiCard(trField("Refunded"), formatMoney(summary?.total_refund ?? 0), "rose")}
-        {kpiCard(trField("Open Balance"), formatMoney(summary?.total_balance ?? 0), "blue")}
+        {kpiCard(trField("Total Vouchers"), String(summary?.total_vouchers ?? 0), undefined, false)}
+        {kpiCard(trField("Advance Received"), formatMoney(summary?.total_receipt ?? 0), "emerald")}
+        {kpiCard(trField("Advance Used"), formatMoney(summary?.total_used ?? 0))}
+        {kpiCard(trField("Refunded Amount"), formatMoney(summary?.total_refund ?? 0), "rose")}
+        {kpiCard(trField("Remaining Balance"), formatMoney(summary?.total_balance ?? 0), "blue")}
       </KpiGrid>
 
       {/* Sale Advance Detail table */}

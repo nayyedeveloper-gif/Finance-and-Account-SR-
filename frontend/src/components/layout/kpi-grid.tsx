@@ -16,7 +16,7 @@ export function KpiGrid({
       className={cn(
         "grid gap-3",
         columns === 5
-          ? "grid-cols-2 sm:grid-cols-3 xl:grid-cols-5"
+          ? "grid-cols-2 sm:grid-cols-3 lg:grid-cols-5"
           : "grid-cols-1 sm:grid-cols-2 xl:grid-cols-4",
         className,
       )}
