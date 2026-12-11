@@ -181,10 +181,15 @@ class LedgerEntryController extends Controller
             $query->where('coa_id', $request->query('coa_id'));
         }
         if ($request->filled('payment_tab') && $request->query('payment_tab') !== 'all') {
-            $map = ['cash' => 'Cash', 'bank' => 'Bank'];
-            $method = $map[$request->query('payment_tab')] ?? null;
-            if ($method) {
-                $query->where('method', $method);
+            $tab = $request->query('payment_tab');
+            if ($tab === 'sale_advance') {
+                $query->where('source_type', 'sale_advance');
+            } else {
+                $map = ['cash' => 'Cash', 'bank' => 'Bank'];
+                $method = $map[$tab] ?? null;
+                if ($method) {
+                    $query->where('method', $method);
+                }
             }
         }
         if ($request->filled('search')) {
@@ -224,9 +229,14 @@ class LedgerEntryController extends Controller
             }
         }
         if ($request->filled('payment_tab') && $request->query('payment_tab') !== 'all') {
-            $map = ['cash' => 'Cash', 'bank' => 'Bank'];
-            if ($m = $map[$request->query('payment_tab')] ?? null) {
-                $query->where('method', $m);
+            $tab = $request->query('payment_tab');
+            if ($tab === 'sale_advance') {
+                $query->where('source_type', 'sale_advance');
+            } else {
+                $map = ['cash' => 'Cash', 'bank' => 'Bank'];
+                if ($m = $map[$tab] ?? null) {
+                    $query->where('method', $m);
+                }
             }
         }
         if ($request->filled('search')) {

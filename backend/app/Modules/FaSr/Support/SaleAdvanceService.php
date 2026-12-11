@@ -64,7 +64,12 @@ class SaleAdvanceService
         return '0';
     }
 
-    /** Post one ledger Receipt row per voucher line (called inside the voucher's transaction). */
+    /**
+     * Post one summary ledger Receipt row per voucher (per payment method —
+     * a mixed Cash+Bank voucher still posts one row per method so the
+     * Cash/Bank book pills stay accurate). Per-line detail lives on the
+     * voucher itself; called inside the voucher's transaction.
+     */
     public function syncLedger(SaleAdvanceVoucher $voucher): void
     {
         LedgerEntry::withTrashed()
@@ -73,7 +78,13 @@ class SaleAdvanceService
             ->where('source_id', $voucher->id)
             ->forceDelete();
 
-        foreach ($voucher->lines()->get() as $line) {
+        $lines = $voucher->lines()->get();
+        foreach ($lines->groupBy(fn ($l) => $l->method ?: 'Cash') as $method => $group) {
+            // Bank detail only fits the row when every line uses one account.
+            $first = $group->first();
+            $sameBank = $method === 'Bank'
+                && $group->pluck('bank_code')->filter()->unique()->count() <= 1;
+
             LedgerEntry::create([
                 'organization_id' => $voucher->organization_id,
                 'book_type' => $voucher->book_target,
@@ -84,19 +95,19 @@ class SaleAdvanceService
                 'voucher_no' => $voucher->voucher_no,
                 'product_code_ref' => 'Advance '.$voucher->voucher_no,
                 'customer_name' => $voucher->customer_name,
-                'descriptions' => $line->descriptions,
+                'descriptions' => $group->pluck('descriptions')->filter()->unique()->implode(', ') ?: null,
                 'coa_id' => $voucher->coa_id,
                 'coa_name' => SaleAdvanceVoucher::COA_LABELS[$voucher->coa_id] ?? 'Sale Advance',
-                'method' => $line->method,
-                'bank_code' => $line->bank_code,
-                'bank_name' => $line->bank_name,
-                'holder_name' => $line->holder_name,
-                'bank_account' => $line->bank_account,
-                'receipt_amount' => (float) $line->receipt_amount,
+                'method' => $method,
+                'bank_code' => $sameBank ? $first->bank_code : null,
+                'bank_name' => $sameBank ? $first->bank_name : null,
+                'holder_name' => $sameBank ? $first->holder_name : null,
+                'bank_account' => $sameBank ? $first->bank_account : null,
+                'receipt_amount' => round((float) $group->sum('receipt_amount'), 2),
                 'payment_amount' => 0,
                 'transaction_type' => 'အရောင်း',
-                'for_cash_flow' => ($line->method ?? '') === 'Cash',
-                'remark' => $line->remark,
+                'for_cash_flow' => $method === 'Cash',
+                'remark' => $group->pluck('remark')->filter()->unique()->implode(' / ') ?: null,
                 'created_by' => $voucher->created_by,
             ]);
         }
