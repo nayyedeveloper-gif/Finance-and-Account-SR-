@@ -52,16 +52,50 @@ const STATUS_BADGE: Record<string, string> = {
 
 const branchLabel = (b: FaSrBranch) => b.mtl_shop_no?.trim() || b.name;
 
-function kpiCard(label: string, value: string, tone?: string) {
+function kpiCard(label: string, value: string, tone?: string, money = true) {
   return (
-    <div className="rounded-lg border border-border/70 bg-card/50 px-4 py-3">
-      <div className="text-[10px] uppercase tracking-wide text-muted-foreground">
+    <div className="min-w-0 overflow-hidden rounded-lg border border-border/70 bg-card/50 px-4 py-3">
+      <div className="truncate text-xs font-medium uppercase tracking-wider text-slate-400">
         {label}
       </div>
-      <div className={cn("mt-0.5 text-xl font-semibold tabular-nums", tone)}>
+      <div className={cn("mt-1 whitespace-nowrap text-lg font-bold tabular-nums tracking-tight xl:text-xl", tone)}>
         {value}
+        {money ? (
+          <span className="ml-1 text-xs font-normal text-slate-400">Ks</span>
+        ) : null}
       </div>
     </div>
+  );
+}
+
+/** Two-line bilingual header cell — Myanmar label + muted English tag. */
+function Th({
+  mm,
+  en,
+  right,
+  center,
+  sticky,
+}: {
+  mm: string;
+  en: string;
+  right?: boolean;
+  center?: boolean;
+  sticky?: boolean;
+}) {
+  return (
+    <TableHead
+      className={cn(
+        "whitespace-nowrap text-xs leading-tight",
+        right && "text-right",
+        center && "text-center",
+        sticky && "sticky right-0 bg-background",
+      )}
+    >
+      <div className="font-medium">{mm}</div>
+      <div className="text-[9px] font-normal uppercase tracking-wide text-muted-foreground">
+        ({en})
+      </div>
+    </TableHead>
   );
 }
 
@@ -231,8 +265,8 @@ export function SaleAdvanceWorkbench() {
       </div>
 
       {/* KPI strip */}
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
-        {kpiCard(trField("Vouchers"), String(summary?.total_vouchers ?? 0))}
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+        {kpiCard(trField("Vouchers"), String(summary?.total_vouchers ?? 0), undefined, false)}
         {kpiCard(trField("Total Receipt"), formatMoney(summary?.total_receipt ?? 0), "text-emerald-600 dark:text-emerald-400")}
         {kpiCard(trField("Used"), formatMoney(summary?.total_used ?? 0))}
         {kpiCard(trField("Refunded"), formatMoney(summary?.total_refund ?? 0), "text-rose-600 dark:text-rose-400")}
@@ -240,42 +274,33 @@ export function SaleAdvanceWorkbench() {
       </div>
 
       {/* Sale Advance Detail table */}
-      <div className="rounded-lg border border-border/70">
+      <div className="overflow-x-auto rounded-lg border border-border/70">
         <Table>
           <TableHeader>
             <TableRow className="hover:bg-transparent">
-              <TableHead className="whitespace-nowrap text-xs uppercase tracking-wide">စာရင်းသွင်း ရက်စွဲ</TableHead>
-              <TableHead className="whitespace-nowrap text-xs uppercase tracking-wide">VOUCHER NO</TableHead>
-              <TableHead className="whitespace-nowrap text-xs uppercase tracking-wide">ဆိုင်ခွဲအမှတ်</TableHead>
-              <TableHead className="whitespace-nowrap text-xs uppercase tracking-wide">ဝယ်ယူသူအမည်</TableHead>
-              <TableHead className="whitespace-nowrap text-xs uppercase tracking-wide">နိုင်ငံသားစိစစ်ရေးကဒ်အမှတ်</TableHead>
-              <TableHead className="whitespace-nowrap text-xs uppercase tracking-wide">ဖုန်းနံမှတ်</TableHead>
-              <TableHead className="whitespace-nowrap text-xs uppercase tracking-wide">မြို့နယ်</TableHead>
-              <TableHead className="whitespace-nowrap text-xs uppercase tracking-wide">တိုင်း/ပြည်နယ်</TableHead>
-              <TableHead className="whitespace-nowrap text-xs uppercase tracking-wide">လိပ်စာ</TableHead>
-              <TableHead className="whitespace-nowrap text-xs uppercase tracking-wide">အကြောင်းအရာ</TableHead>
-              <TableHead className="whitespace-nowrap text-right text-xs uppercase tracking-wide">ရွှေဈေး</TableHead>
-              <TableHead className="whitespace-nowrap text-xs uppercase tracking-wide">COA</TableHead>
-              <TableHead className="whitespace-nowrap text-xs uppercase tracking-wide">STATUS</TableHead>
-              <TableHead className="whitespace-nowrap text-right text-xs uppercase tracking-wide">RECEIPT AMOUNT</TableHead>
-              <TableHead className="whitespace-nowrap text-xs uppercase tracking-wide">USE DATE</TableHead>
-              <TableHead className="whitespace-nowrap text-xs uppercase tracking-wide">INVOICE NO</TableHead>
-              <TableHead className="whitespace-nowrap text-right text-xs uppercase tracking-wide">USE AMOUNT</TableHead>
-              <TableHead className="whitespace-nowrap text-right text-xs uppercase tracking-wide">REFUND</TableHead>
-              <TableHead className="whitespace-nowrap text-right text-xs uppercase tracking-wide">BALANCE</TableHead>
-              <TableHead className="w-24 text-center text-xs uppercase tracking-wide">ACTIONS</TableHead>
+              <Th mm="ရက်စွဲ" en="Date" />
+              <Th mm="ပြေစာအမှတ်" en="Voucher No" />
+              <Th mm="ဆိုင်ခွဲအမှတ်" en="Branch" />
+              <Th mm="ဝယ်ယူသူအမည်" en="Customer" />
+              <Th mm="နိုင်ငံသားစိစစ်ရေးကဒ်အမှတ်" en="NRC / ID" />
+              <Th mm="ကြိုပေးငွေ" en="Advance" right />
+              <Th mm="အသုံးပြုပြီး" en="Used" right />
+              <Th mm="ပြန်ပေးပြီး" en="Refund" right />
+              <Th mm="ကျန်ရှိငွေ" en="Balance" right />
+              <Th mm="အခြေအနေ" en="Status" />
+              <Th mm="လုပ်ဆောင်ချက်" en="Actions" center sticky />
             </TableRow>
           </TableHeader>
           <TableBody>
             {loading ? (
               <TableRow>
-                <TableCell colSpan={20} className="py-10 text-center text-muted-foreground">
+                <TableCell colSpan={11} className="py-10 text-center text-muted-foreground">
                   <Loader2 className="mx-auto h-5 w-5 animate-spin" />
                 </TableCell>
               </TableRow>
             ) : !rows.length ? (
               <TableRow>
-                <TableCell colSpan={20} className="py-10 text-center text-muted-foreground">
+                <TableCell colSpan={11} className="py-10 text-center text-muted-foreground">
                   {trField("No sale advance vouchers found")}
                 </TableCell>
               </TableRow>
@@ -286,52 +311,49 @@ export function SaleAdvanceWorkbench() {
                   <TableCell className="whitespace-nowrap text-sm">
                     <button
                       type="button"
-                      className="font-medium text-primary underline-offset-2 hover:underline"
+                      className="rounded-full bg-primary/10 px-2.5 py-0.5 text-xs font-semibold text-primary transition-colors hover:bg-primary/20"
                       onClick={() => setDrawerReq({ id: v.id, mode: "view" })}
                     >
                       {v.voucher_no}
                     </button>
                   </TableCell>
-                  <TableCell className="text-sm">{v.branch_name ?? "—"}</TableCell>
-                  <TableCell className="max-w-[10rem] text-sm">
+                  <TableCell className="whitespace-nowrap text-sm">{v.branch_name ?? "—"}</TableCell>
+                  <TableCell className="max-w-[11rem] text-sm">
                     <TruncatedText>{v.customer_name ?? "—"}</TruncatedText>
                   </TableCell>
-                  <TableCell className="max-w-[9rem] text-sm">
+                  <TableCell className="max-w-[10rem] text-sm">
                     <TruncatedText>{v.nrc_no ?? "—"}</TruncatedText>
                   </TableCell>
-                  <TableCell className="whitespace-nowrap text-sm">{v.phone ?? "—"}</TableCell>
-                  <TableCell className="text-sm">{v.township ?? "—"}</TableCell>
-                  <TableCell className="text-sm">{v.region ?? "—"}</TableCell>
-                  <TableCell className="max-w-[9rem] text-sm">
-                    <TruncatedText>{v.address ?? "—"}</TruncatedText>
-                  </TableCell>
-                  <TableCell className="max-w-[10rem] text-sm">
-                    <TruncatedText>{v.descriptions ?? "—"}</TruncatedText>
+                  <TableCell className="whitespace-nowrap text-right text-sm tabular-nums">
+                    {formatMoney(v.total_receipt_amount)}
+                    <span className="ml-1 text-[10px] text-muted-foreground">Ks</span>
                   </TableCell>
                   <TableCell className="whitespace-nowrap text-right text-sm tabular-nums">
-                    {v.gold_price ? formatMoney(v.gold_price) : "—"}
+                    {v.used_amount ? (
+                      <>
+                        {formatMoney(v.used_amount)}
+                        <span className="ml-1 text-[10px] text-muted-foreground">Ks</span>
+                      </>
+                    ) : "—"}
                   </TableCell>
-                  <TableCell className="text-sm">{v.coa_id}</TableCell>
+                  <TableCell className="whitespace-nowrap text-right text-sm tabular-nums text-rose-600 dark:text-rose-400">
+                    {v.refund_amount ? (
+                      <>
+                        {formatMoney(v.refund_amount)}
+                        <span className="ml-1 text-[10px] text-muted-foreground">Ks</span>
+                      </>
+                    ) : "—"}
+                  </TableCell>
+                  <TableCell className="whitespace-nowrap text-right text-sm font-medium tabular-nums">
+                    {formatMoney(v.balance_amount)}
+                    <span className="ml-1 text-[10px] font-normal text-muted-foreground">Ks</span>
+                  </TableCell>
                   <TableCell>
                     <Badge className={cn("rounded-full px-2 py-0 text-[10px] font-medium", STATUS_BADGE[v.status] ?? "bg-muted text-muted-foreground")}>
                       {v.status}
                     </Badge>
                   </TableCell>
-                  <TableCell className="whitespace-nowrap text-right text-sm tabular-nums">
-                    {formatMoney(v.total_receipt_amount)}
-                  </TableCell>
-                  <TableCell className="whitespace-nowrap text-sm">{v.use_date ?? "—"}</TableCell>
-                  <TableCell className="whitespace-nowrap text-sm">{v.invoice_no ?? "—"}</TableCell>
-                  <TableCell className="whitespace-nowrap text-right text-sm tabular-nums">
-                    {v.used_amount ? formatMoney(v.used_amount) : "—"}
-                  </TableCell>
-                  <TableCell className="whitespace-nowrap text-right text-sm tabular-nums text-rose-600 dark:text-rose-400">
-                    {v.refund_amount ? formatMoney(v.refund_amount) : "—"}
-                  </TableCell>
-                  <TableCell className="whitespace-nowrap text-right text-sm font-medium tabular-nums">
-                    {formatMoney(v.balance_amount)}
-                  </TableCell>
-                  <TableCell className="text-center">
+                  <TableCell className="sticky right-0 bg-background text-center">
                     <div className="flex items-center justify-center gap-0.5">
                       <Button
                         type="button"
