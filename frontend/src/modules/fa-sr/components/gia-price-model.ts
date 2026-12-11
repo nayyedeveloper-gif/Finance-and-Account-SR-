@@ -32,7 +32,6 @@ export const GIA_SHEET_COLUMNS: Array<{ label: string; width: string }> = [
   { label: "Qty", width: "4.5rem" },
   { label: "Total Gram", width: "6rem" },
   { label: "Gram", width: "5.5rem" },
-  { label: "GIA Card Qty", width: "5.5rem" },
   { label: "GIA Date", width: "7.5rem" },
   { label: "GIA Report Number", width: "9rem" },
   { label: "Carat Weight", width: "6rem" },

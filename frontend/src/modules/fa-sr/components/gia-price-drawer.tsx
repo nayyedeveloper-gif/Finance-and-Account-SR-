@@ -511,7 +511,6 @@ export function GiaPriceDrawer({
                       <ComputedPill label="Gram" value={card.gram} />
                       {editable ? (
                         <>
-                          <Field label="GIA Card Qty" type="number" disabled={busy} value={card.gia_card_qty} onChange={(v) => patchCard(card.clientKey, { gia_card_qty: parseNum(v) })} />
                           <Field label="Rapaport Dia Price" type="number" disabled={busy} value={card.rapaport_dia_price} onChange={(v) => patchCard(card.clientKey, { rapaport_dia_price: parseNum(v) })} />
                           <Field label="$ Price" type="number" disabled={busy} value={card.dollar_price} onChange={(v) => patchCard(card.clientKey, { dollar_price: parseNum(v) })} />
                           <Field label="16 ပဲရည်စျေး" type="number" disabled={busy} value={card.pe16_price} onChange={(v) => patchCard(card.clientKey, { pe16_price: parseNum(v) })} />
@@ -520,7 +519,6 @@ export function GiaPriceDrawer({
                         </>
                       ) : (
                         <>
-                          <ReadField label="GIA Card Qty" value={card.gia_card_qty} />
                           <ReadField label="Rapaport Dia Price" value={card.rapaport_dia_price} />
                           <ReadField label="$ Price" value={card.dollar_price} />
                           <ReadField label="16 ပဲရည်စျေး" value={card.pe16_price} money />

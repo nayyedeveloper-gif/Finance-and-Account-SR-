@@ -416,18 +416,6 @@ export function GiaPriceSheet({
                 <TableCell className="border-r p-1.5">
                   {editable ? (
                     <SheetInput
-                      type="number"
-                      disabled={busy}
-                      value={card.gia_card_qty}
-                      onChange={(v) => patchCard(card.clientKey, { gia_card_qty: parseNum(v) })}
-                    />
-                  ) : (
-                    <FormulaCell value={card.gia_card_qty} />
-                  )}
-                </TableCell>
-                <TableCell className="border-r p-1.5">
-                  {editable ? (
-                    <SheetInput
                       type="date"
                       disabled={busy}
                       value={card.gia_date}

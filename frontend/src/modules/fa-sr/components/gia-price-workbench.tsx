@@ -258,7 +258,6 @@ export function GiaPriceWorkbench() {
                                     <TableHead className="text-[11px] uppercase tracking-wide">{trField("Clarity")}</TableHead>
                                     <TableHead className="text-[11px] uppercase tracking-wide">{trField("Cut")}</TableHead>
                                     <TableHead className="text-right text-[11px] uppercase tracking-wide">{trField("Gram")}</TableHead>
-                                    <TableHead className="text-right text-[11px] uppercase tracking-wide">{trField("Card Qty")}</TableHead>
                                     <TableHead className="text-right text-[11px] uppercase tracking-wide">{trField("Card Subtotal")}</TableHead>
                                   </TableRow>
                                 </TableHeader>
@@ -279,9 +278,6 @@ export function GiaPriceWorkbench() {
                                       <TableCell>{card.cut_grade ?? "—"}</TableCell>
                                       <TableCell className="text-right tabular-nums">
                                         {formatNum(card.gram) || "—"}
-                                      </TableCell>
-                                      <TableCell className="text-right tabular-nums">
-                                        {formatNum(card.gia_card_qty) || "—"}
                                       </TableCell>
                                       <TableCell className="text-right font-medium tabular-nums">
                                         {formatNum(cardSubtotal(card), true) || "—"}
