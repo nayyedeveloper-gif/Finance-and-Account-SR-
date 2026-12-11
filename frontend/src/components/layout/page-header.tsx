@@ -21,16 +21,16 @@ export function PageHeader({
   return (
     <div
       className={cn(
-        "flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between",
+        "flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between",
         className,
       )}
     >
-      <div className="min-w-0">
+      <div className="min-w-[240px] flex-1">
         {eyebrow ? (
           <p className="text-sm text-muted-foreground">{eyebrow}</p>
         ) : null}
         <div className="flex min-w-0 items-center gap-2">
-          <h1 className="truncate text-xl font-semibold">{title}</h1>
+          <h1 className="whitespace-normal break-words text-xl font-semibold">{title}</h1>
           {badge}
         </div>
         {subtitle ? (
@@ -38,7 +38,7 @@ export function PageHeader({
         ) : null}
       </div>
       {actions ? (
-        <div className="flex flex-wrap items-center gap-2 shrink-0">{actions}</div>
+        <div className="flex flex-wrap items-center gap-2">{actions}</div>
       ) : null}
     </div>
   );
