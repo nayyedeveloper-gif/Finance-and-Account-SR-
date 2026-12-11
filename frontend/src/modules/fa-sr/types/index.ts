@@ -833,6 +833,8 @@ export interface FaSrMasterLookupInput {
 }
 export type FaSrSalesInvoiceStatus = "draft" | "issued" | "paid" | "cancelled" | "void";
 
+export type FaSrInvoiceMetal = "diamond" | "gold" | "platinum";
+
 export type FaSrInvoiceChannel = "online" | "offline";
 
 export type FaSrSaleType = "normal" | "promotion" | "exchange" | "sale";
@@ -875,6 +877,7 @@ export interface FaSrSalesInvoice {
   invoice_date: string;
   channel: FaSrInvoiceChannel;
   book_type: string | null;
+  metal_type: FaSrInvoiceMetal;
   customer_name: string | null;
   customer_phone: string | null;
   nrc_no: string | null;
@@ -888,6 +891,28 @@ export interface FaSrSalesInvoice {
   density: string | null;
   production_type: string | null;
   goldsmith_date: string | null;
+  descriptions: string | null;
+  item_kyat: number | null;
+  item_pe: number | null;
+  item_ywe: number | null;
+  item_gram: number | null;
+  wastage_kyat: number | null;
+  wastage_pe: number | null;
+  wastage_ywe: number | null;
+  wastage_gram: number | null;
+  fee_other_amount: number | null;
+  item_weight_update: number | null;
+  let_khar_wastage: number | null;
+  let_lee_wastage: number | null;
+  let_khar_fee: number | null;
+  let_lee_fee: number | null;
+  kyauk_value: number | null;
+  nari_diamond_value: number | null;
+  pe16_price: number | null;
+  item_total_amount: number | null;
+  pe1_gram_price: number | null;
+  ready_to_sale_gram: number | null;
+  ready_to_sale_amount: number | null;
   diamond_qty: number | null;
   gem_qty: number | null;
   diamond_carat: number | null;
@@ -937,6 +962,7 @@ export interface FaSrSalesInvoiceInput {
   invoice_date: string;
   channel?: FaSrInvoiceChannel;
   book_type?: string | null;
+  metal_type?: FaSrInvoiceMetal;
   customer_name?: string | null;
   customer_phone?: string | null;
   nrc_no?: string | null;
@@ -950,6 +976,28 @@ export interface FaSrSalesInvoiceInput {
   density?: string | null;
   production_type?: string | null;
   goldsmith_date?: string | null;
+  descriptions?: string | null;
+  item_kyat?: number | null;
+  item_pe?: number | null;
+  item_ywe?: number | null;
+  item_gram?: number | null;
+  wastage_kyat?: number | null;
+  wastage_pe?: number | null;
+  wastage_ywe?: number | null;
+  wastage_gram?: number | null;
+  fee_other_amount?: number | null;
+  item_weight_update?: number | null;
+  let_khar_wastage?: number | null;
+  let_lee_wastage?: number | null;
+  let_khar_fee?: number | null;
+  let_lee_fee?: number | null;
+  kyauk_value?: number | null;
+  nari_diamond_value?: number | null;
+  pe16_price?: number | null;
+  item_total_amount?: number | null;
+  pe1_gram_price?: number | null;
+  ready_to_sale_gram?: number | null;
+  ready_to_sale_amount?: number | null;
   diamond_qty?: number | null;
   gem_qty?: number | null;
   diamond_carat?: number | null;
@@ -1007,6 +1055,16 @@ export interface FaSrSaleItemLookup {
   ready_to_sale_price: number | null;
   branch_id: string | null;
   stock_branch: string | null;
+  // metal-specific lookup extras (gold / platinum item blocks)
+  item_kyat?: number | null;
+  item_pe?: number | null;
+  item_ywe?: number | null;
+  let_khar_wastage?: number | null;
+  let_lee_wastage?: number | null;
+  let_khar_fee?: number | null;
+  let_lee_fee?: number | null;
+  ready_to_sale_gram?: number | null;
+  pe1_gram_price?: number | null;
 }
 
 export interface FaSrPurchaseInvoicePayment {

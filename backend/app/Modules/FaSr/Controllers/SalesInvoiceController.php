@@ -5,6 +5,10 @@ namespace App\Modules\FaSr\Controllers;
 use App\Modules\FaSr\Models\DiamondAdjustment;
 use App\Modules\FaSr\Models\DiamondInventory;
 use App\Modules\FaSr\Models\GiaPrice;
+use App\Modules\FaSr\Models\GoldAdjustment;
+use App\Modules\FaSr\Models\GoldInventory;
+use App\Modules\FaSr\Models\PlatinumAdjustment;
+use App\Modules\FaSr\Models\PlatinumInventory;
 use App\Modules\FaSr\Models\SalesInvoice;
 use App\Modules\FaSr\Models\SalesInvoicePayment;
 use App\Modules\FaSr\Models\StockMovement;
@@ -249,7 +253,7 @@ class SalesInvoiceController extends Controller
         return response()->json(['success' => true, 'data' => $values]);
     }
 
-    public function lookupItem(string $itemCode)
+    public function lookupItem(Request $request, string $itemCode)
     {
         $code = trim(urldecode($itemCode));
         if ($code === '') {
@@ -257,6 +261,25 @@ class SalesInvoiceController extends Controller
         }
 
         $orgId = $this->context->organizationId();
+        $metal = (string) $request->query('metal', 'diamond');
+        if ($metal === 'gold') {
+            return $this->lookupMetalItem($orgId, GoldInventory::class, GoldAdjustment::class, $code, 'Gold', fn ($row) => [
+                'item_kyat' => $row->original_kyat,
+                'item_pe' => $row->original_pe,
+                'item_ywe' => $row->original_ywe,
+                'let_khar_wastage' => $row->let_khar_ywe,
+                'let_lee_wastage' => $row->let_lee_ywe,
+                'let_khar_fee' => $row->let_khar_fee,
+                'let_lee_fee' => $row->let_lee_fee,
+            ]);
+        }
+        if ($metal === 'platinum') {
+            return $this->lookupMetalItem($orgId, PlatinumInventory::class, PlatinumAdjustment::class, $code, 'Platinum', fn ($row) => [
+                'ready_to_sale_gram' => $row->original_gram,
+                'pe1_gram_price' => $row->gram_price,
+            ]);
+        }
+
         $row = DiamondInventory::query()
             ->where('organization_id', $orgId)
             ->where('item_code', $code)
@@ -308,6 +331,60 @@ class SalesInvoiceController extends Controller
                 'ready_to_sale_price' => $row->ready_to_sale_price,
                 'branch_id' => $row->stock_branch_id,
                 'stock_branch' => $row->stock_branch,
+            ],
+        ]);
+    }
+
+    /**
+     * Shared lookup for non-diamond metals — same shape as the diamond
+     * lookup plus metal-specific fields for the invoice item block.
+     */
+    private function lookupMetalItem(
+        string $orgId,
+        string $inventoryModel,
+        string $adjustmentModel,
+        string $code,
+        string $label,
+        callable $metalFields,
+    ) {
+        $row = $inventoryModel::query()
+            ->where('organization_id', $orgId)
+            ->where('item_code', $code)
+            ->orderByDesc('created_at')
+            ->first();
+
+        if (! $row) {
+            return response()->json([
+                'success' => true,
+                'data' => null,
+                'message' => "Item code not found in {$label} Inventory",
+            ]);
+        }
+
+        $adjustment = $adjustmentModel::query()
+            ->where('organization_id', $orgId)
+            ->where('inventory_id', $row->id)
+            ->orderByDesc('adjustment_date')
+            ->orderByDesc('created_at')
+            ->orderByDesc('sort_order')
+            ->orderByDesc('id')
+            ->first();
+
+        $row = $row->withAdjustment($adjustment);
+
+        return response()->json([
+            'success' => true,
+            'data' => [
+                'inventory_id' => $row->id,
+                'item_code' => $row->item_code,
+                'item_category' => $row->item_category,
+                'item_name' => $row->item_name,
+                'density' => trim(($row->density_prefix ?? '').' '.($row->density ?? '')) ?: $row->density,
+                'production_type' => $row->production_type,
+                'goldsmith_date' => $row->goldsmith_date?->format('Y-m-d'),
+                'branch_id' => $row->stock_branch_id,
+                'stock_branch' => $row->stock_branch,
+                ...$metalFields($row),
             ],
         ]);
     }
@@ -409,6 +486,10 @@ class SalesInvoiceController extends Controller
     private function filtered(Request $request): Builder
     {
         $query = $this->orgQuery();
+
+        if ($request->filled('metal')) {
+            $query->where('metal_type', $request->query('metal'));
+        }
 
         if ($request->filled('search')) {
             $search = trim((string) $request->query('search'));
@@ -618,6 +699,12 @@ class SalesInvoiceController extends Controller
 
     private function validatePayload(Request $request, string $orgId, ?string $ignoreId = null): array
     {
+        $metal = (string) $request->input('metal_type', 'diamond');
+        $inventoryTable = [
+            'gold' => 'fa_sr_gold_inventories',
+            'platinum' => 'fa_sr_platinum_inventories',
+        ][$metal] ?? 'fa_sr_diamond_inventories';
+
         $validated = $request->validate([
             'invoice_no' => [
                 'required', 'string', 'max:60',
@@ -640,9 +727,10 @@ class SalesInvoiceController extends Controller
             'township' => ['nullable', 'string', 'max:120'],
             'state_region' => ['nullable', 'string', 'max:120'],
             'address' => ['nullable', 'string', 'max:1000'],
+            'metal_type' => ['nullable', 'string', Rule::in(['diamond', 'gold', 'platinum'])],
             'inventory_id' => [
                 'nullable', 'uuid',
-                Rule::exists('fa_sr_diamond_inventories', 'id')->where('organization_id', $orgId),
+                Rule::exists($inventoryTable, 'id')->where('organization_id', $orgId),
             ],
             'item_code' => ['required', 'string', 'max:120'],
             'item_category' => ['nullable', 'string', 'max:120'],
@@ -650,6 +738,28 @@ class SalesInvoiceController extends Controller
             'density' => ['nullable', 'string', 'max:120'],
             'production_type' => ['nullable', 'string', 'max:120'],
             'goldsmith_date' => ['nullable', 'date'],
+            'descriptions' => ['nullable', 'string', 'max:2000'],
+            'item_kyat' => ['nullable', 'numeric'],
+            'item_pe' => ['nullable', 'numeric'],
+            'item_ywe' => ['nullable', 'numeric'],
+            'item_gram' => ['nullable', 'numeric'],
+            'wastage_kyat' => ['nullable', 'numeric'],
+            'wastage_pe' => ['nullable', 'numeric'],
+            'wastage_ywe' => ['nullable', 'numeric'],
+            'wastage_gram' => ['nullable', 'numeric'],
+            'fee_other_amount' => ['nullable', 'numeric'],
+            'item_weight_update' => ['nullable', 'numeric'],
+            'let_khar_wastage' => ['nullable', 'numeric'],
+            'let_lee_wastage' => ['nullable', 'numeric'],
+            'let_khar_fee' => ['nullable', 'numeric'],
+            'let_lee_fee' => ['nullable', 'numeric'],
+            'kyauk_value' => ['nullable', 'numeric'],
+            'nari_diamond_value' => ['nullable', 'numeric'],
+            'pe16_price' => ['nullable', 'numeric'],
+            'item_total_amount' => ['nullable', 'numeric'],
+            'pe1_gram_price' => ['nullable', 'numeric'],
+            'ready_to_sale_gram' => ['nullable', 'numeric'],
+            'ready_to_sale_amount' => ['nullable', 'numeric'],
             'diamond_qty' => ['nullable', 'numeric'],
             'gem_qty' => ['nullable', 'numeric'],
             'diamond_carat' => ['nullable', 'numeric'],
@@ -686,7 +796,7 @@ class SalesInvoiceController extends Controller
 
         foreach (['book_type', 'customer_name', 'customer_phone', 'nrc_no', 'township',
             'state_region', 'item_code', 'item_category', 'item_name', 'density',
-            'production_type', 'cashier_name', 'branch_manager_name', 'sale_name',
+            'production_type', 'descriptions', 'cashier_name', 'branch_manager_name', 'sale_name',
             'operation_group', 'notes'] as $key) {
             if (array_key_exists($key, $validated)) {
                 $v = trim((string) ($validated[$key] ?? ''));
@@ -719,6 +829,8 @@ class SalesInvoiceController extends Controller
             }
             $validated['sale_type'] = $checked->count() === 1 ? $checked->first() : null;
         }
+
+        $validated['metal_type'] = $validated['metal_type'] ?? 'diamond';
 
         return $validated;
     }

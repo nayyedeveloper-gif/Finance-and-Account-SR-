@@ -23,6 +23,16 @@ export function gramOf(
   );
 }
 
+/** Excel: ((ywe/8)+pe)/16 + kyat — total weight expressed in ကျပ် units. */
+export function kyatOf(
+  kyat: number | null | undefined,
+  pe: number | null | undefined,
+  ywe: number | null | undefined,
+): number | null {
+  if (kyat == null && pe == null && ywe == null) return null;
+  return Number(kyat ?? 0) + Number(pe ?? 0) / 16 + Number(ywe ?? 0) / 128;
+}
+
 export interface PaymentDraft extends FaSrSalesInvoicePayment {
   clientKey: string;
 }
@@ -57,6 +67,7 @@ export function emptyDraft(): DraftRow {
     invoice_date: new Date().toISOString().slice(0, 10),
     channel: "offline",
     book_type: null,
+    metal_type: "diamond",
     customer_name: null,
     customer_phone: null,
     nrc_no: null,
@@ -70,6 +81,28 @@ export function emptyDraft(): DraftRow {
     density: null,
     production_type: null,
     goldsmith_date: null,
+    descriptions: null,
+    item_kyat: null,
+    item_pe: null,
+    item_ywe: null,
+    item_gram: null,
+    wastage_kyat: null,
+    wastage_pe: null,
+    wastage_ywe: null,
+    wastage_gram: null,
+    fee_other_amount: null,
+    item_weight_update: null,
+    let_khar_wastage: null,
+    let_lee_wastage: null,
+    let_khar_fee: null,
+    let_lee_fee: null,
+    kyauk_value: null,
+    nari_diamond_value: null,
+    pe16_price: null,
+    item_total_amount: null,
+    pe1_gram_price: null,
+    ready_to_sale_gram: null,
+    ready_to_sale_amount: null,
     diamond_qty: null,
     gem_qty: null,
     diamond_carat: null,
@@ -129,6 +162,11 @@ export function fromApi(row: FaSrSalesInvoice): DraftRow {
 }
 
 export interface InvoiceDerived {
+  // metal item-block computations
+  itemGram: number | null;
+  wastageGram: number | null;
+  itemTotalAmount: number | null;
+  readyToSaleAmount: number | null;
   wDiamondGold: number | null;
   wDiamond: number | null;
   wGold: number | null;
@@ -162,6 +200,28 @@ const sum = (parts: (number | null)[]): number | null =>
  * Total due = item value + deduction + service + tax.
  */
 export function derive(row: DraftRow): InvoiceDerived {
+  // Gold item block (Voucher123 Gold Sale Invoice):
+  //   gram = kyat-total × 16.329 · total = (item+wastage kyat) × 16pe price + လက်ခ+အခြား
+  const itemGram = gramOf(row.item_kyat, row.item_pe, row.item_ywe);
+  const wastageGram = gramOf(row.wastage_kyat, row.wastage_pe, row.wastage_ywe);
+  const itemKyatTotal = kyatOf(row.item_kyat, row.item_pe, row.item_ywe);
+  const wastageKyatTotal = kyatOf(row.wastage_kyat, row.wastage_pe, row.wastage_ywe);
+  const pe16 = num(row.pe16_price);
+  const feeOther = num(row.fee_other_amount);
+  const goldTotalKyat =
+    itemKyatTotal != null || wastageKyatTotal != null
+      ? (itemKyatTotal ?? 0) + (wastageKyatTotal ?? 0)
+      : null;
+  const itemTotalAmount =
+    goldTotalKyat == null && pe16 == null && feeOther == null
+      ? null
+      : (goldTotalKyat ?? 0) * (pe16 ?? 0) + (feeOther ?? 0);
+  // Platinum item block: Ready to Sale Amount = gram × 1 gram price.
+  const rtsGram = num(row.ready_to_sale_gram);
+  const pe1 = num(row.pe1_gram_price);
+  const readyToSaleAmount =
+    rtsGram == null && pe1 == null ? null : (rtsGram ?? 0) * (pe1 ?? 0);
+
   const wD = num(row.w_diamond_gram);
   const wG = num(row.w_gold_gram);
   const wDed = num(row.w_deduction_gram);
@@ -217,6 +277,10 @@ export function derive(row: DraftRow): InvoiceDerived {
   }
 
   return {
+    itemGram,
+    wastageGram,
+    itemTotalAmount,
+    readyToSaleAmount,
     wDiamondGold: wDG,
     wDiamond: wD,
     wGold: wG,
@@ -238,6 +302,35 @@ export function derive(row: DraftRow): InvoiceDerived {
     grandReceipt,
     grandPayment,
     netReceipt: grandReceipt - grandPayment,
+  };
+}
+
+/** Recompute stored metal item-block fields (grams + totals) on every change. */
+export function withMetalComputed(row: DraftRow): DraftRow {
+  const itemGram = gramOf(row.item_kyat, row.item_pe, row.item_ywe);
+  const wastageGram = gramOf(row.wastage_kyat, row.wastage_pe, row.wastage_ywe);
+  const itemKyat = kyatOf(row.item_kyat, row.item_pe, row.item_ywe);
+  const wastageKyat = kyatOf(row.wastage_kyat, row.wastage_pe, row.wastage_ywe);
+  const goldKyat =
+    itemKyat != null || wastageKyat != null
+      ? (itemKyat ?? 0) + (wastageKyat ?? 0)
+      : null;
+  const pe16 = num(row.pe16_price);
+  const fee = num(row.fee_other_amount);
+  const itemTotal =
+    goldKyat == null && pe16 == null && fee == null
+      ? null
+      : (goldKyat ?? 0) * (pe16 ?? 0) + (fee ?? 0);
+  const rtsGram = num(row.ready_to_sale_gram);
+  const pe1 = num(row.pe1_gram_price);
+  const rtsAmount =
+    rtsGram == null && pe1 == null ? null : (rtsGram ?? 0) * (pe1 ?? 0);
+  return {
+    ...row,
+    item_gram: itemGram,
+    wastage_gram: wastageGram,
+    item_total_amount: itemTotal,
+    ready_to_sale_amount: rtsAmount,
   };
 }
 

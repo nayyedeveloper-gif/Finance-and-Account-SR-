@@ -5,7 +5,7 @@ import {
   lookupSaleInvoiceItem,
   useFaSrAccountingMasters,
   useFaSrBranches,
-  useFaSrDiamondInventories,
+  useFaSrMetalInventories,
   useFaSrOpenSaleAdvances,
   useFaSrSalesInvoice,
   useFaSrSalesInvoiceMutations,
@@ -43,7 +43,9 @@ import {
   patchPayment,
   payloadOf,
   withItemWeights,
+  withMetalComputed,
 } from "@/modules/fa-sr/components/sales-invoice-model";
+import type { FaSrInvoiceMetal } from "@/modules/fa-sr/types";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -62,6 +64,8 @@ export type SalesInvoiceDrawerRequest = {
   /** null id = create */
   id: string | null;
   mode: "view" | "edit";
+  /** Metal variant of the invoice; defaults to "diamond". */
+  metal?: FaSrInvoiceMetal;
 };
 
 interface Props {
@@ -183,7 +187,8 @@ export function SalesInvoiceDrawer({ request, onClose, onSaved }: Props) {
   const { data: invoice, loading: initialLoading } = useFaSrSalesInvoice(rendered ? invoiceId : null);
   const { createInvoice, updateInvoice, loading: saving } = useFaSrSalesInvoiceMutations();
   const { data: branches } = useFaSrBranches();
-  const { data: inventories } = useFaSrDiamondInventories({
+  const metal: FaSrInvoiceMetal = row?.metal_type ?? request?.metal ?? "diamond";
+  const { data: inventories } = useFaSrMetalInventories(metal, {
     stockView: "in_stock",
     branchId: row?.branch_id ?? undefined,
   });
@@ -208,7 +213,11 @@ export function SalesInvoiceDrawer({ request, onClose, onSaved }: Props) {
   useEffect(() => {
     if (!request) return;
     setMode(request.mode);
-    setRow(request.id === null ? emptyDraft() : null);
+    setRow(
+      request.id === null
+        ? { ...emptyDraft(), metal_type: request.metal ?? "diamond" }
+        : null,
+    );
     setNrc({ state: "", township: "", citizenship: "", digits: "" });
     setNrcMode("registered");
     itemBranchRef.current = null;
@@ -247,7 +256,7 @@ export function SalesInvoiceDrawer({ request, onClose, onSaved }: Props) {
   const patch = (partial: Partial<DraftRow>) => {
     if (!editable) return;
     dirtyRef.current = true;
-    setRow((prev) => (prev ? { ...prev, ...partial } : prev));
+    setRow((prev) => (prev ? withMetalComputed({ ...prev, ...partial }) : prev));
   };
 
   /** NRC sub-field change — recomposes the stored normalized code. */
@@ -394,28 +403,39 @@ export function SalesInvoiceDrawer({ request, onClose, onSaved }: Props) {
   const onItemCode = async (code: string) => {
     patch({ item_code: code || null });
     if (!code) return;
-    const info = await lookupSaleInvoiceItem(code);
+    const info = await lookupSaleInvoiceItem(code, metal);
     if (!info) return;
     itemBranchRef.current = info.branch_id ?? null;
     setRow((prev) =>
       prev
-        ? withItemWeights({
-            ...prev,
-            item_code: code,
-            inventory_id: info.inventory_id,
-            item_category: info.item_category ?? null,
-            item_name: info.item_name ?? null,
-            density: info.density ?? null,
-            production_type: info.production_type ?? null,
-            goldsmith_date: info.goldsmith_date ?? null,
-            diamond_qty: info.diamond_qty ?? null,
-            gem_qty: info.gem_qty ?? null,
-            diamond_carat: info.diamond_carat ?? null,
-            gem_carat: info.gem_carat ?? null,
-            item_total_gram: info.total_gram ?? null,
-            ready_to_sale_price: info.ready_to_sale_price ?? null,
-            branch_id: prev.branch_id ?? info.branch_id ?? null,
-          })
+        ? withMetalComputed(
+            (metal === "diamond" ? withItemWeights : (r: DraftRow) => r)({
+              ...prev,
+              item_code: code,
+              inventory_id: info.inventory_id,
+              item_category: info.item_category ?? null,
+              item_name: info.item_name ?? null,
+              density: info.density ?? null,
+              production_type: info.production_type ?? null,
+              goldsmith_date: info.goldsmith_date ?? null,
+              diamond_qty: info.diamond_qty ?? null,
+              gem_qty: info.gem_qty ?? null,
+              diamond_carat: info.diamond_carat ?? null,
+              gem_carat: info.gem_carat ?? null,
+              item_total_gram: info.total_gram ?? null,
+              ready_to_sale_price: info.ready_to_sale_price ?? null,
+              item_kyat: info.item_kyat ?? null,
+              item_pe: info.item_pe ?? null,
+              item_ywe: info.item_ywe ?? null,
+              let_khar_wastage: info.let_khar_wastage ?? null,
+              let_lee_wastage: info.let_lee_wastage ?? null,
+              let_khar_fee: info.let_khar_fee ?? null,
+              let_lee_fee: info.let_lee_fee ?? null,
+              ready_to_sale_gram: info.ready_to_sale_gram ?? null,
+              pe1_gram_price: info.pe1_gram_price ?? null,
+              branch_id: prev.branch_id ?? info.branch_id ?? null,
+            }),
+          )
         : prev,
     );
     dirtyRef.current = true;
@@ -1108,18 +1128,156 @@ export function SalesInvoiceDrawer({ request, onClose, onSaved }: Props) {
                       <Field label={trField("Density")}><ReadOnly value={row.density} /></Field>
                       <Field label={trField("Production Type")}><ReadOnly value={row.production_type} /></Field>
                       <Field label={trField("Goldsmith Date")}><ReadOnly value={row.goldsmith_date} /></Field>
+                      {metal === "gold" ? (
+                        <>
+                          <Field label={trField("အထည်ချိန်")}>
+                            {editable ? (
+                              <div className="grid grid-cols-4 gap-1.5">
+                                <Input className={numCls} inputMode="decimal" placeholder={trField("ကျပ်")} value={row.item_kyat ?? ""} onChange={(e) => patch({ item_kyat: parseNum(e.target.value) })} />
+                                <Input className={numCls} inputMode="decimal" placeholder={trField("ပဲ")} value={row.item_pe ?? ""} onChange={(e) => patch({ item_pe: parseNum(e.target.value) })} />
+                                <Input className={numCls} inputMode="decimal" placeholder={trField("ရွေး")} value={row.item_ywe ?? ""} onChange={(e) => patch({ item_ywe: parseNum(e.target.value) })} />
+                                <div className="flex h-9 items-center justify-end rounded-md border border-border/60 bg-muted/30 px-2 text-sm tabular-nums">
+                                  {d?.itemGram == null ? "—" : d.itemGram.toFixed(3)}
+                                </div>
+                              </div>
+                            ) : (
+                              <ReadOnly value={d?.itemGram == null ? null : d.itemGram.toFixed(3)} />
+                            )}
+                          </Field>
+                          <Field label={trField("အလျော့တွက်")}>
+                            {editable ? (
+                              <div className="grid grid-cols-4 gap-1.5">
+                                <Input className={numCls} inputMode="decimal" placeholder={trField("ကျပ်")} value={row.wastage_kyat ?? ""} onChange={(e) => patch({ wastage_kyat: parseNum(e.target.value) })} />
+                                <Input className={numCls} inputMode="decimal" placeholder={trField("ပဲ")} value={row.wastage_pe ?? ""} onChange={(e) => patch({ wastage_pe: parseNum(e.target.value) })} />
+                                <Input className={numCls} inputMode="decimal" placeholder={trField("ရွေး")} value={row.wastage_ywe ?? ""} onChange={(e) => patch({ wastage_ywe: parseNum(e.target.value) })} />
+                                <div className="flex h-9 items-center justify-end rounded-md border border-border/60 bg-muted/30 px-2 text-sm tabular-nums">
+                                  {d?.wastageGram == null ? "—" : d.wastageGram.toFixed(3)}
+                                </div>
+                              </div>
+                            ) : (
+                              <ReadOnly value={d?.wastageGram == null ? null : d.wastageGram.toFixed(3)} />
+                            )}
+                          </Field>
+                          <Field label={trField("လက်ခ+အခြား")}>
+                            {editable ? (
+                              <Input className={numCls} inputMode="decimal" value={row.fee_other_amount ?? ""} onChange={(e) => patch({ fee_other_amount: parseNum(e.target.value) })} />
+                            ) : (
+                              <ReadOnly value={row.fee_other_amount} />
+                            )}
+                          </Field>
+                          <Field label={trField("စုစုပေါင်း ငွေပမာဏ")}>
+                            <div className="flex h-9 items-center rounded-md border border-primary/40 bg-primary/10 px-3 text-sm font-semibold text-primary">
+                              {formatMoney(d?.itemTotalAmount)}
+                            </div>
+                          </Field>
+                        </>
+                      ) : null}
                     </div>
                     <div className="space-y-3">
-                      <Field label={trField("Diamond Qty")}><ReadOnly value={row.diamond_qty} /></Field>
-                      <Field label={trField("Gem Qty")}><ReadOnly value={row.gem_qty} /></Field>
-                      <Field label={trField("Diamond Carat")}><ReadOnly value={row.diamond_carat} /></Field>
-                      <Field label={trField("Gem Carat")}><ReadOnly value={row.gem_carat} /></Field>
-                      <Field label={trField("Total Gram")}><ReadOnly value={row.item_total_gram} /></Field>
-                      <Field label={trField("Ready to Sale Price")}>
-                        <div className="flex h-9 items-center rounded-md border border-primary/40 bg-primary/10 px-3 text-sm font-semibold text-primary">
-                          {formatMoney(row.ready_to_sale_price)}
-                        </div>
-                      </Field>
+                      {metal === "diamond" ? (
+                        <>
+                          <Field label={trField("Diamond Qty")}><ReadOnly value={row.diamond_qty} /></Field>
+                          <Field label={trField("Gem Qty")}><ReadOnly value={row.gem_qty} /></Field>
+                          <Field label={trField("Diamond Carat")}><ReadOnly value={row.diamond_carat} /></Field>
+                          <Field label={trField("Gem Carat")}><ReadOnly value={row.gem_carat} /></Field>
+                          <Field label={trField("Total Gram")}><ReadOnly value={row.item_total_gram} /></Field>
+                          <Field label={trField("Ready to Sale Price")}>
+                            <div className="flex h-9 items-center rounded-md border border-primary/40 bg-primary/10 px-3 text-sm font-semibold text-primary">
+                              {formatMoney(row.ready_to_sale_price)}
+                            </div>
+                          </Field>
+                        </>
+                      ) : null}
+                      {metal === "gold" ? (
+                        <>
+                          <Field label={trField("အကြောင်းအရာ")}>
+                            {editable ? (
+                              <Input className={inputCls} value={row.descriptions ?? ""} onChange={(e) => patch({ descriptions: e.target.value || null })} />
+                            ) : (
+                              <ReadOnly value={row.descriptions} />
+                            )}
+                          </Field>
+                          <Field label={trField("အထည်ချိန် (Update)")}>
+                            {editable ? (
+                              <Input className={numCls} inputMode="decimal" value={row.item_weight_update ?? ""} onChange={(e) => patch({ item_weight_update: parseNum(e.target.value) })} />
+                            ) : (
+                              <ReadOnly value={row.item_weight_update} />
+                            )}
+                          </Field>
+                          <Field label={trField("လက္ကားအလျော့")}>
+                            {editable ? (
+                              <Input className={numCls} inputMode="decimal" value={row.let_khar_wastage ?? ""} onChange={(e) => patch({ let_khar_wastage: parseNum(e.target.value) })} />
+                            ) : (
+                              <ReadOnly value={row.let_khar_wastage} />
+                            )}
+                          </Field>
+                          <Field label={trField("လက်လီအလျော့")}>
+                            {editable ? (
+                              <Input className={numCls} inputMode="decimal" value={row.let_lee_wastage ?? ""} onChange={(e) => patch({ let_lee_wastage: parseNum(e.target.value) })} />
+                            ) : (
+                              <ReadOnly value={row.let_lee_wastage} />
+                            )}
+                          </Field>
+                          <Field label={trField("လက္ကား လက်ခ")}>
+                            {editable ? (
+                              <Input className={numCls} inputMode="decimal" value={row.let_khar_fee ?? ""} onChange={(e) => patch({ let_khar_fee: parseNum(e.target.value) })} />
+                            ) : (
+                              <ReadOnly value={row.let_khar_fee} />
+                            )}
+                          </Field>
+                          <Field label={trField("လက်လီ လက်ခ")}>
+                            {editable ? (
+                              <Input className={numCls} inputMode="decimal" value={row.let_lee_fee ?? ""} onChange={(e) => patch({ let_lee_fee: parseNum(e.target.value) })} />
+                            ) : (
+                              <ReadOnly value={row.let_lee_fee} />
+                            )}
+                          </Field>
+                          <Field label={trField("ကျောတ်တန်ဖိုး")}>
+                            {editable ? (
+                              <Input className={numCls} inputMode="decimal" value={row.kyauk_value ?? ""} onChange={(e) => patch({ kyauk_value: parseNum(e.target.value) })} />
+                            ) : (
+                              <ReadOnly value={row.kyauk_value} />
+                            )}
+                          </Field>
+                          <Field label={trField("နာရီ ဒိုင်ခွက်ဖိုး")}>
+                            {editable ? (
+                              <Input className={numCls} inputMode="decimal" value={row.nari_diamond_value ?? ""} onChange={(e) => patch({ nari_diamond_value: parseNum(e.target.value) })} />
+                            ) : (
+                              <ReadOnly value={row.nari_diamond_value} />
+                            )}
+                          </Field>
+                          <Field label={trField("16 ပဲရည်ဈေး")}>
+                            {editable ? (
+                              <Input className={numCls} inputMode="decimal" value={row.pe16_price ?? ""} onChange={(e) => patch({ pe16_price: parseNum(e.target.value) })} />
+                            ) : (
+                              <ReadOnly value={row.pe16_price} />
+                            )}
+                          </Field>
+                        </>
+                      ) : null}
+                      {metal === "platinum" ? (
+                        <>
+                          <Field label={trField("1 Gram Price")}>
+                            {editable ? (
+                              <Input className={numCls} inputMode="decimal" value={row.pe1_gram_price ?? ""} onChange={(e) => patch({ pe1_gram_price: parseNum(e.target.value) })} />
+                            ) : (
+                              <ReadOnly value={row.pe1_gram_price} />
+                            )}
+                          </Field>
+                          <Field label={trField("Ready to Sale Gram")}>
+                            {editable ? (
+                              <Input className={numCls} inputMode="decimal" value={row.ready_to_sale_gram ?? ""} onChange={(e) => patch({ ready_to_sale_gram: parseNum(e.target.value) })} />
+                            ) : (
+                              <ReadOnly value={row.ready_to_sale_gram} />
+                            )}
+                          </Field>
+                          <Field label={trField("Ready to Sale Amount")}>
+                            <div className="flex h-9 items-center rounded-md border border-primary/40 bg-primary/10 px-3 text-sm font-semibold text-primary">
+                              {formatMoney(d?.readyToSaleAmount)}
+                            </div>
+                          </Field>
+                        </>
+                      ) : null}
                     </div>
                   </div>
                 </div>,
@@ -1534,7 +1692,7 @@ export function SalesInvoiceDrawer({ request, onClose, onSaved }: Props) {
                           <Trash2 className="h-3.5 w-3.5" />
                         </Button>
                       ) : null}
-                      <div className="grid grid-cols-12 gap-x-2 gap-y-2">
+                      <div className="grid grid-cols-12 gap-3">
                         {p.paid_type === "Advance" ? (
                           <div className="col-span-12 rounded-md border border-amber-500/40 bg-amber-500/5 p-2">
                             <div className="mb-0.5 text-[10px] text-muted-foreground">
@@ -1569,7 +1727,7 @@ export function SalesInvoiceDrawer({ request, onClose, onSaved }: Props) {
                         ) : null}
                         <PayCell
                           label={trField("Account ID")}
-                          span="col-span-3"
+                          span="col-span-12 sm:col-span-3"
                           title={
                             coaOptions.find((o) => o.value === p.account_id)?.label ??
                             p.account_id
@@ -1587,93 +1745,109 @@ export function SalesInvoiceDrawer({ request, onClose, onSaved }: Props) {
                             <div className="px-1.5 py-1.5 text-sm">{p.account_id ?? "—"}</div>
                           )}
                         </PayCell>
-                        <PayCell label={trField("Account Name")} span="col-span-3">
+                        <PayCell label={trField("Account Name")} span="col-span-12 sm:col-span-5">
                           <TruncatedText className="px-1.5 py-1.5 text-sm">{p.account_name ?? "—"}</TruncatedText>
                         </PayCell>
-                        <PayCell label={trField("Paid Type")} span="col-span-2">
+                        <PayCell label={trField("Paid Type")} span="col-span-12 sm:col-span-4">
                           {editable ? (
-                            <SegmentedPillToggle
-                              fill
-                              value={p.paid_type}
-                              onChange={(v) =>
-                                patchPay(p.clientKey, {
-                                  paid_type: v,
-                                  ...(v === "Bank"
-                                    ? {}
-                                    : {
-                                        bank_code: null,
-                                        bank_name: null,
-                                        holder_name: null,
-                                        bank_account: null,
-                                      }),
-                                  ...(v === "Advance"
-                                    ? {}
-                                    : { sale_advance_voucher_id: null }),
-                                })
-                              }
-                              options={
-                                canUseAdvance
-                                  ? PAID_TYPE_OPTIONS.map((o) => ({ value: o.value, label: trField(o.label) }))
-                                  : PAID_TYPE_OPTIONS.filter((o) => o.value !== "Advance").map((o) => ({ value: o.value, label: trField(o.label) }))
-                              }
-                            />
+                            <div
+                              className="grid w-full rounded-lg border border-slate-800 bg-slate-950/60 p-0.5"
+                              style={{
+                                gridTemplateColumns: `repeat(${canUseAdvance ? 3 : 2}, minmax(0, 1fr))`,
+                              }}
+                            >
+                              {(canUseAdvance
+                                ? PAID_TYPE_OPTIONS
+                                : PAID_TYPE_OPTIONS.filter((o) => o.value !== "Advance")
+                              ).map((o) => (
+                                <button
+                                  key={o.value}
+                                  type="button"
+                                  onClick={() =>
+                                    patchPay(p.clientKey, {
+                                      paid_type: o.value,
+                                      ...(o.value === "Bank"
+                                        ? {}
+                                        : {
+                                            bank_code: null,
+                                            bank_name: null,
+                                            holder_name: null,
+                                            bank_account: null,
+                                          }),
+                                      ...(o.value === "Advance"
+                                        ? {}
+                                        : { sale_advance_voucher_id: null }),
+                                    })
+                                  }
+                                  className={cn(
+                                    "w-full whitespace-nowrap rounded-md px-2 py-1.5 text-center text-xs font-medium transition-colors",
+                                    p.paid_type === o.value
+                                      ? "bg-primary/15 text-primary"
+                                      : "text-muted-foreground hover:bg-muted/50",
+                                  )}
+                                >
+                                  {trField(o.label)}
+                                </button>
+                              ))}
+                            </div>
                           ) : (
                             <div className="px-1.5 py-1.5 text-sm">{p.paid_type ?? "—"}</div>
                           )}
                         </PayCell>
-                        <PayCell
-                          label={trField("Bank Code")}
-                          span="col-span-2"
-                          title={
-                            bankOptions.find((o) => o.value === p.bank_code)?.label ??
-                            p.bank_code
-                          }
-                        >
-                          {editable ? (
-                            <SearchableSelect
-                              value={p.bank_code ?? ""}
-                              onChange={(v) => onBankSelect(p.clientKey, v)}
-                              options={bankOptions}
-                              placeholder="—"
-                              searchThreshold={4}
-                              disabled={p.paid_type !== "Bank"}
-                            />
-                          ) : (
-                            <div className="px-1.5 py-1.5 text-sm">{p.bank_code ?? "—"}</div>
-                          )}
-                        </PayCell>
-                        <PayCell label={trField("Bank Name")} span="col-span-2">
-                          <TruncatedText className="px-1.5 py-1.5 text-sm">{p.bank_name ?? "—"}</TruncatedText>
-                        </PayCell>
-                        <PayCell label={trField("Holder Name")} span="col-span-3">
-                          {editable ? (
-                            <Input
-                              className={inputCls}
-                              disabled={p.paid_type !== "Bank"}
-                              value={p.holder_name ?? ""}
-                              onChange={(e) =>
-                                patchPay(p.clientKey, { holder_name: e.target.value || null })
+                        {p.paid_type === "Bank" ? (
+                          <>
+                            <PayCell
+                              label={trField("Bank Code")}
+                              span="col-span-12 sm:col-span-3"
+                              title={
+                                bankOptions.find((o) => o.value === p.bank_code)?.label ??
+                                p.bank_code
                               }
-                            />
-                          ) : (
-                            <TruncatedText className="px-1.5 py-1.5 text-sm">{p.holder_name ?? "—"}</TruncatedText>
-                          )}
-                        </PayCell>
-                        <PayCell label={trField("Bank Account")} span="col-span-3">
-                          {editable ? (
-                            <Input
-                              className={inputCls}
-                              disabled={p.paid_type !== "Bank"}
-                              value={p.bank_account ?? ""}
-                              onChange={(e) =>
-                                patchPay(p.clientKey, { bank_account: e.target.value || null })
-                              }
-                            />
-                          ) : (
-                            <TruncatedText className="px-1.5 py-1.5 text-sm">{p.bank_account ?? "—"}</TruncatedText>
-                          )}
-                        </PayCell>
-                        <PayCell label={trField("Receipt")} span="col-span-2">
+                            >
+                              {editable ? (
+                                <SearchableSelect
+                                  value={p.bank_code ?? ""}
+                                  onChange={(v) => onBankSelect(p.clientKey, v)}
+                                  options={bankOptions}
+                                  placeholder="—"
+                                  searchThreshold={4}
+                                />
+                              ) : (
+                                <div className="px-1.5 py-1.5 text-sm">{p.bank_code ?? "—"}</div>
+                              )}
+                            </PayCell>
+                            <PayCell label={trField("Bank Name")} span="col-span-12 sm:col-span-3">
+                              <TruncatedText className="px-1.5 py-1.5 text-sm">{p.bank_name ?? "—"}</TruncatedText>
+                            </PayCell>
+                            <PayCell label={trField("Holder Name")} span="col-span-12 sm:col-span-3">
+                              {editable ? (
+                                <Input
+                                  className={inputCls}
+                                  value={p.holder_name ?? ""}
+                                  onChange={(e) =>
+                                    patchPay(p.clientKey, { holder_name: e.target.value || null })
+                                  }
+                                />
+                              ) : (
+                                <TruncatedText className="px-1.5 py-1.5 text-sm">{p.holder_name ?? "—"}</TruncatedText>
+                              )}
+                            </PayCell>
+                            <PayCell label={trField("Bank Account")} span="col-span-12 sm:col-span-3">
+                              {editable ? (
+                                <Input
+                                  className={inputCls}
+                                  value={p.bank_account ?? ""}
+                                  onChange={(e) =>
+                                    patchPay(p.clientKey, { bank_account: e.target.value || null })
+                                  }
+                                />
+                              ) : (
+                                <TruncatedText className="px-1.5 py-1.5 text-sm">{p.bank_account ?? "—"}</TruncatedText>
+                              )}
+                            </PayCell>
+                          </>
+                        ) : null}
+                        <PayCell label={trField("Receipt")} span="col-span-6 sm:col-span-3">
                           {editable ? (
                             <>
                               <Input
@@ -1693,7 +1867,7 @@ export function SalesInvoiceDrawer({ request, onClose, onSaved }: Props) {
                             </div>
                           )}
                         </PayCell>
-                        <PayCell label={trField("Payment")} span="col-span-2">
+                        <PayCell label={trField("Payment")} span="col-span-6 sm:col-span-3">
                           {editable ? (
                             <Input
                               className={numCls}
@@ -1706,7 +1880,7 @@ export function SalesInvoiceDrawer({ request, onClose, onSaved }: Props) {
                             </div>
                           )}
                         </PayCell>
-                        <PayCell label={trField("Remark")} span="col-span-2">
+                        <PayCell label={trField("Remark")} span="col-span-12 sm:col-span-6">
                           {editable ? (
                             <Input
                               className={inputCls}

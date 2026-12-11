@@ -54,6 +54,7 @@ class SaleInvoiceLedgerService
                 'payment_amount' => (float) ($payment->payment ?? 0),
                 'transaction_type' => 'အရောင်း',
                 'for_cash_flow' => ($payment->paid_type ?? '') === 'Cash',
+                'remark' => $payment->remark,
                 'created_by' => $invoice->created_by,
             ]);
         }

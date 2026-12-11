@@ -52,8 +52,8 @@ import { cn } from "@/lib/utils";
 
 const METAL_TABS = [
   { key: "diamond", label: "Diamond", ready: true },
-  { key: "platinum", label: "Platinum", ready: false },
-  { key: "gold", label: "Gold", ready: false },
+  { key: "platinum", label: "Platinum", ready: true },
+  { key: "gold", label: "Gold", ready: true },
   { key: "gem", label: "Gem", ready: false },
 ] as const;
 
@@ -80,13 +80,14 @@ export function SalesInvoicesWorkbench() {
 
   const filters = useMemo(
     () => ({
+      metal: tab as "diamond" | "gold" | "platinum",
       search: search.trim() || undefined,
       branchId: branchId || undefined,
       channel,
       dateFrom: dateFrom || undefined,
       dateTo: dateTo || undefined,
     }),
-    [search, branchId, channel, dateFrom, dateTo],
+    [tab, search, branchId, channel, dateFrom, dateTo],
   );
 
   const { data, loading, initialLoading, refetch } = useFaSrSalesInvoices(filters);
@@ -250,7 +251,7 @@ export function SalesInvoicesWorkbench() {
               onImportFile={onImportFile}
               onExport={() => exportFile("xlsx", exportQuery())}
             />
-            <Button onClick={() => setDrawerReq({ id: null, mode: "edit" })}>
+            <Button onClick={() => setDrawerReq({ id: null, mode: "edit", metal: tab as "diamond" | "gold" | "platinum" })}>
               <Plus className="mr-1 h-4 w-4" />
               {trField("New Sale Invoice")}
             </Button>
@@ -258,7 +259,7 @@ export function SalesInvoicesWorkbench() {
         }
       />
 
-      {tab !== "diamond" ? (
+      {!METAL_TABS.find((m) => m.key === tab)?.ready ? (
         <div className="rounded-xl border border-dashed border-border/80 bg-card/30 py-16 text-center text-muted-foreground">
           {trField("Coming soon")}
         </div>

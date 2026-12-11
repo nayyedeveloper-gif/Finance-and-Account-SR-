@@ -60,6 +60,7 @@ import type {
   FaSrLedgerEntryInput,
   FaSrLedgerRegister,
   FaSrPurchaseItemLookup,
+  FaSrInvoiceMetal,
   FaSrSaleItemLookup,
   FaSrSalesInvoice,
   FaSrSalesInvoiceInput,
@@ -767,6 +768,25 @@ export function useFaSrDiamondInventories(
   );
 }
 
+/** In-stock rows from the metal's own inventory (item-code pickers on invoices). */
+export function useFaSrMetalInventories(
+  metal: FaSrInvoiceMetal,
+  params: {
+    branchId?: string;
+    stockView?: "all" | "in_stock" | "sold_out" | "transferred" | "deleted";
+  } = {},
+) {
+  const qs = new URLSearchParams();
+  if (params.branchId) qs.set("branch_id", params.branchId);
+  if (params.stockView && params.stockView !== "in_stock") {
+    qs.set("stock_view", params.stockView);
+  }
+  const query = qs.toString();
+  return useApi<Array<{ item_code?: string | null }>>(
+    `/fa-sr/${metal}-inventories${query ? `?${query}` : ""}`,
+  );
+}
+
 /** Item codes currently present in Stock Inventory with closing qty > 0. */
 export function useInStockItemCodes() {
   const { data: inventories } = useFaSrDiamondInventories({ stockView: "in_stock" });
@@ -1365,10 +1385,12 @@ export interface SalesInvoiceFilters {
   channel?: string;
   dateFrom?: string;
   dateTo?: string;
+  metal?: FaSrInvoiceMetal;
 }
 
 export function useFaSrSalesInvoices(filters: SalesInvoiceFilters = {}) {
   const qs = new URLSearchParams();
+  if (filters.metal) qs.set("metal", filters.metal);
   if (filters.search) qs.set("search", filters.search);
   if (filters.branchId) qs.set("branch_id", filters.branchId);
   if (filters.channel && filters.channel !== "all") qs.set("channel", filters.channel);
@@ -1388,12 +1410,13 @@ export function useFaSrSalesInvoiceBookTypes() {
 
 export async function lookupSaleInvoiceItem(
   itemCode: string,
+  metal: FaSrInvoiceMetal = "diamond",
 ): Promise<FaSrSaleItemLookup | null> {
   const code = itemCode.trim();
   if (!code) return null;
   try {
     const res = await api.get<FaSrSaleItemLookup | null>(
-      `/fa-sr/sales-invoices/lookup-item/${encodeURIComponent(code)}`,
+      `/fa-sr/sales-invoices/lookup-item/${encodeURIComponent(code)}?metal=${metal}`,
     );
     return res.data ?? null;
   } catch {
