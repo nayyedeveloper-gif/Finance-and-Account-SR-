@@ -38,7 +38,9 @@ export function PageHeader({
         ) : null}
       </div>
       {actions ? (
-        <div className="flex flex-wrap items-center gap-2">{actions}</div>
+        <div className="flex w-full flex-wrap items-center justify-between gap-2 xl:w-auto xl:justify-end [&>*:last-child]:ml-auto">
+          {actions}
+        </div>
       ) : null}
     </div>
   );
