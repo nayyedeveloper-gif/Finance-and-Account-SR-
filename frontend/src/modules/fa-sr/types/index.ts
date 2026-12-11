@@ -856,6 +856,8 @@ export interface FaSrSalesInvoicePayment {
   id?: string;
   /** Set when paid_type = "Advance" — links to the redeemed voucher. */
   sale_advance_voucher_id?: string | null;
+  /** Eager-loaded voucher stub so the voucher_no shows even after it's fully used. */
+  sale_advance_voucher?: { id: string; voucher_no: string | null } | null;
   account_id: string | null;
   account_name: string | null;
   paid_type: string | null;

@@ -208,7 +208,7 @@ export const SearchableSelect = React.forwardRef<
           ref={ref}
           id={id}
           className={cn(
-            "flex h-9 items-center justify-between rounded-md border border-input bg-card shadow-xs dark:bg-input/30 px-3 py-2 text-sm ring-offset-background placeholder:text-muted-foreground transition-all focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 shadow-sm hover:shadow-md dark:shadow-black/40 dark:hover:shadow-black/50 [&>span]:line-clamp-1",
+            "flex h-9 items-center justify-between rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 shadow-xs placeholder:text-slate-400 ring-offset-background transition-all focus:outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 dark:border-slate-800 dark:bg-slate-950/60 dark:text-slate-100 dark:placeholder:text-slate-500 disabled:cursor-not-allowed disabled:opacity-50 shadow-sm hover:shadow-md dark:shadow-black/40 dark:hover:shadow-black/50 [&>span]:line-clamp-1",
             // Default to w-full unless triggerClassName provides its own width
             !triggerClassName?.match(/\bw-(full|auto|px|\d|screen|max|min|fit)/) && "w-full",
             triggerClassName,

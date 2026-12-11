@@ -73,7 +73,7 @@ export function ConfirmDialog({
       <div
         role="alertdialog"
         aria-modal="true"
-        className="relative w-full max-w-sm rounded-xl border border-slate-800 bg-slate-900 p-5 shadow-2xl"
+        className="relative w-full max-w-sm rounded-xl border border-slate-200 bg-white p-5 shadow-2xl dark:border-slate-800 dark:bg-slate-900"
       >
         <div className="flex items-start gap-3">
           <div
@@ -85,9 +85,9 @@ export function ConfirmDialog({
             <Icon className="h-4.5 w-4.5" />
           </div>
           <div className="min-w-0 flex-1">
-            <h3 className="text-sm font-semibold text-slate-100">{title}</h3>
+            <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">{title}</h3>
             {description ? (
-              <p className="mt-1 text-xs leading-relaxed text-slate-400">
+              <p className="mt-1 text-xs leading-relaxed text-slate-600 dark:text-slate-400">
                 {description}
               </p>
             ) : null}
@@ -99,7 +99,7 @@ export function ConfirmDialog({
             type="button"
             variant="outline"
             size="sm"
-            className="border-slate-700 bg-transparent text-slate-300 hover:bg-slate-800 hover:text-slate-100"
+            className="border-slate-300 bg-transparent text-slate-700 hover:bg-slate-100 hover:text-slate-900 dark:border-slate-700 dark:bg-transparent dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-slate-100"
             onClick={onCancel}
           >
             {cancelText}

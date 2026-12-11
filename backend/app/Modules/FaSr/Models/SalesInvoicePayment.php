@@ -38,4 +38,9 @@ class SalesInvoicePayment extends Model
     {
         return $this->belongsTo(SalesInvoice::class, 'invoice_id');
     }
+
+    public function saleAdvanceVoucher(): BelongsTo
+    {
+        return $this->belongsTo(SaleAdvanceVoucher::class, 'sale_advance_voucher_id');
+    }
 }

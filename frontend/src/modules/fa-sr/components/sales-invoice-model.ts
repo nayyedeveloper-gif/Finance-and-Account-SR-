@@ -155,9 +155,16 @@ export function fromApi(row: FaSrSalesInvoice): DraftRow {
   draft.id = row.id;
   draft.invoice_date = row.invoice_date?.slice(0, 10) ?? draft.invoice_date;
   draft.goldsmith_date = row.goldsmith_date?.slice(0, 10) ?? null;
-  draft.payments = (row.payments ?? []).map((p, i) =>
-    emptyPayment({ ...p, clientKey: p.id ?? `p-${i}` }),
-  );
+  draft.payments = (row.payments ?? []).map((p, i) => {
+    const pay = { ...p };
+    // Advance redemption is an inflow — it belongs on receipt, never on
+    // the payment (outflow) column. Migrate any legacy rows on load.
+    if (pay.paid_type === "Advance") {
+      if (!Number(pay.receipt) && Number(pay.payment)) pay.receipt = pay.payment;
+      pay.payment = null;
+    }
+    return emptyPayment({ ...pay, clientKey: pay.id ?? `p-${i}` });
+  });
   return draft;
 }
 

@@ -62,7 +62,7 @@ export function FilterBar({
   return (
     <div
       className={cn(
-        "rounded-xl border border-slate-800/80 bg-slate-900/50 p-3.5",
+        "rounded-xl border border-slate-200 bg-white p-3.5 shadow-xs dark:border-slate-800/80 dark:bg-slate-900/50 dark:shadow-none",
         className,
       )}
     >
@@ -86,7 +86,7 @@ export function FilterField({
   return (
     <div className={cn("flex min-w-0 flex-col gap-1.5", className)}>
       {label ? (
-        <label className="truncate whitespace-nowrap text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+        <label className="truncate whitespace-nowrap text-[11px] font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-400">
           {label}
         </label>
       ) : null}

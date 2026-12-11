@@ -85,7 +85,7 @@ class SalesInvoiceController extends Controller
     public function show(string $id)
     {
         $row = $this->orgQuery()
-            ->with(['payments', 'branch:id,name,code'])
+            ->with(['payments.saleAdvanceVoucher:id,voucher_no', 'branch:id,name,code'])
             ->findOrFail($id);
 
         return response()->json([
@@ -135,7 +135,7 @@ class SalesInvoiceController extends Controller
 
         return response()->json([
             'success' => true,
-            'data' => $this->orgQuery()->with('payments')->findOrFail($row->id),
+            'data' => $this->orgQuery()->with('payments.saleAdvanceVoucher:id,voucher_no')->findOrFail($row->id),
             'message' => 'Sale invoice created',
         ], 201);
     }
@@ -179,7 +179,7 @@ class SalesInvoiceController extends Controller
 
         return response()->json([
             'success' => true,
-            'data' => $this->orgQuery()->with('payments')->findOrFail($row->id),
+            'data' => $this->orgQuery()->with('payments.saleAdvanceVoucher:id,voucher_no')->findOrFail($row->id),
             'message' => 'Sale invoice updated',
         ]);
     }
@@ -686,6 +686,14 @@ class SalesInvoiceController extends Controller
             $out['bank_account'] = $this->nullableStr($out['bank_account'], 120);
             $out['paid_type'] = $this->nullableStr($out['paid_type'], 20);
             $out['remark'] = $this->nullableStr($out['remark'], 500);
+            // Advance redemption is an inflow settling the invoice — the
+            // redeemed amount always lives on receipt, never on payment.
+            if ($out['paid_type'] === 'Advance') {
+                if (! $out['receipt'] && $out['payment']) {
+                    $out['receipt'] = $out['payment'];
+                }
+                $out['payment'] = 0;
+            }
             $out['sale_advance_voucher_id'] = ($out['paid_type'] === 'Advance')
                 ? ($line['sale_advance_voucher_id'] ?? null)
                 : null;

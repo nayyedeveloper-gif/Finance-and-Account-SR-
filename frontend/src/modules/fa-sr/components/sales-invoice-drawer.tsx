@@ -12,6 +12,10 @@ import {
 } from "@/modules/fa-sr/hooks";
 import { SegmentedPillToggle } from "@/modules/fa-sr/components/segmented-pill-toggle";
 import {
+  SaleAdvanceVoucherDrawer,
+  type SaleAdvanceDrawerRequest,
+} from "@/modules/fa-sr/components/sale-advance-voucher-drawer";
+import {
   NRC_CITIZENSHIPS,
   NRC_STATES,
   NRC_TOWNSHIPS,
@@ -179,6 +183,7 @@ export function SalesInvoiceDrawer({ request, onClose, onSaved }: Props) {
   const [nrc, setNrc] = useState<NrcParts>({ state: "", township: "", citizenship: "", digits: "" });
   const [nrcMode, setNrcMode] = useState<"registered" | "other">("registered");
   const [confirmDiscard, setConfirmDiscard] = useState(false);
+  const [advanceReq, setAdvanceReq] = useState<SaleAdvanceDrawerRequest | null>(null);
   const dirtyRef = useRef(false);
   /** Branch of the item picked this session — stale item is cleared on branch switch. */
   const itemBranchRef = useRef<string | null>(null);
@@ -285,6 +290,19 @@ export function SalesInvoiceDrawer({ request, onClose, onSaved }: Props) {
   };
 
   const d = useMemo(() => (row ? derive(row) : null), [row]);
+
+  /** Receipt/payment totals + advance split for the view-mode ledger table. */
+  const payTotals = useMemo(() => {
+    const pays = row?.payments ?? [];
+    const receiptsOf = (pred: (p: PaymentDraft) => boolean) =>
+      pays.filter(pred).reduce((s, p) => s + Number(p.receipt ?? 0), 0);
+    return {
+      receipt: pays.reduce((s, p) => s + Number(p.receipt ?? 0), 0),
+      payment: pays.reduce((s, p) => s + Number(p.payment ?? 0), 0),
+      advance: receiptsOf((p) => p.paid_type === "Advance"),
+      newPaid: receiptsOf((p) => p.paid_type !== "Advance"),
+    };
+  }, [row?.payments]);
 
   const branchOptions = useMemo(
     () =>
@@ -751,6 +769,73 @@ export function SalesInvoiceDrawer({ request, onClose, onSaved }: Props) {
       <div className="p-4">{children}</div>
     </section>
   );
+
+  /** Compact paid-type badge for the read-only payments table. */
+  const paidTypeBadge = (paidType: string | null) => {
+    const cls =
+      paidType === "Cash"
+        ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
+        : paidType === "Bank"
+          ? "border-sky-500/40 bg-sky-500/10 text-sky-600 dark:text-sky-400"
+          : paidType === "Advance"
+            ? "border-amber-500/40 bg-amber-500/10 text-amber-600 dark:text-amber-400"
+            : "border-border/60 bg-muted/40 text-muted-foreground";
+    return (
+      <span
+        className={cn(
+          "inline-flex items-center rounded-full border px-2 py-0.5 text-[11px] font-medium",
+          cls,
+        )}
+      >
+        {paidType ?? "—"}
+      </span>
+    );
+  };
+
+  /** Reference / bank-details cell for the read-only payments table. */
+  const paymentReference = (p: PaymentDraft) => {
+    if (p.paid_type === "Advance") {
+      const vid = p.sale_advance_voucher_id;
+      if (!vid) return <span className="text-muted-foreground">—</span>;
+      const voucherNo =
+        p.sale_advance_voucher?.voucher_no ??
+        (openAdvances ?? []).find((v) => v.id === vid)?.voucher_no ??
+        vid;
+      if (!canUseAdvance) {
+        return (
+          <span className="font-mono text-xs text-amber-700 dark:text-amber-300">
+            {voucherNo}
+          </span>
+        );
+      }
+      return (
+        <button
+          type="button"
+          onClick={() => setAdvanceReq({ id: vid, mode: "view" })}
+          className="inline-flex items-center rounded-md border border-amber-500/40 bg-amber-500/10 px-2 py-0.5 font-mono text-xs font-medium text-amber-700 transition-colors hover:bg-amber-500/20 dark:text-amber-300"
+        >
+          {voucherNo}
+        </button>
+      );
+    }
+    if (p.paid_type === "Bank") {
+      const line1 = [p.bank_name, p.bank_code ? `(${p.bank_code})` : null]
+        .filter(Boolean)
+        .join(" ");
+      const line2 = [p.holder_name, p.bank_account].filter(Boolean).join(" · ");
+      return (
+        <div className="min-w-0">
+          <div className="truncate text-sm">{line1 || "—"}</div>
+          {line2 ? (
+            <div className="truncate font-mono text-[11px] text-muted-foreground">
+              {line2}
+            </div>
+          ) : null}
+        </div>
+      );
+    }
+    return <span className="text-muted-foreground">—</span>;
+  };
 
   const loadingRow = !isNew && initialLoading && !row;
   const titleCode = row?.invoice_no?.trim() || "…";
@@ -1665,7 +1750,7 @@ export function SalesInvoiceDrawer({ request, onClose, onSaved }: Props) {
                       </Button>
                     </div>
                   ) : null}
-                  {row.payments.map((p) => (
+                  {editable ? row.payments.map((p) => (
                     <div
                       key={p.clientKey}
                       className="relative rounded-md border border-border/60 bg-card/30 p-2 pr-9"
@@ -1717,9 +1802,11 @@ export function SalesInvoiceDrawer({ request, onClose, onSaved }: Props) {
                             ) : (
                               <div className="px-1.5 py-1.5 font-mono text-sm">
                                 {p.sale_advance_voucher_id
-                                  ? (openAdvances ?? []).find(
+                                  ? (p.sale_advance_voucher?.voucher_no ??
+                                    (openAdvances ?? []).find(
                                       (v) => v.id === p.sale_advance_voucher_id,
-                                    )?.voucher_no ?? p.sale_advance_voucher_id
+                                    )?.voucher_no ??
+                                    p.sale_advance_voucher_id)
                                   : "—"}
                               </div>
                             )}
@@ -1766,6 +1853,11 @@ export function SalesInvoiceDrawer({ request, onClose, onSaved }: Props) {
                                   onClick={() =>
                                     patchPay(p.clientKey, {
                                       paid_type: o.value,
+                                      // Advance redemption is an inflow — any
+                                      // amount typed on payment moves to receipt.
+                                      ...(o.value === "Advance"
+                                        ? { receipt: p.receipt || p.payment || null, payment: null }
+                                        : {}),
                                       ...(o.value === "Bank"
                                         ? {}
                                         : {
@@ -1895,7 +1987,127 @@ export function SalesInvoiceDrawer({ request, onClose, onSaved }: Props) {
                         </PayCell>
                       </div>
                     </div>
-                  ))}
+                  )) : (
+                    <div className="overflow-hidden rounded-md border border-border/60">
+                      <table className="w-full text-sm">
+                        <thead>
+                          <tr className="border-b border-border/60 bg-muted/30 text-left text-[11px] uppercase tracking-wide text-muted-foreground">
+                            <th className="w-8 px-2 py-1.5">#</th>
+                            <th className="px-2 py-1.5">{trField("Account")}</th>
+                            <th className="px-2 py-1.5">{trField("Paid Type")}</th>
+                            <th className="px-2 py-1.5">{trField("Reference / Bank Details")}</th>
+                            <th className="px-2 py-1.5 text-right">{trField("Receipt")}</th>
+                            <th className="px-2 py-1.5 text-right">{trField("Payment")}</th>
+                            <th className="px-2 py-1.5">{trField("Remark")}</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {row.payments.length === 0 ? (
+                            <tr>
+                              <td colSpan={7} className="px-2 py-3 text-center text-muted-foreground">
+                                —
+                              </td>
+                            </tr>
+                          ) : null}
+                          {row.payments.map((p, i) => {
+                            const receiptAmt = Number(p.receipt ?? 0);
+                            const paymentAmt = Number(p.payment ?? 0);
+                            return (
+                              <tr
+                                key={p.clientKey}
+                                className="border-b border-border/40 last:border-0"
+                              >
+                                <td className="px-2 py-1.5 text-muted-foreground">{i + 1}</td>
+                                <td className="max-w-[190px] px-2 py-1.5">
+                                  <TruncatedText>
+                                    {[p.account_id, p.account_name].filter(Boolean).join(" — ") || "—"}
+                                  </TruncatedText>
+                                </td>
+                                <td className="px-2 py-1.5">{paidTypeBadge(p.paid_type)}</td>
+                                <td className="px-2 py-1.5">{paymentReference(p)}</td>
+                                <td
+                                  className={cn(
+                                    "px-2 py-1.5 text-right tabular-nums",
+                                    receiptAmt > 0 && "text-emerald-600 dark:text-emerald-400",
+                                  )}
+                                >
+                                  {receiptAmt !== 0 ? formatMoney(receiptAmt) : "—"}
+                                </td>
+                                <td
+                                  className={cn(
+                                    "px-2 py-1.5 text-right tabular-nums",
+                                    paymentAmt > 0 && "text-rose-600 dark:text-rose-400",
+                                  )}
+                                >
+                                  {paymentAmt !== 0 ? formatMoney(paymentAmt) : "—"}
+                                </td>
+                                <td className="max-w-[170px] px-2 py-1.5">
+                                  <TruncatedText>{p.remark ?? "—"}</TruncatedText>
+                                </td>
+                              </tr>
+                            );
+                          })}
+                        </tbody>
+                        <tfoot>
+                          <tr className="border-t border-border/60 bg-muted/30 font-medium">
+                            <td colSpan={4} className="px-2 py-1.5">
+                              {trField("Grand Total")}
+                            </td>
+                            <td className="px-2 py-1.5 text-right tabular-nums text-emerald-600 dark:text-emerald-400">
+                              {formatMoney(payTotals.receipt)}
+                            </td>
+                            <td className="px-2 py-1.5 text-right tabular-nums text-rose-600 dark:text-rose-400">
+                              {formatMoney(payTotals.payment)}
+                            </td>
+                            <td className="px-2 py-1.5" />
+                          </tr>
+                          <tr className="border-t border-border/40">
+                            <td
+                              colSpan={7}
+                              className="px-2 pb-0.5 pt-1.5 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground"
+                            >
+                              {trField("Settlement Breakdown")}
+                            </td>
+                          </tr>
+                          <tr>
+                            <td colSpan={4} className="px-2 py-1 pl-4 text-muted-foreground">
+                              {trField("Sale Advance Applied")}
+                            </td>
+                            <td className="px-2 py-1 text-right tabular-nums text-amber-600 dark:text-amber-400">
+                              {formatMoney(payTotals.advance)}
+                            </td>
+                            <td />
+                            <td />
+                          </tr>
+                          <tr>
+                            <td colSpan={4} className="px-2 py-1 pl-4 text-muted-foreground">
+                              {trField("New Cash / Bank Paid")}
+                            </td>
+                            <td className="px-2 py-1 text-right tabular-nums text-emerald-600 dark:text-emerald-400">
+                              {formatMoney(payTotals.newPaid)}
+                            </td>
+                            <td />
+                            <td />
+                          </tr>
+                          <tr>
+                            <td colSpan={4} className="px-2 py-1 pl-4 font-medium">
+                              {trField("Net Receipt Amount")}
+                            </td>
+                            <td
+                              className={cn(
+                                "px-2 py-1 text-right tabular-nums font-semibold",
+                                payTotals.receipt - payTotals.payment < 0 && "text-destructive",
+                              )}
+                            >
+                              {formatMoney(payTotals.receipt - payTotals.payment)}
+                            </td>
+                            <td />
+                            <td />
+                          </tr>
+                        </tfoot>
+                      </table>
+                    </div>
+                  )}
                   {editable ? (
                     <div className="flex flex-wrap gap-2">
                       <Button
@@ -2022,6 +2234,11 @@ export function SalesInvoiceDrawer({ request, onClose, onSaved }: Props) {
           setVisible(false);
         }}
         onCancel={() => setConfirmDiscard(false)}
+      />
+      <SaleAdvanceVoucherDrawer
+        request={advanceReq}
+        onClose={() => setAdvanceReq(null)}
+        onSaved={() => setAdvanceReq(null)}
       />
     </div>
   );

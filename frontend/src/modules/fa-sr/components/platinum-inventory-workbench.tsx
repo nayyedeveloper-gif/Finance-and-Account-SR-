@@ -1479,8 +1479,8 @@ export function PlatinumInventoryWorkbench() {
               </SelectContent>
             </Select>
           </FilterField>
-        <div className="mt-1 flex items-center justify-between border-t border-border/60 pt-3 sm:col-span-2 md:col-span-3 lg:col-span-12">
-          <p className="text-xs text-muted-foreground">
+        <div className="mt-1 flex items-center justify-between border-t border-slate-200 pt-3 sm:col-span-2 md:col-span-3 lg:col-span-12 dark:border-slate-800/80">
+          <p className="text-xs text-slate-500 dark:text-slate-400">
             {loading && !visibleRows.length
               ? t("faSr.searching")
               : t("faSr.filterFoundCount", { count: visibleRows.length })}

@@ -27,7 +27,7 @@ export function KpiGrid({
 }
 
 const TONES = {
-  default: "",
+  default: "text-slate-900 dark:text-slate-100",
   emerald: "text-emerald-600 dark:text-emerald-400",
   rose: "text-rose-600 dark:text-rose-400",
   blue: "text-primary",
@@ -46,8 +46,8 @@ export function KpiCard({
   tone?: keyof typeof TONES;
 }) {
   return (
-    <div className="flex min-w-0 flex-col justify-between gap-2 overflow-hidden rounded-xl border border-slate-800/80 bg-slate-900/50 px-4 py-3.5">
-      <div className="truncate whitespace-nowrap text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+    <div className="flex min-w-0 flex-col justify-between gap-2 overflow-hidden rounded-xl border border-slate-200 bg-white px-4 py-3.5 shadow-xs dark:border-slate-800/80 dark:bg-slate-900/50 dark:shadow-none">
+      <div className="truncate whitespace-nowrap text-[11px] font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-400">
         {label}
       </div>
       <div className="flex min-w-0 items-baseline gap-1.5">
@@ -60,7 +60,7 @@ export function KpiCard({
           {value}
         </span>
         {unit ? (
-          <span className="shrink-0 text-xs font-medium text-slate-400">
+          <span className="shrink-0 text-xs font-medium text-slate-500 dark:text-slate-400">
             {unit}
           </span>
         ) : null}
