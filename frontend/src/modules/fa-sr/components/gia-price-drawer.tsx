@@ -82,6 +82,13 @@ function Field({
   type?: "text" | "date" | "number";
   onChange: (raw: string) => void;
 }) {
+  // While focused, show the raw draft so "0." isn't collapsed to "0"
+  // mid-typing; on blur the canonical parsed value re-renders.
+  const [draft, setDraft] = useState<string | null>(null);
+  const display =
+    value == null || (typeof value === "number" && Number.isNaN(value))
+      ? ""
+      : String(value);
   return (
     <div className="space-y-1">
       <Label className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
@@ -92,12 +99,13 @@ function Field({
         inputMode={type === "number" ? "decimal" : undefined}
         className={cn("h-9 bg-background", type === "number" && "text-right tabular-nums")}
         disabled={disabled}
-        value={
-          value == null || (typeof value === "number" && Number.isNaN(value))
-            ? ""
-            : String(value)
-        }
-        onChange={(e) => onChange(e.target.value)}
+        value={type === "number" && draft !== null ? draft : display}
+        onFocus={type === "number" ? () => setDraft(display) : undefined}
+        onChange={(e) => {
+          if (type === "number") setDraft(e.target.value);
+          onChange(e.target.value);
+        }}
+        onBlur={type === "number" ? () => setDraft(null) : undefined}
       />
     </div>
   );
