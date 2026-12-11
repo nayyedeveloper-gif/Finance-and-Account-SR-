@@ -90,7 +90,7 @@ export function withCardFormulas(
     goldGram == null && gramPrice == null
       ? null
       : Number(goldGram ?? 0) * Number(gramPrice ?? 0);
-  // Excel column X has no formula — a manually typed signed value (e.g. −99,357).
+  // ရွှေဖိုး (−): users type the amount (e.g. 99357) and it is deducted from the price.
   const goldValueMinus = card.gold_value_minus ?? null;
 
   return {
@@ -107,12 +107,12 @@ export function withCardFormulas(
   };
 }
 
-/** Per-card contribution to the item price (Excel: dia + gold + gold(−) + other). */
+/** Per-card contribution to the item price (dia + gold − gold(−) + other). */
 export function cardSubtotal(card: DraftCard): number | null {
   return excelNum(
     card.gia_diamond_value,
     card.gold_value,
-    card.gold_value_minus == null ? null : Number(card.gold_value_minus),
+    card.gold_value_minus == null ? null : -Number(card.gold_value_minus),
     card.other_plus,
   );
 }
