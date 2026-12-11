@@ -78,6 +78,7 @@ import { ArrowRightLeft, ChevronDown, ChevronUp, Eye, History, Loader2, MoreHori
 import { trField, useI18n } from "@/lib/i18n/i18n-store";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
+import { TruncatedText } from "@/components/ui/truncated-text";
 
 const ALL_BRANCHES = "__all__";
 
@@ -551,9 +552,10 @@ const HISTORY_KIND_STYLES: Record<HistoryEventKind, { badge: string; dot: string
 };
 
 function ReadonlyText({ value }: { value: string | null | undefined }) {
+  const text = value?.trim();
   return (
-    <div className="px-2 py-1.5 text-sm">
-      {value?.trim() ? value : <span className="text-muted-foreground">—</span>}
+    <div className="max-w-[14rem] px-2 py-1.5 text-sm">
+      {text ? <TruncatedText>{text}</TruncatedText> : <span className="text-muted-foreground">—</span>}
     </div>
   );
 }

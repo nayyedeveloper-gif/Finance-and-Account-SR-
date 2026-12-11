@@ -32,6 +32,7 @@ import {
 import { Eye, Loader2, Pencil, Plus, Trash2 } from "lucide-react";
 import { trField, useI18n } from "@/lib/i18n/i18n-store";
 import { cn } from "@/lib/utils";
+import { TruncatedText } from "@/components/ui/truncated-text";
 
 // Identity columns keep fixed widths; only Item Code stays pinned while scrolling.
 const ID_COL_HEAD = [
@@ -58,8 +59,8 @@ const ACTIONS_CELL = cn("border-l border-border p-1.5", ACTIONS_COL_W);
 function ReadonlyText({ value }: { value: string | null | undefined }) {
   const text = value?.trim();
   return (
-    <div className="flex min-h-9 items-center rounded-md border border-transparent px-2 text-sm">
-      {text ? text : <span className="text-muted-foreground">—</span>}
+    <div className="flex min-h-9 max-w-[14rem] items-center rounded-md border border-transparent px-2 text-sm">
+      {text ? <TruncatedText>{text}</TruncatedText> : <span className="text-muted-foreground">—</span>}
     </div>
   );
 }

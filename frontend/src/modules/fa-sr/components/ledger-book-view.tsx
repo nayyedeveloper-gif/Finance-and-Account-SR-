@@ -486,18 +486,18 @@ export function LedgerBookView({ bookType, title, description }: Props) {
                           (entry.voucher_no ?? "—")
                         )}
                       </TableCell>
-                      <TableCell className="text-sm">
-                        {entry.product_code_ref ?? "—"}
+                      <TableCell className="max-w-[10rem] text-sm">
+                        <TruncatedText>{entry.product_code_ref ?? "—"}</TruncatedText>
                       </TableCell>
-                      <TableCell className="text-sm">
-                        {entry.customer_name ?? "—"}
+                      <TableCell className="max-w-[12rem] text-sm">
+                        <TruncatedText>{entry.customer_name ?? "—"}</TruncatedText>
                       </TableCell>
                       <TableCell className="max-w-[14rem] text-sm">
                         <TruncatedText>{entry.descriptions ?? "—"}</TruncatedText>
                       </TableCell>
                       <TableCell className="text-sm">{entry.coa_id ?? "—"}</TableCell>
-                      <TableCell className="text-sm">
-                        {entry.coa_name ?? "—"}
+                      <TableCell className="max-w-[12rem] text-sm">
+                        <TruncatedText>{entry.coa_name ?? "—"}</TruncatedText>
                       </TableCell>
                       <TableCell className="text-sm">
                         {entry.method ? (
@@ -514,9 +514,9 @@ export function LedgerBookView({ bookType, title, description }: Props) {
                         )}
                       </TableCell>
                       <TableCell className="text-sm">{entry.bank_code ?? "—"}</TableCell>
-                      <TableCell className="text-sm">{entry.bank_name ?? "—"}</TableCell>
-                      <TableCell className="text-sm">{entry.holder_name ?? "—"}</TableCell>
-                      <TableCell className="text-sm">{entry.bank_account ?? "—"}</TableCell>
+                      <TableCell className="max-w-[10rem] text-sm"><TruncatedText>{entry.bank_name ?? "—"}</TruncatedText></TableCell>
+                      <TableCell className="max-w-[10rem] text-sm"><TruncatedText>{entry.holder_name ?? "—"}</TruncatedText></TableCell>
+                      <TableCell className="max-w-[9rem] text-sm"><TruncatedText>{entry.bank_account ?? "—"}</TruncatedText></TableCell>
                       <TableCell className="text-right text-sm tabular-nums text-emerald-600 dark:text-emerald-400">
                         {entry.receipt_amount ? fmtMoney(entry.receipt_amount) : "—"}
                       </TableCell>

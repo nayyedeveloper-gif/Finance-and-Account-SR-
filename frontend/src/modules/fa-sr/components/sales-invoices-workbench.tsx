@@ -45,6 +45,7 @@ import {
 } from "@/components/ui/dialog";
 import { Loader2, Plus, ReceiptText } from "lucide-react";
 import { trField, useI18n } from "@/lib/i18n/i18n-store";
+import { TruncatedText } from "@/components/ui/truncated-text";
 import { cn } from "@/lib/utils";
 
 const METAL_TABS = [
@@ -425,16 +426,16 @@ export function SalesInvoicesWorkbench() {
                       </TableCell>
                       <TableCell>{row.invoice_date?.slice(0, 10)}</TableCell>
                       <TableCell>{rowBranch(row)}</TableCell>
-                      <TableCell>
-                        <div className="font-medium">{row.customer_name || "—"}</div>
+                      <TableCell className="max-w-[12rem]">
+                        <TruncatedText className="font-medium">{row.customer_name || "—"}</TruncatedText>
                         {row.customer_phone ? (
                           <div className="text-xs text-muted-foreground">
                             {row.customer_phone}
                           </div>
                         ) : null}
                       </TableCell>
-                      <TableCell>
-                        <div className="font-medium">{row.item_code || "—"}</div>
+                      <TableCell className="max-w-[10rem]">
+                        <TruncatedText className="font-medium">{row.item_code || "—"}</TruncatedText>
                         {row.item_category ? (
                           <div className="text-xs text-muted-foreground">
                             {row.item_category}

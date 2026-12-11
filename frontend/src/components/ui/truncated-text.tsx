@@ -5,6 +5,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
   Tooltip,
   TooltipContent,
+  TooltipProvider,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
@@ -56,11 +57,16 @@ export function TruncatedText({
   if (!clipped) return span;
 
   return (
-    <Tooltip>
-      <TooltipTrigger render={span} />
-      <TooltipContent side={side} className="max-w-sm whitespace-normal">
-        {children}
-      </TooltipContent>
-    </Tooltip>
+    <TooltipProvider delay={150}>
+      <Tooltip>
+        <TooltipTrigger render={span} />
+        <TooltipContent
+          side={side}
+          className="max-w-sm whitespace-normal break-words leading-relaxed shadow-xl"
+        >
+          {children}
+        </TooltipContent>
+      </Tooltip>
+    </TooltipProvider>
   );
 }
