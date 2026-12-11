@@ -216,6 +216,8 @@ Route::middleware(['auth:sanctum', 'org.context'])->prefix('fa-sr')->group(funct
 
     Route::get('diamond-stock-transfers', [DiamondStockTransferController::class, 'index'])
         ->middleware('permission:fa_sr.diamond_stock.view');
+    Route::get('diamond-stock-transfers/export', [DiamondStockTransferController::class, 'export'])
+        ->middleware('permission:fa_sr.diamond_stock.view');
 
     Route::get('diamond-inventories', [DiamondInventoryController::class, 'index'])
         ->middleware('permission:fa_sr.diamond_stock.view');
@@ -275,6 +277,8 @@ Route::middleware(['auth:sanctum', 'org.context'])->prefix('fa-sr')->group(funct
 
     Route::get('platinum-stock-transfers', [PlatinumStockTransferController::class, 'index'])
         ->middleware('permission:fa_sr.platinum_stock.view');
+    Route::get('platinum-stock-transfers/export', [PlatinumStockTransferController::class, 'export'])
+        ->middleware('permission:fa_sr.platinum_stock.view');
 
     Route::get('platinum-inventories', [PlatinumInventoryController::class, 'index'])
         ->middleware('permission:fa_sr.platinum_stock.view');
@@ -333,6 +337,8 @@ Route::middleware(['auth:sanctum', 'org.context'])->prefix('fa-sr')->group(funct
         ->middleware('permission:fa_sr.gold_stock.delete');
 
     Route::get('gold-stock-transfers', [GoldStockTransferController::class, 'index'])
+        ->middleware('permission:fa_sr.gold_stock.view');
+    Route::get('gold-stock-transfers/export', [GoldStockTransferController::class, 'export'])
         ->middleware('permission:fa_sr.gold_stock.view');
 
     Route::get('gold-inventories', [GoldInventoryController::class, 'index'])
@@ -445,6 +451,8 @@ Route::middleware(['auth:sanctum', 'org.context'])->prefix('fa-sr')->group(funct
         Route::get('/', [SaleAdvanceVoucherController::class, 'index'])
             ->middleware('permission:fa_sr.sale_advance.view');
         Route::get('/open', [SaleAdvanceVoucherController::class, 'open'])
+            ->middleware('permission:fa_sr.sale_advance.view');
+        Route::get('/export', [SaleAdvanceVoucherController::class, 'export'])
             ->middleware('permission:fa_sr.sale_advance.view');
         Route::post('/', [SaleAdvanceVoucherController::class, 'store'])
             ->middleware('permission:fa_sr.sale_advance.create');

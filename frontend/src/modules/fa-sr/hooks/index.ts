@@ -163,6 +163,49 @@ function useMasterFileIo(path: string, fallbackName: string) {
   return { downloadTemplate, exportFile, importFile, busy };
 }
 
+/** Standalone xlsx/csv export for endpoints without template/import (vouchers, transfer history). */
+export function useFaSrExport() {
+  const [busy, setBusy] = useState(false);
+
+  const exportFile = useCallback(
+    async (
+      endpoint: string,
+      filename: string,
+      extraQuery: Record<string, string | undefined> = {},
+      format: "xlsx" | "csv" = "xlsx",
+    ) => {
+      const qs = new URLSearchParams({ format });
+      for (const [key, value] of Object.entries(extraQuery)) {
+        if (value) qs.set(key, value);
+      }
+      setBusy(true);
+      try {
+        const token = getAuthToken();
+        const res = await fetch(`${API_URL}${endpoint}?${qs.toString()}`, {
+          headers: {
+            Accept: "application/octet-stream",
+            ...(token ? { Authorization: `Bearer ${token}` } : {}),
+          },
+          cache: "no-store",
+        });
+        if (!res.ok) {
+          const data = await res.json().catch(() => null);
+          throw new Error(data?.message || `Download failed (${res.status})`);
+        }
+        await saveDownloadedFile(res, `${filename}.${format}`);
+        toast.success(`Exported ${format.toUpperCase()}`);
+      } catch (e) {
+        toast.error(e instanceof Error ? e.message : "Export failed");
+      } finally {
+        setBusy(false);
+      }
+    },
+    [],
+  );
+
+  return { exportFile, busy };
+}
+
 export function useFaSrBranches(params: { search?: string; active?: "all" | "yes" | "no" | string } = {}) {
   const qs = new URLSearchParams();
   if (params.search) qs.set("search", params.search);

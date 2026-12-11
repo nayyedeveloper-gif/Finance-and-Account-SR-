@@ -1,8 +1,8 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Eye, Loader2 } from "lucide-react";
-import { useFaSrBranches, useFaSrPlatinumStockTransfers } from "@/modules/fa-sr/hooks";
+import { Download, Eye, Loader2 } from "lucide-react";
+import { useFaSrBranches, useFaSrPlatinumStockTransfers, useFaSrExport } from "@/modules/fa-sr/hooks";
 import type { FaSrBranch, FaSrPlatinumStockTransfer, FaSrPlatinumStockTransferItemStatus } from "@/modules/fa-sr/types";
 import { FilterBar, FilterField } from "@/components/layout/filter-bar";
 import { PageHeader } from "@/components/layout/page-header";
@@ -134,6 +134,20 @@ export function PlatinumTransferHistoryWorkbench() {
     from_date: fromDate || undefined,
     to_date: toDate || undefined,
   });
+  const { exportFile, busy: exportBusy } = useFaSrExport();
+  const onExport = () =>
+    void exportFile(
+      "/fa-sr/platinum-stock-transfers/export",
+      `Transfer_History_${isoDate(new Date())}`,
+      {
+        search: search || undefined,
+        from_branch: activeFromBranch || undefined,
+        to_branch: activeToBranch || undefined,
+        from_date: fromDate || undefined,
+        to_date: toDate || undefined,
+        status: statusKey === ALL_STATUSES ? undefined : statusKey,
+      },
+    );
   const allRows = useMemo(() => data ?? [], [data]);
   const rows = useMemo(
     () =>
@@ -250,6 +264,18 @@ export function PlatinumTransferHistoryWorkbench() {
         eyebrow={t("nav.faSrTransferHistory")}
         title={t("faSr.platinumStockTransferHistoryTitle")}
         subtitle={t("faSr.platinumStockTransferHistoryDesc")}
+        actions={
+          <Button
+            variant="outline"
+            size="sm"
+            className="whitespace-nowrap"
+            disabled={exportBusy}
+            onClick={onExport}
+          >
+            <Download className="mr-1.5 h-4 w-4" />
+            {t("faSr.exportExcel")}
+          </Button>
+        }
       />
 
       <FilterBar>

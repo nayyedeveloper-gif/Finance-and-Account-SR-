@@ -19,6 +19,51 @@ class DiamondStockTransferController extends Controller
      */
     public function index(Request $request)
     {
+        return response()->json(['success' => true, 'data' => $this->buildRows($request)]);
+    }
+
+    /** Excel/CSV export of the filtered Diamond transfer history rows. */
+    public function export(Request $request): StreamedResponse
+    {
+        $format = strtolower((string) $request->query('format', 'xlsx'));
+        if (! in_array($format, ['xlsx', 'csv'], true)) {
+            abort(422, 'format must be xlsx or csv');
+        }
+
+        $rows = $this->buildRows($request);
+        $status = trim((string) $request->query('status', ''));
+        if ($status !== '') {
+            $rows = array_values(array_filter(
+                $rows,
+                fn (array $r) => ($r['item_status'] ?? '') === $status,
+            ));
+        }
+
+        $data = [[
+            'Date', 'Transfer Group', 'Item Code', 'From Branch', 'To Branch',
+            'Qty', 'Item Status', 'Reference', 'Notes', 'Created At',
+        ]];
+        foreach ($rows as $r) {
+            $data[] = [
+                $r['movement_date'] ?? null,
+                $r['transfer_group'] ?? null,
+                $r['item_code'] ?? null,
+                $r['from_branch'] ?? null,
+                $r['to_branch'] ?? null,
+                $r['quantity'] ?? null,
+                $r['item_status'] ?? null,
+                $r['reference_no'] ?? null,
+                $r['notes'] ?? null,
+                $r['created_at'] ?? null,
+            ];
+        }
+
+        return $this->streamSheet("Diamond Transfer History.{$format}", $data, $format);
+    }
+
+    /** @return list<array<string, mixed>> */
+    private function buildRows(Request $request): array
+    {
         $orgId = $this->context->organizationId();
         $movements = StockMovement::query()
             ->where('organization_id', $orgId)
@@ -192,8 +237,9 @@ class DiamondStockTransferController extends Controller
             return strcmp((string) ($b['created_at'] ?? ''), (string) ($a['created_at'] ?? ''));
         });
 
-        return response()->json(['success' => true, 'data' => array_values($rows)]);
+        return array_values($rows);
     }
+
 
     /**
      * @param  list<string>  $itemCodes
@@ -283,5 +329,26 @@ class DiamondStockTransferController extends Controller
                 && strcasecmp((string) $rowName, (string) $spec['name']) === 0;
         }
         return $rowName !== null && strcasecmp((string) $rowName, $spec['raw']) === 0;
+    }
+
+    private function streamSheet(string $filename, array $rows, string $format = 'xlsx'): StreamedResponse
+    {
+        $book = new Spreadsheet;
+        $sheet = $book->getActiveSheet();
+        foreach ($rows as $r => $columns) {
+            foreach ($columns as $c => $value) {
+                $text = (string) ($value ?? '');
+                if ($format === 'csv' && preg_match('/^[=+@-	]/', $text)) {
+                    $text = "'".$text;
+                }
+                $sheet->setCellValueExplicit([$c + 1, $r + 1], $text, DataType::TYPE_STRING);
+            }
+        }
+        $writer = $format === 'csv' ? new CsvWriter($book) : new XlsxWriter($book);
+
+        return response()->streamDownload(function () use ($writer, $book) {
+            $writer->save('php://output');
+            $book->disconnectWorksheets();
+        }, $filename, ['Content-Type' => $format === 'csv' ? 'text/csv' : 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet']);
     }
 }

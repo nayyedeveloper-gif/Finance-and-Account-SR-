@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   useFaSrBranches,
+  useFaSrExport,
   useFaSrSaleAdvanceMutations,
   useFaSrSaleAdvanceVouchers,
   type SaleAdvanceFilters,
@@ -33,6 +34,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import {
+  Download,
   Eye,
   Loader2,
   Pencil,
@@ -106,6 +108,21 @@ export function SaleAdvanceWorkbench() {
   const { data, loading, refetch } = useFaSrSaleAdvanceVouchers(filters);
   const { data: branches } = useFaSrBranches();
   const { deleteVoucher } = useFaSrSaleAdvanceMutations();
+  const { exportFile, busy: exportBusy } = useFaSrExport();
+
+  const onExport = () =>
+    void exportFile(
+      "/fa-sr/sale-advance-vouchers/export",
+      `Sale_Advance_Vouchers_${new Date().toISOString().slice(0, 10)}`,
+      {
+        search: filters.search,
+        branch_id: filters.branchId,
+        coa_id: filters.coaId && filters.coaId !== "all" ? filters.coaId : undefined,
+        status: filters.status && filters.status !== "all" ? filters.status : undefined,
+        date_from: filters.dateFrom,
+        date_to: filters.dateTo,
+      },
+    );
 
   const branchOptions = useMemo(
     () =>
@@ -228,10 +245,22 @@ export function SaleAdvanceWorkbench() {
         title={trField("Sale Advance Voucher")}
         subtitle={trField("Customer deposits held on account — redeemable against Sales Invoices")}
         actions={
-          <Button onClick={() => setDrawerReq({ id: null, mode: "edit" })}>
-            <Plus className="mr-1.5 h-4 w-4" />
-            {trField("New Advance")}
-          </Button>
+          <>
+            <Button
+              variant="outline"
+              size="sm"
+              className="whitespace-nowrap"
+              disabled={exportBusy}
+              onClick={onExport}
+            >
+              <Download className="mr-1.5 h-4 w-4" />
+              {t("faSr.exportExcel")}
+            </Button>
+            <Button onClick={() => setDrawerReq({ id: null, mode: "edit" })}>
+              <Plus className="mr-1.5 h-4 w-4" />
+              {trField("New Advance")}
+            </Button>
+          </>
         }
       />
 

@@ -14,6 +14,11 @@ use Illuminate\Routing\Controller;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
+use PhpOffice\PhpSpreadsheet\Cell\DataType;
+use PhpOffice\PhpSpreadsheet\Spreadsheet;
+use PhpOffice\PhpSpreadsheet\Writer\Csv as CsvWriter;
+use PhpOffice\PhpSpreadsheet\Writer\Xlsx as XlsxWriter;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class SaleAdvanceVoucherController extends Controller
 {
@@ -94,6 +99,79 @@ class SaleAdvanceVoucherController extends Controller
                 'balance_amount', 'status',
             ]) : null,
         ]);
+    }
+
+    /** Excel/CSV export of the Sale Advance Detail rows matching the active filters. */
+    public function export(Request $request): StreamedResponse
+    {
+        $format = strtolower((string) $request->query('format', 'xlsx'));
+        if (! in_array($format, ['xlsx', 'csv'], true)) {
+            abort(422, 'format must be xlsx or csv');
+        }
+
+        $rows = $this->filtered($request)
+            ->with(['lines', 'branch:id,name,mtl_shop_no'])
+            ->orderByDesc('entry_date')
+            ->orderByDesc('created_at')
+            ->get();
+
+        $data = [[
+            'Voucher No',
+            'Entry Date (စာရင်းသွင်း ရက်စွဲ)',
+            'Branch (ဆိုင်ခွဲအမှတ်)',
+            'Customer Name (ဝယ်ယူသူအမည်)',
+            'NRC / ID (နိုင်ငံသားစိစစ်ရေးကဒ်အမှတ်)',
+            'Phone (ဖုန်းနံမှတ်)',
+            'Township (မြို့နယ်)',
+            'Region (တိုင်း/ပြည်နယ်)',
+            'Address (လိပ်စာ)',
+            'Descriptions (အကြောင်းအရာ)',
+            'Gold Price (ရွှေဈေး)',
+            'COA',
+            'Receipt Amount',
+            'Use Date',
+            'Invoice No',
+            'Use Amount',
+            'Refund',
+            'Balance',
+            'Status',
+        ]];
+
+        $totals = ['receipt' => 0.0, 'used' => 0.0, 'refund' => 0.0, 'balance' => 0.0];
+        foreach ($rows as $v) {
+            $totals['receipt'] += (float) $v->total_receipt_amount;
+            $totals['used'] += (float) $v->used_amount;
+            $totals['refund'] += (float) $v->refund_amount;
+            $totals['balance'] += (float) $v->balance_amount;
+            $data[] = [
+                $v->voucher_no,
+                optional($v->entry_date)?->format('Y-m-d'),
+                $v->branch?->mtl_shop_no ?? $v->branch?->name,
+                $v->customer_name,
+                $v->nrc_no,
+                $v->phone,
+                $v->township,
+                $v->region,
+                $v->address,
+                $v->lines->pluck('descriptions')->filter()->unique()->implode(', '),
+                $v->gold_price,
+                $v->coa_id,
+                $v->total_receipt_amount,
+                optional($v->use_date)?->format('Y-m-d'),
+                $v->invoice_no,
+                $v->used_amount,
+                $v->refund_amount,
+                $v->balance_amount,
+                $v->status,
+            ];
+        }
+
+        $data[] = [
+            'Total', '', '', '', '', '', '', '', '', '', '', '',
+            $totals['receipt'], '', '', $totals['used'], $totals['refund'], $totals['balance'], '',
+        ];
+
+        return $this->streamSheet("Sale Advance Vouchers.{$format}", $data, $format);
     }
 
     public function show(string $id)
@@ -387,5 +465,26 @@ class SaleAdvanceVoucherController extends Controller
     {
         return SaleAdvanceVoucher::query()
             ->where('organization_id', $this->context->organizationId());
+    }
+
+    private function streamSheet(string $filename, array $rows, string $format = 'xlsx'): StreamedResponse
+    {
+        $book = new Spreadsheet;
+        $sheet = $book->getActiveSheet();
+        foreach ($rows as $r => $columns) {
+            foreach ($columns as $c => $value) {
+                $text = (string) ($value ?? '');
+                if ($format === 'csv' && preg_match('/^[=+@\-\t\r]/', $text)) {
+                    $text = "'".$text;
+                }
+                $sheet->setCellValueExplicit([$c + 1, $r + 1], $text, DataType::TYPE_STRING);
+            }
+        }
+        $writer = $format === 'csv' ? new CsvWriter($book) : new XlsxWriter($book);
+
+        return response()->streamDownload(function () use ($writer, $book) {
+            $writer->save('php://output');
+            $book->disconnectWorksheets();
+        }, $filename, ['Content-Type' => $format === 'csv' ? 'text/csv' : 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet']);
     }
 }
