@@ -1122,11 +1122,11 @@ export function SalesInvoiceDrawer({ request, onClose, onSaved }: Props) {
                             : normalizeBurmeseNrc(row.nrc_no);
                         if (!preview) return null;
                         return (
-                          <div className="rounded border border-slate-700/70 bg-slate-800/60 px-3 py-1.5 text-xs">
-                            <span className="text-muted-foreground">
+                          <div className="mt-1.5 flex items-center gap-2 rounded-lg border border-slate-200 bg-slate-100/90 px-3 py-1.5 text-xs dark:border-slate-800 dark:bg-slate-900/80">
+                            <span className="text-slate-600 dark:text-slate-400">
                               {trField("သိမ်းဆည်းမည့်ပုံစံ (Saved NRC)")}:{" "}
                             </span>
-                            <span className="font-mono font-semibold">{preview}</span>
+                            <span className="font-mono font-semibold text-slate-900 dark:text-slate-100">{preview}</span>
                           </div>
                         );
                       })()}
@@ -1874,7 +1874,7 @@ export function SalesInvoiceDrawer({ request, onClose, onSaved }: Props) {
                         <PayCell label={trField("Paid Type")} span="col-span-12 sm:col-span-4">
                           {editable ? (
                             <div
-                              className="grid w-full rounded-lg border border-slate-800 bg-slate-950/60 p-0.5"
+                              className="grid w-full rounded-lg border border-slate-200 bg-slate-100/60 p-0.5 dark:border-slate-800 dark:bg-slate-950/60"
                               style={{
                                 gridTemplateColumns: `repeat(${canUseAdvance ? 3 : 2}, minmax(0, 1fr))`,
                               }}
