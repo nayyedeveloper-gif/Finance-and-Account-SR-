@@ -1,8 +1,30 @@
-import { Children, type ReactNode } from "react";
+import { Children, cloneElement, isValidElement, type ReactElement, type ReactNode } from "react";
 
 import { cn } from "@/lib/utils";
 
-/** Shared filter section container: grid columns adapt to the field count. */
+const COL_SPAN_RE = /\s*(?:sm|md|lg|xl):col-span-\d+/g;
+
+// Literal class names so Tailwind emits every span the mapper can assign.
+const LG_SPANS: Record<number, string> = {
+  12: "lg:col-span-12",
+  8: "lg:col-span-8",
+  6: "lg:col-span-6",
+  4: "lg:col-span-4",
+  3: "lg:col-span-3",
+  2: "lg:col-span-2",
+};
+
+/** SEARCH (unit 0) gets the leftover width; every row totals 12 columns on lg. */
+function lgSpanFor(unitCount: number, index: number): number {
+  if (unitCount <= 1) return 12;
+  if (unitCount === 2) return index === 0 ? 8 : 4;
+  if (unitCount === 3) return index === 0 ? 6 : 3;
+  if (unitCount === 4) return index === 0 ? 6 : 2;
+  if (unitCount === 5) return index === 0 ? 4 : 2;
+  return 2;
+}
+
+/** Shared filter section container: 12-col grid, fields stretch edge-to-edge. */
 export function FilterBar({
   children,
   className,
@@ -10,15 +32,33 @@ export function FilterBar({
   children: ReactNode;
   className?: string;
 }) {
-  const count = Children.toArray(children).filter(Boolean).length;
-  const cols =
-    count === 1
-      ? "grid-cols-1"
-      : count === 2
-        ? "grid-cols-1 sm:grid-cols-2"
-        : count === 3
-          ? "grid-cols-1 sm:grid-cols-2 lg:grid-cols-3"
-          : "grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-6";
+  const kids = Children.toArray(children).filter(Boolean);
+  const classOf = (c: ReactElement) =>
+    (c.props as { className?: string }).className ?? "";
+  // Filter fields, plus composite children that carry an explicit partial span.
+  const isUnit = (c: ReactNode): c is ReactElement =>
+    isValidElement(c) &&
+    (c.type === FilterField ||
+      (/lg:col-span-\d+/.test(classOf(c)) &&
+        !/lg:col-span-12/.test(classOf(c))));
+  const unitCount = kids.filter(isUnit).length;
+
+  let unitIndex = -1;
+  const mapped = kids.map((child) => {
+    if (!isValidElement(child)) return child;
+    const cls = classOf(child).replace(COL_SPAN_RE, "");
+    if (isUnit(child)) {
+      unitIndex += 1;
+      return cloneElement(child as ReactElement<{ className?: string }>, {
+        className: cn(cls, LG_SPANS[lgSpanFor(unitCount, unitIndex)]),
+      });
+    }
+    // Footer / preset rows and other extras always take a full row.
+    return cloneElement(child as ReactElement<{ className?: string }>, {
+      className: cn(cls, "sm:col-span-2 lg:col-span-12"),
+    });
+  });
+
   return (
     <div
       className={cn(
@@ -26,7 +66,9 @@ export function FilterBar({
         className,
       )}
     >
-      <div className={cn("grid gap-3 items-end", cols)}>{children}</div>
+      <div className="grid w-full grid-cols-1 items-end gap-3 sm:grid-cols-2 lg:grid-cols-12">
+        {mapped}
+      </div>
     </div>
   );
 }

@@ -317,7 +317,7 @@ export function PurchaseInvoicesWorkbench() {
                 onChange={(e) => setDateTo(e.target.value)}
               />
             </FilterField>
-            <div className="flex items-center justify-between gap-2 sm:col-span-2 md:col-span-3 lg:col-span-6">
+            <div className="flex items-center justify-between gap-2 sm:col-span-2 md:col-span-3 lg:col-span-12">
               <p className="text-xs text-muted-foreground">
                 {loading && !rows.length
                   ? t("faSr.searching")

@@ -345,7 +345,7 @@ export function LedgerBookView({ bookType, title, description }: Props) {
             onChange={(e) => setDraft((d) => ({ ...d, dateTo: e.target.value }))}
           />
         </FilterField>
-        <div className="flex items-center justify-between gap-2 sm:col-span-2 md:col-span-3 lg:col-span-6">
+        <div className="flex items-center justify-between gap-2 sm:col-span-2 md:col-span-3 lg:col-span-12">
           <p className="text-xs text-muted-foreground">
             {data?.count ?? 0} {trField("entries found")}
           </p>

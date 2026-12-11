@@ -327,7 +327,7 @@ export function PlatinumTransferHistoryWorkbench() {
               onChange={(e) => setToDate(e.target.value)}
             />
           </FilterField>
-          <div className="flex items-end gap-2 pb-0.5 sm:col-span-2 lg:col-span-6">
+          <div className="flex items-end gap-2 pb-0.5 sm:col-span-2 lg:col-span-12">
             {DATE_PRESETS.map((preset) => (
               <button
                 key={preset.key}
