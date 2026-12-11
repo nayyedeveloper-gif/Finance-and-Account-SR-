@@ -529,10 +529,13 @@ export function GiaPriceDrawer({
                         </>
                       )}
                     </div>
-                    <div className="mt-3 grid gap-3 sm:grid-cols-3 lg:grid-cols-6">
+                    <div className="mt-3 grid gap-3 sm:grid-cols-3 lg:grid-cols-4">
+                      <ComputedPill label="Dia Price Calculate" value={card.dia_price_calculate} money />
                       <ComputedPill label="GIA စိန်ဖိုး" value={card.gia_diamond_value} money />
                       <ComputedPill label="Diamond Gram" value={card.diamond_gram} />
                       <ComputedPill label="Gold Gram" value={card.gold_gram} />
+                      <ComputedPill label="12 ပဲရည်စျေး" value={card.pe12_price} money />
+                      <ComputedPill label="1 Gram Price" value={card.gram_price} money />
                       <ComputedPill label="ရွှေဖိုး" value={card.gold_value} money />
                       <ComputedPill label="Card Subtotal" value={cardSubtotal(card)} money strong />
                     </div>
