@@ -38,7 +38,7 @@ import {
   SalesInvoiceDrawer,
   type SalesInvoiceDrawerRequest,
 } from "@/modules/fa-sr/components/sales-invoice-drawer";
-import { trField } from "@/lib/i18n/i18n-store";
+import { trField, useI18n } from "@/lib/i18n/i18n-store";
 import { cn } from "@/lib/utils";
 
 const inputCls =
@@ -103,6 +103,7 @@ interface Props {
 }
 
 export function LedgerBookView({ bookType, title, description }: Props) {
+  useI18n();
   const { data: branches } = useFaSrBranches();
   const { data: coaRows } = useFaSrAccountingMasters("chart-of-accounts");
 
@@ -205,10 +206,10 @@ export function LedgerBookView({ bookType, title, description }: Props) {
         <div>
           <h1 className="flex items-center gap-2 text-2xl font-semibold tracking-tight text-foreground">
             <BookOpen className="h-6 w-6 text-primary" />
-            {title}
+            {trField(title)}
           </h1>
           {description ? (
-            <p className="text-sm text-muted-foreground">{description}</p>
+            <p className="text-sm text-muted-foreground">{trField(description)}</p>
           ) : null}
         </div>
       </div>
@@ -285,7 +286,7 @@ export function LedgerBookView({ bookType, title, description }: Props) {
                     checked={columns.includes(col.key)}
                     onChange={() => toggleColumn(col.key)}
                   />
-                  {col.label}
+                  {trField(col.label)}
                 </label>
               ))}
             </div>
@@ -321,7 +322,7 @@ export function LedgerBookView({ bookType, title, description }: Props) {
               onChange={(v) =>
                 setDraft((d) => ({ ...d, transactionType: v || undefined }))
               }
-              options={[{ value: "", label: trField("All") }, ...TRANSACTION_TYPES]}
+              options={[{ value: "", label: trField("All") }, ...TRANSACTION_TYPES.map((t) => ({ value: t.value, label: trField(t.label) }))]}
               searchThreshold={99}
             />
           </div>
@@ -383,7 +384,7 @@ export function LedgerBookView({ bookType, title, description }: Props) {
                 : "border-border/70 text-muted-foreground hover:bg-muted/50",
             )}
           >
-            {tab.label}
+            {trField(tab.label)}
           </button>
         ))}
       </div>
@@ -413,24 +414,24 @@ export function LedgerBookView({ bookType, title, description }: Props) {
         <Table>
           <TableHeader>
             <TableRow className="hover:bg-transparent">
-              <TableHead className="text-xs uppercase tracking-wide">BRANCH</TableHead>
-              <TableHead className="text-xs uppercase tracking-wide">DATE</TableHead>
-              <TableHead className="text-xs uppercase tracking-wide">VOUCHER NO</TableHead>
-              <TableHead className="text-xs uppercase tracking-wide">PRODUCT CODE/ REFERENCE</TableHead>
-              <TableHead className="text-xs uppercase tracking-wide">CUSTOMER NAME</TableHead>
-              <TableHead className="text-xs uppercase tracking-wide">DESCRIPTIONS</TableHead>
-              <TableHead className="text-xs uppercase tracking-wide">COA ID</TableHead>
-              <TableHead className="text-xs uppercase tracking-wide">COA NAME</TableHead>
-              <TableHead className="text-xs uppercase tracking-wide">METHOD</TableHead>
-              <TableHead className="text-xs uppercase tracking-wide">BANK CODE</TableHead>
-              <TableHead className="text-xs uppercase tracking-wide">BANK NAME</TableHead>
-              <TableHead className="text-xs uppercase tracking-wide">HOLDER NAME</TableHead>
-              <TableHead className="text-xs uppercase tracking-wide">BANK ACCOUNT</TableHead>
-              <TableHead className="text-right text-xs uppercase tracking-wide">RECEIPT</TableHead>
-              <TableHead className="text-right text-xs uppercase tracking-wide">PAYMENT</TableHead>
-              <TableHead className="text-xs uppercase tracking-wide">REMARK</TableHead>
-              <TableHead className="text-xs uppercase tracking-wide">FOR CASH FLOW</TableHead>
-              <TableHead className="w-14 text-center text-xs uppercase tracking-wide">ACTIONS</TableHead>
+              <TableHead className="text-xs uppercase tracking-wide">{trField("Branch")}</TableHead>
+              <TableHead className="text-xs uppercase tracking-wide">{trField("Date")}</TableHead>
+              <TableHead className="text-xs uppercase tracking-wide">{trField("Voucher No")}</TableHead>
+              <TableHead className="text-xs uppercase tracking-wide">{trField("Product Code/ Reference")}</TableHead>
+              <TableHead className="text-xs uppercase tracking-wide">{trField("Customer Name")}</TableHead>
+              <TableHead className="text-xs uppercase tracking-wide">{trField("Descriptions")}</TableHead>
+              <TableHead className="text-xs uppercase tracking-wide">{trField("COA ID")}</TableHead>
+              <TableHead className="text-xs uppercase tracking-wide">{trField("COA Name")}</TableHead>
+              <TableHead className="text-xs uppercase tracking-wide">{trField("Method")}</TableHead>
+              <TableHead className="text-xs uppercase tracking-wide">{trField("Bank Code")}</TableHead>
+              <TableHead className="text-xs uppercase tracking-wide">{trField("Bank Name")}</TableHead>
+              <TableHead className="text-xs uppercase tracking-wide">{trField("Holder Name")}</TableHead>
+              <TableHead className="text-xs uppercase tracking-wide">{trField("Bank Account")}</TableHead>
+              <TableHead className="text-right text-xs uppercase tracking-wide">{trField("Receipt")}</TableHead>
+              <TableHead className="text-right text-xs uppercase tracking-wide">{trField("Payment")}</TableHead>
+              <TableHead className="text-xs uppercase tracking-wide">{trField("Remark")}</TableHead>
+              <TableHead className="text-xs uppercase tracking-wide">{trField("For Cash Flow")}</TableHead>
+              <TableHead className="w-14 text-center text-xs uppercase tracking-wide">{trField("Actions")}</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>

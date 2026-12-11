@@ -38,7 +38,7 @@ import {
   Trash2,
   Undo2,
 } from "lucide-react";
-import { trField } from "@/lib/i18n/i18n-store";
+import { trField, useI18n } from "@/lib/i18n/i18n-store";
 import { cn } from "@/lib/utils";
 
 const inputCls =
@@ -71,14 +71,12 @@ function kpiCard(label: string, value: string, tone?: string, money = true) {
 
 /** Two-line bilingual header cell — Myanmar label + muted English tag. */
 function Th({
-  mm,
-  en,
+  label,
   right,
   center,
   sticky,
 }: {
-  mm: string;
-  en: string;
+  label: string;
   right?: boolean;
   center?: boolean;
   sticky?: boolean;
@@ -86,21 +84,19 @@ function Th({
   return (
     <TableHead
       className={cn(
-        "whitespace-nowrap text-xs leading-tight",
+        "whitespace-nowrap text-xs font-medium uppercase tracking-wide",
         right && "text-right",
         center && "text-center",
         sticky && "sticky right-0 bg-background",
       )}
     >
-      <div className="font-medium">{mm}</div>
-      <div className="text-[9px] font-normal uppercase tracking-wide text-muted-foreground">
-        ({en})
-      </div>
+      {trField(label)}
     </TableHead>
   );
 }
 
 export function SaleAdvanceWorkbench() {
+  useI18n();
   const [filters, setFilters] = useState<SaleAdvanceFilters>({});
   const [searchText, setSearchText] = useState("");
   const [drawerReq, setDrawerReq] = useState<SaleAdvanceDrawerRequest | null>(null);
@@ -169,9 +165,9 @@ export function SaleAdvanceWorkbench() {
       {/* Header */}
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-xl font-semibold">Sale Advance Voucher</h1>
+          <h1 className="text-xl font-semibold">{trField("Sale Advance Voucher")}</h1>
           <p className="text-sm text-muted-foreground">
-            Customer deposits held on account — redeemable against Sales Invoices.
+            {trField("Customer deposits held on account — redeemable against Sales Invoices")}
           </p>
         </div>
         <Button onClick={() => setDrawerReq({ id: null, mode: "edit" })}>
@@ -188,7 +184,7 @@ export function SaleAdvanceWorkbench() {
           </Label>
           <Input
             className={inputCls}
-            placeholder="Voucher / customer / phone / NRC"
+            placeholder={trField("Voucher / customer / phone / NRC")}
             value={searchText}
             onChange={(e) => setSearchText(e.target.value)}
           />
@@ -206,7 +202,7 @@ export function SaleAdvanceWorkbench() {
           />
         </div>
         <div className="space-y-1">
-          <Label className="text-[10px] uppercase tracking-wide text-muted-foreground">COA</Label>
+          <Label className="text-[10px] uppercase tracking-wide text-muted-foreground">{trField("COA")}</Label>
           <SearchableSelect
             value={filters.coaId ?? ""}
             onChange={(v) => setFilters((d) => ({ ...d, coaId: v || undefined }))}
@@ -227,7 +223,7 @@ export function SaleAdvanceWorkbench() {
             onChange={(v) => setFilters((d) => ({ ...d, status: v || undefined }))}
             options={["Pending", "Partial", "Used", "Refunded"].map((s) => ({
               value: s,
-              label: s,
+              label: trField(s),
             }))}
             placeholder={trField("All")}
             searchThreshold={99}
@@ -286,17 +282,17 @@ export function SaleAdvanceWorkbench() {
         <Table>
           <TableHeader>
             <TableRow className="hover:bg-transparent">
-              <Th mm="ရက်စွဲ" en="Date" />
-              <Th mm="ပြေစာအမှတ်" en="Voucher No" />
-              <Th mm="ဆိုင်ခွဲအမှတ်" en="Branch" />
-              <Th mm="ဝယ်ယူသူအမည်" en="Customer" />
-              <Th mm="နိုင်ငံသားစိစစ်ရေးကဒ်အမှတ်" en="NRC / ID" />
-              <Th mm="ကြိုပေးငွေ" en="Advance" right />
-              <Th mm="အသုံးပြုပြီး" en="Used" right />
-              <Th mm="ပြန်ပေးပြီး" en="Refund" right />
-              <Th mm="ကျန်ရှိငွေ" en="Balance" right />
-              <Th mm="အခြေအနေ" en="Status" />
-              <Th mm="လုပ်ဆောင်ချက်" en="Actions" center sticky />
+              <Th label="Date" />
+              <Th label="Voucher No" />
+              <Th label="Branch" />
+              <Th label="Customer" />
+              <Th label="NRC / ID" />
+              <Th label="Advance" right />
+              <Th label="Used" right />
+              <Th label="Refund" right />
+              <Th label="Balance" right />
+              <Th label="Status" />
+              <Th label="Actions" center sticky />
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -358,7 +354,7 @@ export function SaleAdvanceWorkbench() {
                   </TableCell>
                   <TableCell>
                     <Badge className={cn("rounded-full px-2 py-0 text-[10px] font-medium", STATUS_BADGE[v.status] ?? "bg-muted text-muted-foreground")}>
-                      {v.status}
+                      {trField(v.status)}
                     </Badge>
                   </TableCell>
                   <TableCell className="sticky right-0 bg-background text-center">

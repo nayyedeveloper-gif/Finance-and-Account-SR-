@@ -41,7 +41,7 @@ import { SearchableSelect } from "@/components/ui/searchable-select";
 import { TruncatedText } from "@/components/ui/truncated-text";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Loader2, Pencil, Plus, Printer, Trash2, X } from "lucide-react";
-import { trField } from "@/lib/i18n/i18n-store";
+import { trField, useI18n } from "@/lib/i18n/i18n-store";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 
@@ -202,7 +202,7 @@ function printReceipt(opts: {
 
   const w = window.open("", "_blank", "width=900,height=700");
   if (!w) {
-    toast.error("Popup blocked — allow popups to print");
+    toast.error(trField("Popup blocked — allow popups to print"));
     return;
   }
   const headRow = (lbl: string, val: string) =>
@@ -251,6 +251,7 @@ function printReceipt(opts: {
 }
 
 export function SaleAdvanceVoucherDrawer({ request, onClose, onSaved }: Props) {
+  useI18n();
   const rendered = request !== null;
   const [visible, setVisible] = useState(false);
   const [mode, setMode] = useState<"view" | "edit">("edit");
@@ -448,16 +449,16 @@ export function SaleAdvanceVoucherDrawer({ request, onClose, onSaved }: Props) {
   const save = async () => {
     if (!draft) return;
     if (!draft.customer_name.trim()) {
-      toast.error("ဝယ်ယူသူအမည် is required");
+      toast.error(trField("ဝယ်ယူသူအမည် is required"));
       return;
     }
     if (!draft.branch_id) {
-      toast.error("ဆိုင်ခွဲအမှတ် is required");
+      toast.error(trField("ဆိုင်ခွဲအမှတ် is required"));
       return;
     }
     const lines = draft.lines.filter((l) => (l.receipt_amount ?? 0) > 0);
     if (!lines.length) {
-      toast.error("Add at least one line with a receipt amount");
+      toast.error(trField("Add at least one line with a receipt amount"));
       return;
     }
     const payload: FaSrSaleAdvanceInput = {
@@ -545,7 +546,7 @@ export function SaleAdvanceVoucherDrawer({ request, onClose, onSaved }: Props) {
             </p>
             <h2 className="text-lg font-semibold text-foreground">
               {isNew
-                ? `+ ${trField("New Sale Advance")}`
+                ? `+ $New Sale Advance`
                 : `${editable ? trField("Edit") : trField("View")} — ${voucherNo ?? ""}`}
             </h2>
           </div>
@@ -577,22 +578,22 @@ export function SaleAdvanceVoucherDrawer({ request, onClose, onSaved }: Props) {
               {/* Receipt header */}
               <div className="rounded-lg border border-border/70 bg-card/40 p-4">
                 <div className="mb-3 flex items-center justify-between">
-                  <div className="text-sm font-semibold">SALE ADVANCE RECEIPT</div>
+                  <div className="text-sm font-semibold">{trField("SALE ADVANCE RECEIPT")}</div>
                   <div className="text-xs text-muted-foreground">
-                    Advance Receipt No —{" "}
+                    {trField("Advance Receipt No")} —{" "}
                     <span className="font-mono font-semibold text-foreground">
-                      {voucherNo ?? "auto-generated on save"}
+                      {voucherNo ?? trField("auto-generated on save")}
                     </span>
                   </div>
                 </div>
                 <div className="grid grid-cols-2 gap-3">
-                  <Field label="COA" required>
+                  <Field label={trField("COA")} required>
                     {editable ? (
                       <SegmentedPillToggle
                         variant="wide"
                         value={draft.coa_id}
                         onChange={(v) => patch({ coa_id: v as "2003" | "2037" })}
-                        options={COA_OPTIONS}
+                        options={COA_OPTIONS.map((o) => ({ value: o.value, label: trField(o.label) }))}
                       />
                     ) : (
                       <ReadOnly
@@ -600,7 +601,7 @@ export function SaleAdvanceVoucherDrawer({ request, onClose, onSaved }: Props) {
                       />
                     )}
                   </Field>
-                  <Field label="ရက်စွဲ" required>
+                  <Field label={trField("ရက်စွဲ")} required>
                     {editable ? (
                       <Input
                         type="date"
@@ -612,7 +613,7 @@ export function SaleAdvanceVoucherDrawer({ request, onClose, onSaved }: Props) {
                       <ReadOnly value={draft.entry_date} />
                     )}
                   </Field>
-                  <Field label="ဆိုင်ခွဲအမှတ်" required>
+                  <Field label={trField("ဆိုင်ခွဲအမှတ်")} required>
                     {editable ? (
                       <SearchableSelect
                         value={draft.branch_id ?? ""}
@@ -627,7 +628,7 @@ export function SaleAdvanceVoucherDrawer({ request, onClose, onSaved }: Props) {
                       />
                     )}
                   </Field>
-                  <Field label="ရွှေဈေး">
+                  <Field label={trField("ရွှေဈေး")}>
                     {editable ? (
                       <Input
                         className={numCls}
@@ -649,7 +650,7 @@ export function SaleAdvanceVoucherDrawer({ request, onClose, onSaved }: Props) {
               {/* Customer */}
               <div className="rounded-lg border border-border/70 bg-card/40 p-4">
                 <div className="grid grid-cols-2 gap-3">
-                  <Field label="ဝယ်ယူသူအမည်" required>
+                  <Field label={trField("ဝယ်ယူသူအမည်")} required>
                     {editable ? (
                       <Input
                         className={inputCls}
@@ -660,7 +661,7 @@ export function SaleAdvanceVoucherDrawer({ request, onClose, onSaved }: Props) {
                       <ReadOnly value={draft.customer_name} />
                     )}
                   </Field>
-                  <Field label="ဖုန်းနံမှတ်">
+                  <Field label={trField("ဖုန်းနံမှတ်")}>
                     {editable ? (
                       <Input
                         className={inputCls}
@@ -677,7 +678,7 @@ export function SaleAdvanceVoucherDrawer({ request, onClose, onSaved }: Props) {
                   <div className="col-span-2 space-y-1">
                     <div className="flex items-center justify-between gap-2">
                       <Label className="text-xs text-muted-foreground">
-                        နိုင်ငံသားစိစစ်ရေးကဒ်အမှတ်
+                        {trField("နိုင်ငံသားစိစစ်ရေးကဒ်အမှတ်")}
                       </Label>
                       {editable ? (
                         <SegmentedPillToggle
@@ -689,8 +690,8 @@ export function SaleAdvanceVoucherDrawer({ request, onClose, onSaved }: Props) {
                             }
                           }}
                           options={[
-                            { value: "registered", label: "မှတ်ပုံတင်ရှိ" },
-                            { value: "other", label: "မရှိ / အခြား" },
+                            { value: "registered", label: trField("မှတ်ပုံတင်ရှိ") },
+                            { value: "other", label: trField("မရှိ / အခြား") },
                           ]}
                         />
                       ) : null}
@@ -702,27 +703,27 @@ export function SaleAdvanceVoucherDrawer({ request, onClose, onSaved }: Props) {
                             value={nrc.state}
                             onChange={(v) => patchNrc({ state: v })}
                             options={nrcStateOptions}
-                            placeholder="တိုင်း"
+                            placeholder={trField("တိုင်း")}
                             searchThreshold={3}
                           />
                           <SearchableSelect
                             value={nrc.township}
                             onChange={(v) => patchNrc({ township: v })}
                             options={nrcTownshipOptions}
-                            placeholder="မြို့နယ်"
+                            placeholder={trField("မြို့နယ်")}
                             searchThreshold={4}
                           />
                           <SearchableSelect
                             value={nrc.citizenship}
                             onChange={(v) => patchNrc({ citizenship: v })}
                             options={nrcCitizenOptions}
-                            placeholder="(နိုင်)"
+                            placeholder={trField("(နိုင်)")}
                             searchThreshold={99}
                           />
                           <Input
                             className={cn(inputCls, "tabular-nums")}
                             inputMode="numeric"
-                            placeholder="၁၂၃၄၅၆"
+                            placeholder={trField("၁၂၃၄၅၆")}
                             value={nrc.digits}
                             onChange={(e) =>
                               patchNrc({
@@ -739,10 +740,10 @@ export function SaleAdvanceVoucherDrawer({ request, onClose, onSaved }: Props) {
                             className={inputCls}
                             value={draft.nrc_no ?? ""}
                             onChange={(e) => patch({ nrc_no: e.target.value || null })}
-                            placeholder="ဥပမာ - မှတ်ပုံတင်မရှိသေးပါ / Passport / မွေးစာရင်းအမှတ်"
+                            placeholder={trField("ဥပမာ - မှတ်ပုံတင်မရှိသေးပါ / Passport / မွေးစာရင်းအမှတ်")}
                           />
                           <div className="flex flex-wrap gap-1">
-                            {["မှတ်ပုံတင်မရှိသေးပါ", "Passport", "မွေးစာရင်း"].map((label) => (
+                            {[trField("မှတ်ပုံတင်မရှိသေးပါ"), "Passport", trField("မွေးစာရင်း")].map((label) => (
                               <button
                                 key={label}
                                 type="button"
@@ -776,14 +777,14 @@ export function SaleAdvanceVoucherDrawer({ request, onClose, onSaved }: Props) {
                       return (
                         <div className="rounded border border-slate-700/70 bg-slate-800/60 px-3 py-1.5 text-xs">
                           <span className="text-muted-foreground">
-                            သိမ်းဆည်းမည့်ပုံစံ (Saved NRC):{" "}
+                            {trField("သိမ်းဆည်းမည့်ပုံစံ (Saved NRC)")}:{" "}
                           </span>
                           <span className="font-mono font-semibold">{preview}</span>
                         </div>
                       );
                     })()}
                   </div>
-                  <Field label="တိုင်း/ပြည်နယ်">
+                  <Field label={trField("တိုင်း/ပြည်နယ်")}>
                     {editable ? (
                       <SearchableSelect
                         value={draft.region ?? ""}
@@ -797,20 +798,20 @@ export function SaleAdvanceVoucherDrawer({ request, onClose, onSaved }: Props) {
                           });
                         }}
                         options={regionOptions}
-                        placeholder="တိုင်း/ပြည်နယ် ရွေးပါ"
+                        placeholder={trField("တိုင်း/ပြည်နယ် ရွေးပါ")}
                         searchThreshold={6}
                       />
                     ) : (
                       <ReadOnly value={draft.region} />
                     )}
                   </Field>
-                  <Field label="မြို့နယ်">
+                  <Field label={trField("မြို့နယ်")}>
                     {editable ? (
                       <SearchableSelect
                         value={draft.township ?? ""}
                         onChange={(v) => patch({ township: v || null })}
                         options={townshipOptions}
-                        placeholder={draft.region ? "မြို့နယ် ရွေးပါ" : "တိုင်း/ပြည်နယ် အရင်ရွေးပါ"}
+                        placeholder={draft.region ? trField("မြို့နယ် ရွေးပါ") : trField("တိုင်း/ပြည်နယ် အရင်ရွေးပါ")}
                         disabled={!draft.region}
                         searchThreshold={6}
                       />
@@ -819,7 +820,7 @@ export function SaleAdvanceVoucherDrawer({ request, onClose, onSaved }: Props) {
                     )}
                   </Field>
                   <div className="col-span-2">
-                    <Field label="လိပ်စာ">
+                    <Field label={trField("လိပ်စာ")}>
                       {editable ? (
                         <Textarea
                           rows={2}
@@ -864,11 +865,11 @@ export function SaleAdvanceVoucherDrawer({ request, onClose, onSaved }: Props) {
                       ) : null}
                       <div className="grid grid-cols-12 items-end gap-x-2 gap-y-2">
                         <div className="col-span-1 text-center text-xs text-muted-foreground">
-                          <div className="mb-0.5 text-[10px]">No</div>
+                          <div className="mb-0.5 text-[10px]">{trField("No")}</div>
                           <div className="px-1.5 py-1.5 text-sm">{i + 1}</div>
                         </div>
                         <div className="col-span-3 min-w-0">
-                          <div className="mb-0.5 text-[10px] text-muted-foreground">Descriptions</div>
+                          <div className="mb-0.5 text-[10px] text-muted-foreground">{trField("Descriptions")}</div>
                           {editable ? (
                             <Input
                               className={inputCls}
@@ -884,7 +885,7 @@ export function SaleAdvanceVoucherDrawer({ request, onClose, onSaved }: Props) {
                           )}
                         </div>
                         <div className="col-span-2 min-w-0">
-                          <div className="mb-0.5 text-[10px] text-muted-foreground">ရွှေဈေး</div>
+                          <div className="mb-0.5 text-[10px] text-muted-foreground">{trField("ရွှေဈေး")}</div>
                           {editable ? (
                             <Input
                               className={numCls}
@@ -903,7 +904,7 @@ export function SaleAdvanceVoucherDrawer({ request, onClose, onSaved }: Props) {
                           )}
                         </div>
                         <div className="col-span-2 min-w-0">
-                          <div className="mb-0.5 text-[10px] text-muted-foreground">Method</div>
+                          <div className="mb-0.5 text-[10px] text-muted-foreground">{trField("Method")}</div>
                           {editable ? (
                             <SegmentedPillToggle
                               fill
@@ -921,14 +922,14 @@ export function SaleAdvanceVoucherDrawer({ request, onClose, onSaved }: Props) {
                                       }),
                                 })
                               }
-                              options={METHOD_OPTIONS}
+                              options={METHOD_OPTIONS.map((o) => ({ value: o.value, label: trField(o.label) }))}
                             />
                           ) : (
                             <div className="px-1.5 py-1.5 text-sm">{line.method ?? "—"}</div>
                           )}
                         </div>
                         <div className="col-span-2 min-w-0">
-                          <div className="mb-0.5 text-[10px] text-muted-foreground">Receipt Amount</div>
+                          <div className="mb-0.5 text-[10px] text-muted-foreground">{trField("Receipt Amount")}</div>
                           {editable ? (
                             <Input
                               className={numCls}
@@ -947,7 +948,7 @@ export function SaleAdvanceVoucherDrawer({ request, onClose, onSaved }: Props) {
                           )}
                         </div>
                         <div className="col-span-2 min-w-0">
-                          <div className="mb-0.5 text-[10px] text-muted-foreground">Remark</div>
+                          <div className="mb-0.5 text-[10px] text-muted-foreground">{trField("Remark")}</div>
                           {editable ? (
                             <Input
                               className={inputCls}
@@ -963,7 +964,7 @@ export function SaleAdvanceVoucherDrawer({ request, onClose, onSaved }: Props) {
                         {line.method === "Bank" ? (
                           <div className="col-span-12 grid grid-cols-12 gap-x-2 rounded-md border border-dashed border-border/60 bg-muted/20 p-2">
                             <div className="col-span-3 min-w-0">
-                              <div className="mb-0.5 text-[10px] text-muted-foreground">Bank Code</div>
+                              <div className="mb-0.5 text-[10px] text-muted-foreground">{trField("Bank Code")}</div>
                               {editable ? (
                                 <SearchableSelect
                                   value={line.bank_code ?? ""}
@@ -977,13 +978,13 @@ export function SaleAdvanceVoucherDrawer({ request, onClose, onSaved }: Props) {
                               )}
                             </div>
                             <div className="col-span-3 min-w-0">
-                              <div className="mb-0.5 text-[10px] text-muted-foreground">Bank Name</div>
+                              <div className="mb-0.5 text-[10px] text-muted-foreground">{trField("Bank Name")}</div>
                               <TruncatedText className="px-1.5 py-1.5 text-sm">
                                 {line.bank_name ?? "—"}
                               </TruncatedText>
                             </div>
                             <div className="col-span-3 min-w-0">
-                              <div className="mb-0.5 text-[10px] text-muted-foreground">Holder Name</div>
+                              <div className="mb-0.5 text-[10px] text-muted-foreground">{trField("Holder Name")}</div>
                               {editable ? (
                                 <Input
                                   className={inputCls}
@@ -999,7 +1000,7 @@ export function SaleAdvanceVoucherDrawer({ request, onClose, onSaved }: Props) {
                               )}
                             </div>
                             <div className="col-span-3 min-w-0">
-                              <div className="mb-0.5 text-[10px] text-muted-foreground">Bank Account</div>
+                              <div className="mb-0.5 text-[10px] text-muted-foreground">{trField("Bank Account")}</div>
                               {editable ? (
                                 <Input
                                   className={inputCls}
@@ -1035,7 +1036,7 @@ export function SaleAdvanceVoucherDrawer({ request, onClose, onSaved }: Props) {
                     </Button>
                   ) : null}
                   <div className="flex items-center justify-between rounded-md border-t-2 border-border bg-muted/40 px-3 py-2">
-                    <span className="text-sm font-semibold">Total Receipt Amount</span>
+                    <span className="text-sm font-semibold">{trField("Total Receipt Amount")}</span>
                     <span className="text-base font-bold tabular-nums text-emerald-600 dark:text-emerald-400">
                       {formatMoney(totalReceipt)}
                     </span>
@@ -1046,7 +1047,7 @@ export function SaleAdvanceVoucherDrawer({ request, onClose, onSaved }: Props) {
               {/* Signatures */}
               <div className="rounded-lg border border-border/70 bg-card/40 p-4">
                 <div className="grid grid-cols-4 gap-3">
-                  <Field label="Cashier By">
+                  <Field label={trField("Cashier By")}>
                     {editable ? (
                       <Input
                         className={inputCls}
@@ -1057,7 +1058,7 @@ export function SaleAdvanceVoucherDrawer({ request, onClose, onSaved }: Props) {
                       <ReadOnly value={draft.cashier_by} />
                     )}
                   </Field>
-                  <Field label="Paid By">
+                  <Field label={trField("Paid By")}>
                     {editable ? (
                       <Input
                         className={inputCls}
@@ -1068,7 +1069,7 @@ export function SaleAdvanceVoucherDrawer({ request, onClose, onSaved }: Props) {
                       <ReadOnly value={draft.paid_by} />
                     )}
                   </Field>
-                  <Field label="Check By">
+                  <Field label={trField("Check By")}>
                     {editable ? (
                       <Input
                         className={inputCls}
@@ -1079,7 +1080,7 @@ export function SaleAdvanceVoucherDrawer({ request, onClose, onSaved }: Props) {
                       <ReadOnly value={draft.check_by} />
                     )}
                   </Field>
-                  <Field label="Account By">
+                  <Field label={trField("Account By")}>
                     {editable ? (
                       <Input
                         className={inputCls}
@@ -1100,7 +1101,7 @@ export function SaleAdvanceVoucherDrawer({ request, onClose, onSaved }: Props) {
         <div className="border-t border-border/80 bg-card/60 px-5 py-3.5">
           <div className="flex items-center justify-between gap-3">
             <div className="text-sm">
-              <span className="text-xs text-muted-foreground">Total Receipt Amount</span>
+              <span className="text-xs text-muted-foreground">{trField("Total Receipt Amount")}</span>
               <div className="font-semibold tabular-nums text-emerald-600 dark:text-emerald-400">
                 {formatMoney(totalReceipt)}
               </div>

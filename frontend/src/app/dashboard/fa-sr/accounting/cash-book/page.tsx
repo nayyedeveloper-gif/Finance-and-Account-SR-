@@ -7,7 +7,7 @@ export default function AccountingCashBookPage() {
     <LedgerBookView
       bookType="cash_book"
       title="Cash Book"
-      description="Receipts and payments recorded in the cash book."
+      description="Receipts and payments recorded in the cash book"
     />
   );
 }

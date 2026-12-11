@@ -7,7 +7,7 @@ export default function AccountingDirectorOfficeBookPage() {
     <LedgerBookView
       bookType="director_office_book"
       title="Director Office Book"
-      description="Receipts and payments recorded in the director office book."
+      description="Receipts and payments recorded in the director office book"
     />
   );
 }

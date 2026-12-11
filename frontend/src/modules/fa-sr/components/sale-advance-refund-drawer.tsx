@@ -17,7 +17,7 @@ import { Label } from "@/components/ui/label";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Loader2, X } from "lucide-react";
-import { trField } from "@/lib/i18n/i18n-store";
+import { trField, useI18n } from "@/lib/i18n/i18n-store";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 
@@ -31,6 +31,7 @@ const inputCls = "h-9 text-sm";
 const numCls = "h-9 text-sm text-right tabular-nums";
 
 export function SaleAdvanceRefundDrawer({ voucher, onClose, onSaved }: Props) {
+  useI18n();
   const rendered = voucher !== null;
   const [visible, setVisible] = useState(false);
   const [refundDate, setRefundDate] = useState(new Date().toISOString().slice(0, 10));
@@ -85,11 +86,11 @@ export function SaleAdvanceRefundDrawer({ voucher, onClose, onSaved }: Props) {
     if (!voucher) return;
     const amt = amount ?? 0;
     if (amt <= 0) {
-      toast.error("Refund Amount is required");
+      toast.error(trField("Refund Amount is required"));
       return;
     }
     if (amt > voucher.balance_amount + 0.005) {
-      toast.error(`Refund cannot exceed balance (${formatMoney(voucher.balance_amount)})`);
+      toast.error(`${trField("Refund cannot exceed balance")} (${formatMoney(voucher.balance_amount)})`);
       return;
     }
     const payload: FaSrSaleAdvanceRefundInput = {
@@ -142,7 +143,7 @@ export function SaleAdvanceRefundDrawer({ voucher, onClose, onSaved }: Props) {
         <div className="flex items-center justify-between border-b border-border/80 px-5 py-4">
           <div>
             <p className="text-xs uppercase tracking-wide text-muted-foreground">
-              Refund Balance
+              {trField("Refund Balance")}
             </p>
             <h2 className="text-lg font-semibold">{voucher.voucher_no}</h2>
           </div>
@@ -160,15 +161,15 @@ export function SaleAdvanceRefundDrawer({ voucher, onClose, onSaved }: Props) {
         <div className="flex-1 space-y-4 overflow-y-auto px-5 py-4">
           <div className="grid grid-cols-3 gap-2 rounded-lg border border-border/70 bg-muted/30 p-3 text-sm">
             <div>
-              <div className="text-[10px] text-muted-foreground">Receipt</div>
+              <div className="text-[10px] text-muted-foreground">{trField("Receipt")}</div>
               <div className="font-medium tabular-nums">{formatMoney(voucher.total_receipt_amount)}</div>
             </div>
             <div>
-              <div className="text-[10px] text-muted-foreground">Used</div>
+              <div className="text-[10px] text-muted-foreground">{trField("Used")}</div>
               <div className="font-medium tabular-nums">{formatMoney(voucher.used_amount)}</div>
             </div>
             <div>
-              <div className="text-[10px] text-muted-foreground">Balance</div>
+              <div className="text-[10px] text-muted-foreground">{trField("Balance")}</div>
               <div className="font-semibold tabular-nums text-emerald-600 dark:text-emerald-400">
                 {formatMoney(voucher.balance_amount)}
               </div>
@@ -178,7 +179,7 @@ export function SaleAdvanceRefundDrawer({ voucher, onClose, onSaved }: Props) {
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1">
               <Label className="text-xs text-muted-foreground">
-                Refund Date <span className="text-destructive">*</span>
+                {trField("Refund Date")} <span className="text-destructive">*</span>
               </Label>
               <Input
                 type="date"
@@ -189,7 +190,7 @@ export function SaleAdvanceRefundDrawer({ voucher, onClose, onSaved }: Props) {
             </div>
             <div className="space-y-1">
               <Label className="text-xs text-muted-foreground">
-                Refund Amount <span className="text-destructive">*</span>
+                {trField("Refund Amount")} <span className="text-destructive">*</span>
               </Label>
               <Input
                 className={numCls}
@@ -199,7 +200,7 @@ export function SaleAdvanceRefundDrawer({ voucher, onClose, onSaved }: Props) {
               />
             </div>
             <div className="col-span-2 space-y-1">
-              <Label className="text-xs text-muted-foreground">Method</Label>
+              <Label className="text-xs text-muted-foreground">{trField("Method")}</Label>
               <SegmentedPillToggle
                 variant="wide"
                 value={method}
@@ -215,15 +216,15 @@ export function SaleAdvanceRefundDrawer({ voucher, onClose, onSaved }: Props) {
                   }
                 }}
                 options={[
-                  { value: "Cash", label: "Cash" },
-                  { value: "Bank", label: "Bank" },
+                  { value: "Cash", label: trField("Cash") },
+                  { value: "Bank", label: trField("Bank") },
                 ]}
               />
             </div>
             {method === "Bank" ? (
               <>
                 <div className="space-y-1">
-                  <Label className="text-xs text-muted-foreground">Bank Code</Label>
+                  <Label className="text-xs text-muted-foreground">{trField("Bank Code")}</Label>
                   <SearchableSelect
                     value={bankCode ?? ""}
                     onChange={(v) => {
@@ -240,13 +241,13 @@ export function SaleAdvanceRefundDrawer({ voucher, onClose, onSaved }: Props) {
                   />
                 </div>
                 <div className="space-y-1">
-                  <Label className="text-xs text-muted-foreground">Bank Name</Label>
+                  <Label className="text-xs text-muted-foreground">{trField("Bank Name")}</Label>
                   <div className="flex h-9 items-center rounded-md border border-border/60 bg-muted/40 px-3 text-sm">
                     {bankName ?? "—"}
                   </div>
                 </div>
                 <div className="space-y-1">
-                  <Label className="text-xs text-muted-foreground">Holder Name</Label>
+                  <Label className="text-xs text-muted-foreground">{trField("Holder Name")}</Label>
                   <Input
                     className={inputCls}
                     value={holderName ?? ""}
@@ -254,7 +255,7 @@ export function SaleAdvanceRefundDrawer({ voucher, onClose, onSaved }: Props) {
                   />
                 </div>
                 <div className="space-y-1">
-                  <Label className="text-xs text-muted-foreground">Bank Account</Label>
+                  <Label className="text-xs text-muted-foreground">{trField("Bank Account")}</Label>
                   <Input
                     className={inputCls}
                     value={bankAccount ?? ""}
@@ -264,7 +265,7 @@ export function SaleAdvanceRefundDrawer({ voucher, onClose, onSaved }: Props) {
               </>
             ) : null}
             <div className="col-span-2 space-y-1">
-              <Label className="text-xs text-muted-foreground">Remark</Label>
+              <Label className="text-xs text-muted-foreground">{trField("Remark")}</Label>
               <Input
                 className={inputCls}
                 value={remark}
@@ -287,7 +288,7 @@ export function SaleAdvanceRefundDrawer({ voucher, onClose, onSaved }: Props) {
       <ConfirmDialog
         open={confirmDiscard}
         title={trField("Discard unsaved changes?")}
-        description={trField("You have unsaved changes. Closing now will discard all entered information.")}
+        description={trField("You have unsaved changes. Closing now will discard all entered information")}
         confirmText={trField("Discard Changes")}
         cancelText={trField("Keep Editing")}
         variant="warning"

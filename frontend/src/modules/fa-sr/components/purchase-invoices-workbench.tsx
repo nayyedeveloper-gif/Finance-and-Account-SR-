@@ -293,15 +293,15 @@ export function PurchaseInvoicesWorkbench() {
                 </Select>
               </div>
               <div className="space-y-1.5 sm:col-span-3">
-                <Label htmlFor="si-channel">Online/Offline</Label>
+                <Label htmlFor="si-channel">{trField("Online/Offline")}</Label>
                 <Select value={channel} onValueChange={setChannel}>
                   <SelectTrigger id="si-channel" className="w-full bg-background">
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
                     <SelectItem value="all">{trField("All")}</SelectItem>
-                    <SelectItem value="online">Online</SelectItem>
-                    <SelectItem value="offline">Offline</SelectItem>
+                    <SelectItem value="online">{trField("Online")}</SelectItem>
+                    <SelectItem value="offline">{trField("Offline")}</SelectItem>
                   </SelectContent>
                 </Select>
               </div>
@@ -370,15 +370,15 @@ export function PurchaseInvoicesWorkbench() {
                       />
                     </TableHead>
                   ) : null}
-                  <TableHead className="text-xs uppercase tracking-wide">ပြေစာအမှတ်</TableHead>
-                  <TableHead className="text-xs uppercase tracking-wide">ရက်စွဲ</TableHead>
-                  <TableHead className="text-xs uppercase tracking-wide">ဆိုင်ခွဲအမှတ်</TableHead>
-                  <TableHead className="text-xs uppercase tracking-wide">ဝယ်ယူသူအမည်</TableHead>
-                  <TableHead className="text-xs uppercase tracking-wide">ITEM CODE</TableHead>
-                  <TableHead className="text-xs uppercase tracking-wide">BOOK TYPE</TableHead>
-                  <TableHead className="text-right text-xs uppercase tracking-wide">SALE AMOUNT</TableHead>
-                  <TableHead className="text-right text-xs uppercase tracking-wide">NET RECEIPT AMOUNT</TableHead>
-                  <TableHead className="w-[8.5rem] text-xs uppercase tracking-wide">ACTIONS</TableHead>
+                  <TableHead className="text-xs uppercase tracking-wide">{trField("Voucher No")}</TableHead>
+                  <TableHead className="text-xs uppercase tracking-wide">{trField("Date")}</TableHead>
+                  <TableHead className="text-xs uppercase tracking-wide">{trField("Branch")}</TableHead>
+                  <TableHead className="text-xs uppercase tracking-wide">{trField("Customer")}</TableHead>
+                  <TableHead className="text-xs uppercase tracking-wide">{trField("Item Code")}</TableHead>
+                  <TableHead className="text-xs uppercase tracking-wide">{trField("Book Type")}</TableHead>
+                  <TableHead className="text-right text-xs uppercase tracking-wide">{trField("Sale Amount")}</TableHead>
+                  <TableHead className="text-right text-xs uppercase tracking-wide">{trField("Net Receipt Amount")}</TableHead>
+                  <TableHead className="w-[8.5rem] text-xs uppercase tracking-wide">{trField("Actions")}</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>

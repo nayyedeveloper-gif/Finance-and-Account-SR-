@@ -54,7 +54,7 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { Loader2, Pencil, Plus, Trash2, X } from "lucide-react";
 import { useAuthStore } from "@/lib/auth-store";
-import { trField } from "@/lib/i18n/i18n-store";
+import { trField, useI18n } from "@/lib/i18n/i18n-store";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 
@@ -167,6 +167,7 @@ const parseNum = (raw: string): number | null => {
 };
 
 export function SalesInvoiceDrawer({ request, onClose, onSaved }: Props) {
+  useI18n();
   const rendered = request !== null;
   const [visible, setVisible] = useState(false);
   const [mode, setMode] = useState<"view" | "edit">("edit");
@@ -785,9 +786,9 @@ export function SalesInvoiceDrawer({ request, onClose, onSaved }: Props) {
               {/* Group 1 + 2 */}
               <div className="grid gap-4 lg:grid-cols-2">
                 {groupCard(
-                  "ပြေစာ အချက်အလက်များ",
+                  trField("ပြေစာ အချက်အလက်များ"),
                   <div className="grid grid-cols-2 gap-3">
-                    <Field label="ဆိုင်ခွဲအမှတ်" required>
+                    <Field label={trField("ဆိုင်ခွဲအမှတ်")} required>
                       {editable ? (
                         <SearchableSelect
                           value={row.branch_id ?? ""}
@@ -826,7 +827,7 @@ export function SalesInvoiceDrawer({ request, onClose, onSaved }: Props) {
                         />
                       )}
                     </Field>
-                    <Field label="ပြေစာအမှတ်" required>
+                    <Field label={trField("ပြေစာအမှတ်")} required>
                       {editable ? (
                         <Input
                           className={inputCls}
@@ -837,7 +838,7 @@ export function SalesInvoiceDrawer({ request, onClose, onSaved }: Props) {
                         <ReadOnly value={row.invoice_no} />
                       )}
                     </Field>
-                    <Field label="ရက်စွဲ" required>
+                    <Field label={trField("ရက်စွဲ")} required>
                       {editable ? (
                         <Input
                           type="date"
@@ -849,25 +850,25 @@ export function SalesInvoiceDrawer({ request, onClose, onSaved }: Props) {
                         <ReadOnly value={row.invoice_date} />
                       )}
                     </Field>
-                    <Field label="Online/Offline">
+                    <Field label={trField("Online/Offline")}>
                       {editable ? (
                         <SegmentedPillToggle
                           variant="wide"
                           value={row.channel ?? "offline"}
                           onChange={(v) => patch({ channel: v as "online" | "offline" })}
-                          options={CHANNEL_OPTIONS}
+                          options={CHANNEL_OPTIONS.map((o) => ({ value: o.value, label: trField(o.label) }))}
                         />
                       ) : (
                         <ReadOnly value={row.channel} />
                       )}
                     </Field>
-                    <Field label="Book Type" required>
+                    <Field label={trField("Book Type")} required>
                       {editable ? (
                         <SegmentedPillToggle
                           variant="wide"
                           value={row.book_type}
                           onChange={(v) => patch({ book_type: v })}
-                          options={bookTypes}
+                          options={bookTypes.map((o) => ({ value: o.value, label: trField(o.label) }))}
                         />
                       ) : (
                         <ReadOnly value={row.book_type} />
@@ -876,9 +877,9 @@ export function SalesInvoiceDrawer({ request, onClose, onSaved }: Props) {
                   </div>,
                 )}
                 {groupCard(
-                  "ဖောက်သည်အချက်အလက်များ",
+                  trField("ဖောက်သည်အချက်အလက်များ"),
                   <div className="grid grid-cols-2 gap-3">
-                    <Field label="ဝယ်ယူသူအမည်" required>
+                    <Field label={trField("ဝယ်ယူသူအမည်")} required>
                       {editable ? (
                         <Input
                           className={inputCls}
@@ -891,7 +892,7 @@ export function SalesInvoiceDrawer({ request, onClose, onSaved }: Props) {
                     </Field>
                     <div className="col-span-2 space-y-1">
                       <div className="flex items-center justify-between gap-2">
-                        <Label className="text-xs text-muted-foreground">နိုင်ငံသားစိစစ်ရေးကဒ်အမှတ်</Label>
+                        <Label className="text-xs text-muted-foreground">{trField("နိုင်ငံသားစိစစ်ရေးကဒ်အမှတ်")}</Label>
                         {editable ? (
                           <SegmentedPillToggle
                             value={nrcMode}
@@ -904,8 +905,8 @@ export function SalesInvoiceDrawer({ request, onClose, onSaved }: Props) {
                               }
                             }}
                             options={[
-                              { value: "registered", label: "မှတ်ပုံတင်ရှိ" },
-                              { value: "other", label: "မရှိ / အခြား" },
+                              { value: "registered", label: trField("မှတ်ပုံတင်ရှိ") },
+                              { value: "other", label: trField("မရှိ / အခြား") },
                             ]}
                           />
                         ) : null}
@@ -917,27 +918,27 @@ export function SalesInvoiceDrawer({ request, onClose, onSaved }: Props) {
                               value={nrc.state}
                               onChange={(v) => patchNrc({ state: v })}
                               options={nrcStateOptions}
-                              placeholder="တိုင်း"
+                              placeholder={trField("တိုင်း")}
                               searchThreshold={3}
                             />
                             <SearchableSelect
                               value={nrc.township}
                               onChange={(v) => patchNrc({ township: v })}
                               options={nrcTownshipOptions}
-                              placeholder="မြို့နယ်"
+                              placeholder={trField("မြို့နယ်")}
                               searchThreshold={4}
                             />
                             <SearchableSelect
                               value={nrc.citizenship}
                               onChange={(v) => patchNrc({ citizenship: v })}
                               options={nrcCitizenOptions}
-                              placeholder="(နိုင်)"
+                              placeholder={trField("(နိုင်)")}
                               searchThreshold={99}
                             />
                             <Input
                               className={cn(inputCls, "tabular-nums")}
                               inputMode="numeric"
-                              placeholder="၁၂၃၄၅၆"
+                              placeholder={trField("၁၂၃၄၅၆")}
                               value={nrc.digits}
                               onChange={(e) =>
                                 patchNrc({
@@ -956,10 +957,10 @@ export function SalesInvoiceDrawer({ request, onClose, onSaved }: Props) {
                               onChange={(e) =>
                                 patch({ nrc_no: e.target.value || null })
                               }
-                              placeholder="ဥပမာ - မှတ်ပုံတင်မရှိသေးပါ / Passport / မွေးစာရင်းအမှတ်"
+                              placeholder={trField("ဥပမာ - မှတ်ပုံတင်မရှိသေးပါ / Passport / မွေးစာရင်းအမှတ်")}
                             />
                             <div className="flex flex-wrap gap-1">
-                              {["မှတ်ပုံတင်မရှိသေးပါ", "Passport", "မွေးစာရင်း"].map(
+                              {[trField("မှတ်ပုံတင်မရှိသေးပါ"), "Passport", trField("မွေးစာရင်း")].map(
                                 (label) => (
                                   <button
                                     key={label}
@@ -995,14 +996,14 @@ export function SalesInvoiceDrawer({ request, onClose, onSaved }: Props) {
                         return (
                           <div className="rounded border border-slate-700/70 bg-slate-800/60 px-3 py-1.5 text-xs">
                             <span className="text-muted-foreground">
-                              သိမ်းဆည်းမည့်ပုံစံ (Saved NRC):{" "}
+                              {trField("သိမ်းဆည်းမည့်ပုံစံ (Saved NRC)")}:{" "}
                             </span>
                             <span className="font-mono font-semibold">{preview}</span>
                           </div>
                         );
                       })()}
                     </div>
-                    <Field label="ဖုန်းနံမှတ်">
+                    <Field label={trField("ဖုန်းနံမှတ်")}>
                       {editable ? (
                         <Input
                           className={inputCls}
@@ -1021,7 +1022,7 @@ export function SalesInvoiceDrawer({ request, onClose, onSaved }: Props) {
                         <ReadOnly value={row.customer_phone} />
                       )}
                     </Field>
-                    <Field label="တိုင်း/ပြည်နယ်">
+                    <Field label={trField("တိုင်း/ပြည်နယ်")}>
                       {editable ? (
                         <SearchableSelect
                           value={row.state_region ?? ""}
@@ -1037,15 +1038,15 @@ export function SalesInvoiceDrawer({ request, onClose, onSaved }: Props) {
                             });
                           }}
                           options={regionOptions}
-                          placeholder="တိုင်း/ပြည်နယ် ရွေးပါ"
-                          searchPlaceholder="တိုင်း/ပြည်နယ် ရှာပါ (မြန်မာ / English)…"
+                          placeholder={trField("တိုင်း/ပြည်နယ် ရွေးပါ")}
+                          searchPlaceholder={trField("တိုင်း/ပြည်နယ် ရှာပါ (မြန်မာ / English)…")}
                           searchThreshold={6}
                         />
                       ) : (
                         <ReadOnly value={row.state_region} />
                       )}
                     </Field>
-                    <Field label="မြို့နယ်">
+                    <Field label={trField("မြို့နယ်")}>
                       {editable ? (
                         <SearchableSelect
                           value={row.township ?? ""}
@@ -1053,10 +1054,10 @@ export function SalesInvoiceDrawer({ request, onClose, onSaved }: Props) {
                           options={townshipOptions}
                           placeholder={
                             row.state_region
-                              ? "မြို့နယ် ရွေးပါ"
-                              : "တိုင်း/ပြည်နယ် အရင်ရွေးပါ"
+                              ? trField("မြို့နယ် ရွေးပါ")
+                              : trField("တိုင်း/ပြည်နယ် အရင်ရွေးပါ")
                           }
-                          searchPlaceholder="မြို့နယ် ရှာပါ (မြန်မာ / English)…"
+                          searchPlaceholder={trField("မြို့နယ် ရှာပါ (မြန်မာ / English)…")}
                           disabled={!row.state_region}
                           searchThreshold={6}
                         />
@@ -1064,14 +1065,14 @@ export function SalesInvoiceDrawer({ request, onClose, onSaved }: Props) {
                         <ReadOnly value={row.township} />
                       )}
                     </Field>
-                    <Field label="လိပ်စာ">
+                    <Field label={trField("လိပ်စာ")}>
                       {editable ? (
                         <Textarea
                           className={inputCls}
                           rows={2}
                           value={row.address ?? ""}
                           onChange={(e) => patch({ address: e.target.value || null })}
-                          placeholder="ဥပမာ - အမှတ် (၁၂)၊ ဗညားဒလလမ်း၊ ကျောက်မြောင်းရပ်ကွက်"
+                          placeholder={trField("ဥပမာ - အမှတ် (၁၂)၊ ဗညားဒလလမ်း၊ ကျောက်မြောင်းရပ်ကွက်")}
                         />
                       ) : (
                         <ReadOnly value={row.address} />
@@ -1083,10 +1084,10 @@ export function SalesInvoiceDrawer({ request, onClose, onSaved }: Props) {
 
               {/* Group 3 — item */}
               {groupCard(
-                "ပစ္စည်းအချက်အလက်များ",
+                trField("ပစ္စည်းအချက်အလက်များ"),
                 <div className="space-y-3">
                   <div className="max-w-sm">
-                    <Field label="Item Code" required>
+                    <Field label={trField("Item Code")} required>
                       {editable ? (
                         <SearchableSelect
                           value={row.item_code ?? ""}
@@ -1102,19 +1103,19 @@ export function SalesInvoiceDrawer({ request, onClose, onSaved }: Props) {
                   </div>
                   <div className="grid gap-x-6 gap-y-3 md:grid-cols-2">
                     <div className="space-y-3">
-                      <Field label="Item Category"><ReadOnly value={row.item_category} /></Field>
-                      <Field label="Item Name"><ReadOnly value={row.item_name} /></Field>
-                      <Field label="Density"><ReadOnly value={row.density} /></Field>
-                      <Field label="Production Type"><ReadOnly value={row.production_type} /></Field>
-                      <Field label="Goldsmith Date"><ReadOnly value={row.goldsmith_date} /></Field>
+                      <Field label={trField("Item Category")}><ReadOnly value={row.item_category} /></Field>
+                      <Field label={trField("Item Name")}><ReadOnly value={row.item_name} /></Field>
+                      <Field label={trField("Density")}><ReadOnly value={row.density} /></Field>
+                      <Field label={trField("Production Type")}><ReadOnly value={row.production_type} /></Field>
+                      <Field label={trField("Goldsmith Date")}><ReadOnly value={row.goldsmith_date} /></Field>
                     </div>
                     <div className="space-y-3">
-                      <Field label="Diamond Qty"><ReadOnly value={row.diamond_qty} /></Field>
-                      <Field label="Gem Qty"><ReadOnly value={row.gem_qty} /></Field>
-                      <Field label="Diamond Carat"><ReadOnly value={row.diamond_carat} /></Field>
-                      <Field label="Gem Carat"><ReadOnly value={row.gem_carat} /></Field>
-                      <Field label="Total Gram"><ReadOnly value={row.item_total_gram} /></Field>
-                      <Field label="Ready to Sale Price">
+                      <Field label={trField("Diamond Qty")}><ReadOnly value={row.diamond_qty} /></Field>
+                      <Field label={trField("Gem Qty")}><ReadOnly value={row.gem_qty} /></Field>
+                      <Field label={trField("Diamond Carat")}><ReadOnly value={row.diamond_carat} /></Field>
+                      <Field label={trField("Gem Carat")}><ReadOnly value={row.gem_carat} /></Field>
+                      <Field label={trField("Total Gram")}><ReadOnly value={row.item_total_gram} /></Field>
+                      <Field label={trField("Ready to Sale Price")}>
                         <div className="flex h-9 items-center rounded-md border border-primary/40 bg-primary/10 px-3 text-sm font-semibold text-primary">
                           {formatMoney(row.ready_to_sale_price)}
                         </div>
@@ -1126,31 +1127,31 @@ export function SalesInvoiceDrawer({ request, onClose, onSaved }: Props) {
 
               {/* Group 4 — weight + pricing */}
               {groupCard(
-                "အလေးချိန်နှင့်ဈေးနှုန်းတွက်ချက်မှု",
+                trField("အလေးချိန်နှင့်ဈေးနှုန်းတွက်ချက်မှု"),
                 <div className="grid gap-4 lg:grid-cols-5">
                   <div className="lg:col-span-2">
                     <table className="w-full border-collapse">
                       <thead>
                         <tr className="border-b border-border/80 text-left text-xs text-muted-foreground">
-                          <th className="px-2 py-1.5 font-medium">အမျိုးအမည်</th>
-                          <th className="px-2 py-1.5 text-right font-medium">ကျပ်</th>
-                          <th className="px-2 py-1.5 text-right font-medium">ပဲ</th>
-                          <th className="px-2 py-1.5 text-right font-medium">ရွေး</th>
-                          <th className="px-2 py-1.5 text-right font-medium">ဂရမ်</th>
+                          <th className="px-2 py-1.5 font-medium">{trField("အမျိုးအမည်")}</th>
+                          <th className="px-2 py-1.5 text-right font-medium">{trField("ကျပ်")}</th>
+                          <th className="px-2 py-1.5 text-right font-medium">{trField("ပဲ")}</th>
+                          <th className="px-2 py-1.5 text-right font-medium">{trField("ရွေး")}</th>
+                          <th className="px-2 py-1.5 text-right font-medium">{trField("ဂရမ်")}</th>
                         </tr>
                       </thead>
                       <tbody>
-                        {wManualRow("စိန်/ကျောတ် အလေးချိန်", d?.wDiamond ?? null, (v) =>
+                        {wManualRow(trField("စိန်/ကျောတ် အလေးချိန်"), d?.wDiamond ?? null, (v) =>
                           patch({ w_diamond_gram: v }),
                         )}
-                        {wManualRow("ရွှေအလေးချိန်", d?.wGold ?? null, (v) =>
+                        {wManualRow(trField("ရွှေအလေးချိန်"), d?.wGold ?? null, (v) =>
                           patch({ w_gold_gram: v }),
                         )}
-                        {wCalcRow("စိန်/ကျောတ်+ရွှေအလေးချိန်", d?.wDiamondGold ?? null)}
-                        {wManualRow("အလျော့တွက် အလေးချိန်", d?.wDeduction ?? null, (v) =>
+                        {wCalcRow(trField("စိန်/ကျောတ်+ရွှေအလေးချိန်"), d?.wDiamondGold ?? null)}
+                        {wManualRow(trField("အလျော့တွက် အလေးချိန်"), d?.wDeduction ?? null, (v) =>
                           patch({ w_deduction_gram: v }),
                         )}
-                        {wCalcRow("စုစုပေါင်းအလေးချိန်", d?.wTotal ?? null, true)}
+                        {wCalcRow(trField("စုစုပေါင်းအလေးချိန်"), d?.wTotal ?? null, true)}
                       </tbody>
                     </table>
                   </div>
@@ -1158,15 +1159,15 @@ export function SalesInvoiceDrawer({ request, onClose, onSaved }: Props) {
                     <table className="w-full border-collapse">
                       <thead>
                         <tr className="border-b border-border/80 text-left text-xs text-muted-foreground">
-                          <th className="px-2 py-1.5 font-medium">Descriptions</th>
-                          <th className="px-2 py-1.5 text-right font-medium">Calculation</th>
-                          <th className="w-28 px-2 py-1.5 text-right font-medium">Voucher Amount</th>
-                          <th className="px-2 py-1.5 text-right font-medium">Different</th>
+                          <th className="px-2 py-1.5 font-medium">{trField("Descriptions")}</th>
+                          <th className="px-2 py-1.5 text-right font-medium">{trField("Calculation")}</th>
+                          <th className="w-28 px-2 py-1.5 text-right font-medium">{trField("Voucher Amount")}</th>
+                          <th className="px-2 py-1.5 text-right font-medium">{trField("Different")}</th>
                         </tr>
                       </thead>
                       <tbody>
                         <tr className="border-b border-border/50">
-                          <td className="px-2 py-1.5 text-sm">ရွှေဈေးနူန်း</td>
+                          <td className="px-2 py-1.5 text-sm">{trField("ရွှေဈေးနူန်း")}</td>
                           <td className="px-2 py-1.5 text-right text-sm text-muted-foreground">—</td>
                           <td className="px-2 py-1">
                             {editable ? (
@@ -1184,11 +1185,11 @@ export function SalesInvoiceDrawer({ request, onClose, onSaved }: Props) {
                           </td>
                           <td className="px-2 py-1.5 text-right text-sm text-muted-foreground">—</td>
                         </tr>
-                        {priceRow("ရွှေဖိုးကျသင့်ငွေ", d?.goldCostCalc ?? null, row.gold_cost_voucher, (v) =>
+                        {priceRow(trField("ရွှေဖိုးကျသင့်ငွေ"), d?.goldCostCalc ?? null, row.gold_cost_voucher, (v) =>
                           patch({ gold_cost_voucher: v }),
                         )}
                         <tr className="border-b border-border/50">
-                          <td className="px-2 py-1.5 text-sm">စိန်/ကျောတ်တန်ဖိုး ကျသင့်ငွေ</td>
+                          <td className="px-2 py-1.5 text-sm">{trField("စိန်/ကျောတ်တန်ဖိုး ကျသင့်ငွေ")}</td>
                           <td className="w-28 px-2 py-1">
                             {editable ? (
                               <Input
@@ -1223,12 +1224,12 @@ export function SalesInvoiceDrawer({ request, onClose, onSaved }: Props) {
                               : "—"}
                           </td>
                         </tr>
-                        {priceRow("ပစ္စည်းတန်ဖိုးကျသင့်ငွေ", d?.itemValueCalc ?? null, d?.itemValueVoucher ?? null, "auto")}
-                        {priceRow("အလျော့တွက်သင့်ငွေ", d?.deductionCostCalc ?? null, row.deduction_cost_voucher, (v) =>
+                        {priceRow(trField("ပစ္စည်းတန်ဖိုးကျသင့်ငွေ"), d?.itemValueCalc ?? null, d?.itemValueVoucher ?? null, "auto")}
+                        {priceRow(trField("အလျော့တွက်သင့်ငွေ"), d?.deductionCostCalc ?? null, row.deduction_cost_voucher, (v) =>
                           patch({ deduction_cost_voucher: v }),
                         )}
                         <tr className="border-b border-border/50">
-                          <td className="px-2 py-1.5 text-sm">လက်ခသင့်ငွေ</td>
+                          <td className="px-2 py-1.5 text-sm">{trField("လက်ခသင့်ငွေ")}</td>
                           <td className="w-28 px-2 py-1">
                             {editable ? (
                               <Input
@@ -1295,7 +1296,7 @@ export function SalesInvoiceDrawer({ request, onClose, onSaved }: Props) {
                           </td>
                         </tr>
                         {priceRow(
-                          "စုစုပေါင်းကျသင့်ငွေ",
+                          trField("စုစုပေါင်းကျသင့်ငွေ"),
                           d?.totalDueCalc ?? null,
                           d?.totalDueVoucher ?? null,
                           "auto",
@@ -1304,13 +1305,13 @@ export function SalesInvoiceDrawer({ request, onClose, onSaved }: Props) {
                       </tbody>
                     </table>
                     <div className="mt-3 grid grid-cols-3 gap-3">
-                      <Field label="Sale Amount">
+                      <Field label={trField("Sale Amount")}>
                         <ReadOnly value={formatMoney(d?.saleAmount ?? null)} />
                       </Field>
-                      <Field label="Discount Amount">
+                      <Field label={trField("Discount Amount")}>
                         <ReadOnly value={formatMoney(d?.discountAmount ?? null)} />
                       </Field>
-                      <Field label="Discount %">
+                      <Field label={trField("Discount %")}>
                         <ReadOnly value={d?.discountPct == null ? "—" : `${d.discountPct.toFixed(2)}%`} />
                       </Field>
                     </div>
@@ -1321,7 +1322,7 @@ export function SalesInvoiceDrawer({ request, onClose, onSaved }: Props) {
               {/* Group 5 */}
               <div className="grid gap-4 lg:grid-cols-2">
                 {groupCard(
-                  "တာဝန်ခံများ",
+                  trField("တာဝန်ခံများ"),
                   <div className="grid grid-cols-2 gap-3">
                     {(
                       [
@@ -1342,13 +1343,13 @@ export function SalesInvoiceDrawer({ request, onClose, onSaved }: Props) {
                         )}
                       </Field>
                     ))}
-                    <Field label="Operation Group">
+                    <Field label={trField("Operation Group")}>
                       {editable ? (
                         <SegmentedPillToggle
                           variant="wide"
                           value={row.operation_group}
                           onChange={(v) => patch({ operation_group: v })}
-                          options={withLegacyOption(OPERATION_GROUP_OPTIONS, row.operation_group)}
+                          options={withLegacyOption(OPERATION_GROUP_OPTIONS, row.operation_group).map((o) => ({ value: o.value, label: trField(o.label) }))}
                         />
                       ) : (
                         <ReadOnly value={row.operation_group} />
@@ -1357,7 +1358,7 @@ export function SalesInvoiceDrawer({ request, onClose, onSaved }: Props) {
                   </div>,
                 )}
                 {groupCard(
-                  <>အကြောင်းအရာ</>,
+                  <>{trField("အကြောင်းအရာ")}</>,
                   (() => {
                     const reason = row.sale_reason ?? {};
                     const selected: "normal" | "promotion" | null = reason.normal?.on
@@ -1404,7 +1405,7 @@ export function SalesInvoiceDrawer({ request, onClose, onSaved }: Props) {
                     return (
                       <div className="grid grid-cols-12 items-end gap-3">
                         <div className="col-span-3">
-                          <Field label="ပစ္စည်းအလဲ">
+                          <Field label={trField("ပစ္စည်းအလဲ")}>
                             {editable
                               ? pctInput(active?.exchange_pct, (v) => patchReason({ exchange_pct: v }))
                               : (
@@ -1415,7 +1416,7 @@ export function SalesInvoiceDrawer({ request, onClose, onSaved }: Props) {
                           </Field>
                         </div>
                         <div className="col-span-3">
-                          <Field label="ပစ္စည်းအရောင်း">
+                          <Field label={trField("ပစ္စည်းအရောင်း")}>
                             {editable
                               ? pctInput(active?.sale_pct, (v) => patchReason({ sale_pct: v }))
                               : (
@@ -1426,7 +1427,7 @@ export function SalesInvoiceDrawer({ request, onClose, onSaved }: Props) {
                           </Field>
                         </div>
                         <div className="col-span-6">
-                          <Field label="မှတ်ချက်">
+                          <Field label={trField("မှတ်ချက်")}>
                             {editable ? (
                               <Input
                                 className={inputCls}
@@ -1469,7 +1470,7 @@ export function SalesInvoiceDrawer({ request, onClose, onSaved }: Props) {
                             },
                           });
                         }}
-                        options={REASON_ROWS.map((r) => ({ value: r.key, label: r.label }))}
+                        options={REASON_ROWS.map((r) => ({ value: r.key, label: trField(r.label) }))}
                       />
                     );
                   })(),
@@ -1479,7 +1480,7 @@ export function SalesInvoiceDrawer({ request, onClose, onSaved }: Props) {
               {/* Group 6 — payments */}
               {groupCard(
                 <>
-                  ငွေပေးချေမှု အချက်အလက်များ <span className="text-destructive">*</span>
+                  {trField("ငွေပေးချေမှု အချက်အလက်များ")} <span className="text-destructive">*</span>
                 </>,
                 <div className="space-y-2">
                   {editable && matchedAdvance &&
@@ -1567,7 +1568,7 @@ export function SalesInvoiceDrawer({ request, onClose, onSaved }: Props) {
                           </div>
                         ) : null}
                         <PayCell
-                          label="Account ID"
+                          label={trField("Account ID")}
                           span="col-span-3"
                           title={
                             coaOptions.find((o) => o.value === p.account_id)?.label ??
@@ -1586,10 +1587,10 @@ export function SalesInvoiceDrawer({ request, onClose, onSaved }: Props) {
                             <div className="px-1.5 py-1.5 text-sm">{p.account_id ?? "—"}</div>
                           )}
                         </PayCell>
-                        <PayCell label="Account Name" span="col-span-3">
+                        <PayCell label={trField("Account Name")} span="col-span-3">
                           <TruncatedText className="px-1.5 py-1.5 text-sm">{p.account_name ?? "—"}</TruncatedText>
                         </PayCell>
-                        <PayCell label="Paid Type" span="col-span-2">
+                        <PayCell label={trField("Paid Type")} span="col-span-2">
                           {editable ? (
                             <SegmentedPillToggle
                               fill
@@ -1612,8 +1613,8 @@ export function SalesInvoiceDrawer({ request, onClose, onSaved }: Props) {
                               }
                               options={
                                 canUseAdvance
-                                  ? PAID_TYPE_OPTIONS
-                                  : PAID_TYPE_OPTIONS.filter((o) => o.value !== "Advance")
+                                  ? PAID_TYPE_OPTIONS.map((o) => ({ value: o.value, label: trField(o.label) }))
+                                  : PAID_TYPE_OPTIONS.filter((o) => o.value !== "Advance").map((o) => ({ value: o.value, label: trField(o.label) }))
                               }
                             />
                           ) : (
@@ -1621,7 +1622,7 @@ export function SalesInvoiceDrawer({ request, onClose, onSaved }: Props) {
                           )}
                         </PayCell>
                         <PayCell
-                          label="Bank Code"
+                          label={trField("Bank Code")}
                           span="col-span-2"
                           title={
                             bankOptions.find((o) => o.value === p.bank_code)?.label ??
@@ -1641,10 +1642,10 @@ export function SalesInvoiceDrawer({ request, onClose, onSaved }: Props) {
                             <div className="px-1.5 py-1.5 text-sm">{p.bank_code ?? "—"}</div>
                           )}
                         </PayCell>
-                        <PayCell label="Bank Name" span="col-span-2">
+                        <PayCell label={trField("Bank Name")} span="col-span-2">
                           <TruncatedText className="px-1.5 py-1.5 text-sm">{p.bank_name ?? "—"}</TruncatedText>
                         </PayCell>
-                        <PayCell label="Holder Name" span="col-span-3">
+                        <PayCell label={trField("Holder Name")} span="col-span-3">
                           {editable ? (
                             <Input
                               className={inputCls}
@@ -1658,7 +1659,7 @@ export function SalesInvoiceDrawer({ request, onClose, onSaved }: Props) {
                             <TruncatedText className="px-1.5 py-1.5 text-sm">{p.holder_name ?? "—"}</TruncatedText>
                           )}
                         </PayCell>
-                        <PayCell label="Bank Account" span="col-span-3">
+                        <PayCell label={trField("Bank Account")} span="col-span-3">
                           {editable ? (
                             <Input
                               className={inputCls}
@@ -1672,7 +1673,7 @@ export function SalesInvoiceDrawer({ request, onClose, onSaved }: Props) {
                             <TruncatedText className="px-1.5 py-1.5 text-sm">{p.bank_account ?? "—"}</TruncatedText>
                           )}
                         </PayCell>
-                        <PayCell label="Receipt" span="col-span-2">
+                        <PayCell label={trField("Receipt")} span="col-span-2">
                           {editable ? (
                             <>
                               <Input
@@ -1692,7 +1693,7 @@ export function SalesInvoiceDrawer({ request, onClose, onSaved }: Props) {
                             </div>
                           )}
                         </PayCell>
-                        <PayCell label="Payment" span="col-span-2">
+                        <PayCell label={trField("Payment")} span="col-span-2">
                           {editable ? (
                             <Input
                               className={numCls}
@@ -1705,7 +1706,7 @@ export function SalesInvoiceDrawer({ request, onClose, onSaved }: Props) {
                             </div>
                           )}
                         </PayCell>
-                        <PayCell label="Remark" span="col-span-2">
+                        <PayCell label={trField("Remark")} span="col-span-2">
                           {editable ? (
                             <Input
                               className={inputCls}
@@ -1773,19 +1774,19 @@ export function SalesInvoiceDrawer({ request, onClose, onSaved }: Props) {
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex flex-wrap items-center gap-4 text-sm">
               <div>
-                <span className="text-xs text-muted-foreground">Grand Total Receipt</span>
+                <span className="text-xs text-muted-foreground">{trField("Grand Total Receipt")}</span>
                 <div className="font-semibold tabular-nums text-emerald-600 dark:text-emerald-400">
                   {formatMoney(d?.grandReceipt ?? 0)}
                 </div>
               </div>
               <div>
-                <span className="text-xs text-muted-foreground">Grand Total Payment</span>
+                <span className="text-xs text-muted-foreground">{trField("Grand Total Payment")}</span>
                 <div className="font-semibold tabular-nums text-rose-600 dark:text-rose-400">
                   {formatMoney(d?.grandPayment ?? 0)}
                 </div>
               </div>
               <div>
-                <span className="text-xs text-muted-foreground">Net Receipt Amount</span>
+                <span className="text-xs text-muted-foreground">{trField("Net Receipt Amount")}</span>
                 <div
                   className={cn(
                     "font-semibold tabular-nums",
@@ -1798,7 +1799,7 @@ export function SalesInvoiceDrawer({ request, onClose, onSaved }: Props) {
               {(row?.payments ?? []).some((p) => p.paid_type === "Advance") ? (
                 <>
                   <div className="border-l border-border/60 pl-4">
-                    <span className="text-xs text-muted-foreground">Advance Used</span>
+                    <span className="text-xs text-muted-foreground">{trField("Advance Used")}</span>
                     <div className="font-semibold tabular-nums text-amber-600 dark:text-amber-400">
                       {formatMoney(
                         (row?.payments ?? [])
@@ -1808,7 +1809,7 @@ export function SalesInvoiceDrawer({ request, onClose, onSaved }: Props) {
                     </div>
                   </div>
                   <div>
-                    <span className="text-xs text-muted-foreground">Paid Today (Cash/Bank)</span>
+                    <span className="text-xs text-muted-foreground">{trField("Paid Today (Cash/Bank)")}</span>
                     <div className="font-semibold tabular-nums">
                       {formatMoney(
                         (row?.payments ?? [])
