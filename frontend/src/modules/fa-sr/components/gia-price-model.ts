@@ -8,7 +8,11 @@ export const RAPAPORT_MULTIPLIER = 100;
 export const CARAT_TO_DIAMOND_GRAM = 5;
 export const GRAM_PRICE_DIVISOR = 16.329;
 
-export type DraftCard = FaSrGiaPriceCard & { clientKey: string };
+export type DraftCard = FaSrGiaPriceCard & {
+  clientKey: string;
+  /** True once the user types a manual ရွှေဖိုး(−) value — stops the auto −W default. */
+  minus_overridden?: boolean;
+};
 
 export type DraftEntry = {
   id?: string;
@@ -91,7 +95,12 @@ export function withCardFormulas(
     goldGram == null && gramPrice == null
       ? null
       : Number(goldGram ?? 0) * Number(gramPrice ?? 0);
-  const goldValueMinus = goldValue == null ? null : -Number(goldValue);
+  // Excel column X is a manual deduction; default to −W until the user types one.
+  const goldValueMinus = card.minus_overridden
+    ? card.gold_value_minus ?? null
+    : goldValue == null
+      ? null
+      : -Number(goldValue);
 
   return {
     ...card,
@@ -176,29 +185,40 @@ export function emptyEntry(sortOrder = 10): DraftEntry {
 }
 
 export function fromApi(row: FaSrGiaPrice): DraftEntry {
-  const cards = (row.cards?.length ? row.cards : [{}]).map((card, i) =>
-    withCardFormulas(
-      {
-        id: card.id,
-        clientKey: card.id ?? newClientKey("card"),
-        sort_order: card.sort_order ?? (i + 1) * 10,
-        gia_card_qty: card.gia_card_qty ?? null,
-        gia_date: card.gia_date ?? null,
-        gia_report_number: card.gia_report_number ?? null,
-        carat_weight: card.carat_weight ?? null,
-        colour_grade: card.colour_grade ?? null,
-        clarity_grade: card.clarity_grade ?? null,
-        cut_grade: card.cut_grade ?? null,
-        rapaport_dia_price: card.rapaport_dia_price ?? null,
-        dollar_price: card.dollar_price ?? null,
-        pe16_price: card.pe16_price ?? null,
-        gold_value_minus: card.gold_value_minus ?? null,
-        other_plus: card.other_plus ?? null,
-      },
+  const cards = (row.cards?.length ? row.cards : [{}]).map((card, i) => {
+    const cardCount = Math.max(1, row.cards?.length ?? 1);
+    const base = {
+      id: card.id,
+      clientKey: card.id ?? newClientKey("card"),
+      sort_order: card.sort_order ?? (i + 1) * 10,
+      gia_card_qty: card.gia_card_qty ?? null,
+      gia_date: card.gia_date ?? null,
+      gia_report_number: card.gia_report_number ?? null,
+      carat_weight: card.carat_weight ?? null,
+      colour_grade: card.colour_grade ?? null,
+      clarity_grade: card.clarity_grade ?? null,
+      cut_grade: card.cut_grade ?? null,
+      rapaport_dia_price: card.rapaport_dia_price ?? null,
+      dollar_price: card.dollar_price ?? null,
+      pe16_price: card.pe16_price ?? null,
+      gold_value_minus: card.gold_value_minus ?? null,
+      other_plus: card.other_plus ?? null,
+    };
+    // Stored X equal to the auto −W keeps tracking; anything else is a manual value.
+    const auto = withCardFormulas(
+      { ...base, gold_value_minus: null },
       row.total_gram ?? null,
-      Math.max(1, row.cards?.length ?? 1),
-    ),
-  );
+      cardCount,
+    );
+    const overridden =
+      base.gold_value_minus != null &&
+      Number(base.gold_value_minus) !== Number(auto.gold_value_minus ?? null);
+    return withCardFormulas(
+      { ...base, minus_overridden: overridden },
+      row.total_gram ?? null,
+      cardCount,
+    );
+  });
 
   return withEntryFormulas({
     id: row.id,
