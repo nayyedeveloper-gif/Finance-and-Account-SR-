@@ -39,6 +39,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { TruncatedText } from "@/components/ui/truncated-text";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Loader2, Pencil, Plus, Printer, Trash2, X } from "lucide-react";
 import { trField } from "@/lib/i18n/i18n-store";
 import { cn } from "@/lib/utils";
@@ -257,6 +258,7 @@ export function SaleAdvanceVoucherDrawer({ request, onClose, onSaved }: Props) {
   const [voucherNo, setVoucherNo] = useState<string | null>(null);
   const [nrc, setNrc] = useState<NrcParts>({ state: "", township: "", citizenship: "", digits: "" });
   const [nrcMode, setNrcMode] = useState<"registered" | "other">("registered");
+  const [confirmDiscard, setConfirmDiscard] = useState(false);
   const dirtyRef = useRef(false);
 
   const voucherId = request?.id ?? null;
@@ -487,7 +489,8 @@ export function SaleAdvanceVoucherDrawer({ request, onClose, onSaved }: Props) {
 
   const requestClose = () => {
     if (dirtyRef.current && editable) {
-      if (!window.confirm(trField("Discard unsaved changes?"))) return;
+      setConfirmDiscard(true);
+      return;
     }
     setVisible(false);
   };
@@ -1116,6 +1119,20 @@ export function SaleAdvanceVoucherDrawer({ request, onClose, onSaved }: Props) {
           </div>
         </div>
       </aside>
+      <ConfirmDialog
+        open={confirmDiscard}
+        title={trField("Discard unsaved changes?")}
+        description={trField("You have unsaved changes. Closing now will discard all entered information.")}
+        confirmText={trField("Discard Changes")}
+        cancelText={trField("Keep Editing")}
+        variant="warning"
+        onConfirm={() => {
+          setConfirmDiscard(false);
+          dirtyRef.current = false;
+          setVisible(false);
+        }}
+        onCancel={() => setConfirmDiscard(false)}
+      />
     </div>
   );
 }

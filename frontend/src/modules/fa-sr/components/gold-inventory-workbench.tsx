@@ -41,6 +41,7 @@ import { InventoryDeleteDialog } from "@/modules/fa-sr/components/inventory-dele
 import { InventoryBulkActionBar, InventoryBulkDeleteDialog, InventoryPermanentDeleteDialog } from "@/modules/fa-sr/components/inventory-bulk-delete-dialog";
 import { useAuthStore } from "@/lib/auth-store";
 import { Button } from "@/components/ui/button";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { SearchableSelect } from "@/components/ui/searchable-select";
@@ -766,6 +767,8 @@ export function GoldInventoryWorkbench() {
   const [lookingUp, setLookingUp] = useState<string | null>(null);
   const [viewRow, setViewRow] = useState<DraftRow | null>(null);
   const [editRow, setEditRow] = useState<DraftRow | null>(null);
+  const [confirmDiscardEdit, setConfirmDiscardEdit] = useState(false);
+  const editInitialRef = useRef<string | null>(null);
   const [editSaving, setEditSaving] = useState(false);
   const [transferSource, setTransferSource] = useState<DraftRow | null>(null);
   const [transferForm, setTransferForm] = useState({ destination_branch_id: "", movement_date: "", reference_no: "", notes: "" });
@@ -946,13 +949,26 @@ export function GoldInventoryWorkbench() {
     setViewRow(null);
     setInlineMasterKey(null);
     setInlineMasterForm({ name: "", prefix: "" });
-    setEditRow(withFormulas({ ...row }));
+    {
+      const next = withFormulas({ ...row });
+      editInitialRef.current = JSON.stringify(next);
+      setEditRow(next);
+    }
   };
 
   const patchEdit = (patch: Partial<DraftRow>) => {
     setEditRow((prev) =>
       prev ? withFormulas({ ...prev, ...patch }) : prev,
     );
+  };
+
+  const requestEditClose = () => {
+    if (editSaving) return;
+    if (editRow && editInitialRef.current !== null && JSON.stringify(editRow) !== editInitialRef.current) {
+      setConfirmDiscardEdit(true);
+      return;
+    }
+    setEditRow(null);
   };
 
   const applyEditLookup = async (itemCode: string) => {
@@ -2133,9 +2149,7 @@ export function GoldInventoryWorkbench() {
 
       <InventoryDrawer
         open={!!editRow}
-        onClose={() => {
-          if (!editSaving) setEditRow(null);
-        }}
+        onClose={requestEditClose}
         kicker={t("faSr.goldInventoryTitle")}
         title={
           (isNewPurchase ? t("faSr.newPurchase") : t("common.edit")) +
@@ -2152,7 +2166,7 @@ export function GoldInventoryWorkbench() {
               type="button"
               variant="outline"
               disabled={editBusy}
-              onClick={() => setEditRow(null)}
+              onClick={requestEditClose}
             >
               {t("common.cancel")}
             </Button>
@@ -2504,6 +2518,19 @@ export function GoldInventoryWorkbench() {
             </DrawerCard>
           </div>
         ) : null}
+              <ConfirmDialog
+          open={confirmDiscardEdit}
+          title={t("faSr.discardTitle")}
+          description={t("faSr.discardDesc")}
+          confirmText={t("faSr.discard")}
+          cancelText={t("faSr.keepEditing")}
+          variant="warning"
+          onConfirm={() => {
+            setConfirmDiscardEdit(false);
+            setEditRow(null);
+          }}
+          onCancel={() => setConfirmDiscardEdit(false)}
+        />
       </InventoryDrawer>
 
       <Dialog open={!!transferSource} onOpenChange={(open) => !open && !transferSaving && setTransferSource(null)}>

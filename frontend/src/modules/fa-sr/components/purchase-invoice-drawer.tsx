@@ -49,6 +49,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { TruncatedText } from "@/components/ui/truncated-text";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { SegmentedPillToggle } from "@/modules/fa-sr/components/segmented-pill-toggle";
 import { Loader2, Pencil, Plus, Trash2, X } from "lucide-react";
@@ -140,6 +141,7 @@ export function PurchaseInvoiceDrawer({ request, onClose, onSaved }: Props) {
   const [row, setRow] = useState<DraftRow | null>(null);
   const [nrc, setNrc] = useState<NrcParts>({ state: "", township: "", citizenship: "", digits: "" });
   const [nrcMode, setNrcMode] = useState<"registered" | "other">("registered");
+  const [confirmDiscard, setConfirmDiscard] = useState(false);
   const dirtyRef = useRef(false);
 
   const invoiceId = request?.id ?? null;
@@ -215,7 +217,13 @@ export function PurchaseInvoiceDrawer({ request, onClose, onSaved }: Props) {
     });
   };
 
-  const requestClose = () => setVisible(false);
+  const requestClose = () => {
+    if (editable && dirtyRef.current) {
+      setConfirmDiscard(true);
+      return;
+    }
+    setVisible(false);
+  };
 
   const d = useMemo(() => (row ? derive(row) : null), [row]);
 
@@ -1380,6 +1388,20 @@ export function PurchaseInvoiceDrawer({ request, onClose, onSaved }: Props) {
           </div>
         </div>
       </aside>
+      <ConfirmDialog
+        open={confirmDiscard}
+        title={trField("Discard unsaved changes?")}
+        description={trField("You have unsaved changes. Closing now will discard all entered information.")}
+        confirmText={trField("Discard Changes")}
+        cancelText={trField("Keep Editing")}
+        variant="warning"
+        onConfirm={() => {
+          setConfirmDiscard(false);
+          dirtyRef.current = false;
+          setVisible(false);
+        }}
+        onCancel={() => setConfirmDiscard(false)}
+      />
     </div>
   );
 }

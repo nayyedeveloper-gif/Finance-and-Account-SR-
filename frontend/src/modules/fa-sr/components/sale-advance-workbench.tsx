@@ -20,6 +20,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { TruncatedText } from "@/components/ui/truncated-text";
+import { useConfirm } from "@/components/ui/confirm-dialog";
 import {
   Table,
   TableBody,
@@ -104,6 +105,7 @@ export function SaleAdvanceWorkbench() {
   const [searchText, setSearchText] = useState("");
   const [drawerReq, setDrawerReq] = useState<SaleAdvanceDrawerRequest | null>(null);
   const [refundTarget, setRefundTarget] = useState<FaSrSaleAdvanceVoucher | null>(null);
+  const { confirm, confirmDialog } = useConfirm();
 
   // Type-to-search: debounce the free-text field; selects/dates apply instantly.
   useEffect(() => {
@@ -149,7 +151,13 @@ export function SaleAdvanceWorkbench() {
   );
 
   const onDelete = async (v: FaSrSaleAdvanceVoucher) => {
-    if (!window.confirm(`Void ${v.voucher_no}? Its ledger entries will be removed.`)) return;
+    if (!(await confirm({
+      title: `Void ${v.voucher_no}?`,
+      description: "Its ledger entries will be removed.",
+      confirmText: trField("Void"),
+      cancelText: trField("Cancel"),
+      variant: "destructive",
+    }))) return;
     const res = await deleteVoucher(v.id);
     if (res !== null) {
       refetch();
@@ -416,6 +424,7 @@ export function SaleAdvanceWorkbench() {
         onClose={() => setRefundTarget(null)}
         onSaved={() => refetch()}
       />
+      {confirmDialog}
     </div>
   );
 }

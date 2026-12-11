@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   useFaSrAccountingMasters,
   useFaSrSaleAdvanceMutations,
@@ -15,6 +15,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { SearchableSelect } from "@/components/ui/searchable-select";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Loader2, X } from "lucide-react";
 import { trField } from "@/lib/i18n/i18n-store";
 import { cn } from "@/lib/utils";
@@ -40,6 +41,8 @@ export function SaleAdvanceRefundDrawer({ voucher, onClose, onSaved }: Props) {
   const [holderName, setHolderName] = useState<string | null>(null);
   const [bankAccount, setBankAccount] = useState<string | null>(null);
   const [remark, setRemark] = useState("");
+  const [confirmDiscard, setConfirmDiscard] = useState(false);
+  const dirtyRef = useRef(false);
 
   const { refundVoucher, loading: saving } = useFaSrSaleAdvanceMutations();
   const { data: bankRows } = useFaSrAccountingMasters("bank-accounts");
@@ -64,6 +67,7 @@ export function SaleAdvanceRefundDrawer({ voucher, onClose, onSaved }: Props) {
     setHolderName(null);
     setBankAccount(null);
     setRemark("");
+    dirtyRef.current = false;
     const t = requestAnimationFrame(() => setVisible(true));
     return () => cancelAnimationFrame(t);
   }, [voucher]);
@@ -104,9 +108,18 @@ export function SaleAdvanceRefundDrawer({ voucher, onClose, onSaved }: Props) {
     };
     const res = await refundVoucher(voucher.id, payload);
     if (res) {
+      dirtyRef.current = false;
       onSaved();
       setVisible(false);
     }
+  };
+
+  const requestClose = () => {
+    if (dirtyRef.current) {
+      setConfirmDiscard(true);
+      return;
+    }
+    setVisible(false);
   };
 
   if (!rendered) return null;
@@ -118,7 +131,7 @@ export function SaleAdvanceRefundDrawer({ voucher, onClose, onSaved }: Props) {
           "absolute inset-0 bg-black/40 transition-opacity duration-200",
           visible ? "opacity-100" : "opacity-0",
         )}
-        onClick={() => setVisible(false)}
+        onClick={requestClose}
       />
       <aside
         className={cn(
@@ -138,7 +151,7 @@ export function SaleAdvanceRefundDrawer({ voucher, onClose, onSaved }: Props) {
             variant="ghost"
             size="icon"
             className="h-8 w-8"
-            onClick={() => setVisible(false)}
+            onClick={requestClose}
           >
             <X className="h-4 w-4" />
           </Button>
@@ -171,7 +184,7 @@ export function SaleAdvanceRefundDrawer({ voucher, onClose, onSaved }: Props) {
                 type="date"
                 className={inputCls}
                 value={refundDate}
-                onChange={(e) => setRefundDate(e.target.value)}
+                onChange={(e) => { dirtyRef.current = true; setRefundDate(e.target.value); }}
               />
             </div>
             <div className="space-y-1">
@@ -182,7 +195,7 @@ export function SaleAdvanceRefundDrawer({ voucher, onClose, onSaved }: Props) {
                 className={numCls}
                 inputMode="decimal"
                 value={amount ?? ""}
-                onChange={(e) => setAmount(parseAmountInput(e.target.value))}
+                onChange={(e) => { dirtyRef.current = true; setAmount(parseAmountInput(e.target.value)); }}
               />
             </div>
             <div className="col-span-2 space-y-1">
@@ -191,6 +204,7 @@ export function SaleAdvanceRefundDrawer({ voucher, onClose, onSaved }: Props) {
                 variant="wide"
                 value={method}
                 onChange={(v) => {
+                  dirtyRef.current = true;
                   const m = v as "Cash" | "Bank";
                   setMethod(m);
                   if (m !== "Bank") {
@@ -213,6 +227,7 @@ export function SaleAdvanceRefundDrawer({ voucher, onClose, onSaved }: Props) {
                   <SearchableSelect
                     value={bankCode ?? ""}
                     onChange={(v) => {
+                      dirtyRef.current = true;
                       const bank = (bankRows ?? []).find((r) => r.bank_code === v);
                       setBankCode(v || null);
                       setBankName(bank?.bank_name ?? null);
@@ -235,7 +250,7 @@ export function SaleAdvanceRefundDrawer({ voucher, onClose, onSaved }: Props) {
                   <Input
                     className={inputCls}
                     value={holderName ?? ""}
-                    onChange={(e) => setHolderName(e.target.value || null)}
+                    onChange={(e) => { dirtyRef.current = true; setHolderName(e.target.value || null); }}
                   />
                 </div>
                 <div className="space-y-1">
@@ -243,7 +258,7 @@ export function SaleAdvanceRefundDrawer({ voucher, onClose, onSaved }: Props) {
                   <Input
                     className={inputCls}
                     value={bankAccount ?? ""}
-                    onChange={(e) => setBankAccount(e.target.value || null)}
+                    onChange={(e) => { dirtyRef.current = true; setBankAccount(e.target.value || null); }}
                   />
                 </div>
               </>
@@ -253,14 +268,14 @@ export function SaleAdvanceRefundDrawer({ voucher, onClose, onSaved }: Props) {
               <Input
                 className={inputCls}
                 value={remark}
-                onChange={(e) => setRemark(e.target.value)}
+                onChange={(e) => { dirtyRef.current = true; setRemark(e.target.value); }}
               />
             </div>
           </div>
         </div>
 
         <div className="flex items-center justify-end gap-2 border-t border-border/80 bg-card/60 px-5 py-3.5">
-          <Button type="button" variant="outline" onClick={() => setVisible(false)}>
+          <Button type="button" variant="outline" onClick={requestClose}>
             {trField("Cancel")}
           </Button>
           <Button type="button" onClick={save} disabled={saving}>
@@ -269,6 +284,20 @@ export function SaleAdvanceRefundDrawer({ voucher, onClose, onSaved }: Props) {
           </Button>
         </div>
       </aside>
+      <ConfirmDialog
+        open={confirmDiscard}
+        title={trField("Discard unsaved changes?")}
+        description={trField("You have unsaved changes. Closing now will discard all entered information.")}
+        confirmText={trField("Discard Changes")}
+        cancelText={trField("Keep Editing")}
+        variant="warning"
+        onConfirm={() => {
+          setConfirmDiscard(false);
+          dirtyRef.current = false;
+          setVisible(false);
+        }}
+        onCancel={() => setConfirmDiscard(false)}
+      />
     </div>
   );
 }

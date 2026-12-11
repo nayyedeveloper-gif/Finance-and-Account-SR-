@@ -21,6 +21,7 @@ import {
   withEntryFormulas,
 } from "@/modules/fa-sr/components/gia-price-model";
 import { Button } from "@/components/ui/button";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { SearchableSelect } from "@/components/ui/searchable-select";
@@ -557,20 +558,19 @@ export function GiaPriceDrawer({
         </div>
 
         {/* Dirty-guard prompt */}
-        {confirmDiscard ? (
-          <div className="absolute inset-0 z-10 flex items-center justify-center bg-black/50">
-            <div className="w-80 rounded-xl border border-border bg-card p-5 shadow-xl">
-              <p className="text-sm font-medium text-foreground">{t("faSr.discardTitle")}</p>
-              <p className="mt-1 text-xs text-muted-foreground">
-                {t("faSr.discardLostGia")}
-              </p>
-              <div className="mt-4 flex justify-end gap-2">
-                <Button type="button" variant="outline" size="sm" onClick={() => setConfirmDiscard(false)}>{t("faSr.keepEditing")}</Button>
-                <Button type="button" variant="destructive" size="sm" onClick={close}>{t("faSr.discard")}</Button>
-              </div>
-            </div>
-          </div>
-        ) : null}
+        <ConfirmDialog
+          open={confirmDiscard}
+          title={t("faSr.discardTitle")}
+          description={t("faSr.discardLostGia")}
+          confirmText={t("faSr.discard")}
+          cancelText={t("faSr.keepEditing")}
+          variant="warning"
+          onConfirm={() => {
+            setConfirmDiscard(false);
+            close();
+          }}
+          onCancel={() => setConfirmDiscard(false)}
+        />
       </aside>
     </div>
   );
