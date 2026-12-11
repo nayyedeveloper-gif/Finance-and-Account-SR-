@@ -747,8 +747,32 @@ export function SaleAdvanceVoucherDrawer({ request, onClose, onSaved }: Props) {
                         </div>
                       )
                     ) : (
-                      <ReadOnly value={draft.nrc_no} />
+                      <ReadOnly
+                        value={
+                          nrcMode === "registered" &&
+                          (nrc.state || nrc.township)
+                            ? `${nrc.state}/${nrc.township}(${nrc.citizenship})${nrc.digits}`
+                            : draft.nrc_no
+                        }
+                      />
                     )}
+                    {(() => {
+                      const preview =
+                        nrcMode === "registered"
+                          ? nrc.state || nrc.township || nrc.citizenship || nrc.digits
+                            ? `${nrc.state}${nrc.township ? `/${nrc.township}` : ""}${nrc.citizenship ? `(${nrc.citizenship})` : ""}${nrc.digits}`
+                            : null
+                          : normalizeBurmeseNrc(draft.nrc_no);
+                      if (!preview) return null;
+                      return (
+                        <div className="rounded border border-slate-700/70 bg-slate-800/60 px-3 py-1.5 text-xs">
+                          <span className="text-muted-foreground">
+                            သိမ်းဆည်းမည့်ပုံစံ (Saved NRC):{" "}
+                          </span>
+                          <span className="font-mono font-semibold">{preview}</span>
+                        </div>
+                      );
+                    })()}
                   </div>
                   <Field label="တိုင်း/ပြည်နယ်">
                     {editable ? (
