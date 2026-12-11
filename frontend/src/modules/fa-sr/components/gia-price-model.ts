@@ -8,11 +8,7 @@ export const RAPAPORT_MULTIPLIER = 100;
 export const CARAT_TO_DIAMOND_GRAM = 5;
 export const GRAM_PRICE_DIVISOR = 16.329;
 
-export type DraftCard = FaSrGiaPriceCard & {
-  clientKey: string;
-  /** True once the user types a manual ရွှေဖိုး(−) value — stops the auto −W default. */
-  minus_overridden?: boolean;
-};
+export type DraftCard = FaSrGiaPriceCard & { clientKey: string };
 
 export type DraftEntry = {
   id?: string;
@@ -95,12 +91,8 @@ export function withCardFormulas(
     goldGram == null && gramPrice == null
       ? null
       : Number(goldGram ?? 0) * Number(gramPrice ?? 0);
-  // Excel column X is a manual deduction; default to −W until the user types one.
-  const goldValueMinus = card.minus_overridden
-    ? card.gold_value_minus ?? null
-    : goldValue == null
-      ? null
-      : -Number(goldValue);
+  // Excel column X has no formula — a manually typed signed value (e.g. −99,357).
+  const goldValueMinus = card.gold_value_minus ?? null;
 
   return {
     ...card,
@@ -116,12 +108,12 @@ export function withCardFormulas(
   };
 }
 
-/** Per-card contribution to the item price (Excel: dia + gold − gold(-) + other). */
+/** Per-card contribution to the item price (Excel: dia + gold + gold(−) + other). */
 export function cardSubtotal(card: DraftCard): number | null {
   return excelNum(
     card.gia_diamond_value,
     card.gold_value,
-    card.gold_value_minus == null ? null : -Number(card.gold_value_minus),
+    card.gold_value_minus == null ? null : Number(card.gold_value_minus),
     card.other_plus,
   );
 }
@@ -204,20 +196,7 @@ export function fromApi(row: FaSrGiaPrice): DraftEntry {
       gold_value_minus: card.gold_value_minus ?? null,
       other_plus: card.other_plus ?? null,
     };
-    // Stored X equal to the auto −W keeps tracking; anything else is a manual value.
-    const auto = withCardFormulas(
-      { ...base, gold_value_minus: null },
-      row.total_gram ?? null,
-      cardCount,
-    );
-    const overridden =
-      base.gold_value_minus != null &&
-      Number(base.gold_value_minus) !== Number(auto.gold_value_minus ?? null);
-    return withCardFormulas(
-      { ...base, minus_overridden: overridden },
-      row.total_gram ?? null,
-      cardCount,
-    );
+    return withCardFormulas(base, row.total_gram ?? null, cardCount);
   });
 
   return withEntryFormulas({

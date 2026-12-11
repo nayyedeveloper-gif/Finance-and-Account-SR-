@@ -72,7 +72,7 @@ class GiaPrice extends Model
                 continue;
             }
             $any = true;
-            $sum += (float) ($q ?? 0) + (float) ($w ?? 0) - (float) ($x ?? 0) + (float) ($z ?? 0);
+            $sum += (float) ($q ?? 0) + (float) ($w ?? 0) + (float) ($x ?? 0) + (float) ($z ?? 0);
         }
 
         return $any ? $sum : null;

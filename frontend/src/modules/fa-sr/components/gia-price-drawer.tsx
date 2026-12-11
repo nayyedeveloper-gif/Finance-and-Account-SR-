@@ -515,7 +515,7 @@ export function GiaPriceDrawer({
                           <Field label="Rapaport Dia Price" type="number" disabled={busy} value={card.rapaport_dia_price} onChange={(v) => patchCard(card.clientKey, { rapaport_dia_price: parseNum(v) })} />
                           <Field label="$ Price" type="number" disabled={busy} value={card.dollar_price} onChange={(v) => patchCard(card.clientKey, { dollar_price: parseNum(v) })} />
                           <Field label="16 ပဲရည်စျေး" type="number" disabled={busy} value={card.pe16_price} onChange={(v) => patchCard(card.clientKey, { pe16_price: parseNum(v) })} />
-                          <Field label="ရွှေဖိုး (−)" type="number" disabled={busy} value={card.gold_value_minus} onChange={(v) => patchCard(card.clientKey, { gold_value_minus: parseNum(v), minus_overridden: true })} />
+                          <Field label="ရွှေဖိုး (−)" type="number" disabled={busy} value={card.gold_value_minus} onChange={(v) => patchCard(card.clientKey, { gold_value_minus: parseNum(v) })} />
                           <Field label="Other Plus" type="number" disabled={busy} value={card.other_plus} onChange={(v) => patchCard(card.clientKey, { other_plus: parseNum(v) })} />
                         </>
                       ) : (

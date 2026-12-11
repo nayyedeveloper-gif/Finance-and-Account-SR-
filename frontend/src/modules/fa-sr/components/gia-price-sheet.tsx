@@ -547,7 +547,18 @@ export function GiaPriceSheet({
                   <FormulaCell value={card.gold_value} money />
                 </TableCell>
                 <TableCell className="border-r p-1.5">
-                  <FormulaCell value={card.gold_value_minus} money />
+                  {editable ? (
+                    <SheetInput
+                      type="number"
+                      disabled={busy}
+                      value={card.gold_value_minus}
+                      onChange={(v) =>
+                        patchCard(card.clientKey, { gold_value_minus: parseNum(v) })
+                      }
+                    />
+                  ) : (
+                    <FormulaCell value={card.gold_value_minus} money />
+                  )}
                 </TableCell>
                 <TableCell className="border-r p-1.5">
                   {isFirst ? (
