@@ -155,6 +155,7 @@ const branchLabel = (b: FaSrBranch) => b.mtl_shop_no?.trim() || b.name;
 /** Standalone print window — the SALE ADVANCE RECEIPT layout from Sheet 3. */
 function printReceipt(opts: {
   voucherNo: string;
+  coaId: "2003" | "2037";
   coaLabel: string;
   date: string;
   branch: string;
@@ -173,6 +174,7 @@ function printReceipt(opts: {
 }) {
   const total = opts.lines.reduce((s, l) => s + (l.receipt_amount ?? 0), 0);
   const bankLines = opts.lines.filter((l) => l.method === "Bank");
+  const isCashBook = opts.coaId === "2003";
   const esc = (s: string | number | null | undefined) =>
     String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
@@ -180,7 +182,7 @@ function printReceipt(opts: {
     .map(
       (l, i) => `<tr>
         <td>${i + 1}</td><td>${esc(l.descriptions)}</td>
-        <td class="r">${l.gold_price ? formatMoney(l.gold_price) : ""}</td>
+        ${isCashBook ? `<td class="r">${l.gold_price ? formatMoney(l.gold_price) : ""}</td>` : ""}
         <td>${esc(l.method)}</td>
         <td class="r">${formatMoney(l.receipt_amount)}</td>
         <td>${esc(l.remark)}</td></tr>`,
@@ -209,6 +211,7 @@ function printReceipt(opts: {
     * { font-family: "Pyidaungsu", "Myanmar Text", sans-serif; font-size: 13px; }
     body { margin: 24px; color: #000; }
     h1 { text-align: center; font-size: 18px; margin: 0 0 2px; }
+    .logo { display: block; margin: 0 auto 6px; height: 72px; }
     .rno { text-align: right; margin-bottom: 10px; }
     .head { margin-bottom: 10px; border-collapse: collapse; }
     .head td { padding: 1px 4px 1px 0; vertical-align: top; }
@@ -221,6 +224,7 @@ function printReceipt(opts: {
     .items .total td { font-weight: 700; }
     .sig { margin-top: 48px; white-space: pre; }
   </style></head><body>
+    ${isCashBook ? `<img class="logo" src="/images/29-logo.png" alt="29 ရတနာ" />` : ""}
     <h1>SALE ADVANCE RECEIPT</h1>
     <div class="rno">Advance Receipt No - ${esc(opts.voucherNo)}</div>
     <table class="head">
@@ -232,11 +236,11 @@ function printReceipt(opts: {
       ${headRow("မြို့နယ်", esc(opts.township))}
       ${headRow("တိုင်း/ပြည်နယ်", esc(opts.region))}
       ${headRow("လိပ်စာ", esc(opts.address))}
-      ${headRow("ရွှေဈေး", opts.goldPrice ? formatMoney(opts.goldPrice) : "")}
+      ${isCashBook ? headRow("ရွှေဈေး", opts.goldPrice ? formatMoney(opts.goldPrice) : "") : ""}
     </table>
-    <table class="items"><tr><th>No</th><th>Descriptions</th><th>ရွှေဈေး</th><th>Method</th><th>Receipt Amount</th><th>Remark</th></tr>
+    <table class="items"><tr><th>No</th><th>Descriptions</th>${isCashBook ? "<th>ရွှေဈေး</th>" : ""}<th>Method</th><th>Receipt Amount</th><th>Remark</th></tr>
     ${rows}
-    <tr class="total"><td colspan="4">Total Receipt Amount</td><td class="r">${formatMoney(total)}</td><td></td></tr></table>
+    <tr class="total"><td colspan="${isCashBook ? 4 : 3}">Total Receipt Amount</td><td class="r">${formatMoney(total)}</td><td></td></tr></table>
     ${bankBlock}
     <div class="sig">Cashier By <b>${esc(opts.cashier)}</b>${" ".repeat(28)}Paid By <b>${esc(opts.paid)}</b>${" ".repeat(28)}Check By <b>${esc(opts.check)}</b>${" ".repeat(28)}Account By <b>${esc(opts.account)}</b></div>
   </body></html>`);
@@ -492,6 +496,7 @@ export function SaleAdvanceVoucherDrawer({ request, onClose, onSaved }: Props) {
     if (!draft) return;
     printReceipt({
       voucherNo: voucherNo ?? "(pending)",
+      coaId: draft.coa_id,
       coaLabel: COA_OPTIONS.find((o) => o.value === draft.coa_id)?.label ?? draft.coa_id,
       date: draft.entry_date,
       branch: branches?.find((b) => b.id === draft.branch_id)
