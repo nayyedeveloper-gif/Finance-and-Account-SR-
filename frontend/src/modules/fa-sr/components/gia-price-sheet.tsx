@@ -90,14 +90,26 @@ function SheetInput({
   type?: "text" | "date" | "number";
   onChange: (raw: string) => void;
 }) {
+  // While focused, show the raw draft so partial input ("-" or "0.")
+  // isn't collapsed before the number is finished.
+  const [draft, setDraft] = useState<string | null>(null);
+  const display =
+    value == null || (typeof value === "number" && Number.isNaN(value))
+      ? ""
+      : String(value);
   return (
     <Input
       type={type === "number" ? "text" : type}
       inputMode={type === "number" ? "decimal" : undefined}
       className={cn("h-9", type === "number" && "text-right tabular-nums")}
       disabled={disabled}
-      value={value == null || (typeof value === "number" && Number.isNaN(value)) ? "" : String(value)}
-      onChange={(e) => onChange(e.target.value)}
+      value={type === "number" && draft !== null ? draft : display}
+      onFocus={type === "number" ? () => setDraft(display) : undefined}
+      onChange={(e) => {
+        if (type === "number") setDraft(e.target.value);
+        onChange(e.target.value);
+      }}
+      onBlur={type === "number" ? () => setDraft(null) : undefined}
     />
   );
 }
