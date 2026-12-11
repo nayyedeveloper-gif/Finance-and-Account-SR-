@@ -17,6 +17,8 @@ import {
 } from "@/modules/fa-sr/components/gold-adjustment-drawer";
 import { ImportExportButtons } from "@/modules/fa-sr/components/import-export-buttons";
 import { DeleteConfirmDialog } from "@/components/delete-confirm-dialog";
+import { FilterBar, FilterField } from "@/components/layout/filter-bar";
+import { PageHeader } from "@/components/layout/page-header";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -169,16 +171,13 @@ export function GoldAdjustmentWorkbench() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-        <div>
-          <p className="text-sm text-muted-foreground">{t("nav.faSr")}</p>
-          <h1 className="text-2xl font-semibold tracking-tight text-foreground">
-            {t("faSr.goldAdjustmentTitle")}
-          </h1>
-          <p className="text-sm text-muted-foreground">{t("faSr.goldAdjustmentDesc")}</p>
-        </div>
-        <div className="flex flex-col items-stretch gap-2 sm:items-end">
-          <ImportExportButtons
+      <PageHeader
+        eyebrow={t("nav.faSr")}
+        title={t("faSr.goldAdjustmentTitle")}
+        subtitle={t("faSr.goldAdjustmentDesc")}
+        actions={
+          <>
+            <ImportExportButtons
             disabled={mutating}
             busy={ioBusy}
             onDownloadTemplate={() => downloadTemplate()}
@@ -192,13 +191,12 @@ export function GoldAdjustmentWorkbench() {
             <Plus className="mr-1 h-4 w-4" />
             {t("common.add")}
           </Button>
-        </div>
-      </div>
+          </>
+        }
+      />
 
-      <div className="rounded-xl border border-border/80 bg-card/40 p-4">
-        <div className="grid gap-4">
-          <div className="space-y-1.5">
-            <Label htmlFor="pa-search">{t("common.search")}</Label>
+      <FilterBar>
+          <FilterField label={t("common.search")}>
             <Input
               id="pa-search"
               placeholder={t("faSr.adjSearchPh")}
@@ -210,9 +208,8 @@ export function GoldAdjustmentWorkbench() {
                 ? t("common.loading")
                 : t("faSr.filterFoundCount", { count: rows.length })}
             </p>
-          </div>
-        </div>
-      </div>
+          </FilterField>
+        </FilterBar>
 
       <Table
         className="min-w-[140rem] border-separate border-spacing-0"

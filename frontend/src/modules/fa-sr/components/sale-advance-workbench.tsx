@@ -17,7 +17,9 @@ import { formatMoney } from "@/modules/fa-sr/components/sales-invoice-model";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+import { FilterBar, FilterField } from "@/components/layout/filter-bar";
+import { KpiCard, KpiGrid } from "@/components/layout/kpi-grid";
+import { PageHeader } from "@/components/layout/page-header";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { TruncatedText } from "@/components/ui/truncated-text";
 import { useConfirm } from "@/components/ui/confirm-dialog";
@@ -53,20 +55,8 @@ const STATUS_BADGE: Record<string, string> = {
 
 const branchLabel = (b: FaSrBranch) => b.mtl_shop_no?.trim() || b.name;
 
-function kpiCard(label: string, value: string, tone?: string, money = true) {
-  return (
-    <div className="min-w-0 overflow-hidden rounded-lg border border-border/70 bg-card/50 px-4 py-3">
-      <div className="truncate text-xs font-medium uppercase tracking-wider text-slate-400">
-        {label}
-      </div>
-      <div className={cn("mt-1 whitespace-nowrap text-lg font-bold tabular-nums tracking-tight xl:text-xl", tone)}>
-        {value}
-        {money ? (
-          <span className="ml-1 text-xs font-normal text-slate-400">Ks</span>
-        ) : null}
-      </div>
-    </div>
-  );
+function kpiCard(label: string, value: string, tone?: "emerald" | "rose" | "blue", money = true) {
+  return <KpiCard label={label} value={value} unit={money ? "Ks" : undefined} tone={tone} />;
 }
 
 /** Two-line bilingual header cell — Myanmar label + muted English tag. */
@@ -163,36 +153,28 @@ export function SaleAdvanceWorkbench() {
   return (
     <div className="space-y-4 p-6">
       {/* Header */}
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-xl font-semibold">{trField("Sale Advance Voucher")}</h1>
-          <p className="text-sm text-muted-foreground">
-            {trField("Customer deposits held on account — redeemable against Sales Invoices")}
-          </p>
-        </div>
-        <Button onClick={() => setDrawerReq({ id: null, mode: "edit" })}>
-          <Plus className="mr-1.5 h-4 w-4" />
-          {trField("New Advance")}
-        </Button>
-      </div>
+      <PageHeader
+        title={trField("Sale Advance Voucher")}
+        subtitle={trField("Customer deposits held on account — redeemable against Sales Invoices")}
+        actions={
+          <Button onClick={() => setDrawerReq({ id: null, mode: "edit" })}>
+            <Plus className="mr-1.5 h-4 w-4" />
+            {trField("New Advance")}
+          </Button>
+        }
+      />
 
       {/* Filters — applied live; Reset only appears once something is set */}
-      <div className="grid grid-cols-2 gap-2 rounded-lg border border-border/70 bg-card/40 p-3 sm:grid-cols-3 lg:grid-cols-6">
-        <div className="col-span-2 space-y-1 sm:col-span-1">
-          <Label className="text-[10px] uppercase tracking-wide text-muted-foreground">
-            {trField("Search")}
-          </Label>
+      <FilterBar>
+        <FilterField label={trField("Search")} className="lg:col-span-2">
           <Input
             className={inputCls}
             placeholder={trField("Voucher / customer / phone / NRC")}
             value={searchText}
             onChange={(e) => setSearchText(e.target.value)}
           />
-        </div>
-        <div className="space-y-1">
-          <Label className="text-[10px] uppercase tracking-wide text-muted-foreground">
-            {trField("Branch")}
-          </Label>
+        </FilterField>
+        <FilterField label={trField("Branch")}>
           <SearchableSelect
             value={filters.branchId ?? ""}
             onChange={(v) => setFilters((d) => ({ ...d, branchId: v || undefined }))}
@@ -200,9 +182,8 @@ export function SaleAdvanceWorkbench() {
             placeholder={trField("All")}
             searchThreshold={6}
           />
-        </div>
-        <div className="space-y-1">
-          <Label className="text-[10px] uppercase tracking-wide text-muted-foreground">{trField("COA")}</Label>
+        </FilterField>
+        <FilterField label={trField("COA")}>
           <SearchableSelect
             value={filters.coaId ?? ""}
             onChange={(v) => setFilters((d) => ({ ...d, coaId: v || undefined }))}
@@ -213,11 +194,8 @@ export function SaleAdvanceWorkbench() {
             placeholder={trField("All")}
             searchThreshold={99}
           />
-        </div>
-        <div className="space-y-1">
-          <Label className="text-[10px] uppercase tracking-wide text-muted-foreground">
-            {trField("Status")}
-          </Label>
+        </FilterField>
+        <FilterField label={trField("Status")}>
           <SearchableSelect
             value={filters.status ?? ""}
             onChange={(v) => setFilters((d) => ({ ...d, status: v || undefined }))}
@@ -228,54 +206,51 @@ export function SaleAdvanceWorkbench() {
             placeholder={trField("All")}
             searchThreshold={99}
           />
-        </div>
-        <div className="space-y-1">
-          <Label className="text-[10px] uppercase tracking-wide text-muted-foreground">
-            {trField("From")}
-          </Label>
-          <Input
-            type="date"
-            className={inputCls}
-            value={filters.dateFrom ?? ""}
-            onChange={(e) => setFilters((d) => ({ ...d, dateFrom: e.target.value }))}
-          />
-        </div>
-        <div className="flex items-end gap-2">
-          <div className="flex-1 space-y-1">
-            <Label className="text-[10px] uppercase tracking-wide text-muted-foreground">
-              {trField("To")}
-            </Label>
+        </FilterField>
+        <div className="grid grid-cols-2 items-end gap-3 md:col-span-3 lg:col-span-2">
+          <FilterField label={trField("From")}>
             <Input
               type="date"
               className={inputCls}
-              value={filters.dateTo ?? ""}
-              onChange={(e) => setFilters((d) => ({ ...d, dateTo: e.target.value }))}
+              value={filters.dateFrom ?? ""}
+              onChange={(e) => setFilters((d) => ({ ...d, dateFrom: e.target.value }))}
             />
+          </FilterField>
+          <div className="flex items-end gap-2">
+            <FilterField label={trField("To")} className="flex-1">
+              <Input
+                type="date"
+                className={inputCls}
+                value={filters.dateTo ?? ""}
+                onChange={(e) => setFilters((d) => ({ ...d, dateTo: e.target.value }))}
+              />
+            </FilterField>
+            {hasFilters ? (
+              <Button
+                size="sm"
+                variant="outline"
+                className="h-9 shrink-0"
+                onClick={() => {
+                  setSearchText("");
+                  setFilters({});
+                }}
+              >
+                <RotateCcw className="mr-1.5 h-3.5 w-3.5" />
+                {trField("Reset")}
+              </Button>
+            ) : null}
           </div>
-          {hasFilters ? (
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={() => {
-                setSearchText("");
-                setFilters({});
-              }}
-            >
-              <RotateCcw className="mr-1.5 h-3.5 w-3.5" />
-              {trField("Reset")}
-            </Button>
-          ) : null}
         </div>
-      </div>
+      </FilterBar>
 
       {/* KPI strip */}
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+      <KpiGrid columns={5}>
         {kpiCard(trField("Vouchers"), String(summary?.total_vouchers ?? 0), undefined, false)}
-        {kpiCard(trField("Total Receipt"), formatMoney(summary?.total_receipt ?? 0), "text-emerald-600 dark:text-emerald-400")}
+        {kpiCard(trField("Total Receipt"), formatMoney(summary?.total_receipt ?? 0), "emerald")}
         {kpiCard(trField("Used"), formatMoney(summary?.total_used ?? 0))}
-        {kpiCard(trField("Refunded"), formatMoney(summary?.total_refund ?? 0), "text-rose-600 dark:text-rose-400")}
-        {kpiCard(trField("Open Balance"), formatMoney(summary?.total_balance ?? 0), "text-primary")}
-      </div>
+        {kpiCard(trField("Refunded"), formatMoney(summary?.total_refund ?? 0), "rose")}
+        {kpiCard(trField("Open Balance"), formatMoney(summary?.total_balance ?? 0), "blue")}
+      </KpiGrid>
 
       {/* Sale Advance Detail table */}
       <div className="overflow-x-auto rounded-lg border border-border/70">

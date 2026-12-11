@@ -4,6 +4,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Eye, Loader2 } from "lucide-react";
 import { useFaSrBranches, useFaSrPlatinumStockTransfers } from "@/modules/fa-sr/hooks";
 import type { FaSrBranch, FaSrPlatinumStockTransfer, FaSrPlatinumStockTransferItemStatus } from "@/modules/fa-sr/types";
+import { FilterBar, FilterField } from "@/components/layout/filter-bar";
+import { PageHeader } from "@/components/layout/page-header";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -244,20 +246,14 @@ export function PlatinumTransferHistoryWorkbench() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <p className="text-sm text-muted-foreground">{t("nav.faSrTransferHistory")}</p>
-        <h1 className="text-2xl font-semibold tracking-tight text-foreground">
-          {t("faSr.platinumStockTransferHistoryTitle")}
-        </h1>
-        <p className="text-sm text-muted-foreground">
-          {t("faSr.platinumStockTransferHistoryDesc")}
-        </p>
-      </div>
+<PageHeader
+        eyebrow={t("nav.faSrTransferHistory")}
+        title={t("faSr.platinumStockTransferHistoryTitle")}
+        subtitle={t("faSr.platinumStockTransferHistoryDesc")}
+      />
 
-      <div className="rounded-xl border border-border/80 bg-card/40 p-4">
-        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-6">
-          <div className="space-y-1.5 sm:col-span-2 xl:col-span-1">
-            <Label htmlFor="th-search">{t("common.search")}</Label>
+      <FilterBar>
+          <FilterField label={t("common.search")}>
             <Input
               id="th-search"
               placeholder={t("faSr.thSearchPh")}
@@ -269,9 +265,8 @@ export function PlatinumTransferHistoryWorkbench() {
                 ? t("faSr.searching")
                 : t("faSr.filterFoundCount", { count: rows.length })}
             </p>
-          </div>
-          <div className="space-y-1.5">
-            <Label htmlFor="th-from-branch">{trField("From Branch")}</Label>
+          </FilterField>
+          <FilterField label={trField("From Branch")}>
             <Select value={fromBranchKey} onValueChange={setFromBranchKey}>
               <SelectTrigger id="th-from-branch" className="w-full bg-background">
                 <SelectValue placeholder={t("faSr.allBranches")} />
@@ -285,9 +280,8 @@ export function PlatinumTransferHistoryWorkbench() {
                 ))}
               </SelectContent>
             </Select>
-          </div>
-          <div className="space-y-1.5">
-            <Label htmlFor="th-to-branch">{trField("To Branch")}</Label>
+          </FilterField>
+          <FilterField label={trField("To Branch")}>
             <Select value={toBranchKey} onValueChange={setToBranchKey}>
               <SelectTrigger id="th-to-branch" className="w-full bg-background">
                 <SelectValue placeholder={t("faSr.allBranches")} />
@@ -301,9 +295,8 @@ export function PlatinumTransferHistoryWorkbench() {
                 ))}
               </SelectContent>
             </Select>
-          </div>
-          <div className="space-y-1.5">
-            <Label htmlFor="th-status">{trField("Item Status")}</Label>
+          </FilterField>
+          <FilterField label={trField("Item Status")}>
             <Select value={statusKey} onValueChange={setStatusKey}>
               <SelectTrigger id="th-status" className="w-full bg-background">
                 <SelectValue placeholder={t("faSr.allStatuses")} />
@@ -317,26 +310,24 @@ export function PlatinumTransferHistoryWorkbench() {
                 ))}
               </SelectContent>
             </Select>
-          </div>
-          <div className="space-y-1.5">
-            <Label htmlFor="th-from">{t("common.fromDate")}</Label>
+          </FilterField>
+          <FilterField label={t("common.fromDate")}>
             <Input
               id="th-from"
               type="date"
               value={fromDate}
               onChange={(e) => setFromDate(e.target.value)}
             />
-          </div>
-          <div className="space-y-1.5">
-            <Label htmlFor="th-to">{t("common.toDate")}</Label>
+          </FilterField>
+          <FilterField label={t("common.toDate")}>
             <Input
               id="th-to"
               type="date"
               value={toDate}
               onChange={(e) => setToDate(e.target.value)}
             />
-          </div>
-          <div className="flex items-end gap-2 pb-0.5 sm:col-span-2 xl:col-span-6">
+          </FilterField>
+          <div className="flex items-end gap-2 pb-0.5 sm:col-span-2 lg:col-span-6">
             {DATE_PRESETS.map((preset) => (
               <button
                 key={preset.key}
@@ -348,8 +339,7 @@ export function PlatinumTransferHistoryWorkbench() {
               </button>
             ))}
           </div>
-        </div>
-      </div>
+        </FilterBar>
 
       {error ? <p role="alert" className="text-sm text-destructive">{error}</p> : null}
 

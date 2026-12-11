@@ -11,7 +11,9 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+import { FilterBar, FilterField } from "@/components/layout/filter-bar";
+import { KpiCard, KpiGrid } from "@/components/layout/kpi-grid";
+import { PageHeader } from "@/components/layout/page-header";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import {
   Table,
@@ -189,11 +191,8 @@ export function LedgerBookView({ bookType, title, description }: Props) {
     }
   };
 
-  const kpiCard = (label: string, value: string, accent?: string) => (
-    <div className="rounded-xl border border-border/80 bg-card/50 px-4 py-3">
-      <p className="text-xs text-muted-foreground">{label}</p>
-      <p className={cn("mt-0.5 text-xl font-semibold tabular-nums", accent)}>{value}</p>
-    </div>
+  const kpiCard = (label: string, value: string, tone?: "emerald" | "rose" | "blue") => (
+    <KpiCard label={label} value={value} unit="Ks" tone={tone} />
   );
 
   const groups = data?.groups ?? [];
@@ -202,17 +201,15 @@ export function LedgerBookView({ bookType, title, description }: Props) {
   return (
     <div className="space-y-5">
       {/* Header */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <h1 className="flex items-center gap-2 text-2xl font-semibold tracking-tight text-foreground">
-            <BookOpen className="h-6 w-6 text-primary" />
+      <PageHeader
+        title={
+          <>
+            <BookOpen className="h-6 w-6 shrink-0 text-primary" />
             {trField(title)}
-          </h1>
-          {description ? (
-            <p className="text-sm text-muted-foreground">{trField(description)}</p>
-          ) : null}
-        </div>
-      </div>
+          </>
+        }
+        subtitle={description ? trField(description) : undefined}
+      />
 
       {/* Excel export column selector */}
       <div className="rounded-xl border border-border/80 bg-card/40">
@@ -295,80 +292,70 @@ export function LedgerBookView({ bookType, title, description }: Props) {
       </div>
 
       {/* Filter bar */}
-      <div className="relative z-30 rounded-xl border border-border/80 bg-card/40 p-4">
-        <div className="grid gap-4 sm:grid-cols-12">
-          <div className="space-y-1.5 sm:col-span-4">
-            <Label>{trField("Search")}</Label>
-            <Input
-              placeholder={trField("ပြေစာအမှတ် / Item code / Customer / Remark")}
-              value={draft.search ?? ""}
-              onChange={(e) => setDraft((d) => ({ ...d, search: e.target.value }))}
-            />
-          </div>
-          <div className="space-y-1.5 sm:col-span-2">
-            <Label>{trField("ဆိုင်ခွဲအမှတ်")}</Label>
-            <SearchableSelect
-              value={draft.branchId ?? ""}
-              onChange={(v) =>
-                setDraft((d) => ({ ...d, branchId: v || undefined }))
-              }
-              options={[{ value: "", label: trField("All Branches") }, ...branchOptions]}
-            />
-          </div>
-          <div className="space-y-1.5 sm:col-span-2">
-            <Label>{trField("Transaction Type")}</Label>
-            <SearchableSelect
-              value={draft.transactionType ?? ""}
-              onChange={(v) =>
-                setDraft((d) => ({ ...d, transactionType: v || undefined }))
-              }
-              options={[{ value: "", label: trField("All") }, ...TRANSACTION_TYPES.map((t) => ({ value: t.value, label: trField(t.label) }))]}
-              searchThreshold={99}
-            />
-          </div>
-          <div className="space-y-1.5 sm:col-span-2">
-            <Label>{trField("COA Account")}</Label>
-            <SearchableSelect
-              value={draft.coaId ?? ""}
-              onChange={(v) =>
-                setDraft((d) => ({ ...d, coaId: v || undefined }))
-              }
-              options={[{ value: "", label: trField("All") }, ...coaOptions]}
-              searchThreshold={4}
-            />
-          </div>
-          <div className="space-y-1.5 sm:col-span-1">
-            <Label>{trField("From")}</Label>
-            <Input
-              type="date"
-              className={inputCls}
-              value={draft.dateFrom ?? ""}
-              onChange={(e) => setDraft((d) => ({ ...d, dateFrom: e.target.value }))}
-            />
-          </div>
-          <div className="space-y-1.5 sm:col-span-1">
-            <Label>{trField("To")}</Label>
-            <Input
-              type="date"
-              className={inputCls}
-              value={draft.dateTo ?? ""}
-              onChange={(e) => setDraft((d) => ({ ...d, dateTo: e.target.value }))}
-            />
-          </div>
-        </div>
-        <div className="mt-3 flex items-center justify-between border-t border-border/60 pt-3">
+      <FilterBar className="relative z-30">
+        <FilterField label={trField("Search")} className="lg:col-span-2">
+          <Input
+            placeholder={trField("ပြေစာအမှတ် / Item code / Customer / Remark")}
+            value={draft.search ?? ""}
+            onChange={(e) => setDraft((d) => ({ ...d, search: e.target.value }))}
+          />
+        </FilterField>
+        <FilterField label={trField("ဆိုင်ခွဲအမှတ်")}>
+          <SearchableSelect
+            value={draft.branchId ?? ""}
+            onChange={(v) =>
+              setDraft((d) => ({ ...d, branchId: v || undefined }))
+            }
+            options={[{ value: "", label: trField("All Branches") }, ...branchOptions]}
+          />
+        </FilterField>
+        <FilterField label={trField("Transaction Type")}>
+          <SearchableSelect
+            value={draft.transactionType ?? ""}
+            onChange={(v) =>
+              setDraft((d) => ({ ...d, transactionType: v || undefined }))
+            }
+            options={[{ value: "", label: trField("All") }, ...TRANSACTION_TYPES.map((t) => ({ value: t.value, label: trField(t.label) }))]}
+            searchThreshold={99}
+          />
+        </FilterField>
+        <FilterField label={trField("COA Account")}>
+          <SearchableSelect
+            value={draft.coaId ?? ""}
+            onChange={(v) =>
+              setDraft((d) => ({ ...d, coaId: v || undefined }))
+            }
+            options={[{ value: "", label: trField("All") }, ...coaOptions]}
+            searchThreshold={4}
+          />
+        </FilterField>
+        <FilterField label={trField("From")}>
+          <Input
+            type="date"
+            className={inputCls}
+            value={draft.dateFrom ?? ""}
+            onChange={(e) => setDraft((d) => ({ ...d, dateFrom: e.target.value }))}
+          />
+        </FilterField>
+        <FilterField label={trField("To")}>
+          <Input
+            type="date"
+            className={inputCls}
+            value={draft.dateTo ?? ""}
+            onChange={(e) => setDraft((d) => ({ ...d, dateTo: e.target.value }))}
+          />
+        </FilterField>
+        <div className="flex items-center justify-between gap-2 sm:col-span-2 md:col-span-3 lg:col-span-6">
           <p className="text-xs text-muted-foreground">
             {data?.count ?? 0} {trField("entries found")}
           </p>
-          <div className="flex gap-2">
-            {hasFilters ? (
-              <Button type="button" variant="ghost" size="sm" onClick={resetFilters}>
-                {trField("Reset")}
-              </Button>
-            ) : null}
-          </div>
+          {hasFilters ? (
+            <Button type="button" variant="ghost" size="sm" onClick={resetFilters}>
+              {trField("Reset")}
+            </Button>
+          ) : null}
         </div>
-      </div>
+      </FilterBar>
 
       {/* Payment method tabs */}
       <div className="flex flex-wrap items-center gap-2">
@@ -390,24 +377,24 @@ export function LedgerBookView({ bookType, title, description }: Props) {
       </div>
 
       {/* KPI strip */}
-      <div className="grid gap-3 sm:grid-cols-4">
+      <KpiGrid columns={4}>
         {kpiCard(trField("Opening Balance"), fmtMoney(summary?.opening_balance ?? 0))}
         {kpiCard(
           trField("Total Receipt"),
           fmtMoney(summary?.total_receipt ?? 0),
-          "text-emerald-600 dark:text-emerald-400",
+          "emerald",
         )}
         {kpiCard(
           trField("Total Payment"),
           fmtMoney(summary?.total_payment ?? 0),
-          "text-destructive",
+          "rose",
         )}
         {kpiCard(
           trField("Balance"),
           fmtMoney(summary?.closing_balance ?? 0),
-          (summary?.closing_balance ?? 0) < 0 ? "text-destructive" : "text-primary",
+          (summary?.closing_balance ?? 0) < 0 ? "rose" : "blue",
         )}
-      </div>
+      </KpiGrid>
 
       {/* Date-grouped ledger table */}
       <div className="overflow-x-auto rounded-xl border border-border/80">

@@ -39,6 +39,8 @@ import { ImportExportButtons } from "@/modules/fa-sr/components/import-export-bu
 import { InventoryDeleteDialog } from "@/modules/fa-sr/components/inventory-delete-dialog";
 import { InventoryBulkActionBar, InventoryBulkDeleteDialog, InventoryPermanentDeleteDialog } from "@/modules/fa-sr/components/inventory-bulk-delete-dialog";
 import { useAuthStore } from "@/lib/auth-store";
+import { FilterBar, FilterField } from "@/components/layout/filter-bar";
+import { PageHeader } from "@/components/layout/page-header";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Input } from "@/components/ui/input";
@@ -1395,16 +1397,13 @@ export function PlatinumInventoryWorkbench() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-        <div>
-          <p className="text-sm text-muted-foreground">{t("faSr.stockInventory")}</p>
-          <h1 className="text-2xl font-semibold tracking-tight text-foreground">
-            {t("faSr.platinumInventoryTitle")}
-          </h1>
-          <p className="text-sm text-muted-foreground">{t("faSr.platinumInventoryDesc")}</p>
-        </div>
-        <div className="flex flex-col items-stretch gap-2 sm:items-end">
-          <ImportExportButtons
+      <PageHeader
+        eyebrow={t("faSr.stockInventory")}
+        title={t("faSr.platinumInventoryTitle")}
+        subtitle={t("faSr.platinumInventoryDesc")}
+        actions={
+          <>
+            <ImportExportButtons
             disabled={mutating || !!lookingUp}
             busy={ioBusy}
             onDownloadTemplate={() => downloadTemplate()}
@@ -1423,13 +1422,12 @@ export function PlatinumInventoryWorkbench() {
             <Plus className="mr-1 h-4 w-4" />
             {t("faSr.newPurchase")}
           </Button>
-        </div>
-      </div>
+          </>
+        }
+      />
 
-      <div className="relative z-30 rounded-xl border border-border/80 bg-card/40 p-4">
-        <div className="grid gap-4 sm:grid-cols-12">
-          <div className="space-y-1.5 sm:col-span-6">
-            <Label htmlFor="di-search">{t("common.search")}</Label>
+      <FilterBar className="relative z-30">
+          <FilterField label={t("common.search")}>
             <Input
               id="di-search"
               placeholder={t("faSr.invSearchPh")}
@@ -1440,9 +1438,8 @@ export function PlatinumInventoryWorkbench() {
               }}
               onBlur={() => setSearch(draftSearch.trim())}
             />
-          </div>
-          <div className="space-y-1.5 sm:col-span-3">
-            <Label htmlFor="di-branch">{t("faSr.branch")}</Label>
+          </FilterField>
+          <FilterField label={t("faSr.branch")}>
             <Select value={branchKey} onValueChange={setBranchKey} disabled={busy}>
               <SelectTrigger id="di-branch" className="w-full bg-background">
                 <SelectValue placeholder={t("faSr.allBranches")} />
@@ -1456,9 +1453,8 @@ export function PlatinumInventoryWorkbench() {
                 ))}
               </SelectContent>
             </Select>
-          </div>
-          <div className="space-y-1.5 sm:col-span-3">
-            <Label htmlFor="di-stock-view">{t("faSr.stockView")}</Label>
+          </FilterField>
+          <FilterField label={t("faSr.stockView")}>
             <Select
               value={stockView}
               onValueChange={(value) =>
@@ -1482,8 +1478,7 @@ export function PlatinumInventoryWorkbench() {
                 ) : null}
               </SelectContent>
             </Select>
-          </div>
-        </div>
+          </FilterField>
         <div className="mt-3 flex items-center justify-between border-t border-border/60 pt-3">
           <p className="text-xs text-muted-foreground">
             {loading && !visibleRows.length
@@ -1500,7 +1495,7 @@ export function PlatinumInventoryWorkbench() {
             </button>
           ) : null}
         </div>
-      </div>
+        </FilterBar>
 
       <Table
         className="min-w-[110rem] border-separate border-spacing-0"

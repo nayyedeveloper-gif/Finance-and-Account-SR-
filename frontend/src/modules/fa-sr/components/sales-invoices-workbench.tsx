@@ -19,7 +19,9 @@ import { useAuthStore } from "@/lib/auth-store";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+import { FilterBar, FilterField } from "@/components/layout/filter-bar";
+import { KpiCard, KpiGrid } from "@/components/layout/kpi-grid";
+import { PageHeader } from "@/components/layout/page-header";
 import {
   Select,
   SelectContent,
@@ -200,11 +202,8 @@ export function SalesInvoicesWorkbench() {
     return b ? branchLabel(b) : (row.branch_name ?? "—");
   };
 
-  const kpiCard = (label: string, value: string, accent?: string) => (
-    <div className="rounded-xl border border-border/80 bg-card/50 px-4 py-3">
-      <p className="text-xs text-muted-foreground">{label}</p>
-      <p className={cn("mt-0.5 text-xl font-semibold tabular-nums", accent)}>{value}</p>
-    </div>
+  const kpiCard = (label: string, value: string, tone?: "emerald" | "rose" | "blue", money = true) => (
+    <KpiCard label={label} value={value} unit={money ? "Ks" : undefined} tone={tone} />
   );
 
   return (
@@ -234,30 +233,30 @@ export function SalesInvoicesWorkbench() {
       </div>
 
       {/* Header */}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <h1 className="flex items-center gap-2 text-2xl font-semibold tracking-tight text-foreground">
-            <ReceiptText className="h-6 w-6 text-primary" />
+      <PageHeader
+        title={
+          <>
+            <ReceiptText className="h-6 w-6 shrink-0 text-primary" />
             {t("vouchers.salesInvoicesTitle")}
-          </h1>
-          <p className="text-sm text-muted-foreground">
-            {t("vouchers.salesInvoicesDesc")}
-          </p>
-        </div>
-        <div className="flex flex-col items-stretch gap-2 sm:items-end">
-          <ImportExportButtons
-            disabled={mutating}
-            busy={ioBusy}
-            onDownloadTemplate={() => downloadTemplate()}
-            onImportFile={onImportFile}
-            onExport={() => exportFile("xlsx", exportQuery())}
-          />
-          <Button onClick={() => setDrawerReq({ id: null, mode: "edit" })}>
-            <Plus className="mr-1 h-4 w-4" />
-            {trField("New Sale Invoice")}
-          </Button>
-        </div>
-      </div>
+          </>
+        }
+        subtitle={t("vouchers.salesInvoicesDesc")}
+        actions={
+          <>
+            <ImportExportButtons
+              disabled={mutating}
+              busy={ioBusy}
+              onDownloadTemplate={() => downloadTemplate()}
+              onImportFile={onImportFile}
+              onExport={() => exportFile("xlsx", exportQuery())}
+            />
+            <Button onClick={() => setDrawerReq({ id: null, mode: "edit" })}>
+              <Plus className="mr-1 h-4 w-4" />
+              {trField("New Sale Invoice")}
+            </Button>
+          </>
+        }
+      />
 
       {tab !== "diamond" ? (
         <div className="rounded-xl border border-dashed border-border/80 bg-card/30 py-16 text-center text-muted-foreground">
@@ -266,66 +265,59 @@ export function SalesInvoicesWorkbench() {
       ) : (
         <>
           {/* Filter bar */}
-          <div className="relative z-30 rounded-xl border border-border/80 bg-card/40 p-4">
-            <div className="grid gap-4 sm:grid-cols-12">
-              <div className="space-y-1.5 sm:col-span-6">
-                <Label htmlFor="si-search">{t("common.search")}</Label>
-                <Input
-                  id="si-search"
-                  placeholder={trField("ပြေစာအမှတ် / Item code / Customer / Phone")}
-                  value={search}
-                  onChange={(e) => setSearch(e.target.value)}
-                />
-              </div>
-              <div className="space-y-1.5 sm:col-span-3">
-                <Label htmlFor="si-branch">{t("faSr.branch")}</Label>
-                <Select value={branchId || ALL_BRANCHES} onValueChange={(v) => setBranchId(v === ALL_BRANCHES ? "" : v)}>
-                  <SelectTrigger id="si-branch" className="w-full bg-background">
-                    <SelectValue placeholder={t("faSr.allBranches")} />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value={ALL_BRANCHES}>{t("faSr.allBranches")}</SelectItem>
-                    {(branches ?? []).map((b) => (
-                      <SelectItem key={b.id} value={b.id}>
-                        {branchLabel(b)}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-              <div className="space-y-1.5 sm:col-span-3">
-                <Label htmlFor="si-channel">{trField("Online/Offline")}</Label>
-                <Select value={channel} onValueChange={setChannel}>
-                  <SelectTrigger id="si-channel" className="w-full bg-background">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="all">{trField("All")}</SelectItem>
-                    <SelectItem value="online">{trField("Online")}</SelectItem>
-                    <SelectItem value="offline">{trField("Offline")}</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-              <div className="space-y-1.5 sm:col-span-3">
-                <Label htmlFor="si-date-from">{trField("Date From")}</Label>
-                <Input
-                  id="si-date-from"
-                  type="date"
-                  value={dateFrom}
-                  onChange={(e) => setDateFrom(e.target.value)}
-                />
-              </div>
-              <div className="space-y-1.5 sm:col-span-3">
-                <Label htmlFor="si-date-to">{trField("Date To")}</Label>
-                <Input
-                  id="si-date-to"
-                  type="date"
-                  value={dateTo}
-                  onChange={(e) => setDateTo(e.target.value)}
-                />
-              </div>
-            </div>
-            <div className="mt-3 flex items-center justify-between border-t border-border/60 pt-3">
+          <FilterBar className="relative z-30">
+            <FilterField label={t("common.search")} className="sm:col-span-2 lg:col-span-2">
+              <Input
+                id="si-search"
+                placeholder={trField("ပြေစာအမှတ် / Item code / Customer / Phone")}
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+              />
+            </FilterField>
+            <FilterField label={t("faSr.branch")}>
+              <Select value={branchId || ALL_BRANCHES} onValueChange={(v) => setBranchId(v === ALL_BRANCHES ? "" : v)}>
+                <SelectTrigger id="si-branch" className="w-full bg-background">
+                  <SelectValue placeholder={t("faSr.allBranches")} />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value={ALL_BRANCHES}>{t("faSr.allBranches")}</SelectItem>
+                  {(branches ?? []).map((b) => (
+                    <SelectItem key={b.id} value={b.id}>
+                      {branchLabel(b)}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </FilterField>
+            <FilterField label={trField("Online/Offline")}>
+              <Select value={channel} onValueChange={setChannel}>
+                <SelectTrigger id="si-channel" className="w-full bg-background">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">{trField("All")}</SelectItem>
+                  <SelectItem value="online">{trField("Online")}</SelectItem>
+                  <SelectItem value="offline">{trField("Offline")}</SelectItem>
+                </SelectContent>
+              </Select>
+            </FilterField>
+            <FilterField label={trField("Date From")}>
+              <Input
+                id="si-date-from"
+                type="date"
+                value={dateFrom}
+                onChange={(e) => setDateFrom(e.target.value)}
+              />
+            </FilterField>
+            <FilterField label={trField("Date To")}>
+              <Input
+                id="si-date-to"
+                type="date"
+                value={dateTo}
+                onChange={(e) => setDateTo(e.target.value)}
+              />
+            </FilterField>
+            <div className="flex items-center justify-between gap-2 sm:col-span-2 md:col-span-3 lg:col-span-6">
               <p className="text-xs text-muted-foreground">
                 {loading && !rows.length
                   ? t("faSr.searching")
@@ -341,18 +333,18 @@ export function SalesInvoicesWorkbench() {
                 </button>
               ) : null}
             </div>
-          </div>
+          </FilterBar>
 
           {/* KPI strip */}
-          <div className="grid gap-3 sm:grid-cols-3">
-            {kpiCard(trField("Total Vouchers"), String(kpis.count))}
+          <KpiGrid columns={4}>
+            {kpiCard(trField("Total Vouchers"), String(kpis.count), undefined, false)}
             {kpiCard(trField("Total Sale Amount"), fmtMoney(kpis.sale))}
             {kpiCard(
               trField("Net Receipt Amount"),
               fmtMoney(kpis.net),
-              kpis.net < 0 ? "text-destructive" : "text-emerald-600 dark:text-emerald-400",
+              kpis.net < 0 ? "rose" : "emerald",
             )}
-          </div>
+          </KpiGrid>
 
           {/* Table */}
           <div className="overflow-hidden rounded-xl border border-border/80">
