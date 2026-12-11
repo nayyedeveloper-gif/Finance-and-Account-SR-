@@ -202,46 +202,43 @@ function printReceipt(opts: {
     toast.error("Popup blocked — allow popups to print");
     return;
   }
+  const headRow = (lbl: string, val: string) =>
+    `<tr><td class="lbl">${lbl}</td><td class="dash">-</td><td class="val">${val}</td></tr>`;
+
   w.document.write(`<html><head><title>${esc(opts.voucherNo)}</title><style>
     * { font-family: "Pyidaungsu", "Myanmar Text", sans-serif; font-size: 13px; }
     body { margin: 24px; color: #000; }
-    h1 { text-align: center; font-size: 18px; margin: 0 0 4px; }
-    .company { text-align: center; font-size: 15px; font-weight: 600; margin-bottom: 12px; }
-    .head { margin-bottom: 10px; width: 100%; }
-    .head td { padding: 2px 8px 2px 0; vertical-align: top; }
-    .head td.rlab { text-align: right; padding-right: 6px; }
-    .lbl { white-space: nowrap; }
+    h1 { text-align: center; font-size: 18px; margin: 0 0 2px; }
+    .rno { text-align: right; margin-bottom: 10px; }
+    .head { margin-bottom: 10px; border-collapse: collapse; }
+    .head td { padding: 1px 4px 1px 0; vertical-align: top; }
+    .head .lbl { width: 11rem; }
+    .head .dash { width: 1rem; }
     table.items, table.bank { width: 100%; border-collapse: collapse; margin-top: 8px; }
     .items th, .items td, .bank th, .bank td { border: 1px solid #333; padding: 4px 6px; }
     .items th, .bank th { background: #eee; font-size: 12px; }
     .r { text-align: right; }
-    .total { text-align: right; font-weight: 700; padding: 6px; border: 1px solid #333; border-top: 2px solid #000; }
-    .sig { width: 100%; margin-top: 36px; text-align: center; }
-    .sig td { padding-top: 32px; border-top: 1px solid #333; width: 25%; }
+    .items .total td { font-weight: 700; }
+    .sig { margin-top: 48px; white-space: pre; }
   </style></head><body>
-    <div class="company">29 ရတနာ ၊ စိန်ရွှေ ရတနာဆိုင်</div>
     <h1>SALE ADVANCE RECEIPT</h1>
+    <div class="rno">Advance Receipt No - ${esc(opts.voucherNo)}</div>
     <table class="head">
-      <tr><td class="lbl">COA</td><td>${esc(opts.coaLabel)}</td>
-          <td class="lbl rlab">Advance Receipt No</td><td><b>${esc(opts.voucherNo)}</b></td></tr>
-      <tr><td class="lbl">ရက်စွဲ</td><td>${esc(opts.date)}</td>
-          <td class="lbl rlab">ဆိုင်ခွဲအမှတ်</td><td>${esc(opts.branch)}</td></tr>
-      <tr><td class="lbl">ဝယ်ယူသူအမည်</td><td>${esc(opts.customer)}</td>
-          <td class="lbl rlab">နိုင်ငံသားစိစစ်ရေးကဒ်အမှတ်</td><td>${esc(opts.nrc)}</td></tr>
-      <tr><td class="lbl">ဖုန်းနံမှတ်</td><td>${esc(opts.phone)}</td>
-          <td class="lbl rlab">မြို့နယ်</td><td>${esc(opts.township)}</td></tr>
-      <tr><td class="lbl">တိုင်း/ပြည်နယ်</td><td>${esc(opts.region)}</td>
-          <td class="lbl rlab">လိပ်စာ</td><td>${esc(opts.address)}</td></tr>
-      <tr><td class="lbl">ရွှေဈေး</td><td colspan="3">${opts.goldPrice ? formatMoney(opts.goldPrice) : ""}</td></tr>
+      ${headRow("ရက်စွဲ", esc(opts.date))}
+      ${headRow("ဆိုင်ခွဲအမှတ်", esc(opts.branch))}
+      ${headRow("ဝယ်ယူသူအမည်", esc(opts.customer))}
+      ${headRow("နိုင်ငံသားစိစစ်ရေးကဒ်အမှတ်", esc(opts.nrc))}
+      ${headRow("ဖုန်းနံမှတ်", esc(opts.phone))}
+      ${headRow("မြို့နယ်", esc(opts.township))}
+      ${headRow("တိုင်း/ပြည်နယ်", esc(opts.region))}
+      ${headRow("လိပ်စာ", esc(opts.address))}
+      ${headRow("ရွှေဈေး", opts.goldPrice ? formatMoney(opts.goldPrice) : "")}
     </table>
     <table class="items"><tr><th>No</th><th>Descriptions</th><th>ရွှေဈေး</th><th>Method</th><th>Receipt Amount</th><th>Remark</th></tr>
-    ${rows}</table>
-    <div class="total">Total Receipt Amount &nbsp; ${formatMoney(total)}</div>
+    ${rows}
+    <tr class="total"><td colspan="4">Total Receipt Amount</td><td class="r">${formatMoney(total)}</td><td></td></tr></table>
     ${bankBlock}
-    <table class="sig"><tr>
-      <td>Cashier By<br/>${esc(opts.cashier)}</td><td>Paid By<br/>${esc(opts.paid)}</td>
-      <td>Check By<br/>${esc(opts.check)}</td><td>Account By<br/>${esc(opts.account)}</td>
-    </tr></table>
+    <div class="sig">Cashier By <b>${esc(opts.cashier)}</b>${" ".repeat(28)}Paid By <b>${esc(opts.paid)}</b>${" ".repeat(28)}Check By <b>${esc(opts.check)}</b>${" ".repeat(28)}Account By <b>${esc(opts.account)}</b></div>
   </body></html>`);
   w.document.close();
   w.focus();
