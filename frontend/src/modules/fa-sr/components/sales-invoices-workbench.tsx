@@ -51,10 +51,9 @@ import { TruncatedText } from "@/components/ui/truncated-text";
 import { cn } from "@/lib/utils";
 
 const METAL_TABS = [
-  { key: "diamond", label: "Diamond", ready: true },
-  { key: "platinum", label: "Platinum", ready: true },
-  { key: "gold", label: "Gold", ready: true },
-  { key: "gem", label: "Gem", ready: false },
+  { key: "diamond", label: "Diamond" },
+  { key: "platinum", label: "Platinum" },
+  { key: "gold", label: "Gold" },
 ] as const;
 
 const ALL_BRANCHES = "__all__";
@@ -224,11 +223,6 @@ export function SalesInvoicesWorkbench() {
             )}
           >
             {m.label}
-            {!m.ready ? (
-              <Badge variant="secondary" className="rounded-full px-1.5 py-0 text-[10px]">
-                {trField("Coming soon")}
-              </Badge>
-            ) : null}
           </button>
         ))}
       </div>
@@ -259,11 +253,7 @@ export function SalesInvoicesWorkbench() {
         }
       />
 
-      {!METAL_TABS.find((m) => m.key === tab)?.ready ? (
-        <div className="rounded-xl border border-dashed border-border/80 bg-card/30 py-16 text-center text-muted-foreground">
-          {trField("Coming soon")}
-        </div>
-      ) : (
+      {(
         <>
           {/* Filter bar */}
           <FilterBar className="relative z-30">
