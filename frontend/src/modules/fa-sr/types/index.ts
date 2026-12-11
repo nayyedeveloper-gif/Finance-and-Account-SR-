@@ -1317,12 +1317,15 @@ export interface FaSrSaleAdvanceRefund {
   created_at: string;
 }
 
+export type FaSrJewelleryType = "diamond" | "platinum" | "gold";
+
 export interface FaSrSaleAdvanceVoucher {
   id: string;
   organization_id: string;
   voucher_no: string;
   coa_id: "2003" | "2037";
   book_target: FaSrLedgerBookType;
+  jewellery_type: FaSrJewelleryType;
   entry_date: string;
   branch_id: string | null;
   branch_name?: string | null;
@@ -1357,6 +1360,7 @@ export interface FaSrOpenSaleAdvance {
   voucher_no: string;
   coa_id: "2003" | "2037";
   book_target: FaSrLedgerBookType;
+  jewellery_type?: FaSrJewelleryType;
   customer_name: string | null;
   phone?: string | null;
   nrc_no?: string | null;
@@ -1383,6 +1387,7 @@ export interface FaSrSaleAdvanceLineInput {
 
 export interface FaSrSaleAdvanceInput {
   coa_id: "2003" | "2037";
+  jewellery_type: FaSrJewelleryType;
   entry_date: string;
   branch_id: string;
   customer_name: string;

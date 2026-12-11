@@ -82,6 +82,7 @@ class SaleAdvanceVoucherController extends Controller
                 'voucher_no' => $v->voucher_no,
                 'coa_id' => $v->coa_id,
                 'book_target' => $v->book_target,
+                'jewellery_type' => $v->jewellery_type,
                 'customer_name' => $v->customer_name,
                 'phone' => $v->phone,
                 'nrc_no' => $v->nrc_no,
@@ -94,7 +95,8 @@ class SaleAdvanceVoucherController extends Controller
                 'status' => $v->status,
             ])->values(),
             'match' => $match ? $match->only([
-                'id', 'voucher_no', 'coa_id', 'book_target', 'customer_name',
+                'id', 'voucher_no', 'coa_id', 'book_target', 'jewellery_type',
+                'customer_name',
                 'total_receipt_amount', 'used_amount', 'refund_amount',
                 'balance_amount', 'status',
             ]) : null,
@@ -117,6 +119,7 @@ class SaleAdvanceVoucherController extends Controller
 
         $data = [[
             'Voucher No',
+            'Category (အမျိုးအစား)',
             'Entry Date (စာရင်းသွင်း ရက်စွဲ)',
             'Branch (ဆိုင်ခွဲအမှတ်)',
             'Customer Name (ဝယ်ယူသူအမည်)',
@@ -145,6 +148,7 @@ class SaleAdvanceVoucherController extends Controller
             $totals['balance'] += (float) $v->balance_amount;
             $data[] = [
                 $v->voucher_no,
+                ucfirst((string) $v->jewellery_type),
                 optional($v->entry_date)?->format('Y-m-d'),
                 $v->branch?->mtl_shop_no ?? $v->branch?->name,
                 $v->customer_name,
@@ -167,7 +171,7 @@ class SaleAdvanceVoucherController extends Controller
         }
 
         $data[] = [
-            'Total', '', '', '', '', '', '', '', '', '', '', '',
+            'Total', '', '', '', '', '', '', '', '', '', '', '', '',
             $totals['receipt'], '', '', $totals['used'], $totals['refund'], $totals['balance'], '',
         ];
 
@@ -360,6 +364,10 @@ class SaleAdvanceVoucherController extends Controller
         if ($request->filled('coa_id')) {
             $query->where('coa_id', $request->query('coa_id'));
         }
+        if ($request->filled('jewellery_type')
+            && in_array($request->query('jewellery_type'), SaleAdvanceVoucher::JEWELLERY_TYPES, true)) {
+            $query->where('jewellery_type', $request->query('jewellery_type'));
+        }
         if ($request->filled('book_target')) {
             $query->where('book_target', $request->query('book_target'));
         }
@@ -381,6 +389,7 @@ class SaleAdvanceVoucherController extends Controller
     {
         $validated = $request->validate([
             'coa_id' => ['required', 'string', Rule::in(['2003', '2037'])],
+            'jewellery_type' => ['required', 'string', Rule::in(SaleAdvanceVoucher::JEWELLERY_TYPES)],
             'entry_date' => ['required', 'date'],
             'branch_id' => [
                 'required', 'uuid',

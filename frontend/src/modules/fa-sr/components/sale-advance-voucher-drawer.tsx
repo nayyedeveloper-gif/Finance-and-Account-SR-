@@ -9,6 +9,7 @@ import {
 } from "@/modules/fa-sr/hooks";
 import type {
   FaSrBranch,
+  FaSrJewelleryType,
   FaSrSaleAdvanceInput,
   FaSrSaleAdvanceLine,
 } from "@/modules/fa-sr/types";
@@ -67,6 +68,21 @@ const METHOD_OPTIONS = [
   { value: "Bank", label: "Bank" },
 ];
 
+const CATEGORY_OPTIONS: { value: FaSrJewelleryType; label: string }[] = [
+  { value: "diamond", label: "Diamond" },
+  { value: "platinum", label: "Platinum" },
+  { value: "gold", label: "Gold" },
+];
+
+const CATEGORY_BADGE: Record<FaSrJewelleryType, string> = {
+  diamond: "bg-blue-500/15 text-blue-600 dark:text-blue-400",
+  platinum: "bg-violet-500/15 text-violet-600 dark:text-violet-400",
+  gold: "bg-amber-500/15 text-amber-600 dark:text-amber-400",
+};
+
+const categoryLabel = (v: FaSrJewelleryType | null | undefined) =>
+  v ? trField(CATEGORY_OPTIONS.find((o) => o.value === v)?.label ?? v) : "—";
+
 const inputCls = "h-9 text-sm";
 const numCls = "h-9 text-sm text-right tabular-nums";
 
@@ -76,6 +92,7 @@ interface LineDraft extends FaSrSaleAdvanceLine {
 
 interface Draft {
   coa_id: "2003" | "2037";
+  jewellery_type: FaSrJewelleryType;
   entry_date: string;
   branch_id: string | null;
   customer_name: string;
@@ -84,7 +101,6 @@ interface Draft {
   township: string | null;
   region: string | null;
   address: string | null;
-  gold_price: number | null;
   cashier_by: string | null;
   paid_by: string | null;
   check_by: string | null;
@@ -108,6 +124,7 @@ const emptyLine = (over: Partial<LineDraft> = {}): LineDraft => ({
 
 const emptyDraft = (): Draft => ({
   coa_id: "2003",
+  jewellery_type: "diamond",
   entry_date: new Date().toISOString().slice(0, 10),
   branch_id: null,
   customer_name: "",
@@ -116,7 +133,6 @@ const emptyDraft = (): Draft => ({
   township: null,
   region: null,
   address: null,
-  gold_price: null,
   cashier_by: null,
   paid_by: null,
   check_by: null,
@@ -158,6 +174,7 @@ function printReceipt(opts: {
   voucherNo: string;
   coaId: "2003" | "2037";
   coaLabel: string;
+  category: string;
   date: string;
   branch: string;
   customer: string;
@@ -166,7 +183,6 @@ function printReceipt(opts: {
   township: string;
   region: string;
   address: string;
-  goldPrice: number | null;
   lines: LineDraft[];
   cashier: string;
   paid: string;
@@ -229,6 +245,7 @@ function printReceipt(opts: {
     <h1>SALE ADVANCE RECEIPT</h1>
     <div class="rno">Advance Receipt No - ${esc(opts.voucherNo)}</div>
     <table class="head">
+      ${headRow("အမျိုးအစား", esc(opts.category))}
       ${headRow("ရက်စွဲ", esc(opts.date))}
       ${headRow("ဆိုင်ခွဲအမှတ်", esc(opts.branch))}
       ${headRow("ဝယ်ယူသူအမည်", esc(opts.customer))}
@@ -237,7 +254,6 @@ function printReceipt(opts: {
       ${headRow("မြို့နယ်", esc(opts.township))}
       ${headRow("တိုင်း/ပြည်နယ်", esc(opts.region))}
       ${headRow("လိပ်စာ", esc(opts.address))}
-      ${isCashBook ? headRow("ရွှေဈေး", opts.goldPrice ? formatMoney(opts.goldPrice) : "") : ""}
     </table>
     <table class="items"><tr><th>No</th><th>Descriptions</th>${isCashBook ? "<th>ရွှေဈေး</th>" : ""}<th>Method</th><th>Receipt Amount</th><th>Remark</th></tr>
     ${rows}
@@ -299,6 +315,7 @@ export function SaleAdvanceVoucherDrawer({ request, onClose, onSaved }: Props) {
       setVoucherNo(voucher.voucher_no);
       setDraft({
         coa_id: voucher.coa_id,
+        jewellery_type: voucher.jewellery_type ?? "diamond",
         entry_date: voucher.entry_date,
         branch_id: voucher.branch_id,
         customer_name: voucher.customer_name ?? "",
@@ -307,7 +324,6 @@ export function SaleAdvanceVoucherDrawer({ request, onClose, onSaved }: Props) {
         township: voucher.township,
         region: voucher.region,
         address: voucher.address,
-        gold_price: voucher.gold_price,
         cashier_by: voucher.cashier_by,
         paid_by: voucher.paid_by,
         check_by: voucher.check_by,
@@ -463,6 +479,7 @@ export function SaleAdvanceVoucherDrawer({ request, onClose, onSaved }: Props) {
     }
     const payload: FaSrSaleAdvanceInput = {
       coa_id: draft.coa_id,
+      jewellery_type: draft.jewellery_type,
       entry_date: draft.entry_date,
       branch_id: draft.branch_id,
       customer_name: draft.customer_name.trim(),
@@ -471,7 +488,6 @@ export function SaleAdvanceVoucherDrawer({ request, onClose, onSaved }: Props) {
       township: draft.township,
       region: draft.region,
       address: draft.address,
-      gold_price: draft.gold_price,
       cashier_by: draft.cashier_by,
       paid_by: draft.paid_by,
       check_by: draft.check_by,
@@ -502,6 +518,7 @@ export function SaleAdvanceVoucherDrawer({ request, onClose, onSaved }: Props) {
       voucherNo: voucherNo ?? "(pending)",
       coaId: draft.coa_id,
       coaLabel: COA_OPTIONS.find((o) => o.value === draft.coa_id)?.label ?? draft.coa_id,
+      category: categoryLabel(draft.jewellery_type),
       date: draft.entry_date,
       branch: branches?.find((b) => b.id === draft.branch_id)
         ? branchLabel(branches.find((b) => b.id === draft.branch_id)!)
@@ -512,7 +529,6 @@ export function SaleAdvanceVoucherDrawer({ request, onClose, onSaved }: Props) {
       township: draft.township ?? "",
       region: draft.region ?? "",
       address: draft.address ?? "",
-      goldPrice: draft.gold_price,
       lines: draft.lines,
       cashier: draft.cashier_by ?? "",
       paid: draft.paid_by ?? "",
@@ -587,6 +603,30 @@ export function SaleAdvanceVoucherDrawer({ request, onClose, onSaved }: Props) {
                   </div>
                 </div>
                 <div className="grid grid-cols-2 gap-3">
+                  <Field label={trField("Category")} required>
+                    {editable ? (
+                      <SegmentedPillToggle
+                        variant="wide"
+                        value={draft.jewellery_type}
+                        onChange={(v) => patch({ jewellery_type: v as FaSrJewelleryType })}
+                        options={CATEGORY_OPTIONS.map((o) => ({
+                          value: o.value,
+                          label: trField(o.label),
+                        }))}
+                      />
+                    ) : (
+                      <div className="flex h-9 items-center">
+                        <span
+                          className={cn(
+                            "inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium",
+                            CATEGORY_BADGE[draft.jewellery_type] ?? "bg-muted text-muted-foreground",
+                          )}
+                        >
+                          {categoryLabel(draft.jewellery_type)}
+                        </span>
+                      </div>
+                    )}
+                  </Field>
                   <Field label={trField("COA")} required>
                     {editable ? (
                       <SegmentedPillToggle
@@ -625,22 +665,6 @@ export function SaleAdvanceVoucherDrawer({ request, onClose, onSaved }: Props) {
                     ) : (
                       <ReadOnly
                         value={branchOptions.find((b) => b.value === draft.branch_id)?.label}
-                      />
-                    )}
-                  </Field>
-                  <Field label={trField("ရွှေဈေး")}>
-                    {editable ? (
-                      <Input
-                        className={numCls}
-                        inputMode="decimal"
-                        value={draft.gold_price ?? ""}
-                        onChange={(e) =>
-                          patch({ gold_price: parseAmountInput(e.target.value) })
-                        }
-                      />
-                    ) : (
-                      <ReadOnly
-                        value={draft.gold_price ? formatMoney(draft.gold_price) : null}
                       />
                     )}
                   </Field>

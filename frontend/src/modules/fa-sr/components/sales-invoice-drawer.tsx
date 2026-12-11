@@ -184,6 +184,7 @@ export function SalesInvoiceDrawer({ request, onClose, onSaved }: Props) {
   const [nrcMode, setNrcMode] = useState<"registered" | "other">("registered");
   const [confirmDiscard, setConfirmDiscard] = useState(false);
   const [advanceReq, setAdvanceReq] = useState<SaleAdvanceDrawerRequest | null>(null);
+  const [advanceShowAll, setAdvanceShowAll] = useState(false);
   const dirtyRef = useRef(false);
   /** Branch of the item picked this session — stale item is cleared on branch switch. */
   const itemBranchRef = useRef<string | null>(null);
@@ -225,6 +226,7 @@ export function SalesInvoiceDrawer({ request, onClose, onSaved }: Props) {
     );
     setNrc({ state: "", township: "", citizenship: "", digits: "" });
     setNrcMode("registered");
+    setAdvanceShowAll(false);
     itemBranchRef.current = null;
     dirtyRef.current = false;
     const t = requestAnimationFrame(() => setVisible(true));
@@ -509,30 +511,51 @@ export function SalesInvoiceDrawer({ request, onClose, onSaved }: Props) {
     });
   };
 
+  /**
+   * Open advances earmarked for this invoice's metal. Vouchers already linked
+   * on a payment row stay visible regardless of category so the picker never
+   * loses its current selection.
+   */
+  const advancePool = useMemo(() => {
+    const all = openAdvances ?? [];
+    if (advanceShowAll) return all;
+    const linkedIds = new Set(
+      (row?.payments ?? [])
+        .map((p) => p.sale_advance_voucher_id)
+        .filter((x): x is string => !!x),
+    );
+    return all.filter(
+      (v) =>
+        v.jewellery_type === metal ||
+        !v.jewellery_type ||
+        linkedIds.has(v.id),
+    );
+  }, [openAdvances, advanceShowAll, metal, row?.payments]);
+
   /** Vouchers linked on OTHER payment rows are filtered out per-row below. */
   const advanceOptions = useMemo(
     () =>
-      (openAdvances ?? []).map((v) => ({
+      advancePool.map((v) => ({
         value: v.id,
         label: `${v.voucher_no} — ${v.customer_name ?? ""} (${trField("Bal")}: ${formatMoney(v.balance_amount)})`,
         searchKeywords: `${v.voucher_no} ${v.customer_name ?? ""}`,
       })),
-    [openAdvances],
+    [advancePool],
   );
 
   /** First open advance whose phone / NRC / name matches this customer. */
   const matchedAdvance = useMemo(() => {
-    if (!row || !(openAdvances ?? []).length) return null;
+    if (!row || !advancePool.length) return null;
     const phone = normalizePhone(row.customer_phone);
     const nrc = (row.nrc_no ?? "").trim();
     const name = (row.customer_name ?? "").trim().toLowerCase();
-    return (openAdvances ?? []).find(
+    return advancePool.find(
       (v) =>
         (phone && phone.length >= 7 && v.phone === phone) ||
         (nrc && v.nrc_no === nrc) ||
         (name && (v.customer_name ?? "").trim().toLowerCase() === name),
     ) ?? null;
-  }, [row, openAdvances]);
+  }, [row, advancePool]);
 
   const applyAdvance = (
     voucherId: string,
@@ -1780,8 +1803,21 @@ export function SalesInvoiceDrawer({ request, onClose, onSaved }: Props) {
                       <div className="grid grid-cols-12 gap-3">
                         {p.paid_type === "Advance" ? (
                           <div className="col-span-12 rounded-md border border-amber-500/40 bg-amber-500/5 p-2">
-                            <div className="mb-0.5 text-[10px] text-muted-foreground">
-                              {trField("Sale Advance Voucher")}
+                            <div className="mb-0.5 flex items-center justify-between gap-2">
+                              <span className="text-[10px] text-muted-foreground">
+                                {trField("Sale Advance Voucher")}
+                              </span>
+                              {editable ? (
+                                <button
+                                  type="button"
+                                  className="text-[10px] font-medium text-amber-700 underline-offset-2 hover:underline dark:text-amber-300"
+                                  onClick={() => setAdvanceShowAll((v) => !v)}
+                                >
+                                  {advanceShowAll
+                                    ? trField("Only this category")
+                                    : trField("Show all categories")}
+                                </button>
+                              ) : null}
                             </div>
                             {editable ? (
                               <SearchableSelect

@@ -1594,6 +1594,7 @@ export interface SaleAdvanceFilters {
   search?: string;
   branchId?: string;
   coaId?: string;
+  jewelleryType?: string;
   status?: string;
   dateFrom?: string;
   dateTo?: string;
@@ -1604,6 +1605,7 @@ export function useFaSrSaleAdvanceVouchers(filters: SaleAdvanceFilters = {}) {
   if (filters.search) qs.set("search", filters.search);
   if (filters.branchId) qs.set("branch_id", filters.branchId);
   if (filters.coaId && filters.coaId !== "all") qs.set("coa_id", filters.coaId);
+  if (filters.jewelleryType && filters.jewelleryType !== "all") qs.set("jewellery_type", filters.jewelleryType);
   if (filters.status && filters.status !== "all") qs.set("status", filters.status);
   if (filters.dateFrom) qs.set("date_from", filters.dateFrom);
   if (filters.dateTo) qs.set("date_to", filters.dateTo);

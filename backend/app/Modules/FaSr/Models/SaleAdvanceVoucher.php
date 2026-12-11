@@ -21,6 +21,8 @@ class SaleAdvanceVoucher extends Model
         self::COA_DIRECTOR_OFFICE => 'Sale Advance-DO',
     ];
 
+    public const JEWELLERY_TYPES = ['diamond', 'platinum', 'gold'];
+
     public const STATUS_PENDING = 'Pending';
     public const STATUS_PARTIAL = 'Partial';
     public const STATUS_USED = 'Used';
@@ -31,6 +33,7 @@ class SaleAdvanceVoucher extends Model
         'voucher_no',
         'coa_id',
         'book_target',
+        'jewellery_type',
         'entry_date',
         'branch_id',
         'customer_name',

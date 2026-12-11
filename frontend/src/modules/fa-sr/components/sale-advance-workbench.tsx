@@ -56,6 +56,12 @@ const STATUS_BADGE: Record<string, string> = {
   Refunded: "bg-rose-500/15 text-rose-600 dark:text-rose-400",
 };
 
+const CATEGORY_BADGE: Record<string, string> = {
+  diamond: "bg-blue-500/15 text-blue-600 dark:text-blue-400",
+  platinum: "bg-violet-500/15 text-violet-600 dark:text-violet-400",
+  gold: "bg-amber-500/15 text-amber-600 dark:text-amber-400",
+};
+
 const branchLabel = (b: FaSrBranch) => b.mtl_shop_no?.trim() || b.name;
 
 function kpiCard(label: string, value: string, tone?: "emerald" | "rose" | "blue", money = true) {
@@ -68,11 +74,13 @@ function Th({
   right,
   center,
   sticky,
+  className,
 }: {
   label: string;
   right?: boolean;
   center?: boolean;
   sticky?: boolean;
+  className?: string;
 }) {
   return (
     <TableHead
@@ -81,6 +89,7 @@ function Th({
         right && "text-right",
         center && "text-center",
         sticky && "sticky right-0 bg-background",
+        className,
       )}
     >
       {trField(label)}
@@ -118,6 +127,7 @@ export function SaleAdvanceWorkbench() {
         search: filters.search,
         branch_id: filters.branchId,
         coa_id: filters.coaId && filters.coaId !== "all" ? filters.coaId : undefined,
+        jewellery_type: filters.jewelleryType && filters.jewelleryType !== "all" ? filters.jewelleryType : undefined,
         status: filters.status && filters.status !== "all" ? filters.status : undefined,
         date_from: filters.dateFrom,
         date_to: filters.dateTo,
@@ -139,6 +149,7 @@ export function SaleAdvanceWorkbench() {
     searchText ||
     filters.branchId ||
     filters.coaId ||
+    filters.jewelleryType ||
     filters.status ||
     filters.dateFrom ||
     filters.dateTo
@@ -307,20 +318,20 @@ export function SaleAdvanceWorkbench() {
             searchThreshold={99}
           />
         </FilterField>
-        <div className="grid grid-cols-2 items-end gap-3 md:col-span-3 lg:col-span-2">
-          <FilterField label={trField("From")}>
+        <div className="grid grid-cols-2 items-end gap-3 sm:grid-cols-4 lg:col-span-12">
+          <FilterField label={trField("From")} className="sm:col-span-2">
             <Input
               type="date"
-              className={inputCls}
+              className={cn(inputCls, "min-w-[140px]")}
               value={filters.dateFrom ?? ""}
               onChange={(e) => setFilters((d) => ({ ...d, dateFrom: e.target.value }))}
             />
           </FilterField>
-          <div className="flex items-end gap-2">
+          <div className="flex items-end gap-2 sm:col-span-2">
             <FilterField label={trField("To")} className="flex-1">
               <Input
                 type="date"
-                className={inputCls}
+                className={cn(inputCls, "min-w-[140px]")}
                 value={filters.dateTo ?? ""}
                 onChange={(e) => setFilters((d) => ({ ...d, dateTo: e.target.value }))}
               />
@@ -342,6 +353,30 @@ export function SaleAdvanceWorkbench() {
           </div>
         </div>
       </FilterBar>
+
+      {/* Category pills — same pattern as the ledger books' All/Cash/Bank tabs */}
+      <div className="flex flex-wrap items-center gap-2">
+        {["all", "diamond", "gold", "platinum"].map((key) => (
+          <button
+            key={key}
+            type="button"
+            onClick={() =>
+              setFilters((d) => ({
+                ...d,
+                jewelleryType: key === "all" ? undefined : key,
+              }))
+            }
+            className={cn(
+              "rounded-full border px-4 py-1.5 text-sm font-medium transition-colors",
+              (filters.jewelleryType ?? "all") === key
+                ? "border-primary bg-primary/10 text-primary"
+                : "border-border/70 text-muted-foreground hover:bg-muted/50",
+            )}
+          >
+            {key === "all" ? trField("All") : trField(key === "diamond" ? "Diamond" : key === "gold" ? "Gold" : "Platinum")}
+          </button>
+        ))}
+      </div>
 
       {/* KPI strip */}
       <KpiGrid columns={5}>
@@ -370,6 +405,7 @@ export function SaleAdvanceWorkbench() {
               </TableHead>
               <Th label="Date" />
               <Th label="Voucher No" />
+              <Th label="Category" />
               <Th label="Branch" />
               <Th label="Customer" />
               <Th label="NRC / ID" />
@@ -377,20 +413,20 @@ export function SaleAdvanceWorkbench() {
               <Th label="Used" right />
               <Th label="Refund" right />
               <Th label="Balance" right />
-              <Th label="Status" />
+              <Th label="Status" className="min-w-[110px]" />
               <Th label="Actions" center sticky />
             </TableRow>
           </TableHeader>
           <TableBody>
             {loading ? (
               <TableRow>
-                <TableCell colSpan={12} className="py-10 text-center text-muted-foreground">
+                <TableCell colSpan={13} className="py-10 text-center text-muted-foreground">
                   <Loader2 className="mx-auto h-5 w-5 animate-spin" />
                 </TableCell>
               </TableRow>
             ) : !rows.length ? (
               <TableRow>
-                <TableCell colSpan={12} className="py-10 text-center text-muted-foreground">
+                <TableCell colSpan={13} className="py-10 text-center text-muted-foreground">
                   {trField("No sale advance vouchers found")}
                 </TableCell>
               </TableRow>
@@ -421,6 +457,16 @@ export function SaleAdvanceWorkbench() {
                     >
                       {v.voucher_no}
                     </button>
+                  </TableCell>
+                  <TableCell className="whitespace-nowrap">
+                    <Badge
+                      className={cn(
+                        "rounded-full px-2 py-0 text-[10px] font-medium",
+                        CATEGORY_BADGE[v.jewellery_type] ?? "bg-muted text-muted-foreground",
+                      )}
+                    >
+                      {trField(v.jewellery_type === "platinum" ? "Platinum" : v.jewellery_type === "gold" ? "Gold" : "Diamond")}
+                    </Badge>
                   </TableCell>
                   <TableCell className="whitespace-nowrap text-sm">{v.branch_name ?? "—"}</TableCell>
                   <TableCell className="max-w-[11rem] text-sm">
