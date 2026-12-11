@@ -216,7 +216,7 @@ function printReceipt(opts: {
     .rno { text-align: right; margin-bottom: 10px; }
     .head { margin-bottom: 10px; border-collapse: collapse; }
     .head td { padding: 1px 4px 1px 0; vertical-align: top; }
-    .head .lbl { width: 11rem; }
+    .head .lbl { width: 15rem; white-space: nowrap; }
     .head .dash { width: 1rem; }
     table.items, table.bank { width: 100%; border-collapse: collapse; margin-top: 8px; }
     .items th, .items td, .bank th, .bank td { border: 1px solid #333; padding: 4px 6px; }
