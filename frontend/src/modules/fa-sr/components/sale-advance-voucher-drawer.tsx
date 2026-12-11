@@ -530,7 +530,7 @@ export function SaleAdvanceVoucherDrawer({ request, onClose, onSaved }: Props) {
       />
       <aside
         className={cn(
-          "absolute inset-y-0 right-0 flex w-full max-w-3xl flex-col border-l border-border bg-background shadow-2xl transition-transform duration-200",
+          "absolute inset-y-0 right-0 flex w-full max-w-5xl flex-col border-l border-border bg-background shadow-2xl transition-transform duration-200",
           visible ? "translate-x-0" : "translate-x-full",
         )}
       >
@@ -864,7 +864,7 @@ export function SaleAdvanceVoucherDrawer({ request, onClose, onSaved }: Props) {
                           <div className="mb-0.5 text-[10px]">No</div>
                           <div className="px-1.5 py-1.5 text-sm">{i + 1}</div>
                         </div>
-                        <div className="col-span-4 min-w-0">
+                        <div className="col-span-3 min-w-0">
                           <div className="mb-0.5 text-[10px] text-muted-foreground">Descriptions</div>
                           {editable ? (
                             <Input
@@ -943,7 +943,7 @@ export function SaleAdvanceVoucherDrawer({ request, onClose, onSaved }: Props) {
                             </div>
                           )}
                         </div>
-                        <div className="col-span-1 min-w-0">
+                        <div className="col-span-2 min-w-0">
                           <div className="mb-0.5 text-[10px] text-muted-foreground">Remark</div>
                           {editable ? (
                             <Input
