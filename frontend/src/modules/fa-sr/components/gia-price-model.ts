@@ -123,12 +123,7 @@ export function withEntryFormulas(entry: DraftEntry): DraftEntry {
   );
   let price: number | null = null;
   for (const card of cards) {
-    const piece = excelNum(
-      card.gia_diamond_value,
-      card.gold_value,
-      card.gold_value_minus == null ? null : -Number(card.gold_value_minus),
-      card.other_plus,
-    );
+    const piece = cardSubtotal(card);
     if (piece != null) {
       price = (price ?? 0) + piece;
     }
