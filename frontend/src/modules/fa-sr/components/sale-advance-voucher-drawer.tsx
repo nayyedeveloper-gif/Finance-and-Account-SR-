@@ -340,9 +340,11 @@ export function SaleAdvanceVoucherDrawer({ request, onClose, onSaved }: Props) {
     setNrc((prev) => {
       const next = { ...prev, ...partial };
       // changing state clears an incompatible township
-      const tw = NRC_TOWNSHIPS.find((t) => t.mm === next.township || t.en === next.township);
-      const st = NRC_STATES.find((s) => s.mm === next.state || s.en === next.state);
-      if (tw && st && tw.state !== st.value) next.township = "";
+      if (partial.state !== undefined && partial.state !== prev.state) {
+        const tw = NRC_TOWNSHIPS.find((t) => t.mm === next.township || t.en === next.township);
+        const st = NRC_STATES.find((s) => s.mm === next.state || s.en === next.state);
+        if (tw && st && tw.state !== st.value) next.township = "";
+      }
       const composed = composeNrc(next);
       setDraft((p) => (p ? { ...p, nrc_no: composed } : p));
       return next;
@@ -373,17 +375,18 @@ export function SaleAdvanceVoucherDrawer({ request, onClose, onSaved }: Props) {
     () =>
       NRC_STATES.map((s) => ({
         value: s.mm,
-        label: `${s.value}/ ${s.mm}`,
-        searchKeywords: `${s.value} ${s.mm}`,
+        label: `${s.mm} — ${s.stateMm}`,
+        searchKeywords: `${s.en} ${s.stateEn}`,
       })),
     [],
   );
+
   const nrcTownshipOptions = useMemo(() => {
     const st = NRC_STATES.find((s) => s.mm === nrc.state || s.en === nrc.state);
     if (!st) return [];
     return NRC_TOWNSHIPS.filter((t) => t.state === st.value).map((t) => ({
       value: t.mm,
-      label: t.mm,
+      label: `(${t.en}) ${t.mm}`,
       searchKeywords: `${t.en} ${t.mm}`,
     }));
   }, [nrc.state]);
