@@ -681,6 +681,7 @@ export function AccountReceivableDrawer({ request, onClose, onSaved }: Props) {
                         className={inputCls}
                         value={receiptDraft.receipt_vr ?? ""}
                         onChange={(e) => setReceiptDraft((d) => ({ ...d, receipt_vr: e.target.value }))}
+                        placeholder={trField("RV-AR S{branch} {date}{seq} — auto when empty")}
                       />
                     </Field>
                     <Field label={trField("Paid Type")} required>

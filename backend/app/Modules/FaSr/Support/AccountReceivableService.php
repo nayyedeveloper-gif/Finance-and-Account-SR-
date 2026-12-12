@@ -150,7 +150,11 @@ class AccountReceivableService
                 'organization_id' => $ar->organization_id,
                 'account_receivable_id' => $ar->id,
                 'receipt_date' => $data['receipt_date'],
-                'receipt_vr' => $data['receipt_vr'] ?? null,
+                'receipt_vr' => trim((string) ($data['receipt_vr'] ?? '')) !== ''
+                    ? $data['receipt_vr']
+                    : $this->nextReceiptVr(
+                        $ar->organization_id, $ar->branch_id, $data['receipt_date'],
+                    ),
                 'method' => $data['method'],
                 'bank_code' => $data['bank_code'] ?? null,
                 'bank_name' => $data['bank_name'] ?? null,
@@ -218,5 +222,42 @@ class AccountReceivableService
             ->delete();
         $ar->receipts()->delete();
         $ar->delete();
+    }
+
+    /** RV-AR S1 01122026001 — per (org, branch, day) sequence. */
+    public function nextReceiptVr(string $orgId, ?string $branchId, string $receiptDate): string
+    {
+        $branchCode = 'S'.$this->branchDigit($orgId, $branchId);
+        $datePart = \Carbon\Carbon::parse($receiptDate)->format('dmY');
+        $base = "RV-AR {$branchCode} {$datePart}";
+
+        $count = AccountReceivableReceipt::query()
+            ->where('organization_id', $orgId)
+            ->where('receipt_vr', 'like', $base.'%')
+            ->count();
+
+        return $base.str_pad((string) ($count + 1), 3, '0', STR_PAD_LEFT);
+    }
+
+    /** ဆိုင်အမှတ်-၁ / ဆိုင်အမှတ်-၂ … → 1, 2 … (Burmese or ASCII digits). */
+    private function branchDigit(string $orgId, ?string $branchId): string
+    {
+        if (! $branchId) {
+            return '0';
+        }
+        $shopNo = \App\Modules\Core\Models\Branch::query()
+            ->where('organization_id', $orgId)
+            ->whereKey($branchId)
+            ->value('mtl_shop_no');
+
+        $ascii = strtr((string) $shopNo, [
+            '၀' => '0', '၁' => '1', '၂' => '2', '၃' => '3', '၄' => '4',
+            '၅' => '5', '၆' => '6', '၇' => '7', '၈' => '8', '၉' => '9',
+        ]);
+        if (preg_match('/\d+/', $ascii, $m)) {
+            return (string) (int) $m[0];
+        }
+
+        return '0';
     }
 }
