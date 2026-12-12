@@ -183,7 +183,7 @@ export function SalesInvoiceDrawer({ request, onClose, onSaved }: Props) {
   const [nrcMode, setNrcMode] = useState<"registered" | "other">("registered");
   const [confirmDiscard, setConfirmDiscard] = useState(false);
   const [advanceReq, setAdvanceReq] = useState<SaleAdvanceDrawerRequest | null>(null);
-  const [advanceShowAll, setAdvanceShowAll] = useState(false);
+
   const dirtyRef = useRef(false);
   /** Branch of the item picked this session — stale item is cleared on branch switch. */
   const itemBranchRef = useRef<string | null>(null);
@@ -225,7 +225,6 @@ export function SalesInvoiceDrawer({ request, onClose, onSaved }: Props) {
     );
     setNrc({ state: "", township: "", citizenship: "", digits: "" });
     setNrcMode("registered");
-    setAdvanceShowAll(false);
     itemBranchRef.current = null;
     dirtyRef.current = false;
     const t = requestAnimationFrame(() => setVisible(true));
@@ -543,7 +542,6 @@ export function SalesInvoiceDrawer({ request, onClose, onSaved }: Props) {
    */
   const advancePool = useMemo(() => {
     const all = openAdvances ?? [];
-    if (advanceShowAll) return all;
     const linkedIds = new Set(
       (row?.payments ?? [])
         .map((p) => p.sale_advance_voucher_id)
@@ -555,7 +553,7 @@ export function SalesInvoiceDrawer({ request, onClose, onSaved }: Props) {
         !v.jewellery_type ||
         linkedIds.has(v.id),
     );
-  }, [openAdvances, advanceShowAll, metal, row?.payments]);
+  }, [openAdvances, metal, row?.payments]);
 
   /** Vouchers linked on OTHER payment rows are filtered out per-row below. */
   const advanceOptions = useMemo(
@@ -1838,17 +1836,6 @@ export function SalesInvoiceDrawer({ request, onClose, onSaved }: Props) {
                               <span className="text-[10px] text-muted-foreground">
                                 {trField("Sale Advance Voucher")}
                               </span>
-                              {editable ? (
-                                <button
-                                  type="button"
-                                  className="text-[10px] font-medium text-amber-700 underline-offset-2 hover:underline dark:text-amber-300"
-                                  onClick={() => setAdvanceShowAll((v) => !v)}
-                                >
-                                  {advanceShowAll
-                                    ? trField("Only this category")
-                                    : trField("Show all categories")}
-                                </button>
-                              ) : null}
                             </div>
                             {editable ? (
                               <SearchableSelect
@@ -1863,8 +1850,8 @@ export function SalesInvoiceDrawer({ request, onClose, onSaved }: Props) {
                                         x.sale_advance_voucher_id === o.value,
                                     ),
                                 )}
-                                placeholder={trField("Select open advance…")}
-                                searchThreshold={3}
+                                placeholder={trField("Search open advance (voucher / customer)…")}
+                                searchThreshold={0}
                               />
                             ) : (
                               <div className="px-1.5 py-1.5 font-mono text-sm">
