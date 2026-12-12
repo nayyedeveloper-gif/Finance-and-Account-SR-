@@ -472,10 +472,24 @@ export function SalesInvoiceDrawer({ request, onClose, onSaved }: Props) {
     text: string;
   } | null>(null);
 
+  /** Flashes "Capped at available balance" under the input that hit the cap. */
+  const [capFlash, setCapFlash] = useState<{
+    key: string;
+    field: "receipt" | "payment";
+    max: number;
+  } | null>(null);
+  const capFlashTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const flashCap = (key: string, field: "receipt" | "payment", max: number) => {
+    setCapFlash({ key, field, max });
+    if (capFlashTimer.current) clearTimeout(capFlashTimer.current);
+    capFlashTimer.current = setTimeout(() => setCapFlash(null), 2200);
+  };
+
   const amountInputProps = (
     key: string,
     field: "receipt" | "payment",
     value: number | null,
+    max: number | null = null,
   ) => ({
     value:
       amountEdit?.key === key && amountEdit.field === field
@@ -485,11 +499,22 @@ export function SalesInvoiceDrawer({ request, onClose, onSaved }: Props) {
       setAmountEdit({ key, field, text: value == null ? "" : String(value) }),
     onChange: (e: React.ChangeEvent<HTMLInputElement>) => {
       const text = e.target.value.replace(/[^\d.-]/g, "");
-      setAmountEdit({ key, field, text });
-      patchPay(key, { [field]: parseAmountInput(text) } as Partial<PaymentDraft>);
+      let parsed = parseAmountInput(text);
+      let display = text;
+      if (max !== null && parsed !== null) {
+        const clamped = Math.max(0, Math.min(parsed, max));
+        if (clamped !== parsed) {
+          parsed = clamped;
+          display = String(clamped);
+          flashCap(key, field, max);
+        }
+      }
+      setAmountEdit({ key, field, text: display });
+      patchPay(key, { [field]: parsed } as Partial<PaymentDraft>);
     },
     onBlur: () => {
-      patchPay(key, { [field]: round2(value) } as Partial<PaymentDraft>);
+      const capped = max !== null && value !== null ? Math.min(value, max) : value;
+      patchPay(key, { [field]: round2(capped) } as Partial<PaymentDraft>);
       setAmountEdit(null);
     },
   });
@@ -561,6 +586,20 @@ export function SalesInvoiceDrawer({ request, onClose, onSaved }: Props) {
   ) => {
     const v = (openAdvances ?? []).find((x) => x.id === voucherId);
     if (!v) return;
+    // Smart auto-fill: min(available balance, remaining unpaid invoice
+    // total); the full balance when no invoice total is set yet.
+    const avail =
+      advanceAvailFor(v.id, existingKey) ?? Number(v.balance_amount ?? 0);
+    const invoiceTotal = Number(d?.totalDueVoucher ?? d?.totalDueCalc ?? 0);
+    const collectedElsewhere = (row?.payments ?? [])
+      .filter((x) => x.clientKey !== existingKey)
+      .reduce((s, x) => s + Number(x.receipt ?? 0) - Number(x.payment ?? 0), 0);
+    const remaining =
+      invoiceTotal > 0 ? Math.max(0, invoiceTotal - collectedElsewhere) : 0;
+    const fill = Math.max(
+      0,
+      invoiceTotal > 0 ? Math.min(avail, remaining) : avail,
+    );
     const patch: Partial<PaymentDraft> = {
       paid_type: "Advance",
       sale_advance_voucher_id: v.id,
@@ -570,13 +609,11 @@ export function SalesInvoiceDrawer({ request, onClose, onSaved }: Props) {
       bank_name: null,
       holder_name: null,
       bank_account: null,
+      receipt: fill,
+      payment: null,
     };
     if (existingKey) {
-      const existing = row?.payments.find((p) => p.clientKey === existingKey);
-      patchPay(existingKey, {
-        ...patch,
-        ...(!(existing?.receipt ?? 0) ? { receipt: v.balance_amount } : {}),
-      });
+      patchPay(existingKey, patch);
     } else {
       setRow((prev) =>
         prev
@@ -584,7 +621,7 @@ export function SalesInvoiceDrawer({ request, onClose, onSaved }: Props) {
               ...prev,
               payments: [
                 ...prev.payments,
-                { ...emptyPayment(), ...patch, receipt: v.balance_amount },
+                { ...emptyPayment(), ...patch },
               ],
             }
           : prev,
@@ -621,6 +658,30 @@ export function SalesInvoiceDrawer({ request, onClose, onSaved }: Props) {
   const advanceBalanceFor = (p: PaymentDraft): number | null =>
     p.paid_type === "Advance" && p.sale_advance_voucher_id
       ? advanceCapFor(p.sale_advance_voucher_id)
+      : null;
+
+  /** Voucher balance minus what OTHER draft rows already allocate to it. */
+  const advanceAvailFor = (
+    voucherId: string,
+    excludeKey?: string,
+  ): number | null => {
+    const cap = advanceCapFor(voucherId);
+    if (cap === null) return null;
+    const others = (row?.payments ?? [])
+      .filter(
+        (x) =>
+          x.clientKey !== excludeKey &&
+          x.paid_type === "Advance" &&
+          x.sale_advance_voucher_id === voucherId,
+      )
+      .reduce((s, x) => s + Number(x.receipt ?? 0), 0);
+    return Math.max(0, cap - others);
+  };
+
+  /** Hard onChange cap for this row's receipt input (null = no cap). */
+  const advanceMaxFor = (p: PaymentDraft): number | null =>
+    p.paid_type === "Advance" && p.sale_advance_voucher_id
+      ? advanceAvailFor(p.sale_advance_voucher_id, p.clientKey)
       : null;
 
   const advanceOver = (p: PaymentDraft): boolean => {
@@ -1953,18 +2014,42 @@ export function SalesInvoiceDrawer({ request, onClose, onSaved }: Props) {
                                     "border-rose-500 text-rose-600 focus-visible:ring-rose-500/40 dark:text-rose-400",
                                 )}
                                 inputMode="decimal"
-                                {...amountInputProps(p.clientKey, "receipt", p.receipt)}
+                                {...amountInputProps(
+                                  p.clientKey,
+                                  "receipt",
+                                  p.receipt,
+                                  advanceMaxFor(p),
+                                )}
                               />
-                              {advanceBalanceFor(p) !== null ? (
-                                <div
-                                  className={cn(
-                                    "mt-0.5 text-right text-[10px]",
-                                    advanceOver(p)
-                                      ? "font-semibold text-rose-600 dark:text-rose-400"
-                                      : "text-amber-600 dark:text-amber-400",
-                                  )}
-                                >
-                                  {trField("Available")}: {formatMoney(advanceBalanceFor(p))}
+                              {advanceMaxFor(p) !== null ? (
+                                <div className="mt-0.5 flex items-center justify-between gap-2 text-[10px]">
+                                  <span
+                                    className={cn(
+                                      advanceOver(p)
+                                        ? "font-semibold text-rose-600 dark:text-rose-400"
+                                        : "text-amber-600 dark:text-amber-400",
+                                    )}
+                                  >
+                                    {trField("Available")}: {formatMoney(advanceMaxFor(p))}
+                                  </span>
+                                  <button
+                                    type="button"
+                                    className="rounded border border-amber-500/50 px-1.5 py-0.5 font-semibold uppercase tracking-wide text-amber-700 transition-colors hover:bg-amber-500/10 dark:text-amber-300"
+                                    onClick={() =>
+                                      patchPay(p.clientKey, {
+                                        receipt: advanceMaxFor(p),
+                                      })
+                                    }
+                                  >
+                                    {trField("Max")}
+                                  </button>
+                                </div>
+                              ) : null}
+                              {capFlash?.key === p.clientKey &&
+                              capFlash.field === "receipt" ? (
+                                <div className="mt-0.5 text-right text-[10px] font-medium text-rose-600 dark:text-rose-400">
+                                  {trField("Capped at available balance")}:{" "}
+                                  {formatMoney(capFlash.max)}
                                 </div>
                               ) : null}
                             </>
@@ -1979,6 +2064,12 @@ export function SalesInvoiceDrawer({ request, onClose, onSaved }: Props) {
                             <Input
                               className={numCls}
                               inputMode="decimal"
+                              disabled={p.paid_type === "Advance"}
+                              title={
+                                p.paid_type === "Advance"
+                                  ? trField("Advance redemption is a receipt, not a payment")
+                                  : undefined
+                              }
                               {...amountInputProps(p.clientKey, "payment", p.payment)}
                             />
                           ) : (

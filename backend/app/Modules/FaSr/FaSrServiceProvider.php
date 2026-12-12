@@ -44,6 +44,10 @@ class FaSrServiceProvider extends ModuleServiceProvider
             'display' => 'Sale Advance Voucher',
             'actions' => ['view', 'create', 'update', 'delete'],
         ],
+        'account_receivable' => [
+            'display' => 'Account Receivable',
+            'actions' => ['view', 'create', 'update', 'delete'],
+        ],
     ];
 
     public function boot(): void

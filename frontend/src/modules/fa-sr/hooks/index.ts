@@ -3,9 +3,12 @@ import { api, ApiError } from "@/lib/api";
 import { getAuthToken } from "@/lib/auth-token";
 import { useApi, useApiMutation } from "@/lib/use-api";
 import type {
+  FaSrAccountReceivable,
+  FaSrAccountReceivableInput,
   FaSrAccountingMaster,
   FaSrAccountingMasterInput,
   FaSrAccountingMasterKind,
+  FaSrArReceiptInput,
   FaSrBranch,
   FaSrBranchInput,
   FaSrDensity,
@@ -1664,4 +1667,105 @@ export function useFaSrSaleAdvanceMutations() {
     );
 
   return { createVoucher, updateVoucher, deleteVoucher, refundVoucher, loading };
+}
+
+/* ---------------- Account Receivable ---------------- */
+
+export interface AccountReceivableFilters {
+  search?: string;
+  bookTarget?: string;
+  branchId?: string;
+  inventoryType?: string;
+  status?: string;
+  dateFrom?: string;
+  dateTo?: string;
+}
+
+export function useFaSrAccountReceivables(filters: AccountReceivableFilters = {}) {
+  const qs = new URLSearchParams();
+  if (filters.search) qs.set("search", filters.search);
+  if (filters.bookTarget && filters.bookTarget !== "all") qs.set("book_target", filters.bookTarget);
+  if (filters.branchId) qs.set("branch_id", filters.branchId);
+  if (filters.inventoryType && filters.inventoryType !== "all") qs.set("inventory_type", filters.inventoryType);
+  if (filters.status && filters.status !== "all") qs.set("status", filters.status);
+  if (filters.dateFrom) qs.set("date_from", filters.dateFrom);
+  if (filters.dateTo) qs.set("date_to", filters.dateTo);
+  const query = qs.toString();
+  return useApi<FaSrAccountReceivable[]>(
+    `/fa-sr/account-receivables${query ? `?${query}` : ""}`,
+  );
+}
+
+export function useFaSrAccountReceivable(id: string | null) {
+  return useApi<FaSrAccountReceivable>(
+    id ? `/fa-sr/account-receivables/${id}` : null,
+  );
+}
+
+export function useFaSrAccountReceivableMutations() {
+  const { mutate, loading } = useApiMutation();
+
+  const createReceivable = (input: FaSrAccountReceivableInput) =>
+    mutate<FaSrAccountReceivable>(
+      "/fa-sr/account-receivables",
+      "POST",
+      input,
+      "Receivable created",
+    );
+
+  const updateReceivable = (id: string, input: Partial<FaSrAccountReceivableInput>) =>
+    mutate<FaSrAccountReceivable>(
+      `/fa-sr/account-receivables/${id}`,
+      "PUT",
+      input,
+      "Receivable updated",
+    );
+
+  const deleteReceivable = (id: string) =>
+    mutate(
+      `/fa-sr/account-receivables/${id}`,
+      "DELETE",
+      undefined,
+      "Receivable deleted",
+    );
+
+  const receivePayment = (id: string, input: FaSrArReceiptInput) =>
+    mutate<FaSrAccountReceivable>(
+      `/fa-sr/account-receivables/${id}/receipts`,
+      "POST",
+      input,
+      "Payment received",
+    );
+
+  const deleteReceipt = (id: string, receiptId: string) =>
+    mutate<FaSrAccountReceivable>(
+      `/fa-sr/account-receivables/${id}/receipts/${receiptId}`,
+      "DELETE",
+      undefined,
+      "Receipt removed",
+    );
+
+  const bulkDelete = (ids: string[]) =>
+    mutate<{ deleted: number }>(
+      "/fa-sr/account-receivables/bulk-delete",
+      "POST",
+      { ids },
+      "Receivables deleted",
+    );
+
+  return {
+    createReceivable,
+    updateReceivable,
+    deleteReceivable,
+    receivePayment,
+    deleteReceipt,
+    bulkDelete,
+    loading,
+  };
+}
+
+/** Template download + filtered export + import for the AR workbench header. */
+export function useFaSrAccountReceivableFileIo() {
+  const io = useMasterFileIo("account-receivables", "account-receivable");
+  return io;
 }

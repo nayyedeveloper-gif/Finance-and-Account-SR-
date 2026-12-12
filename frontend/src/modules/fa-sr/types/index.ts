@@ -1428,3 +1428,84 @@ export interface FaSrSaleAdvanceRefundInput {
   bank_account?: string | null;
   remark?: string | null;
 }
+
+/* ---------------- Account Receivable (Voucher123.xlsx sheet) ---------------- */
+
+export type FaSrArStatus = "open" | "partial" | "paid";
+
+export interface FaSrAccountReceivableReceipt {
+  id: string;
+  account_receivable_id: string;
+  receipt_date: string;
+  receipt_vr: string | null;
+  method: "Cash" | "Bank";
+  bank_code: string | null;
+  bank_name: string | null;
+  holder_name: string | null;
+  bank_account: string | null;
+  coa_id: string | null;
+  coa_name: string | null;
+  amount: number;
+  remark: string | null;
+  created_at?: string;
+}
+
+export interface FaSrAccountReceivable {
+  id: string;
+  organization_id: string;
+  sales_invoice_id: string | null;
+  invoice_id?: string | null;
+  book_target: FaSrLedgerBookType;
+  book_type: string; // "Cash Book" | "Director Office Book"
+  branch_id: string | null;
+  branch_name?: string | null;
+  sale_date: string | null;
+  invoice_no: string;
+  item_code: string | null;
+  item_category: string | null;
+  inventory_type: string | null; // diamond | gold | platinum
+  customer_name: string | null;
+  phone_no: string | null;
+  invoice_amount: number;
+  credit_sale: number;
+  sale_name: string | null;
+  manager: string | null;
+  receipt_date: string | null;
+  receipt_vr: string | null;
+  receipt_amount: number;
+  ar_balance: number;
+  status: FaSrArStatus;
+  receipts?: FaSrAccountReceivableReceipt[];
+  created_at: string;
+  updated_at: string;
+}
+
+export interface FaSrAccountReceivableInput {
+  book_target: FaSrLedgerBookType;
+  branch_id?: string | null;
+  sale_date?: string | null;
+  invoice_no: string;
+  item_code?: string | null;
+  item_category?: string | null;
+  inventory_type?: string | null;
+  customer_name?: string | null;
+  phone_no?: string | null;
+  invoice_amount?: number | null;
+  credit_sale: number;
+  sale_name?: string | null;
+  manager?: string | null;
+}
+
+export interface FaSrArReceiptInput {
+  receipt_date: string;
+  receipt_vr?: string | null;
+  method: "Cash" | "Bank";
+  bank_code?: string | null;
+  bank_name?: string | null;
+  holder_name?: string | null;
+  bank_account?: string | null;
+  coa_id?: string | null;
+  coa_name?: string | null;
+  amount: number;
+  remark?: string | null;
+}

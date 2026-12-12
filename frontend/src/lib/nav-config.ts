@@ -1,5 +1,6 @@
 import {
   ArrowRightLeft,
+  Banknote,
   BookOpen,
   Building2,
   Calculator,
@@ -296,6 +297,14 @@ export const navItems: NavItem[] = [
             module: "fa_sr",
             section: "sale_advance",
             i18nKey: "nav.saleAdvanceVoucher",
+          },
+          {
+            label: "Account Receivable",
+            href: "/dashboard/fa-sr/accounting/account-receivable",
+            icon: Banknote,
+            module: "fa_sr",
+            section: "account_receivable",
+            i18nKey: "nav.accountReceivable",
           },
         ],
       },

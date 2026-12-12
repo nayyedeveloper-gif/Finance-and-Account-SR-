@@ -40,6 +40,11 @@ class SaleInvoiceLedgerService
                 $this->postAdvanceRedemption($invoice, $payment, $bookTarget);
                 continue;
             }
+            // Credit rows are receivables, not cash — they post nothing until
+            // an AR repayment is received.
+            if (($payment->paid_type ?? '') === 'Credit') {
+                continue;
+            }
             LedgerEntry::create([
                 'organization_id' => $invoice->organization_id,
                 'book_type' => $bookTarget,

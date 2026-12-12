@@ -60,6 +60,7 @@ class SalesInvoiceController extends Controller
         private OrganizationContext $context,
         private SaleInvoiceLedgerService $ledger,
         private \App\Modules\FaSr\Support\SaleAdvanceService $advance,
+        private \App\Modules\FaSr\Support\AccountReceivableService $receivable,
     ) {}
 
     public function index(Request $request)
@@ -129,6 +130,7 @@ class SalesInvoiceController extends Controller
             );
             $this->syncItemSale($invoice);
             $this->ledger->sync($invoice);
+            $this->receivable->syncInvoice($invoice);
 
             return $invoice;
         });
@@ -175,6 +177,7 @@ class SalesInvoiceController extends Controller
             );
             $this->syncItemSale($row);
             $this->ledger->sync($row->refresh());
+            $this->receivable->syncInvoice($row);
         });
 
         return response()->json([
@@ -196,6 +199,7 @@ class SalesInvoiceController extends Controller
             $this->ledger->unsync($row);
             $row->payments()->delete();
             $this->advance->recomputeUsageFor($row->organization_id, $oldAdvanceIds);
+            $this->receivable->unsyncInvoice($row);
             $row->delete();
         });
 
@@ -223,6 +227,7 @@ class SalesInvoiceController extends Controller
                 $this->ledger->unsync($row);
                 $row->payments()->delete();
                 $this->advance->recomputeUsageFor($row->organization_id, $oldAdvanceIds);
+                $this->receivable->unsyncInvoice($row);
                 $row->delete();
                 $deleted++;
             }
@@ -535,6 +540,11 @@ class SalesInvoiceController extends Controller
                 'invoice_id' => $invoice->id,
                 'sort_order' => $sort,
             ]);
+            // Credit rows document the receivable — not cash collected, so
+            // they stay out of Grand/Net Receipt.
+            if (($line['paid_type'] ?? '') === 'Credit') {
+                continue;
+            }
             $receipt += (float) ($line['receipt'] ?? 0);
             $payment += (float) ($line['payment'] ?? 0);
         }
@@ -689,6 +699,14 @@ class SalesInvoiceController extends Controller
             // Advance redemption is an inflow settling the invoice — the
             // redeemed amount always lives on receipt, never on payment.
             if ($out['paid_type'] === 'Advance') {
+                if (! $out['receipt'] && $out['payment']) {
+                    $out['receipt'] = $out['payment'];
+                }
+                $out['payment'] = 0;
+            }
+            // Credit rows record the unpaid remainder owed on the invoice —
+            // an amount on receipt, never a payment, and no account/bank.
+            if ($out['paid_type'] === 'Credit') {
                 if (! $out['receipt'] && $out['payment']) {
                     $out['receipt'] = $out['payment'];
                 }

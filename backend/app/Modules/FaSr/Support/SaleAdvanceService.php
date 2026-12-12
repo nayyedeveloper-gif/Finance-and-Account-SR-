@@ -185,10 +185,11 @@ class SaleAdvanceService
         $voucher->invoice_no = $latest?->invoice?->invoice_no;
         $voucher->refreshTotals();
 
-        if ($voucher->used_amount > (float) $voucher->total_receipt_amount
-                - (float) $voucher->refund_amount + 0.005) {
+        $available = (float) $voucher->total_receipt_amount
+            - (float) $voucher->refund_amount;
+        if ($voucher->used_amount > $available + 0.005) {
             throw ValidationException::withMessages([
-                'payments' => ["Advance usage exceeds available balance on {$voucher->voucher_no}."],
+                'payments' => ["Advance redemption exceeds available balance on {$voucher->voucher_no} (requested ".number_format($voucher->used_amount, 2).", available ".number_format(max(0, $available), 2).")."],
             ]);
         }
 

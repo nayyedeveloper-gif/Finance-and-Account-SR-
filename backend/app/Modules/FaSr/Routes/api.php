@@ -1,5 +1,6 @@
 <?php
 
+use App\Modules\FaSr\Controllers\AccountReceivableController;
 use App\Modules\FaSr\Controllers\AccountingMasterController;
 use App\Modules\FaSr\Controllers\BranchController;
 use App\Modules\FaSr\Controllers\ColorTypeController;
@@ -464,6 +465,31 @@ Route::middleware(['auth:sanctum', 'org.context'])->prefix('fa-sr')->group(funct
             ->middleware('permission:fa_sr.sale_advance.delete');
         Route::post('/{id}/refund', [SaleAdvanceVoucherController::class, 'refund'])
             ->middleware('permission:fa_sr.sale_advance.update');
+    });
+
+    Route::prefix('account-receivables')->group(function () {
+        Route::get('/', [AccountReceivableController::class, 'index'])
+            ->middleware('permission:fa_sr.account_receivable.view');
+        Route::get('/template', [AccountReceivableController::class, 'template'])
+            ->middleware('permission:fa_sr.account_receivable.view');
+        Route::get('/export', [AccountReceivableController::class, 'export'])
+            ->middleware('permission:fa_sr.account_receivable.view');
+        Route::post('/import', [AccountReceivableController::class, 'import'])
+            ->middleware('permission:fa_sr.account_receivable.create');
+        Route::post('/bulk-delete', [AccountReceivableController::class, 'bulkDestroy'])
+            ->middleware('permission:fa_sr.account_receivable.delete');
+        Route::post('/', [AccountReceivableController::class, 'store'])
+            ->middleware('permission:fa_sr.account_receivable.create');
+        Route::get('/{id}', [AccountReceivableController::class, 'show'])
+            ->middleware('permission:fa_sr.account_receivable.view');
+        Route::put('/{id}', [AccountReceivableController::class, 'update'])
+            ->middleware('permission:fa_sr.account_receivable.update');
+        Route::delete('/{id}', [AccountReceivableController::class, 'destroy'])
+            ->middleware('permission:fa_sr.account_receivable.delete');
+        Route::post('/{id}/receipts', [AccountReceivableController::class, 'receive'])
+            ->middleware('permission:fa_sr.account_receivable.update');
+        Route::delete('/{id}/receipts/{receiptId}', [AccountReceivableController::class, 'deleteReceipt'])
+            ->middleware('permission:fa_sr.account_receivable.update');
     });
 
     Route::prefix('ledger-entries')->group(function () {
