@@ -15,6 +15,7 @@ import type {
   FaSrVoucherKind,
 } from "@/modules/fa-sr/types";
 import {
+  printVoucher,
   VoucherDrawer,
   type VoucherDrawerRequest,
 } from "@/modules/fa-sr/components/voucher-drawer";
@@ -43,10 +44,13 @@ import {
   Loader2,
   Pencil,
   Plus,
+  Printer,
   RotateCcw,
   Trash2,
 } from "lucide-react";
 import { trField, tStatic } from "@/lib/i18n/i18n-store";
+import { api } from "@/lib/api";
+import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 
 const inputCls =
@@ -244,6 +248,23 @@ export function VoucherWorkbench({ kind }: { kind: FaSrVoucherKind }) {
     }
   };
 
+  const [printBusy, setPrintBusy] = useState<string | null>(null);
+  const onPrint = async (r: FaSrVoucher) => {
+    if (printBusy) return;
+    setPrintBusy(r.id);
+    try {
+      const res = await api.get<FaSrVoucher>(
+        `/fa-sr/${kind}-vouchers/${r.id}`,
+      );
+      if (res.data) printVoucher(kind, res.data);
+      else toast.error(trField("Could not load the voucher to print"));
+    } catch {
+      toast.error(trField("Could not load the voucher to print"));
+    } finally {
+      setPrintBusy(null);
+    }
+  };
+
   const onDelete = async (r: FaSrVoucher) => {
     if (
       !(await confirm({
@@ -288,7 +309,7 @@ export function VoucherWorkbench({ kind }: { kind: FaSrVoucherKind }) {
               onClick={() => setDrawerReq({ id: null, mode: "edit" })}
             >
               <Plus className="mr-1.5 h-3.5 w-3.5" />
-              {trField(`+ New ${moduleName}`)}
+              {trField(`New ${moduleName}`)}
             </Button>
           </div>
         }
@@ -525,6 +546,19 @@ export function VoucherWorkbench({ kind }: { kind: FaSrVoucherKind }) {
                         }
                       >
                         <Eye className="h-3.5 w-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        className="rounded p-1.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                        title={trField("Print Voucher")}
+                        disabled={printBusy === r.id}
+                        onClick={() => onPrint(r)}
+                      >
+                        {printBusy === r.id ? (
+                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                        ) : (
+                          <Printer className="h-3.5 w-3.5" />
+                        )}
                       </button>
                       <button
                         type="button"

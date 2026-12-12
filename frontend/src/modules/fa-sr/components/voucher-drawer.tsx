@@ -168,7 +168,7 @@ function ReadOnly({ value }: { value: string | number | null | undefined }) {
 }
 
 /** Standalone print window — the official RECEIPT/PAYMENT VOUCHER layout. */
-function printVoucher(kind: FaSrVoucherKind, v: FaSrVoucher) {
+export function printVoucher(kind: FaSrVoucherKind, v: FaSrVoucher) {
   const isReceipt = kind === "receipt";
   const title = isReceipt ? "RECEIPT VOUCHER" : "PAYMENT VOUCHER";
   const partyLabel = isReceipt ? "ငွေသွင်းသူအမည်" : "ငွေထုတ်သူအမည်";
