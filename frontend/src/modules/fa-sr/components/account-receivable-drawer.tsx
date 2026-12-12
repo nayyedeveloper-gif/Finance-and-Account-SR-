@@ -382,6 +382,8 @@ export function AccountReceivableDrawer({ request, onClose, onSaved }: Props) {
     ? "+ New Credit Sale"
     : `${editable ? trField("Edit") : trField("View")} — ${row?.invoice_no ?? ""}`;
 
+  if (!rendered) return null;
+
   return (
     <div className="fixed inset-0 z-50">
       <div
