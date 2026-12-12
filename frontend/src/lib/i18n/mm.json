@@ -888,7 +888,7 @@
       "Select the branch (ဆိုင်ခွဲအမှတ်)": "ဆိုင်ခွဲအမှတ် ရွေးပါ",
       "Select the item code": "ပစ္စည်းကုဒ် ရွေးပါ",
       "Stock Row": "စတော့တန်း",
-      "Total Sale Amount": "စုစုပေါင်း ရောင်းတန်ဖိုး",
+      "Total Sale Amount": "စုစုပေါင်း ရောင်းရငွေ",
       "Total Vouchers": "ကြိုပေးပြေစာအရေအတွက်",
       "Advance Received": "စုစုပေါင်း ကြိုပေးငွေ",
       "Refunded Amount": "ပြန်အမ်းပြီးငွေ",
@@ -951,7 +951,13 @@
       "No results found": "မတွေ့ပါ။",
       "You have unsaved changes Closing now will discard all entered information": "သိမ်းမထားသော ပြောင်းလဲမှုများ ရှိပါသည်။ ယခုပိတ်လျှင် ထည့်သွင်းထားသော အချက်အလက်များ ပျက်ဆုံးပါမည်။",
       "Receipts and payments recorded in the cash book": "ငွေစာရင်းတွင် မှတ်သားထားသော ရပါင်ငွေနှင့် ပေးငွေများ။",
-      "Receipts and payments recorded in the director office book": "ဒါရိုက်တာ ရုံးစာရင်းတွင် မှတ်သားထားသော ရပါင်ငွေနှင့် ပေးငွေများ။"
+      "Receipts and payments recorded in the director office book": "ဒါရိုက်တာ ရုံးစာရင်းတွင် မှတ်သားထားသော ရပါင်ငွေနှင့် ပေးငွေများ။",
+      "Total Invoices": "စုစုပေါင်း အရောင်းပြေစာ",
+      "Total Payable": "စုစုပေါင်း ကျသင့်ငွေ",
+      "Net Receipt": "အသားတင် လက်ခံရရှိငွေ",
+      "ရောင်းရငွေ": "ရောင်းရငွေ",
+      "ကျသင့်ငွေ": "ကျသင့်ငွေ",
+      "လက်ခံရရှိငွေ": "လက်ခံရရှိငွေ"
     },
     "stockView": "လက်ကျန် ကြည့်ရန်",
     "optAll": "အားလုံး",

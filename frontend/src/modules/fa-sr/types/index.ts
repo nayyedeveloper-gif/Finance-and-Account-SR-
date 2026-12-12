@@ -408,6 +408,8 @@ export type FaSrGiaPriceInput = {
 export interface FaSrAdjustmentStockRow {
   id: string;
   branch: string;
+  /** Live computed Ready to Sale on the bound inventory row. */
+  ready_to_sale_price?: number | null;
 }
 
 export interface FaSrAdjustmentInventoryRef {

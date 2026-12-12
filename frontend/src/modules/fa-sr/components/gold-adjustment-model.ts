@@ -34,7 +34,7 @@ export function decompose(gram: number | null | undefined): { kyat: number; pe: 
   const kyat = Math.trunc(kyatTotal);
   const peTotal = (kyatTotal - kyat) * 16;
   const pe = Math.trunc(peTotal);
-  const ywe = (peTotal - pe) * 8;
+  const ywe = Number(((peTotal - pe) * 8).toFixed(3));
   return { kyat, pe, ywe };
 }
 

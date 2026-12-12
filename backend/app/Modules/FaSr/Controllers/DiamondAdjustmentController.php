@@ -4,6 +4,7 @@ namespace App\Modules\FaSr\Controllers;
 
 use App\Modules\FaSr\Models\DiamondAdjustment;
 use App\Modules\FaSr\Models\DiamondInventory;
+use App\Modules\FaSr\Models\GiaPrice;
 use App\Modules\FaSr\Models\ItemMaster;
 use App\Support\OrganizationContext;
 use Illuminate\Http\Request;
@@ -99,15 +100,28 @@ class DiamondAdjustmentController extends Controller
         }
 
         // Live stock rows for this code — the adjustment is bound to one
-        // of them so each branch keeps its own adjustment.
+        // of them so each branch keeps its own adjustment. Each row also
+        // carries its live Ready to Sale amount (original + GIA + latest
+        // adjustment) — that is the Original Amount baseline, not the
+        // Item Master's raw original price.
+        $giaSum = $this->giaPriceSum($this->context->organizationId(), $code);
+
         $stockRows = DiamondInventory::query()
             ->where('organization_id', $this->context->organizationId())
             ->where('item_code', $code)
-            ->get(['id', 'internal_purchase', 'stock_branch'])
-            ->map(fn (DiamondInventory $inv) => [
-                'id' => $inv->id,
-                'branch' => trim((string) ($inv->stock_branch ?: $inv->internal_purchase)) ?: '—',
-            ])
+            ->orderBy('created_at')
+            ->get(['id', 'internal_purchase', 'stock_branch', 'original_price', 'adjustment'])
+            ->map(function (DiamondInventory $inv) use ($giaSum) {
+                $rts = $inv->original_price === null && $inv->adjustment === null && $giaSum === null
+                    ? null
+                    : (float) ($inv->original_price ?? 0) + (float) ($giaSum ?? 0) + (float) ($inv->adjustment ?? 0);
+
+                return [
+                    'id' => $inv->id,
+                    'branch' => trim((string) ($inv->stock_branch ?: $inv->internal_purchase)) ?: '—',
+                    'ready_to_sale_price' => $rts,
+                ];
+            })
             ->values();
 
         return response()->json([
@@ -121,7 +135,9 @@ class DiamondAdjustmentController extends Controller
                 'original_diamond_carat' => $row->diamond_carat,
                 'original_gem_carat' => $row->gems_carat,
                 'original_total_gram' => $row->total_gram,
-                'original_amount' => $row->ready_to_sale_price ?? $row->original_price,
+                'original_amount' => $stockRows->first()['ready_to_sale_price']
+                    ?? $row->ready_to_sale_price
+                    ?? $row->original_price,
             ],
         ]);
     }
@@ -332,7 +348,8 @@ class DiamondAdjustmentController extends Controller
             ];
 
             // Fill Original from Item Master when item_code present and originals blank
-            if ($attrs['item_code'] && $this->originalsEmpty($attrs)) {
+            $autoFilled = $attrs['item_code'] && $this->originalsEmpty($attrs);
+            if ($autoFilled) {
                 $master = ItemMaster::query()
                     ->where('organization_id', $orgId)
                     ->where('item_code', $attrs['item_code'])
@@ -350,15 +367,28 @@ class DiamondAdjustmentController extends Controller
 
             // Adjustments must bind to a stock row — bind to the earliest
             // live row of the code, or skip when the code has none.
-            $inventoryId = $attrs['item_code']
+            $boundRow = $attrs['item_code']
                 ? DiamondInventory::query()
                     ->where('organization_id', $orgId)
                     ->where('item_code', $attrs['item_code'])
                     ->orderBy('created_at')
-                    ->value('id')
+                    ->first(['id', 'original_price', 'adjustment'])
                 : null;
-            if ($inventoryId === null) {
+            if ($boundRow === null) {
                 continue;
+            }
+            $inventoryId = $boundRow->id;
+
+            // Auto-filled Original Amount tracks the bound row's live
+            // Ready to Sale (original + GIA + adjustment), not the Item
+            // Master's raw original price.
+            if ($autoFilled) {
+                $gia = $this->giaPriceSum($orgId, (string) $attrs['item_code']);
+                if ($boundRow->original_price !== null || $boundRow->adjustment !== null || $gia !== null) {
+                    $attrs['original_amount'] = (float) ($boundRow->original_price ?? 0)
+                        + (float) ($gia ?? 0)
+                        + (float) ($boundRow->adjustment ?? 0);
+                }
             }
 
             $maxSort += 10;
@@ -422,6 +452,36 @@ class DiamondAdjustmentController extends Controller
             ->each(function (DiamondInventory $row) use ($byRow) {
                 $row->update(['adjustment' => ($byRow[(string) $row->id] ?? null)?->adj_amount]);
             });
+    }
+
+    /**
+     * Live GIA Price sum for an item code — the parent's `price` is a
+     * computed accessor (Σ(Q + W − X + Z) over cards), not a column, so it
+     * must be summed in PHP. Mirrors DiamondInventoryController::giaPriceSums.
+     */
+    private function giaPriceSum(string $orgId, string $code): ?float
+    {
+        $code = trim($code);
+        if ($code === '') {
+            return null;
+        }
+
+        $sum = 0.0;
+        $any = false;
+        foreach (
+            GiaPrice::query()
+                ->where('organization_id', $orgId)
+                ->where('item_code', $code)
+                ->get() as $entry
+        ) {
+            if ($entry->price === null) {
+                continue;
+            }
+            $any = true;
+            $sum += (float) $entry->price;
+        }
+
+        return $any ? $sum : null;
     }
 
     private function orgQuery()

@@ -140,12 +140,14 @@ export function SalesInvoicesWorkbench() {
 
   const kpis = useMemo(() => {
     let sale = 0;
+    let payable = 0;
     let net = 0;
     for (const r of rows) {
       sale += Number(r.sale_amount ?? 0);
+      payable += Number(r.total_due_voucher ?? 0);
       net += Number(r.net_receipt_amount ?? 0);
     }
-    return { count: rows.length, sale, net };
+    return { count: rows.length, sale, payable, net };
   }, [rows]);
 
   const hasFilters = !!(search || branchId || channel !== "all" || dateFrom || dateTo);
@@ -328,10 +330,11 @@ export function SalesInvoicesWorkbench() {
 
           {/* KPI strip */}
           <KpiGrid columns={4}>
-            {kpiCard(trField("Total Vouchers"), String(kpis.count), undefined, false)}
+            {kpiCard(trField("Total Invoices"), String(kpis.count), undefined, false)}
             {kpiCard(trField("Total Sale Amount"), fmtMoney(kpis.sale))}
+            {kpiCard(trField("Total Payable"), fmtMoney(kpis.payable), "blue")}
             {kpiCard(
-              trField("Net Receipt Amount"),
+              trField("Net Receipt"),
               fmtMoney(kpis.net),
               kpis.net < 0 ? "rose" : "emerald",
             )}
@@ -361,21 +364,22 @@ export function SalesInvoicesWorkbench() {
                   <TableHead className="text-xs uppercase tracking-wide">{trField("Item Code")}</TableHead>
                   <TableHead className="text-xs uppercase tracking-wide">{trField("Book Type")}</TableHead>
                   <TableHead className="text-right text-xs uppercase tracking-wide">{trField("Sale Amount")}</TableHead>
-                  <TableHead className="text-right text-xs uppercase tracking-wide">{trField("Net Receipt Amount")}</TableHead>
+                  <TableHead className="text-right text-xs uppercase tracking-wide">{trField("Total Payable")}</TableHead>
+                  <TableHead className="text-right text-xs uppercase tracking-wide">{trField("Net Receipt")}</TableHead>
                   <TableHead className="w-[8.5rem] text-xs uppercase tracking-wide">{trField("Actions")}</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {initialLoading ? (
                   <TableRow>
-                    <TableCell colSpan={canBulk ? 10 : 9} className="py-12 text-center text-muted-foreground">
+                    <TableCell colSpan={canBulk ? 11 : 10} className="py-12 text-center text-muted-foreground">
                       <Loader2 className="mx-auto mb-2 h-5 w-5 animate-spin" />
                       {t("common.loading")}
                     </TableCell>
                   </TableRow>
                 ) : rows.length === 0 ? (
                   <TableRow>
-                    <TableCell colSpan={canBulk ? 10 : 9} className="py-12 text-center text-muted-foreground">
+                    <TableCell colSpan={canBulk ? 11 : 10} className="py-12 text-center text-muted-foreground">
                       {loading ? t("faSr.searching") : t("vouchers.emptyInvoices")}
                     </TableCell>
                   </TableRow>
@@ -428,6 +432,9 @@ export function SalesInvoicesWorkbench() {
                       <TableCell>{row.book_type || "—"}</TableCell>
                       <TableCell className="text-right tabular-nums">
                         {fmtMoney(row.sale_amount)}
+                      </TableCell>
+                      <TableCell className="text-right tabular-nums">
+                        {fmtMoney(row.total_due_voucher)}
                       </TableCell>
                       <TableCell
                         className={cn(

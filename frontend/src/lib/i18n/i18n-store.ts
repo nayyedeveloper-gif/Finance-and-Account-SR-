@@ -53,9 +53,9 @@ export const useI18n = create<I18nState>()(
   )
 );
 
-/** Translate a hardcoded English UI label via the `faSr.h` map (falls back to the label itself). */
-export const trField = (label: string): string => {
-  const key = `faSr.h.${label}`;
-  const value = useI18n.getState().t(key);
-  return value === key ? label : value;
-};
+/**
+ * F&A/SR domain labels are locked to the exact wording of the official Excel
+ * vouchers — the EN/MM toggle must never translate them. Returns the literal
+ * label passed in code.
+ */
+export const trField = (label: string): string => label;

@@ -18,8 +18,11 @@ export function gramOf(
   ywe: number | null | undefined,
 ): number | null {
   if (kyat == null && pe == null && ywe == null) return null;
-  return (
-    ((Number(ywe ?? 0) / 8 + Number(pe ?? 0)) / 16 + Number(kyat ?? 0)) * GRAM_PER_KYAT
+  return Number(
+    (
+      ((Number(ywe ?? 0) / 8 + Number(pe ?? 0)) / 16 + Number(kyat ?? 0)) *
+      GRAM_PER_KYAT
+    ).toFixed(3),
   );
 }
 

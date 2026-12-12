@@ -838,7 +838,13 @@
       "ဝယ်ယူသူအမည် is required": "Customer name is required",
       "ပြေစာအမှတ် / Item code / Customer / Phone": "Voucher No / Item code / Customer / Phone",
       "သိမ်းဆည်းမည့်ပုံစံ (Saved NRC)": "Saved NRC format",
-      "No results found": "No results found."
+      "No results found": "No results found.",
+      "Total Invoices": "Total Invoices",
+      "Total Payable": "Total Payable",
+      "Net Receipt": "Net Receipt",
+      "ရောင်းရငွေ": "Sale Amount",
+      "ကျသင့်ငွေ": "Total Payable",
+      "လက်ခံရရှိငွေ": "Net Receipt"
     },
     "stockView": "Stock view",
     "optAll": "All",

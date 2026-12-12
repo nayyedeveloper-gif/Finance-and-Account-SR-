@@ -17,6 +17,7 @@ import {
   payloadOf,
   withFormulas,
 } from "@/modules/fa-sr/components/diamond-adjustment-model";
+import type { FaSrAdjustmentStockRow } from "@/modules/fa-sr/types";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Input } from "@/components/ui/input";
@@ -184,7 +185,7 @@ export function DiamondAdjustmentDrawer({
   const [row, setRow] = useState<DraftRow | null>(null);
   const snapshot = useRef<string>("");
   const [lookingUp, setLookingUp] = useState(false);
-  const [stockRows, setStockRows] = useState<{ id: string; branch: string }[]>([]);
+  const [stockRows, setStockRows] = useState<FaSrAdjustmentStockRow[]>([]);
   const [saving, setSaving] = useState(false);
   const [confirmDiscard, setConfirmDiscard] = useState(false);
 
@@ -508,7 +509,20 @@ export function DiamondAdjustmentDrawer({
                         searchPlaceholder="Search branch…"
                         options={stockRowOptions}
                         triggerClassName="h-9 bg-background"
-                        onChange={(v) => patch({ inventory_id: v || null })}
+                        onChange={(v) =>
+                          patch({
+                            inventory_id: v || null,
+                            // Original amount follows the bound row's live
+                            // Ready to Sale (original + GIA + adjustment).
+                            ...(v
+                              ? {
+                                  original_amount:
+                                    stockRows.find((r) => r.id === v)
+                                      ?.ready_to_sale_price ?? null,
+                                }
+                              : {}),
+                          })
+                        }
                       />
                     ) : (
                       <div className="flex min-h-9 items-center rounded-md bg-muted/40 px-2.5 text-sm">
