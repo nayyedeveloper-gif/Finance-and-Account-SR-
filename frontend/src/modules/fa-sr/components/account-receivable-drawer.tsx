@@ -716,13 +716,15 @@ export function AccountReceivableDrawer({ request, onClose, onSaved }: Props) {
                         <span className="text-amber-600 dark:text-amber-400">
                           {trField("Available")}: {formatMoney(balance)}
                         </span>
-                        <button
-                          type="button"
-                          className="rounded border border-amber-500/50 px-1.5 py-0.5 font-semibold uppercase tracking-wide text-amber-700 transition-colors hover:bg-amber-500/10 dark:text-amber-300"
-                          onClick={() => setReceiptText(String(balance))}
-                        >
-                          {trField("Max")}
-                        </button>
+                        {capHit ? (
+                          <button
+                            type="button"
+                            className="rounded border border-rose-500/50 px-1.5 py-0.5 font-semibold uppercase tracking-wide text-rose-700 transition-colors hover:bg-rose-500/10 dark:text-rose-300"
+                            onClick={() => setReceiptText(String(balance))}
+                          >
+                            {trField("Max")}
+                          </button>
+                        ) : null}
                       </div>
                       {capHit ? (
                         <p className="mt-0.5 text-right text-[10px] font-medium text-rose-600 dark:text-rose-400">
