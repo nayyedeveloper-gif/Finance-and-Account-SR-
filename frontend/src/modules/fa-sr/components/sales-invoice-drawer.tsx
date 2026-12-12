@@ -2037,17 +2037,19 @@ export function SalesInvoiceDrawer({ request, onClose, onSaved }: Props) {
                                   >
                                     {trField("Available")}: {formatMoney(advanceMaxFor(p))}
                                   </span>
-                                  <button
-                                    type="button"
-                                    className="rounded border border-amber-500/50 px-1.5 py-0.5 font-semibold uppercase tracking-wide text-amber-700 transition-colors hover:bg-amber-500/10 dark:text-amber-300"
-                                    onClick={() =>
-                                      patchPay(p.clientKey, {
-                                        receipt: advanceMaxFor(p),
-                                      })
-                                    }
-                                  >
-                                    {trField("Max")}
-                                  </button>
+                                  {advanceOver(p) ? (
+                                    <button
+                                      type="button"
+                                      className="rounded border border-rose-500/50 px-1.5 py-0.5 font-semibold uppercase tracking-wide text-rose-700 transition-colors hover:bg-rose-500/10 dark:text-rose-300"
+                                      onClick={() =>
+                                        patchPay(p.clientKey, {
+                                          receipt: advanceMaxFor(p),
+                                        })
+                                      }
+                                    >
+                                      {trField("Max")}
+                                    </button>
+                                  ) : null}
                                 </div>
                               ) : null}
                               {capFlash?.key === p.clientKey &&
