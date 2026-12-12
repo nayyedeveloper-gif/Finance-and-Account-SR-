@@ -105,6 +105,7 @@ class SalesInvoiceController extends Controller
                 'payments' => ['At least one payment row is required.'],
             ]);
         }
+        $this->validatePaymentRows($payments, $validated['total_due_voucher'] ?? null);
         $checked = collect($validated['sale_reason'] ?? [])
             ->filter(fn ($r) => ($r['on'] ?? false) === true)
             ->keys();
@@ -155,6 +156,7 @@ class SalesInvoiceController extends Controller
         }
 
         if ($payments !== null) {
+            $this->validatePaymentRows($payments, $validated['total_due_voucher'] ?? null);
             $this->advance->validateAdvanceLines($orgId, $payments);
         }
 
@@ -723,6 +725,77 @@ class SalesInvoiceController extends Controller
             || $line['payment'] != 0)->values()->all();
     }
 
+    /**
+     * Strict financial rules on the payment grid — bank detail required for
+     * Bank rows, COA for Cash/Bank rows, a Sale Advance voucher + positive
+     * receipt for Advance rows, positive receipt for Credit rows, and a
+     * settlement check: Net Receipt + Credit must equal စုစုပေါင်းကျသင့်ငွေ.
+     */
+    private function validatePaymentRows(array $payments, ?float $voucherAmount): void
+    {
+        $errors = [];
+        $net = 0.0;
+        $creditTotal = 0.0;
+        $advanceByVoucher = [];
+
+        foreach ($payments as $i => $p) {
+            $type = $p['paid_type'] ?? 'Cash';
+            $receipt = (float) ($p['receipt'] ?? 0);
+            $payment = (float) ($p['payment'] ?? 0);
+
+            if ($type === 'Bank') {
+                foreach (['bank_code', 'bank_name', 'holder_name', 'bank_account'] as $f) {
+                    $v = trim((string) ($p[$f] ?? ''));
+                    if ($v === '' || $v === '—') {
+                        $errors["payments.{$i}.{$f}"] =
+                            'Bank Code, Bank Name, Holder Name, and Bank Account are required when Paid Type is Bank.';
+                    }
+                }
+            }
+
+            if ($type === 'Advance') {
+                if (empty($p['sale_advance_voucher_id'])) {
+                    $errors["payments.{$i}.sale_advance_voucher_id"] = 'Select a Sale Advance Voucher.';
+                } else {
+                    $advanceByVoucher[$p['sale_advance_voucher_id']] =
+                        ($advanceByVoucher[$p['sale_advance_voucher_id']] ?? 0) + $receipt;
+                }
+                if ($receipt <= 0) {
+                    $errors["payments.{$i}.receipt"] = 'Advance rows require Receipt > 0.';
+                }
+                if (abs($payment) > 0.005) {
+                    $errors["payments.{$i}.payment"] = 'Advance rows cannot have a Payment amount.';
+                }
+            } elseif ($type === 'Credit') {
+                if ($receipt <= 0) {
+                    $errors["payments.{$i}.receipt"] = 'Credit rows require Receipt > 0.';
+                }
+                if (abs($payment) > 0.005) {
+                    $errors["payments.{$i}.payment"] = 'Credit rows cannot have a Payment amount.';
+                }
+                $creditTotal += $receipt;
+            } else {
+                if (empty($p['account_id'])) {
+                    $errors["payments.{$i}.account_id"] = 'Account ID is required.';
+                }
+                if ($receipt <= 0 && $payment <= 0) {
+                    $errors["payments.{$i}.receipt"] = 'Receipt or Payment must be greater than zero.';
+                }
+                $net += $receipt - $payment;
+            }
+        }
+
+        if ($voucherAmount !== null
+            && abs(($net + $creditTotal) - $voucherAmount) > 0.005) {
+            $errors['settlement'] =
+                'Settlement mismatch: Net Receipt Amount must equal စုစုပေါင်းကျသင့်ငွေ.';
+        }
+
+        if ($errors) {
+            throw ValidationException::withMessages($errors);
+        }
+    }
+
     private function validatePayload(Request $request, string $orgId, ?string $ignoreId = null): array
     {
         $metal = (string) $request->input('metal_type', 'diamond');
@@ -807,7 +880,7 @@ class SalesInvoiceController extends Controller
             'deduction_cost_voucher' => ['nullable', 'numeric'],
             'service_cost_voucher' => ['nullable', 'numeric'],
             'tax_voucher' => ['nullable', 'numeric'],
-            'total_due_voucher' => ['nullable', 'numeric'],
+            'total_due_voucher' => ['required', 'numeric', 'gt:0'],
             'sale_amount' => ['nullable', 'numeric'],
             'discount_amount' => ['nullable', 'numeric', 'min:0'],
             'cashier_name' => ['nullable', 'string', 'max:160'],

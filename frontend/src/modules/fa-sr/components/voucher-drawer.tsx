@@ -140,19 +140,30 @@ function Field({
   required,
   children,
   className,
+  errKey,
+  error,
 }: {
   label: string;
   required?: boolean;
   children: React.ReactNode;
   className?: string;
+  /** Stable key for scroll-to-error targeting (data-ferr). */
+  errKey?: string;
+  /** Inline message rendered under the field when present. */
+  error?: string;
 }) {
   return (
-    <div className={cn("space-y-1.5", className)}>
+    <div className={cn("space-y-1.5", className)} data-ferr={errKey}>
       <label className="text-xs font-medium text-muted-foreground">
         {label}
         {required ? <span className="ml-0.5 text-rose-500">*</span> : null}
       </label>
       {children}
+      {error ? (
+        <p className="text-[10px] font-medium text-rose-600 dark:text-rose-400">
+          {error}
+        </p>
+      ) : null}
     </div>
   );
 }
@@ -265,6 +276,18 @@ export function VoucherDrawer({ kind, request, onClose, onSaved }: Props) {
   const [draft, setDraft] = useState<Draft | null>(null);
   const [confirmDiscard, setConfirmDiscard] = useState(false);
   const [dirty, setDirty] = useState(false);
+  const [ferrs, setFerrs] = useState<Record<string, string>>({});
+  const ferr = (k: string) => ferrs[k];
+  const errCls = "border-rose-500 focus-visible:ring-rose-500/40";
+  const scrollToFirstError = (errors: Record<string, string>) => {
+    const first = Object.keys(errors)[0];
+    if (!first) return;
+    requestAnimationFrame(() => {
+      document
+        .querySelector(`[data-ferr="${first}"]`)
+        ?.scrollIntoView({ behavior: "smooth", block: "center" });
+    });
+  };
 
   const voucherId = request?.id ?? null;
   const { data: row, loading: initialLoading } = useFaSrVoucher(
@@ -285,6 +308,7 @@ export function VoucherDrawer({ kind, request, onClose, onSaved }: Props) {
     setMode(request.id === null ? "edit" : request.mode);
     setDraft(request.id === null ? emptyDraft() : null);
     setDirty(false);
+    setFerrs({});
     const t = requestAnimationFrame(() => setVisible(true));
     return () => cancelAnimationFrame(t);
   }, [request]);
@@ -368,6 +392,35 @@ export function VoucherDrawer({ kind, request, onClose, onSaved }: Props) {
 
   const save = async () => {
     if (!draft) return;
+
+    // ---- strict field validation (mirrors the backend 422 rules) ----
+    const errors: Record<string, string> = {};
+    if (!draft.branch_id) errors.branch = trField("ဆိုင်အမှတ် is required.");
+    if (!draft.voucher_date) errors.voucher_date = trField("ရက်စွဲ is required.");
+    if (!draft.party_name.trim())
+      errors.party = trField(`${partyLabel} is required.`);
+    draft.items.forEach((it, i) => {
+      if ((parseAmountInput(it.amountText) ?? 0) <= 0)
+        errors[`i${i}.amount`] = trField(`${amountCol} must be greater than zero.`);
+      if (!it.coa_id?.trim())
+        errors[`i${i}.coa`] = trField("Account ID is required.");
+      if (it.paid_type === "Bank") {
+        const bankErr = trField(
+          "Bank Code, Bank Name, Holder Name, and Bank Account are required when Paid Type is Bank",
+        );
+        if (!it.bank_code?.trim()) errors[`i${i}.bank_code`] = bankErr;
+        if (!it.bank_name?.trim()) errors[`i${i}.bank_name`] = bankErr;
+        if (!it.holder_name?.trim()) errors[`i${i}.holder`] = bankErr;
+        if (!it.bank_account?.trim()) errors[`i${i}.bank_account`] = bankErr;
+      }
+    });
+    if (Object.keys(errors).length) {
+      setFerrs(errors);
+      scrollToFirstError(errors);
+      return;
+    }
+    setFerrs({});
+
     const items: FaSrVoucherItemInput[] = draft.items
       .map((it) => ({
         descriptions: it.descriptions || null,
@@ -515,7 +568,7 @@ export function VoucherDrawer({ kind, request, onClose, onSaved }: Props) {
                     />
                   )}
                 </Field>
-                <Field label={trField("ဆိုင်အမှတ်")}>
+                <Field label={trField("ဆိုင်အမှတ်")} required errKey="branch" error={ferr("branch")}>
                   {editable ? (
                     <SearchableSelect
                       value={draft.branch_id ?? ""}
@@ -523,16 +576,17 @@ export function VoucherDrawer({ kind, request, onClose, onSaved }: Props) {
                       options={branchOptions}
                       placeholder={trField("Select branch")}
                       searchThreshold={6}
+                      triggerClassName={ferr("branch") ? "border-rose-500" : undefined}
                     />
                   ) : (
                     <ReadOnly value={row?.branch_label} />
                   )}
                 </Field>
-                <Field label={trField("ရက်စွဲ")} required>
+                <Field label={trField("ရက်စွဲ")} required errKey="voucher_date" error={ferr("voucher_date")}>
                   {editable ? (
                     <Input
                       type="date"
-                      className={inputCls}
+                      className={cn(inputCls, ferr("voucher_date") && errCls)}
                       value={draft.voucher_date}
                       onChange={(e) => patch({ voucher_date: e.target.value })}
                     />
@@ -545,10 +599,10 @@ export function VoucherDrawer({ kind, request, onClose, onSaved }: Props) {
                     value={isNew ? trField("(auto-generated)") : row?.voucher_no}
                   />
                 </Field>
-                <Field label={partyLabel} className="col-span-2">
+                <Field label={partyLabel} className="col-span-2" required errKey="party" error={ferr("party")}>
                   {editable ? (
                     <Input
-                      className={inputCls}
+                      className={cn(inputCls, ferr("party") && errCls)}
                       value={draft.party_name}
                       onChange={(e) => patch({ party_name: e.target.value })}
                       placeholder={partyLabel}
@@ -624,7 +678,7 @@ export function VoucherDrawer({ kind, request, onClose, onSaved }: Props) {
                         </div>
                         <Field label={trField("Descriptions")} className="col-span-3">
                           <Input
-                            className={inputCls}
+                            className={cn(inputCls, ferr(`i${idx}.desc`) && errCls)}
                             value={it.descriptions ?? ""}
                             onChange={(e) =>
                               patchItem(idx, { descriptions: e.target.value })
@@ -643,9 +697,9 @@ export function VoucherDrawer({ kind, request, onClose, onSaved }: Props) {
                             }
                           />
                         </Field>
-                        <Field label={amountCol} className="col-span-2" required>
+                        <Field label={amountCol} className="col-span-2" required errKey={`i${idx}.amount`} error={ferr(`i${idx}.amount`)}>
                           <Input
-                            className={inputCls}
+                            className={cn(inputCls, ferr(`i${idx}.amount`) && errCls)}
                             inputMode="decimal"
                             value={it.amountText}
                             onChange={(e) =>
@@ -690,8 +744,12 @@ export function VoucherDrawer({ kind, request, onClose, onSaved }: Props) {
                         <Field
                           label={trField("Account ID / Account Name")}
                           className="col-span-6"
+                          required
+                          errKey={`i${idx}.coa`}
+                          error={ferr(`i${idx}.coa`)}
                         >
                           <SearchableSelect
+                            triggerClassName={ferr(`i${idx}.coa`) ? "border-rose-500" : undefined}
                             value={it.coa_id ?? ""}
                             onChange={(v) => {
                               const coa = (coaRows ?? []).find(
@@ -719,8 +777,9 @@ export function VoucherDrawer({ kind, request, onClose, onSaved }: Props) {
                       </div>
                       {it.paid_type === "Bank" ? (
                         <div className="grid grid-cols-12 items-end gap-2">
-                          <Field label={trField("Bank Code")} className="col-span-4">
+                          <Field label={trField("Bank Code")} className="col-span-4" required errKey={`i${idx}.bank_code`} error={ferr(`i${idx}.bank_code`)}>
                             <SearchableSelect
+                              triggerClassName={ferr(`i${idx}.bank_code`) ? "border-rose-500" : undefined}
                               value={it.bank_code ?? ""}
                               onChange={(v) => {
                                 const b = (bankRows ?? []).find(
@@ -740,27 +799,27 @@ export function VoucherDrawer({ kind, request, onClose, onSaved }: Props) {
                               searchThreshold={6}
                             />
                           </Field>
-                          <Field label={trField("Bank Name")} className="col-span-3">
+                          <Field label={trField("Bank Name")} className="col-span-3" required errKey={`i${idx}.bank_name`} error={ferr(`i${idx}.bank_name`)}>
                             <Input
-                              className={inputCls}
+                              className={cn(inputCls, ferr(`i${idx}.bank_name`) && errCls)}
                               value={it.bank_name ?? ""}
                               onChange={(e) =>
                                 patchItem(idx, { bank_name: e.target.value })
                               }
                             />
                           </Field>
-                          <Field label={trField("Holder Name")} className="col-span-2">
+                          <Field label={trField("Holder Name")} className="col-span-2" required errKey={`i${idx}.holder`} error={ferr(`i${idx}.holder`)}>
                             <Input
-                              className={inputCls}
+                              className={cn(inputCls, ferr(`i${idx}.holder`) && errCls)}
                               value={it.holder_name ?? ""}
                               onChange={(e) =>
                                 patchItem(idx, { holder_name: e.target.value })
                               }
                             />
                           </Field>
-                          <Field label={trField("Bank Account")} className="col-span-3">
+                          <Field label={trField("Bank Account")} className="col-span-3" required errKey={`i${idx}.bank_account`} error={ferr(`i${idx}.bank_account`)}>
                             <Input
-                              className={inputCls}
+                              className={cn(inputCls, ferr(`i${idx}.bank_account`) && errCls)}
                               value={it.bank_account ?? ""}
                               onChange={(e) =>
                                 patchItem(idx, { bank_account: e.target.value })

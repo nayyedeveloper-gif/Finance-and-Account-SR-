@@ -66,7 +66,6 @@ import { Loader2, Pencil, Plus, Trash2, X } from "lucide-react";
 import { useAuthStore } from "@/lib/auth-store";
 import { trField } from "@/lib/i18n/i18n-store";
 import { cn } from "@/lib/utils";
-import { toast } from "sonner";
 
 export type SalesInvoiceDrawerRequest = {
   /** null id = create */
@@ -124,13 +123,28 @@ const REASON_ROWS = [
   { key: "promotion", label: "Promotion အရောင်း" },
 ] as const;
 
-function Field({ label, children, required }: { label: string; children: React.ReactNode; required?: boolean }) {
+function Field({
+  label,
+  children,
+  required,
+  errKey,
+  error,
+}: {
+  label: string;
+  children: React.ReactNode;
+  required?: boolean;
+  errKey?: string;
+  error?: string;
+}) {
   return (
-    <div className="space-y-1">
+    <div className="space-y-1" data-vfield={errKey}>
       <Label className="text-xs text-muted-foreground">
         {label} {required ? <span className="text-destructive">*</span> : null}
       </Label>
       {children}
+      {error ? (
+        <p className="text-[10px] font-medium text-rose-600 dark:text-rose-400">{error}</p>
+      ) : null}
     </div>
   );
 }
@@ -147,17 +161,24 @@ function PayCell({
   label,
   span,
   title,
+  errKey,
+  error,
   children,
 }: {
   label: string;
   span: string;
   title?: string | null;
+  errKey?: string;
+  error?: string;
   children: React.ReactNode;
 }) {
   const cell = (
-    <div className={cn("min-w-0", span)}>
+    <div className={cn("min-w-0", span)} data-vfield={errKey}>
       <div className="mb-0.5 text-[10px] text-muted-foreground">{label}</div>
       {children}
+      {error ? (
+        <p className="mt-0.5 text-[10px] font-medium text-rose-600 dark:text-rose-400">{error}</p>
+      ) : null}
     </div>
   );
   if (!title) return cell;
@@ -183,6 +204,18 @@ export function SalesInvoiceDrawer({ request, onClose, onSaved }: Props) {
   const [nrcMode, setNrcMode] = useState<"registered" | "other">("registered");
   const [confirmDiscard, setConfirmDiscard] = useState(false);
   const [advanceReq, setAdvanceReq] = useState<SaleAdvanceDrawerRequest | null>(null);
+  const [verrs, setVerrs] = useState<Record<string, string>>({});
+  const verr = (k: string) => verrs[k];
+  const errCls = "border-rose-500 focus-visible:ring-rose-500/40";
+  const scrollToFirstError = (errors: Record<string, string>) => {
+    const first = Object.keys(errors)[0];
+    if (!first) return;
+    requestAnimationFrame(() => {
+      document
+        .querySelector(`[data-vfield="${first}"]`)
+        ?.scrollIntoView({ behavior: "smooth", block: "center" });
+    });
+  };
 
   const dirtyRef = useRef(false);
   /** Branch of the item picked this session — stale item is cleared on branch switch. */
@@ -691,62 +724,94 @@ export function SalesInvoiceDrawer({ request, onClose, onSaved }: Props) {
 
   const save = async () => {
     if (!row) return;
-    if (!row.branch_id) {
-      toast.error(trField("Select the branch (ဆိုင်ခွဲအမှတ်)"));
-      return;
-    }
-    if (!row.invoice_no?.trim()) {
-      toast.error(trField("Enter the voucher number"));
-      return;
-    }
-    if (!row.invoice_date) {
-      toast.error(trField("Pick the date"));
-      return;
-    }
-    if (!row.book_type?.trim()) {
-      toast.error(trField("Enter the book type"));
-      return;
-    }
-    if (!row.customer_name?.trim()) {
-      toast.error(trField("Enter the customer name (ဝယ်ယူသူအမည်)"));
-      return;
-    }
-    if (!row.item_code?.trim()) {
-      toast.error(trField("Select the item code"));
-      return;
-    }
+
+    const errors: Record<string, string> = {};
+    if (!row.branch_id) errors.branch_id = trField("Select the branch (ဆိုင်ခွဲအမှတ်)");
+    if (!row.invoice_no?.trim()) errors.invoice_no = trField("Enter the voucher number");
+    if (!row.invoice_date) errors.invoice_date = trField("Pick the date");
+    if (!row.book_type?.trim()) errors.book_type = trField("Enter the book type");
+    if (!row.customer_name?.trim())
+      errors.customer_name = trField("Enter the customer name (ဝယ်ယူသူအမည်)");
+    if (!row.item_code?.trim()) errors.item_code = trField("Select the item code");
+    if (!(row.sale_reason?.normal?.on || row.sale_reason?.promotion?.on))
+      errors.sale_reason = trField("Select an အကြောင်းအရာ option");
+    if (d == null || d.totalDueVoucher == null || d.totalDueVoucher <= 0)
+      errors.total_due = trField("စုစုပေါင်းကျသင့်ငွေ must be greater than zero");
+
     const hasPayment = row.payments.some(
       (p) =>
         (p.account_id ?? "").trim() !== "" ||
+        p.sale_advance_voucher_id != null ||
         Number(p.receipt ?? 0) > 0 ||
         Number(p.payment ?? 0) > 0,
     );
-    if (!hasPayment) {
-      toast.error(trField("Fill at least one payment row"));
-      return;
-    }
-    // Reject advance receipts above the voucher's remaining balance.
-    const advanceTotals = new Map<string, number>();
+    if (!hasPayment) errors.payments = trField("Fill at least one payment row");
+
+    const bankErr = trField(
+      "Bank Code, Bank Name, Holder Name, and Bank Account are required when Paid Type is Bank",
+    );
+    const advanceTotals = new Map<string, { amount: number; keys: string[] }>();
+    let creditTotal = 0;
     for (const p of row.payments) {
-      if (p.paid_type === "Advance" && p.sale_advance_voucher_id) {
-        const vid = p.sale_advance_voucher_id;
-        advanceTotals.set(vid, (advanceTotals.get(vid) ?? 0) + Number(p.receipt ?? 0));
+      const k = p.clientKey;
+      const receipt = Number(p.receipt ?? 0);
+      const payment = Number(p.payment ?? 0);
+      if (p.paid_type === "Bank") {
+        if (!p.bank_code?.trim()) errors[`p.${k}.bank_code`] = bankErr;
+        if (!p.bank_name?.trim()) errors[`p.${k}.bank_name`] = bankErr;
+        if (!p.holder_name?.trim()) errors[`p.${k}.holder_name`] = bankErr;
+        if (!p.bank_account?.trim()) errors[`p.${k}.bank_account`] = bankErr;
+      }
+      if (p.paid_type === "Advance") {
+        if (!p.sale_advance_voucher_id) {
+          errors[`p.${k}.voucher`] = trField("Select a Sale Advance Voucher.");
+        } else {
+          const t = advanceTotals.get(p.sale_advance_voucher_id) ?? { amount: 0, keys: [] };
+          t.amount += receipt;
+          t.keys.push(k);
+          advanceTotals.set(p.sale_advance_voucher_id, t);
+        }
+        if (receipt <= 0) errors[`p.${k}.receipt`] = trField("Advance rows require Receipt > 0.");
+        if (Math.abs(payment) > 0.005)
+          errors[`p.${k}.payment`] = trField("Advance rows cannot have a Payment amount.");
+      } else if (p.paid_type === "Credit") {
+        if (receipt <= 0) errors[`p.${k}.receipt`] = trField("Credit rows require Receipt > 0.");
+        if (Math.abs(payment) > 0.005)
+          errors[`p.${k}.payment`] = trField("Credit rows cannot have a Payment amount.");
+        creditTotal += receipt;
+      } else {
+        if (!p.account_id?.trim()) errors[`p.${k}.account_id`] = trField("Account ID is required.");
+        if (receipt <= 0 && payment <= 0)
+          errors[`p.${k}.receipt`] = trField("Receipt or Payment must be greater than zero.");
       }
     }
-    for (const [vid, amount] of advanceTotals) {
+    for (const [vid, t] of advanceTotals) {
       const cap = advanceCapFor(vid);
-      if (cap !== null && amount > cap + 0.005) {
+      if (cap !== null && t.amount > cap + 0.005) {
         const v = (openAdvances ?? []).find((x) => x.id === vid);
-        toast.error(
-          `${v?.voucher_no ?? trField("Advance")}: ${trField("Sale Advance receipt exceeds the remaining balance")} (${trField("Available")}: ${formatMoney(cap)})`,
-        );
-        return;
+        const msg = `${v?.voucher_no ?? trField("Advance")}: ${trField("Sale Advance receipt exceeds the remaining balance")} (${trField("Available")}: ${formatMoney(cap)})`;
+        t.keys.forEach((k) => {
+          errors[`p.${k}.voucher`] = msg;
+        });
       }
     }
-    if (!(row.sale_reason?.normal?.on || row.sale_reason?.promotion?.on)) {
-      toast.error(trField("Select an အကြောင်းအရာ option"));
+    if (
+      d != null &&
+      d.totalDueVoucher != null &&
+      Math.abs(d.netReceipt + creditTotal - d.totalDueVoucher) > 0.005
+    ) {
+      errors.settlement = trField(
+        "Settlement mismatch: Net Receipt Amount must equal စုစုပေါင်းကျသင့်ငွေ.",
+      );
+    }
+
+    if (Object.keys(errors).length) {
+      setVerrs(errors);
+      scrollToFirstError(errors);
       return;
     }
+    setVerrs({});
+
     const payload = {
       ...payloadOf(row),
       w_diamond_gold_gram: d?.wDiamondGold ?? null,
@@ -953,9 +1018,10 @@ export function SalesInvoiceDrawer({ request, onClose, onSaved }: Props) {
                 {groupCard(
                   trField("ပြေစာ အချက်အလက်များ"),
                   <div className="grid grid-cols-2 gap-3">
-                    <Field label={trField("ဆိုင်ခွဲအမှတ်")} required>
+                    <Field label={trField("ဆိုင်ခွဲအမှတ်")} required errKey="branch_id" error={verr("branch_id")}>
                       {editable ? (
                         <SearchableSelect
+                          triggerClassName={verr("branch_id") ? "border-rose-500" : undefined}
                           value={row.branch_id ?? ""}
                           onChange={(v) => {
                             const next = v || null;
@@ -992,10 +1058,10 @@ export function SalesInvoiceDrawer({ request, onClose, onSaved }: Props) {
                         />
                       )}
                     </Field>
-                    <Field label={trField("ပြေစာအမှတ်")} required>
+                    <Field label={trField("ပြေစာအမှတ်")} required errKey="invoice_no" error={verr("invoice_no")}>
                       {editable ? (
                         <Input
-                          className={inputCls}
+                          className={cn(inputCls, verr("invoice_no") && errCls)}
                           value={row.invoice_no ?? ""}
                           onChange={(e) => patch({ invoice_no: e.target.value })}
                         />
@@ -1003,11 +1069,11 @@ export function SalesInvoiceDrawer({ request, onClose, onSaved }: Props) {
                         <ReadOnly value={row.invoice_no} />
                       )}
                     </Field>
-                    <Field label={trField("ရက်စွဲ")} required>
+                    <Field label={trField("ရက်စွဲ")} required errKey="invoice_date" error={verr("invoice_date")}>
                       {editable ? (
                         <Input
                           type="date"
-                          className={inputCls}
+                          className={cn(inputCls, verr("invoice_date") && errCls)}
                           value={row.invoice_date ?? ""}
                           onChange={(e) => patch({ invoice_date: e.target.value })}
                         />
@@ -1027,7 +1093,7 @@ export function SalesInvoiceDrawer({ request, onClose, onSaved }: Props) {
                         <ReadOnly value={row.channel} />
                       )}
                     </Field>
-                    <Field label={trField("Book Type")} required>
+                    <Field label={trField("Book Type")} required errKey="book_type" error={verr("book_type")}>
                       {editable ? (
                         <SegmentedPillToggle
                           variant="wide"
@@ -1044,10 +1110,10 @@ export function SalesInvoiceDrawer({ request, onClose, onSaved }: Props) {
                 {groupCard(
                   trField("ဖောက်သည်အချက်အလက်များ"),
                   <div className="grid grid-cols-2 gap-3">
-                    <Field label={trField("ဝယ်ယူသူအမည်")} required>
+                    <Field label={trField("ဝယ်ယူသူအမည်")} required errKey="customer_name" error={verr("customer_name")}>
                       {editable ? (
                         <Input
-                          className={inputCls}
+                          className={cn(inputCls, verr("customer_name") && errCls)}
                           value={row.customer_name ?? ""}
                           onChange={(e) => patch({ customer_name: e.target.value || null })}
                         />
@@ -1252,9 +1318,10 @@ export function SalesInvoiceDrawer({ request, onClose, onSaved }: Props) {
                 trField("ပစ္စည်းအချက်အလက်များ"),
                 <div className="space-y-3">
                   <div className="max-w-sm">
-                    <Field label={trField("Item Code")} required>
+                    <Field label={trField("Item Code")} required errKey="item_code" error={verr("item_code")}>
                       {editable ? (
                         <SearchableSelect
+                          triggerClassName={verr("item_code") ? "border-rose-500" : undefined}
                           value={row.item_code ?? ""}
                           onChange={onItemCode}
                           options={itemCodeOptions}
@@ -1601,6 +1668,14 @@ export function SalesInvoiceDrawer({ request, onClose, onSaved }: Props) {
                         )}
                       </tbody>
                     </table>
+                    {verr("total_due") ? (
+                      <p
+                        data-vfield="total_due"
+                        className="mt-2 text-[10px] font-medium text-rose-600 dark:text-rose-400"
+                      >
+                        {verr("total_due")}
+                      </p>
+                    ) : null}
                     <div className="mt-3 grid grid-cols-3 gap-3">
                       <Field label={trField("Sale Amount")}>
                         <ReadOnly value={formatMoney(d?.saleAmount ?? null)} />
@@ -1735,6 +1810,14 @@ export function SalesInvoiceDrawer({ request, onClose, onSaved }: Props) {
                             )}
                           </Field>
                         </div>
+                        {verr("sale_reason") ? (
+                          <p
+                            data-vfield="sale_reason"
+                            className="col-span-12 text-[10px] font-medium text-rose-600 dark:text-rose-400"
+                          >
+                            {verr("sale_reason")}
+                          </p>
+                        ) : null}
                       </div>
                     );
                   })(),
@@ -1778,6 +1861,22 @@ export function SalesInvoiceDrawer({ request, onClose, onSaved }: Props) {
                   {trField("ငွေပေးချေမှု အချက်အလက်များ")} <span className="text-destructive">*</span>
                 </>,
                 <div className="space-y-2">
+                  {verr("settlement") ? (
+                    <p
+                      data-vfield="settlement"
+                      className="rounded-md border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-medium text-rose-600 dark:border-rose-900/60 dark:bg-rose-950/40 dark:text-rose-400"
+                    >
+                      {verr("settlement")}
+                    </p>
+                  ) : null}
+                  {verr("payments") ? (
+                    <p
+                      data-vfield="payments"
+                      className="rounded-md border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-medium text-rose-600 dark:border-rose-900/60 dark:bg-rose-950/40 dark:text-rose-400"
+                    >
+                      {verr("payments")}
+                    </p>
+                  ) : null}
                   {editable && matchedAdvance &&
                   !row.payments.some(
                     (p) => p.sale_advance_voucher_id === matchedAdvance.id,
@@ -1831,7 +1930,10 @@ export function SalesInvoiceDrawer({ request, onClose, onSaved }: Props) {
                       ) : null}
                       <div className="grid grid-cols-12 gap-3">
                         {p.paid_type === "Advance" ? (
-                          <div className="col-span-12 rounded-md border border-amber-500/40 bg-amber-500/5 p-2">
+                          <div
+                            className="col-span-12 rounded-md border border-amber-500/40 bg-amber-500/5 p-2"
+                            data-vfield={`p.${p.clientKey}.voucher`}
+                          >
                             <div className="mb-0.5 flex items-center justify-between gap-2">
                               <span className="text-[10px] text-muted-foreground">
                                 {trField("Sale Advance Voucher")}
@@ -1839,6 +1941,7 @@ export function SalesInvoiceDrawer({ request, onClose, onSaved }: Props) {
                             </div>
                             {editable ? (
                               <SearchableSelect
+                                triggerClassName={verr(`p.${p.clientKey}.voucher`) ? "border-rose-500" : undefined}
                                 value={p.sale_advance_voucher_id ?? ""}
                                 onChange={(v) => v && applyAdvance(v, p.clientKey)}
                                 options={advanceOptions.filter(
@@ -1864,11 +1967,18 @@ export function SalesInvoiceDrawer({ request, onClose, onSaved }: Props) {
                                   : "—"}
                               </div>
                             )}
+                            {verr(`p.${p.clientKey}.voucher`) ? (
+                              <p className="mt-1 text-[10px] font-medium text-rose-600 dark:text-rose-400">
+                                {verr(`p.${p.clientKey}.voucher`)}
+                              </p>
+                            ) : null}
                           </div>
                         ) : null}
                         <PayCell
                           label={trField("Account ID")}
                           span="col-span-12 sm:col-span-3"
+                          errKey={`p.${p.clientKey}.account_id`}
+                          error={verr(`p.${p.clientKey}.account_id`)}
                           title={
                             coaOptions.find((o) => o.value === p.account_id)?.label ??
                             p.account_id
@@ -1876,6 +1986,7 @@ export function SalesInvoiceDrawer({ request, onClose, onSaved }: Props) {
                         >
                           {editable && p.paid_type !== "Advance" && p.paid_type !== "Credit" ? (
                             <SearchableSelect
+                              triggerClassName={verr(`p.${p.clientKey}.account_id`) ? "border-rose-500" : undefined}
                               value={p.account_id ?? ""}
                               onChange={(v) => onCoaSelect(p.clientKey, v)}
                               options={coaOptions}
@@ -1948,6 +2059,8 @@ export function SalesInvoiceDrawer({ request, onClose, onSaved }: Props) {
                             <PayCell
                               label={trField("Bank Code")}
                               span="col-span-12 sm:col-span-3"
+                              errKey={`p.${p.clientKey}.bank_code`}
+                              error={verr(`p.${p.clientKey}.bank_code`)}
                               title={
                                 bankOptions.find((o) => o.value === p.bank_code)?.label ??
                                 p.bank_code
@@ -1955,6 +2068,7 @@ export function SalesInvoiceDrawer({ request, onClose, onSaved }: Props) {
                             >
                               {editable ? (
                                 <SearchableSelect
+                                  triggerClassName={verr(`p.${p.clientKey}.bank_code`) ? "border-rose-500" : undefined}
                                   value={p.bank_code ?? ""}
                                   onChange={(v) => onBankSelect(p.clientKey, v)}
                                   options={bankOptions}
@@ -1965,13 +2079,23 @@ export function SalesInvoiceDrawer({ request, onClose, onSaved }: Props) {
                                 <div className="px-1.5 py-1.5 text-sm">{p.bank_code ?? "—"}</div>
                               )}
                             </PayCell>
-                            <PayCell label={trField("Bank Name")} span="col-span-12 sm:col-span-3">
+                            <PayCell
+                              label={trField("Bank Name")}
+                              span="col-span-12 sm:col-span-3"
+                              errKey={`p.${p.clientKey}.bank_name`}
+                              error={verr(`p.${p.clientKey}.bank_name`)}
+                            >
                               <TruncatedText className="px-1.5 py-1.5 text-sm">{p.bank_name ?? "—"}</TruncatedText>
                             </PayCell>
-                            <PayCell label={trField("Holder Name")} span="col-span-12 sm:col-span-3">
+                            <PayCell
+                              label={trField("Holder Name")}
+                              span="col-span-12 sm:col-span-3"
+                              errKey={`p.${p.clientKey}.holder_name`}
+                              error={verr(`p.${p.clientKey}.holder_name`)}
+                            >
                               {editable ? (
                                 <Input
-                                  className={inputCls}
+                                  className={cn(inputCls, verr(`p.${p.clientKey}.holder_name`) && errCls)}
                                   value={p.holder_name ?? ""}
                                   onChange={(e) =>
                                     patchPay(p.clientKey, { holder_name: e.target.value || null })
@@ -1981,10 +2105,15 @@ export function SalesInvoiceDrawer({ request, onClose, onSaved }: Props) {
                                 <TruncatedText className="px-1.5 py-1.5 text-sm">{p.holder_name ?? "—"}</TruncatedText>
                               )}
                             </PayCell>
-                            <PayCell label={trField("Bank Account")} span="col-span-12 sm:col-span-3">
+                            <PayCell
+                              label={trField("Bank Account")}
+                              span="col-span-12 sm:col-span-3"
+                              errKey={`p.${p.clientKey}.bank_account`}
+                              error={verr(`p.${p.clientKey}.bank_account`)}
+                            >
                               {editable ? (
                                 <Input
-                                  className={inputCls}
+                                  className={cn(inputCls, verr(`p.${p.clientKey}.bank_account`) && errCls)}
                                   value={p.bank_account ?? ""}
                                   onChange={(e) =>
                                     patchPay(p.clientKey, { bank_account: e.target.value || null })
@@ -1996,13 +2125,18 @@ export function SalesInvoiceDrawer({ request, onClose, onSaved }: Props) {
                             </PayCell>
                           </>
                         ) : null}
-                        <PayCell label={trField("Receipt")} span="col-span-6 sm:col-span-3">
+                        <PayCell
+                          label={trField("Receipt")}
+                          span="col-span-6 sm:col-span-3"
+                          errKey={`p.${p.clientKey}.receipt`}
+                          error={verr(`p.${p.clientKey}.receipt`)}
+                        >
                           {editable ? (
                             <>
                               <Input
                                 className={cn(
                                   numCls,
-                                  advanceOver(p) &&
+                                  (advanceOver(p) || verr(`p.${p.clientKey}.receipt`)) &&
                                     "border-rose-500 text-rose-600 focus-visible:ring-rose-500/40 dark:text-rose-400",
                                 )}
                                 inputMode="decimal"
@@ -2053,10 +2187,15 @@ export function SalesInvoiceDrawer({ request, onClose, onSaved }: Props) {
                             </div>
                           )}
                         </PayCell>
-                        <PayCell label={trField("Payment")} span="col-span-6 sm:col-span-3">
+                        <PayCell
+                          label={trField("Payment")}
+                          span="col-span-6 sm:col-span-3"
+                          errKey={`p.${p.clientKey}.payment`}
+                          error={verr(`p.${p.clientKey}.payment`)}
+                        >
                           {editable ? (
                             <Input
-                              className={numCls}
+                              className={cn(numCls, verr(`p.${p.clientKey}.payment`) && errCls)}
                               inputMode="decimal"
                               disabled={p.paid_type === "Advance"}
                               title={

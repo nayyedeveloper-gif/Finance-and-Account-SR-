@@ -124,19 +124,28 @@ function Field({
   required,
   children,
   className,
+  errKey,
+  error,
 }: {
   label: string;
   required?: boolean;
   children: React.ReactNode;
   className?: string;
+  errKey?: string;
+  error?: string;
 }) {
   return (
-    <div className={cn("space-y-1.5", className)}>
+    <div className={cn("space-y-1.5", className)} data-ferr={errKey}>
       <label className="text-xs font-medium text-muted-foreground">
         {label}
         {required ? <span className="ml-0.5 text-rose-500">*</span> : null}
       </label>
       {children}
+      {error ? (
+        <p className="text-[10px] font-medium text-rose-600 dark:text-rose-400">
+          {error}
+        </p>
+      ) : null}
     </div>
   );
 }
@@ -264,6 +273,19 @@ export function AccountReceivableDrawer({ request, onClose, onSaved }: Props) {
   const receipts = row?.receipts ?? [];
   const receiptOver = (parseAmountInput(receiptText) ?? 0) - balance > 0.005;
 
+  const [ferrs, setFerrs] = useState<Record<string, string>>({});
+  const ferr = (k: string) => ferrs[k];
+  const errCls = "border-rose-500 focus-visible:ring-rose-500/40";
+  const scrollToFirstError = (errors: Record<string, string>) => {
+    const first = Object.keys(errors)[0];
+    if (!first) return;
+    requestAnimationFrame(() => {
+      document
+        .querySelector(`[data-ferr="${first}"]`)
+        ?.scrollIntoView({ behavior: "smooth", block: "center" });
+    });
+  };
+
   /** "Capped" warning flash when typing above the AR Balance. */
   const [capHit, setCapHit] = useState(false);
   const capTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -332,23 +354,40 @@ export function AccountReceivableDrawer({ request, onClose, onSaved }: Props) {
   const onReceive = async () => {
     if (!arId || busy) return;
     const amount = parseAmountInput(receiptText);
-    if (!receiptDraft.receipt_date) {
-      toast.error("Receipt Date is required");
-      return;
+
+    const errors: Record<string, string> = {};
+    if (!receiptDraft.receipt_date)
+      errors["rc.date"] = trField("Receipt Date is required.");
+    if (!receiptDraft.coa_id?.trim())
+      errors["rc.coa"] = trField("Account ID is required.");
+    if (receiptDraft.method === "Bank") {
+      const bankErr = trField(
+        "Bank Code, Bank Name, Holder Name, and Bank Account are required when Paid Type is Bank",
+      );
+      if (!receiptDraft.bank_code?.trim()) errors["rc.bank_code"] = bankErr;
+      if (!receiptDraft.bank_name?.trim()) errors["rc.bank_name"] = bankErr;
+      if (!receiptDraft.holder_name?.trim()) errors["rc.holder"] = bankErr;
+      if (!receiptDraft.bank_account?.trim()) errors["rc.bank_account"] = bankErr;
     }
     if (!amount || amount <= 0) {
-      toast.error("Receipt Amount must be greater than zero");
+      errors["rc.amount"] = trField("Receipt Amount must be greater than zero");
+    } else if (amount - balance > 0.005) {
+      errors["rc.amount"] = trField(
+        `Receipt Amount cannot exceed AR Balance (${formatMoney(balance)})`,
+      );
+    }
+    if (Object.keys(errors).length) {
+      setFerrs(errors);
+      scrollToFirstError(errors);
       return;
     }
-    if (amount - balance > 0.005) {
-      toast.error(`Receipt Amount cannot exceed AR Balance (${formatMoney(balance)})`);
-      return;
-    }
+    setFerrs({});
+
     setBusy(true);
     try {
       const res = await receivePayment(arId, {
         ...receiptDraft,
-        amount,
+        amount: amount!,
       });
       if (res !== null) {
         setReceiptDraft(emptyReceipt());
@@ -668,10 +707,10 @@ export function AccountReceivableDrawer({ request, onClose, onSaved }: Props) {
                     </div>
                   </div>
                   <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-                    <Field label={trField("Receipt Date")} required>
+                    <Field label={trField("Receipt Date")} required errKey="rc.date" error={ferr("rc.date")}>
                       <Input
                         type="date"
-                        className={inputCls}
+                        className={cn(inputCls, ferr("rc.date") && errCls)}
                         value={receiptDraft.receipt_date}
                         onChange={(e) => setReceiptDraft((d) => ({ ...d, receipt_date: e.target.value }))}
                       />
@@ -692,9 +731,9 @@ export function AccountReceivableDrawer({ request, onClose, onSaved }: Props) {
                         ]}
                       />
                     </Field>
-                    <Field label={trField("Receipt Amount")} required>
+                    <Field label={trField("Receipt Amount")} required errKey="rc.amount" error={ferr("rc.amount")}>
                       <Input
-                        className={cn(inputCls, "text-right", receiptOver && "border-rose-500 text-rose-600 dark:text-rose-400")}
+                        className={cn(inputCls, "text-right", (receiptOver || ferr("rc.amount")) && "border-rose-500 text-rose-600 dark:text-rose-400")}
                         inputMode="decimal"
                         value={receiptText}
                         onChange={(e) => {
@@ -728,8 +767,9 @@ export function AccountReceivableDrawer({ request, onClose, onSaved }: Props) {
                         </p>
                       ) : null}
                     </Field>
-                    <Field label={trField("COA ID / COA Name")}>
+                    <Field label={trField("COA ID / COA Name")} required errKey="rc.coa" error={ferr("rc.coa")}>
                       <SearchableSelect
+                        triggerClassName={ferr("rc.coa") ? "border-rose-500" : undefined}
                         value={receiptDraft.coa_id ?? ""}
                         onChange={(v) => {
                           const coa = (coaRows ?? []).find((r) => r.account_id === v);
@@ -746,8 +786,9 @@ export function AccountReceivableDrawer({ request, onClose, onSaved }: Props) {
                     </Field>
                     {receiptDraft.method === "Bank" ? (
                       <>
-                        <Field label={trField("Bank Code")}>
+                        <Field label={trField("Bank Code")} required errKey="rc.bank_code" error={ferr("rc.bank_code")}>
                           <SearchableSelect
+                            triggerClassName={ferr("rc.bank_code") ? "border-rose-500" : undefined}
                             value={receiptDraft.bank_code ?? ""}
                             onChange={(v) => {
                               const b = (bankRows ?? []).find((r) => r.bank_code === v);
@@ -764,23 +805,23 @@ export function AccountReceivableDrawer({ request, onClose, onSaved }: Props) {
                             searchThreshold={6}
                           />
                         </Field>
-                        <Field label={trField("Bank Name")}>
+                        <Field label={trField("Bank Name")} required errKey="rc.bank_name" error={ferr("rc.bank_name")}>
                           <Input
-                            className={inputCls}
+                            className={cn(inputCls, ferr("rc.bank_name") && errCls)}
                             value={receiptDraft.bank_name ?? ""}
                             onChange={(e) => setReceiptDraft((d) => ({ ...d, bank_name: e.target.value }))}
                           />
                         </Field>
-                        <Field label={trField("Holder Name")}>
+                        <Field label={trField("Holder Name")} required errKey="rc.holder" error={ferr("rc.holder")}>
                           <Input
-                            className={inputCls}
+                            className={cn(inputCls, ferr("rc.holder") && errCls)}
                             value={receiptDraft.holder_name ?? ""}
                             onChange={(e) => setReceiptDraft((d) => ({ ...d, holder_name: e.target.value }))}
                           />
                         </Field>
-                        <Field label={trField("Bank Account")}>
+                        <Field label={trField("Bank Account")} required errKey="rc.bank_account" error={ferr("rc.bank_account")}>
                           <Input
-                            className={inputCls}
+                            className={cn(inputCls, ferr("rc.bank_account") && errCls)}
                             value={receiptDraft.bank_account ?? ""}
                             onChange={(e) => setReceiptDraft((d) => ({ ...d, bank_account: e.target.value }))}
                           />

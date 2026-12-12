@@ -148,17 +148,26 @@ function Field({
   label,
   children,
   required,
+  errKey,
+  error,
 }: {
   label: string;
   children: React.ReactNode;
   required?: boolean;
+  errKey?: string;
+  error?: string;
 }) {
   return (
-    <div className="space-y-1">
+    <div className="space-y-1" data-ferr={errKey}>
       <Label className="text-xs text-muted-foreground">
         {label} {required ? <span className="text-destructive">*</span> : null}
       </Label>
       {children}
+      {error ? (
+        <p className="text-[10px] font-medium text-rose-600 dark:text-rose-400">
+          {error}
+        </p>
+      ) : null}
     </div>
   );
 }
@@ -281,6 +290,18 @@ export function SaleAdvanceVoucherDrawer({ request, onClose, onSaved }: Props) {
   const [confirmDiscard, setConfirmDiscard] = useState(false);
   const [invoiceReq, setInvoiceReq] = useState<SalesInvoiceDrawerRequest | null>(null);
   const dirtyRef = useRef(false);
+  const [ferrs, setFerrs] = useState<Record<string, string>>({});
+  const ferr = (k: string) => ferrs[k];
+  const errCls = "border-rose-500 focus-visible:ring-rose-500/40";
+  const scrollToFirstError = (errors: Record<string, string>) => {
+    const first = Object.keys(errors)[0];
+    if (!first) return;
+    requestAnimationFrame(() => {
+      document
+        .querySelector(`[data-ferr="${first}"]`)
+        ?.scrollIntoView({ behavior: "smooth", block: "center" });
+    });
+  };
 
   const voucherId = request?.id ?? null;
   const { data: voucher, loading: initialLoading } = useFaSrSaleAdvanceVoucher(
@@ -468,24 +489,39 @@ export function SaleAdvanceVoucherDrawer({ request, onClose, onSaved }: Props) {
 
   const save = async () => {
     if (!draft) return;
-    if (!draft.customer_name.trim()) {
-      toast.error(trField("ဝယ်ယူသူအမည် is required"));
-      return;
-    }
-    if (!draft.branch_id) {
-      toast.error(trField("ဆိုင်ခွဲအမှတ် is required"));
-      return;
-    }
+
+    const errors: Record<string, string> = {};
+    if (!draft.branch_id) errors.branch = trField("ဆိုင်ခွဲအမှတ် is required.");
+    if (!draft.entry_date) errors.date = trField("ရက်စွဲ is required.");
+    if (!draft.customer_name.trim())
+      errors.customer = trField("ဝယ်ယူသူအမည် is required.");
     const lines = draft.lines.filter((l) => (l.receipt_amount ?? 0) > 0);
     if (!lines.length) {
-      toast.error(trField("Add at least one line with a receipt amount"));
+      errors.lines = trField("Add at least one line with a receipt amount");
+    }
+    const bankErr = trField(
+      "Bank Code, Bank Name, Holder Name, and Bank Account are required when Paid Type is Bank",
+    );
+    draft.lines.forEach((l) => {
+      if (l.method === "Bank") {
+        if (!l.bank_code?.trim()) errors[`l.${l.clientKey}.bank_code`] = bankErr;
+        if (!l.bank_name?.trim()) errors[`l.${l.clientKey}.bank_name`] = bankErr;
+        if (!l.holder_name?.trim()) errors[`l.${l.clientKey}.holder_name`] = bankErr;
+        if (!l.bank_account?.trim()) errors[`l.${l.clientKey}.bank_account`] = bankErr;
+      }
+    });
+    if (Object.keys(errors).length) {
+      setFerrs(errors);
+      scrollToFirstError(errors);
       return;
     }
+    setFerrs({});
+
     const payload: FaSrSaleAdvanceInput = {
       coa_id: draft.coa_id,
       jewellery_type: draft.jewellery_type,
       entry_date: draft.entry_date,
-      branch_id: draft.branch_id,
+      branch_id: draft.branch_id!,
       customer_name: draft.customer_name.trim(),
       nrc_no: nrcMode === "registered" ? composeNrc(nrc) : normalizeBurmeseNrc(draft.nrc_no),
       phone: normalizePhone(draft.phone),
@@ -645,11 +681,11 @@ export function SaleAdvanceVoucherDrawer({ request, onClose, onSaved }: Props) {
                       />
                     )}
                   </Field>
-                  <Field label={trField("ရက်စွဲ")} required>
+                  <Field label={trField("ရက်စွဲ")} required errKey="date" error={ferr("date")}>
                     {editable ? (
                       <Input
                         type="date"
-                        className={inputCls}
+                        className={cn(inputCls, ferr("date") && errCls)}
                         value={draft.entry_date}
                         onChange={(e) => patch({ entry_date: e.target.value })}
                       />
@@ -657,9 +693,10 @@ export function SaleAdvanceVoucherDrawer({ request, onClose, onSaved }: Props) {
                       <ReadOnly value={draft.entry_date} />
                     )}
                   </Field>
-                  <Field label={trField("ဆိုင်ခွဲအမှတ်")} required>
+                  <Field label={trField("ဆိုင်ခွဲအမှတ်")} required errKey="branch" error={ferr("branch")}>
                     {editable ? (
                       <SearchableSelect
+                        triggerClassName={ferr("branch") ? "border-rose-500" : undefined}
                         value={draft.branch_id ?? ""}
                         onChange={(v) => patch({ branch_id: v || null })}
                         options={branchOptions}
@@ -678,10 +715,10 @@ export function SaleAdvanceVoucherDrawer({ request, onClose, onSaved }: Props) {
               {/* Customer */}
               <div className="rounded-lg border border-border/70 bg-card/40 p-4">
                 <div className="grid grid-cols-2 gap-3">
-                  <Field label={trField("ဝယ်ယူသူအမည်")} required>
+                  <Field label={trField("ဝယ်ယူသူအမည်")} required errKey="customer" error={ferr("customer")}>
                     {editable ? (
                       <Input
-                        className={inputCls}
+                        className={cn(inputCls, ferr("customer") && errCls)}
                         value={draft.customer_name}
                         onChange={(e) => patch({ customer_name: e.target.value })}
                       />
@@ -956,11 +993,11 @@ export function SaleAdvanceVoucherDrawer({ request, onClose, onSaved }: Props) {
                             <div className="px-1.5 py-1.5 text-sm">{line.method ?? "—"}</div>
                           )}
                         </div>
-                        <div className="col-span-2 min-w-0">
+                        <div className="col-span-2 min-w-0" data-ferr={`l.${line.clientKey}.amount`}>
                           <div className="mb-0.5 text-[10px] text-muted-foreground">{trField("Receipt Amount")}</div>
                           {editable ? (
                             <Input
-                              className={numCls}
+                              className={cn(numCls, ferr(`l.${line.clientKey}.amount`) && errCls)}
                               inputMode="decimal"
                               value={line.receipt_amount || ""}
                               onChange={(e) =>
@@ -991,10 +1028,11 @@ export function SaleAdvanceVoucherDrawer({ request, onClose, onSaved }: Props) {
                         </div>
                         {line.method === "Bank" ? (
                           <div className="col-span-12 grid grid-cols-12 gap-x-2 rounded-md border border-dashed border-border/60 bg-muted/20 p-2">
-                            <div className="col-span-3 min-w-0">
+                            <div className="col-span-3 min-w-0" data-ferr={`l.${line.clientKey}.bank_code`}>
                               <div className="mb-0.5 text-[10px] text-muted-foreground">{trField("Bank Code")}</div>
                               {editable ? (
                                 <SearchableSelect
+                                  triggerClassName={ferr(`l.${line.clientKey}.bank_code`) ? "border-rose-500" : undefined}
                                   value={line.bank_code ?? ""}
                                   onChange={(v) => onBankSelect(line.clientKey, v)}
                                   options={bankOptions}
@@ -1005,17 +1043,20 @@ export function SaleAdvanceVoucherDrawer({ request, onClose, onSaved }: Props) {
                                 <div className="px-1.5 py-1.5 text-sm">{line.bank_code ?? "—"}</div>
                               )}
                             </div>
-                            <div className="col-span-3 min-w-0">
+                            <div className="col-span-3 min-w-0" data-ferr={`l.${line.clientKey}.bank_name`}>
                               <div className="mb-0.5 text-[10px] text-muted-foreground">{trField("Bank Name")}</div>
                               <TruncatedText className="px-1.5 py-1.5 text-sm">
                                 {line.bank_name ?? "—"}
                               </TruncatedText>
+                              {ferr(`l.${line.clientKey}.bank_name`) ? (
+                                <p className="text-[10px] font-medium text-rose-600 dark:text-rose-400">{ferr(`l.${line.clientKey}.bank_name`)}</p>
+                              ) : null}
                             </div>
-                            <div className="col-span-3 min-w-0">
+                            <div className="col-span-3 min-w-0" data-ferr={`l.${line.clientKey}.holder_name`}>
                               <div className="mb-0.5 text-[10px] text-muted-foreground">{trField("Holder Name")}</div>
                               {editable ? (
                                 <Input
-                                  className={inputCls}
+                                  className={cn(inputCls, ferr(`l.${line.clientKey}.holder_name`) && errCls)}
                                   value={line.holder_name ?? ""}
                                   onChange={(e) =>
                                     patchLine(line.clientKey, {
@@ -1027,11 +1068,11 @@ export function SaleAdvanceVoucherDrawer({ request, onClose, onSaved }: Props) {
                                 <div className="px-1.5 py-1.5 text-sm">{line.holder_name ?? "—"}</div>
                               )}
                             </div>
-                            <div className="col-span-3 min-w-0">
+                            <div className="col-span-3 min-w-0" data-ferr={`l.${line.clientKey}.bank_account`}>
                               <div className="mb-0.5 text-[10px] text-muted-foreground">{trField("Bank Account")}</div>
                               {editable ? (
                                 <Input
-                                  className={inputCls}
+                                  className={cn(inputCls, ferr(`l.${line.clientKey}.bank_account`) && errCls)}
                                   value={line.bank_account ?? ""}
                                   onChange={(e) =>
                                     patchLine(line.clientKey, {
@@ -1048,6 +1089,14 @@ export function SaleAdvanceVoucherDrawer({ request, onClose, onSaved }: Props) {
                       </div>
                     </div>
                   ))}
+                  {ferr("lines") ? (
+                    <p
+                      data-ferr="lines"
+                      className="rounded-md border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-medium text-rose-600 dark:border-rose-900/60 dark:bg-rose-950/40 dark:text-rose-400"
+                    >
+                      {ferr("lines")}
+                    </p>
+                  ) : null}
                   {editable ? (
                     <Button
                       type="button"

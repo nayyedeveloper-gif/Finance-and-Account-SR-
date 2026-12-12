@@ -86,6 +86,7 @@ class PurchaseInvoiceController extends Controller
         $orgId = $this->context->organizationId();
         $validated = $this->validatePayload($request, $orgId);
         $payments = $this->validatedPayments($request) ?? $this->defaultPayments();
+        $this->validatePaymentRows($payments, $validated['total_due_voucher'] ?? null);
 
         $row = DB::transaction(function () use ($orgId, $validated, $payments, $request) {
             $invoice = PurchaseInvoice::create([
@@ -112,6 +113,9 @@ class PurchaseInvoiceController extends Controller
         $row = $this->orgQuery()->findOrFail($id);
         $validated = $this->validatePayload($request, $orgId, $row->id);
         $payments = $this->validatedPayments($request);
+        if ($payments !== null) {
+            $this->validatePaymentRows($payments, $validated['total_due_voucher'] ?? null);
+        }
 
         DB::transaction(function () use ($row, $validated, $payments) {
             $row->update($validated);
@@ -440,6 +444,55 @@ class PurchaseInvoiceController extends Controller
             || $line['payment'] != 0)->values()->all();
     }
 
+    /**
+     * Strict financial rules on the payment grid — bank detail required for
+     * Bank rows, COA + a positive Receipt or Payment for every row, and a
+     * settlement check: Net Receipt must equal စုစုပေါင်းကျသင့်ငွေ.
+     */
+    private function validatePaymentRows(array $payments, ?float $voucherAmount): void
+    {
+        $errors = [];
+        $net = 0.0;
+
+        if (count($payments) === 0) {
+            $errors['payments'] = 'At least one payment row is required.';
+        }
+
+        foreach ($payments as $i => $p) {
+            $type = $p['paid_type'] ?? 'Cash';
+            $receipt = (float) ($p['receipt'] ?? 0);
+            $payment = (float) ($p['payment'] ?? 0);
+
+            if ($type === 'Bank') {
+                foreach (['bank_code', 'bank_name', 'holder_name', 'bank_account'] as $f) {
+                    $v = trim((string) ($p[$f] ?? ''));
+                    if ($v === '' || $v === '—') {
+                        $errors["payments.{$i}.{$f}"] =
+                            'Bank Code, Bank Name, Holder Name, and Bank Account are required when Paid Type is Bank.';
+                    }
+                }
+            }
+
+            if (empty($p['account_id'])) {
+                $errors["payments.{$i}.account_id"] = 'Account ID is required.';
+            }
+            if ($receipt <= 0 && $payment <= 0) {
+                $errors["payments.{$i}.receipt"] = 'Receipt or Payment must be greater than zero.';
+            }
+            $net += $receipt - $payment;
+        }
+
+        if ($voucherAmount !== null
+            && abs($net - $voucherAmount) > 0.005) {
+            $errors['settlement'] =
+                'Settlement mismatch: Net Receipt Amount must equal စုစုပေါင်းကျသင့်ငွေ.';
+        }
+
+        if ($errors) {
+            throw ValidationException::withMessages($errors);
+        }
+    }
+
     private function validatePayload(Request $request, string $orgId, ?string $ignoreId = null): array
     {
         $validated = $request->validate([
@@ -451,13 +504,13 @@ class PurchaseInvoiceController extends Controller
                     ->ignore($ignoreId),
             ],
             'branch_id' => [
-                'nullable', 'uuid',
+                'required', 'uuid',
                 Rule::exists('branches', 'id')->where('organization_id', $orgId),
             ],
             'invoice_date' => ['required', 'date'],
             'channel' => ['nullable', 'string', Rule::in(['online', 'offline'])],
-            'book_type' => ['nullable', 'string', 'max:60'],
-            'customer_name' => ['nullable', 'string', 'max:160'],
+            'book_type' => ['required', 'string', 'max:60'],
+            'customer_name' => ['required', 'string', 'max:160'],
             'customer_phone' => ['nullable', 'string', 'max:40'],
             'nrc_no' => ['nullable', 'string', 'max:120'],
             'township' => ['nullable', 'string', 'max:120'],
@@ -467,7 +520,7 @@ class PurchaseInvoiceController extends Controller
                 'nullable', 'uuid',
                 Rule::exists('fa_sr_diamond_inventories', 'id')->where('organization_id', $orgId),
             ],
-            'item_code' => ['nullable', 'string', 'max:120'],
+            'item_code' => ['required', 'string', 'max:120'],
             'item_category' => ['nullable', 'string', 'max:120'],
             'item_name' => ['nullable', 'string', 'max:255'],
             'density' => ['nullable', 'string', 'max:120'],
@@ -491,7 +544,7 @@ class PurchaseInvoiceController extends Controller
             'deduction_cost_voucher' => ['nullable', 'numeric'],
             'service_cost_voucher' => ['nullable', 'numeric'],
             'tax_voucher' => ['nullable', 'numeric'],
-            'total_due_voucher' => ['nullable', 'numeric'],
+            'total_due_voucher' => ['required', 'numeric', 'gt:0'],
             'sale_amount' => ['nullable', 'numeric'],
             'discount_amount' => ['nullable', 'numeric', 'min:0'],
             'cashier_name' => ['nullable', 'string', 'max:160'],
