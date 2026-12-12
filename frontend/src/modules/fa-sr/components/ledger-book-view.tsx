@@ -89,10 +89,6 @@ const PAYMENT_TABS = [
   { key: "account_receivable", label: "Account Receivable" },
 ] as const;
 
-const TRANSACTION_TYPES = [
-  { value: "အရောင်း", label: "အရောင်း" },
-  { value: "အဝယ်", label: "အဝယ်" },
-];
 
 const fmtMoney = (n: number | null | undefined) =>
   n == null
@@ -170,7 +166,7 @@ export function LedgerBookView({ bookType, title, description }: Props) {
   const hasFilters =
     !!applied.search ||
     !!applied.branchId ||
-    !!applied.transactionType ||
+
     !!applied.coaId ||
     !!applied.dateFrom ||
     !!applied.dateTo;
@@ -328,16 +324,6 @@ export function LedgerBookView({ bookType, title, description }: Props) {
               setDraft((d) => ({ ...d, branchId: v || undefined }))
             }
             options={[{ value: "", label: trField("All Branches") }, ...branchOptions]}
-          />
-        </FilterField>
-        <FilterField label={trField("Transaction Type")}>
-          <SearchableSelect
-            value={draft.transactionType ?? ""}
-            onChange={(v) =>
-              setDraft((d) => ({ ...d, transactionType: v || undefined }))
-            }
-            options={[{ value: "", label: trField("All") }, ...TRANSACTION_TYPES.map((t) => ({ value: t.value, label: trField(t.label) }))]}
-            searchThreshold={99}
           />
         </FilterField>
         <FilterField label={trField("COA Account")}>
