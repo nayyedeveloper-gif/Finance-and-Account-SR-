@@ -622,7 +622,7 @@ export function VoucherDrawer({ kind, request, onClose, onSaved }: Props) {
                         <div className="col-span-1 pb-1 text-center text-xs text-muted-foreground">
                           {idx + 1}
                         </div>
-                        <Field label={trField("Descriptions")} className="col-span-4">
+                        <Field label={trField("Descriptions")} className="col-span-3">
                           <Input
                             className={inputCls}
                             value={it.descriptions ?? ""}
@@ -633,7 +633,7 @@ export function VoucherDrawer({ kind, request, onClose, onSaved }: Props) {
                         </Field>
                         <Field
                           label={trField("Product Code / Reference")}
-                          className="col-span-3"
+                          className="col-span-2"
                         >
                           <Input
                             className={inputCls}
@@ -654,8 +654,9 @@ export function VoucherDrawer({ kind, request, onClose, onSaved }: Props) {
                             placeholder="0"
                           />
                         </Field>
-                        <Field label={trField("Paid Type")} className="col-span-1">
+                        <Field label={trField("Paid Type")} className="col-span-3">
                           <SegmentedPillToggle
+                            fill
                             value={it.paid_type}
                             onChange={(v) =>
                               patchItem(idx, {
