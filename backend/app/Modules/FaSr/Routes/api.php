@@ -26,6 +26,7 @@ use App\Modules\FaSr\Controllers\PurchaseInvoiceController;
 use App\Modules\FaSr\Controllers\SaleAdvanceVoucherController;
 use App\Modules\FaSr\Controllers\SalesInvoiceController;
 use App\Modules\FaSr\Controllers\SmithNameController;
+use App\Modules\FaSr\Controllers\VoucherController;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware(['auth:sanctum', 'org.context'])->prefix('fa-sr')->group(function () {
@@ -495,6 +496,32 @@ Route::middleware(['auth:sanctum', 'org.context'])->prefix('fa-sr')->group(funct
         Route::delete('/{id}/receipts/{receiptId}', [AccountReceivableController::class, 'deleteReceipt'])
             ->middleware('permission:fa_sr.account_receivable.update');
     });
+
+    foreach ([
+        'receipt-vouchers' => 'receipt_vouchers',
+        'payment-vouchers' => 'payment_vouchers',
+    ] as $prefix => $section) {
+        Route::prefix($prefix)->group(function () use ($section) {
+            Route::get('/', [VoucherController::class, 'index'])
+                ->middleware("permission:fa_sr.{$section}.view");
+            Route::get('/template', [VoucherController::class, 'template'])
+                ->middleware("permission:fa_sr.{$section}.view");
+            Route::get('/export', [VoucherController::class, 'export'])
+                ->middleware("permission:fa_sr.{$section}.view");
+            Route::post('/import', [VoucherController::class, 'import'])
+                ->middleware("permission:fa_sr.{$section}.create");
+            Route::post('/bulk-delete', [VoucherController::class, 'bulkDestroy'])
+                ->middleware("permission:fa_sr.{$section}.delete");
+            Route::post('/', [VoucherController::class, 'store'])
+                ->middleware("permission:fa_sr.{$section}.create");
+            Route::get('/{id}', [VoucherController::class, 'show'])
+                ->middleware("permission:fa_sr.{$section}.view");
+            Route::put('/{id}', [VoucherController::class, 'update'])
+                ->middleware("permission:fa_sr.{$section}.update");
+            Route::delete('/{id}', [VoucherController::class, 'destroy'])
+                ->middleware("permission:fa_sr.{$section}.delete");
+        });
+    }
 
     Route::prefix('ledger-entries')->group(function () {
         Route::get('/', [LedgerEntryController::class, 'index'])

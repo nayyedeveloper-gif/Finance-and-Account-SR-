@@ -48,6 +48,10 @@ import {
   AccountReceivableDrawer,
   type AccountReceivableDrawerRequest,
 } from "@/modules/fa-sr/components/account-receivable-drawer";
+import {
+  VoucherDrawer,
+  type VoucherDrawerRequest,
+} from "@/modules/fa-sr/components/voucher-drawer";
 import { trField } from "@/lib/i18n/i18n-store";
 import { cn } from "@/lib/utils";
 
@@ -134,6 +138,9 @@ export function LedgerBookView({ bookType, title, description }: Props) {
   const [invoiceReq, setInvoiceReq] = useState<SalesInvoiceDrawerRequest | null>(null);
   const [advanceReq, setAdvanceReq] = useState<SaleAdvanceDrawerRequest | null>(null);
   const [arReq, setArReq] = useState<AccountReceivableDrawerRequest | null>(null);
+  const [voucherReq, setVoucherReq] = useState<
+    (VoucherDrawerRequest & { kind: "receipt" | "payment" }) | null
+  >(null);
 
   const [exportOpen, setExportOpen] = useState(false);
   const [columns, setColumns] = useState<string[]>([...DEFAULT_COLUMNS]);
@@ -199,13 +206,19 @@ export function LedgerBookView({ bookType, title, description }: Props) {
       setAdvanceReq({ id: entry.source_id, mode: "view" });
     } else if (entry.source_type === "account_receivable" && entry.source_id) {
       setArReq({ id: entry.source_id, mode: "view" });
+    } else if (entry.source_type === "receipt_voucher" && entry.source_id) {
+      setVoucherReq({ kind: "receipt", id: entry.source_id, mode: "view" });
+    } else if (entry.source_type === "payment_voucher" && entry.source_id) {
+      setVoucherReq({ kind: "payment", id: entry.source_id, mode: "view" });
     }
   };
 
   const hasVoucher = (entry: FaSrLedgerEntry) =>
     (entry.source_type === "sale_invoice" ||
       entry.source_type === "sale_advance" ||
-      entry.source_type === "account_receivable") &&
+      entry.source_type === "account_receivable" ||
+      entry.source_type === "receipt_voucher" ||
+      entry.source_type === "payment_voucher") &&
     !!entry.source_id;
 
   const kpiCard = (label: string, value: string, tone?: "emerald" | "rose" | "blue") => (
@@ -596,6 +609,12 @@ export function LedgerBookView({ bookType, title, description }: Props) {
       <AccountReceivableDrawer
         request={arReq}
         onClose={() => setArReq(null)}
+        onSaved={() => refetch()}
+      />
+      <VoucherDrawer
+        kind={voucherReq?.kind ?? "receipt"}
+        request={voucherReq}
+        onClose={() => setVoucherReq(null)}
         onSaved={() => refetch()}
       />
     </div>

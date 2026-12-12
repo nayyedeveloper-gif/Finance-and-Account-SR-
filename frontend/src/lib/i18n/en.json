@@ -107,6 +107,8 @@
     "purchaseInvoices": "Purchase Invoices",
     "saleAdvanceVoucher": "Sale Advance Voucher",
     "accountReceivable": "Account Receivable",
+    "receiptVoucher": "Receipt Voucher",
+    "paymentVoucher": "Payment Voucher",
     "accountingManagement": "Accounting Management",
     "cashBook": "Cash Book",
     "directorOfficeBook": "Director Office Book",

@@ -5,6 +5,9 @@ import { useApi, useApiMutation } from "@/lib/use-api";
 import type {
   FaSrAccountReceivable,
   FaSrAccountReceivableInput,
+  FaSrVoucher,
+  FaSrVoucherInput,
+  FaSrVoucherKind,
   FaSrAccountingMaster,
   FaSrAccountingMasterInput,
   FaSrAccountingMasterKind,
@@ -1773,4 +1776,65 @@ export function useFaSrAccountReceivableFileIo() {
 /** Template download + import + filtered export for the Sale Advance workbench header. */
 export function useFaSrSaleAdvanceFileIo() {
   return useMasterFileIo("sale-advance-vouchers", "sale-advance-vouchers");
+}
+
+// --------------------------------------------------------- Receipt/Payment Vouchers
+
+export interface VoucherFilters {
+  search?: string;
+  bookTarget?: string;
+  branchId?: string;
+  paidType?: string;
+  dateFrom?: string;
+  dateTo?: string;
+}
+
+export function useFaSrVouchers(kind: FaSrVoucherKind, filters: VoucherFilters = {}) {
+  const qs = new URLSearchParams();
+  if (filters.search) qs.set("search", filters.search);
+  if (filters.bookTarget && filters.bookTarget !== "all") qs.set("book_target", filters.bookTarget);
+  if (filters.branchId) qs.set("branch_id", filters.branchId);
+  if (filters.paidType && filters.paidType !== "all") qs.set("paid_type", filters.paidType);
+  if (filters.dateFrom) qs.set("date_from", filters.dateFrom);
+  if (filters.dateTo) qs.set("date_to", filters.dateTo);
+  const query = qs.toString();
+  return useApi<FaSrVoucher[]>(
+    `/fa-sr/${kind}-vouchers${query ? `?${query}` : ""}`,
+  );
+}
+
+export function useFaSrVoucher(kind: FaSrVoucherKind, id: string | null) {
+  return useApi<FaSrVoucher>(
+    id ? `/fa-sr/${kind}-vouchers/${id}` : null,
+  );
+}
+
+export function useFaSrVoucherMutations(kind: FaSrVoucherKind) {
+  const { mutate, loading } = useApiMutation();
+  const base = `/fa-sr/${kind}-vouchers`;
+  const label = kind === "payment" ? "Payment voucher" : "Receipt voucher";
+
+  const createVoucher = (input: FaSrVoucherInput) =>
+    mutate<FaSrVoucher>(base, "POST", input, `${label} created`);
+
+  const updateVoucher = (id: string, input: Partial<FaSrVoucherInput>) =>
+    mutate<FaSrVoucher>(`${base}/${id}`, "PUT", input, `${label} updated`);
+
+  const deleteVoucher = (id: string) =>
+    mutate(`${base}/${id}`, "DELETE", undefined, `${label} deleted`);
+
+  const bulkDelete = (ids: string[]) =>
+    mutate<{ deleted: number }>(
+      `${base}/bulk-delete`,
+      "POST",
+      { ids },
+      `${label}s deleted`,
+    );
+
+  return { createVoucher, updateVoucher, deleteVoucher, bulkDelete, loading };
+}
+
+/** Template download + filtered export + import for the voucher workbenches. */
+export function useFaSrVoucherFileIo(kind: FaSrVoucherKind) {
+  return useMasterFileIo(`${kind}-vouchers`, `${kind}-vouchers`);
 }

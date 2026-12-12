@@ -48,6 +48,14 @@ class FaSrServiceProvider extends ModuleServiceProvider
             'display' => 'Account Receivable',
             'actions' => ['view', 'create', 'update', 'delete'],
         ],
+        'receipt_vouchers' => [
+            'display' => 'Receipt Voucher',
+            'actions' => ['view', 'create', 'update', 'delete'],
+        ],
+        'payment_vouchers' => [
+            'display' => 'Payment Voucher',
+            'actions' => ['view', 'create', 'update', 'delete'],
+        ],
     ];
 
     public function boot(): void

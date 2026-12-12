@@ -1509,3 +1509,70 @@ export interface FaSrArReceiptInput {
   amount: number;
   remark?: string | null;
 }
+
+// --------------------------------------------------------- Receipt/Payment Vouchers
+
+export type FaSrVoucherKind = "receipt" | "payment";
+
+export interface FaSrVoucherItem {
+  id: string;
+  line_no: number;
+  descriptions: string | null;
+  reference_code: string | null;
+  amount: number;
+  coa_id: string | null;
+  coa_name: string | null;
+  paid_type: "Cash" | "Bank";
+  bank_code: string | null;
+  bank_name: string | null;
+  holder_name: string | null;
+  bank_account: string | null;
+  remark: string | null;
+}
+
+export interface FaSrVoucher {
+  id: string;
+  voucher_no: string;
+  book_type: string; // "Cash Book" | "Director Office Book"
+  book_target: FaSrLedgerBookType;
+  branch_id: string | null;
+  branch_label: string | null;
+  voucher_date: string | null;
+  party_name: string | null;
+  grand_total_amount: number;
+  paid_types: string[];
+  paid_type: string; // "Cash" | "Bank" | "Mixed"
+  cash_amount: number;
+  bank_amount: number;
+  descriptions: string | null;
+  cashier_name: string | null;
+  account_by: string | null;
+  approving_authority: string | null;
+  items?: FaSrVoucherItem[];
+  created_at: string;
+}
+
+export interface FaSrVoucherItemInput {
+  descriptions?: string | null;
+  reference_code?: string | null;
+  amount: number;
+  coa_id?: string | null;
+  coa_name?: string | null;
+  paid_type: "Cash" | "Bank";
+  bank_code?: string | null;
+  bank_name?: string | null;
+  holder_name?: string | null;
+  bank_account?: string | null;
+  remark?: string | null;
+}
+
+export interface FaSrVoucherInput {
+  book_type: string; // "Cash Book" | "Director Office Book" (or book_target key)
+  branch_id?: string | null;
+  voucher_date: string;
+  party_name?: string | null;
+  cashier_name?: string | null;
+  account_by?: string | null;
+  approving_authority?: string | null;
+  items: FaSrVoucherItemInput[];
+}
