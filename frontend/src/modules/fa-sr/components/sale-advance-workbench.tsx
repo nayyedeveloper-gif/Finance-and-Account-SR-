@@ -350,7 +350,7 @@ export function SaleAdvanceWorkbench() {
 
       {/* Category pills — same pattern as the ledger books' All/Cash/Bank tabs */}
       <div className="flex flex-wrap items-center gap-2">
-        {["all", "diamond", "gold", "platinum"].map((key) => (
+        {["all", "diamond", "platinum", "gold"].map((key) => (
           <button
             key={key}
             type="button"
