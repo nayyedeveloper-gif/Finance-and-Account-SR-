@@ -168,7 +168,6 @@ class AccountReceivableController extends Controller
 
         $data = $request->validate([
             'receipt_date' => ['required', 'date'],
-            'receipt_vr' => ['nullable', 'string', 'max:60'],
             'method' => ['required', 'string', Rule::in(['Cash', 'Bank'])],
             'bank_code' => ['nullable', 'string', 'max:60'],
             'bank_name' => ['nullable', 'string', 'max:160'],

@@ -677,12 +677,7 @@ export function AccountReceivableDrawer({ request, onClose, onSaved }: Props) {
                       />
                     </Field>
                     <Field label={trField("Receipt Vr")}>
-                      <Input
-                        className={inputCls}
-                        value={receiptDraft.receipt_vr ?? ""}
-                        onChange={(e) => setReceiptDraft((d) => ({ ...d, receipt_vr: e.target.value }))}
-                        placeholder={trField("RV-AR S{branch} {date}{seq} — auto when empty")}
-                      />
+                      <ReadOnly value={trField("(auto-generated: RV-AR …)")} />
                     </Field>
                     <Field label={trField("Paid Type")} required>
                       <SegmentedPillToggle
