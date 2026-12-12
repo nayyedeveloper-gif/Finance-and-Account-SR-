@@ -791,8 +791,8 @@ export function useFaSrMetalInventories(
 }
 
 /** Item codes currently present in Stock Inventory with closing qty > 0. */
-export function useInStockItemCodes() {
-  const { data: inventories } = useFaSrDiamondInventories({ stockView: "in_stock" });
+export function useInStockItemCodes(metal: FaSrInvoiceMetal = "diamond") {
+  const { data: inventories } = useFaSrMetalInventories(metal, { stockView: "in_stock" });
 
   return useMemo(() => {
     const codes = new Set<string>();

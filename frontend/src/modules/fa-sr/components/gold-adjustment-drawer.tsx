@@ -134,7 +134,7 @@ export function GoldAdjustmentDrawer({
 
   const { data, initialLoading } = useFaSrGoldAdjustment(visible && req?.id ? req.id : null);
   const { data: itemMasters } = useFaSrItemMasters();
-  const inStockCodes = useInStockItemCodes();
+  const inStockCodes = useInStockItemCodes("gold");
   const { createAdjustment, updateAdjustment, loading: mutating } =
     useFaSrGoldAdjustmentMutations();
 

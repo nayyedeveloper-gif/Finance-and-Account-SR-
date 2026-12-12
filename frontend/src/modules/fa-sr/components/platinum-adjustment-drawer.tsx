@@ -127,7 +127,7 @@ export function PlatinumAdjustmentDrawer({
 
   const { data, initialLoading } = useFaSrPlatinumAdjustment(visible && req?.id ? req.id : null);
   const { data: itemMasters } = useFaSrItemMasters();
-  const inStockCodes = useInStockItemCodes();
+  const inStockCodes = useInStockItemCodes("platinum");
   const { createAdjustment, updateAdjustment, loading: mutating } =
     useFaSrPlatinumAdjustmentMutations();
 
