@@ -182,8 +182,8 @@ class LedgerEntryController extends Controller
         }
         if ($request->filled('payment_tab') && $request->query('payment_tab') !== 'all') {
             $tab = $request->query('payment_tab');
-            if ($tab === 'sale_advance') {
-                $query->where('source_type', 'sale_advance');
+            if (in_array($tab, ['sale_advance', 'account_receivable'], true)) {
+                $query->where('source_type', $tab);
             } else {
                 $map = ['cash' => 'Cash', 'bank' => 'Bank'];
                 $method = $map[$tab] ?? null;
@@ -230,8 +230,8 @@ class LedgerEntryController extends Controller
         }
         if ($request->filled('payment_tab') && $request->query('payment_tab') !== 'all') {
             $tab = $request->query('payment_tab');
-            if ($tab === 'sale_advance') {
-                $query->where('source_type', 'sale_advance');
+            if (in_array($tab, ['sale_advance', 'account_receivable'], true)) {
+                $query->where('source_type', $tab);
             } else {
                 $map = ['cash' => 'Cash', 'bank' => 'Bank'];
                 if ($m = $map[$tab] ?? null) {

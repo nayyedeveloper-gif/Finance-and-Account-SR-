@@ -44,6 +44,10 @@ import {
   SaleAdvanceVoucherDrawer,
   type SaleAdvanceDrawerRequest,
 } from "@/modules/fa-sr/components/sale-advance-voucher-drawer";
+import {
+  AccountReceivableDrawer,
+  type AccountReceivableDrawerRequest,
+} from "@/modules/fa-sr/components/account-receivable-drawer";
 import { trField } from "@/lib/i18n/i18n-store";
 import { cn } from "@/lib/utils";
 
@@ -82,6 +86,7 @@ const PAYMENT_TABS = [
   { key: "cash", label: "Cash" },
   { key: "bank", label: "Bank" },
   { key: "sale_advance", label: "Sale Advance" },
+  { key: "account_receivable", label: "Account Receivable" },
 ] as const;
 
 const TRANSACTION_TYPES = [
@@ -132,6 +137,7 @@ export function LedgerBookView({ bookType, title, description }: Props) {
 
   const [invoiceReq, setInvoiceReq] = useState<SalesInvoiceDrawerRequest | null>(null);
   const [advanceReq, setAdvanceReq] = useState<SaleAdvanceDrawerRequest | null>(null);
+  const [arReq, setArReq] = useState<AccountReceivableDrawerRequest | null>(null);
 
   const [exportOpen, setExportOpen] = useState(false);
   const [columns, setColumns] = useState<string[]>([...DEFAULT_COLUMNS]);
@@ -195,11 +201,15 @@ export function LedgerBookView({ bookType, title, description }: Props) {
       setInvoiceReq({ id: entry.source_id, mode: "view" });
     } else if (entry.source_type === "sale_advance" && entry.source_id) {
       setAdvanceReq({ id: entry.source_id, mode: "view" });
+    } else if (entry.source_type === "account_receivable" && entry.source_id) {
+      setArReq({ id: entry.source_id, mode: "view" });
     }
   };
 
   const hasVoucher = (entry: FaSrLedgerEntry) =>
-    (entry.source_type === "sale_invoice" || entry.source_type === "sale_advance") &&
+    (entry.source_type === "sale_invoice" ||
+      entry.source_type === "sale_advance" ||
+      entry.source_type === "account_receivable") &&
     !!entry.source_id;
 
   const kpiCard = (label: string, value: string, tone?: "emerald" | "rose" | "blue") => (
@@ -595,6 +605,11 @@ export function LedgerBookView({ bookType, title, description }: Props) {
       <SaleAdvanceVoucherDrawer
         request={advanceReq}
         onClose={() => setAdvanceReq(null)}
+        onSaved={() => refetch()}
+      />
+      <AccountReceivableDrawer
+        request={arReq}
+        onClose={() => setArReq(null)}
         onSaved={() => refetch()}
       />
     </div>
