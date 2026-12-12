@@ -190,27 +190,20 @@ function printVoucher(kind: FaSrVoucherKind, v: FaSrVoucher) {
         <td class="c">${i + 1}</td>
         <td>${esc(it.descriptions)}</td>
         <td class="r">${formatMoney(it.amount)}</td>
-        <td>${esc(it.coa_id)}</td>
         <td>${esc(it.coa_name)}</td>
-        <td class="c">${esc(it.paid_type)}</td>
-        <td>${esc(it.paid_type === "Bank" ? it.bank_code : "")}</td>
-        <td>${esc(it.paid_type === "Bank" ? it.bank_name : "")}</td>
-        <td>${esc(it.paid_type === "Bank" ? it.holder_name : "")}</td>
-        <td>${esc(it.paid_type === "Bank" ? it.bank_account : "")}</td>
-        <td>${esc(it.remark)}</td></tr>`,
+        <td class="c">${esc(it.paid_type)}</td></tr>`,
     )
     .join("");
 
   const bankBlock = bankLines.length
-    ? `<p class="note">Bank ဖြင့်ပေးထားပါက ယခုနေရာတွင် Bank Information များပေါ်ပေးရန်။</p>
-       <table class="items bank"><tr><th>Bank Code</th><th>Bank Name</th><th>Holder Name</th><th>Bank Account</th></tr>
+    ? `<table class="items bank"><tr><th>Bank Code</th><th>Bank Name</th><th>Holder Name</th><th>Bank Account</th></tr>
        ${bankLines
          .map(
            (it) => `<tr><td>${esc(it.bank_code)}</td><td>${esc(it.bank_name)}</td>
              <td>${esc(it.holder_name)}</td><td>${esc(it.bank_account)}</td></tr>`,
          )
          .join("")}</table>`
-    : `<p class="note">Bank ဖြင့်ပေးထားပါက ယခုနေရာတွင် Bank Information များပေါ်ပေးရန်။</p>`;
+    : "";
 
   const w = window.open("", "_blank", "width=1100,height=750");
   if (!w) {
@@ -232,8 +225,7 @@ function printVoucher(kind: FaSrVoucherKind, v: FaSrVoucher) {
     .items th { background: #eee; }
     .r { text-align: right; } .c { text-align: center; }
     .items .total td { font-weight: 700; }
-    .note { margin: 10px 0 4px; }
-    table.bank { margin-top: 2px; }
+    table.bank { margin-top: 10px; }
     .sig { margin-top: 56px; white-space: pre-wrap; display: flex; justify-content: space-between; }
     .sig div { width: 24%; }
   </style></head><body>
@@ -249,9 +241,9 @@ function printVoucher(kind: FaSrVoucherKind, v: FaSrVoucher) {
         <tr><td class="lbl">ရက်စွဲ</td><td class="dash">-</td><td>${esc(v.voucher_date)}</td></tr></table>
       </td>
     </tr></table>
-    <table class="items"><tr><th>No</th><th>Descriptions</th><th>${amountCol}</th><th>Account ID</th><th>Account Name</th><th>Paid Type</th><th>Bank Code</th><th>Bank Name</th><th>Holder Name</th><th>Bank Account</th><th>Remark</th></tr>
+    <table class="items"><tr><th>No</th><th>Descriptions</th><th>${amountCol}</th><th>Account Name</th><th>Paid Type</th></tr>
     ${rows}
-    <tr class="total"><td colspan="2">Grand Total Amount</td><td class="r">${formatMoney(v.grand_total_amount)}</td><td colspan="7"></td></tr></table>
+    <tr class="total"><td colspan="2">Grand Total Amount</td><td class="r">${formatMoney(v.grand_total_amount)}</td><td colspan="2"></td></tr></table>
     ${bankBlock}
     <div class="sig">
       <div>Cashier\n<b>${esc(v.cashier_name)}</b></div>
