@@ -31,7 +31,7 @@ class AccountReceivableReceipt extends Model
     ];
 
     protected $casts = [
-        'receipt_date' => 'date',
+        'receipt_date' => 'date:Y-m-d',
         'amount' => 'decimal:2',
     ];
 

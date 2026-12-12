@@ -43,8 +43,8 @@ class AccountReceivable extends Model
     ];
 
     protected $casts = [
-        'sale_date' => 'date',
-        'receipt_date' => 'date',
+        'sale_date' => 'date:Y-m-d',
+        'receipt_date' => 'date:Y-m-d',
         'invoice_amount' => 'decimal:2',
         'credit_sale' => 'decimal:2',
         'receipt_amount' => 'decimal:2',
