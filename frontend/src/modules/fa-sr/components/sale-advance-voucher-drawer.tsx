@@ -42,7 +42,7 @@ import { SearchableSelect } from "@/components/ui/searchable-select";
 import { TruncatedText } from "@/components/ui/truncated-text";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Loader2, Pencil, Plus, Printer, Trash2, X } from "lucide-react";
-import { trField, useI18n } from "@/lib/i18n/i18n-store";
+import { trField } from "@/lib/i18n/i18n-store";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 
@@ -267,7 +267,6 @@ function printReceipt(opts: {
 }
 
 export function SaleAdvanceVoucherDrawer({ request, onClose, onSaved }: Props) {
-  useI18n();
   const rendered = request !== null;
   const [visible, setVisible] = useState(false);
   const [mode, setMode] = useState<"view" | "edit">("edit");

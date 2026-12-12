@@ -34,7 +34,7 @@ import {
 } from "@/components/ui/dialog";
 import { InventoryBulkActionBar } from "@/modules/fa-sr/components/inventory-bulk-delete-dialog";
 import { downloadCsv } from "@/lib/csv";
-import { trField, useI18n } from "@/lib/i18n/i18n-store";
+import { trField, tStatic } from "@/lib/i18n/i18n-store";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 
@@ -89,7 +89,7 @@ function statusOf(
 }
 
 export function PlatinumTransferHistoryWorkbench() {
-  const { t } = useI18n();
+  const t = tStatic;
   const { data: masterBranches } = useFaSrBranches();
   const [draftSearch, setDraftSearch] = useState("");
   const [search, setSearch] = useState("");

@@ -26,7 +26,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { Loader2, Pencil, Plus, Trash2, X } from "lucide-react";
-import { trField, useI18n } from "@/lib/i18n/i18n-store";
+import { trField, tStatic } from "@/lib/i18n/i18n-store";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 
@@ -151,7 +151,7 @@ export function GiaPriceDrawer({
   onRequestClose: () => void;
   onSaved: (id: string) => void;
 }) {
-  const { t } = useI18n();
+  const t = tStatic;
 
   // Keep the last request mounted while the drawer slides out.
   const [req, setReq] = useState<GiaPriceDrawerRequest | null>(request);

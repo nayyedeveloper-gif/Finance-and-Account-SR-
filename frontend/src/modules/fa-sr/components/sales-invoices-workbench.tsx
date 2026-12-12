@@ -46,7 +46,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Loader2, Plus, ReceiptText } from "lucide-react";
-import { trField, useI18n } from "@/lib/i18n/i18n-store";
+import { trField, tStatic } from "@/lib/i18n/i18n-store";
 import { TruncatedText } from "@/components/ui/truncated-text";
 import { cn } from "@/lib/utils";
 
@@ -64,7 +64,7 @@ const fmtMoney = (n: number | null | undefined) =>
     : Number(n).toLocaleString("en-US", { maximumFractionDigits: 2 });
 
 export function SalesInvoicesWorkbench() {
-  const { t } = useI18n();
+  const t = tStatic;
   const [tab, setTab] = useState<string>("diamond");
   const [search, setSearch] = useState("");
   const [branchId, setBranchId] = useState("");
@@ -267,7 +267,7 @@ export function SalesInvoicesWorkbench() {
                 onChange={(e) => setSearch(e.target.value)}
               />
             </FilterField>
-            <FilterField label={t("faSr.branch")}>
+            <FilterField label={trField("ဆိုင်ခွဲအမှတ်")}>
               <Select value={branchId || ALL_BRANCHES} onValueChange={(v) => setBranchId(v === ALL_BRANCHES ? "" : v)}>
                 <SelectTrigger id="si-branch" className="w-full bg-background">
                   <SelectValue placeholder={t("faSr.allBranches")} />
@@ -294,7 +294,7 @@ export function SalesInvoicesWorkbench() {
                 </SelectContent>
               </Select>
             </FilterField>
-            <FilterField label={trField("Date From")}>
+            <FilterField label={trField("From")}>
               <Input
                 id="si-date-from"
                 type="date"
@@ -302,7 +302,7 @@ export function SalesInvoicesWorkbench() {
                 onChange={(e) => setDateFrom(e.target.value)}
               />
             </FilterField>
-            <FilterField label={trField("Date To")}>
+            <FilterField label={trField("To")}>
               <Input
                 id="si-date-to"
                 type="date"
@@ -330,11 +330,11 @@ export function SalesInvoicesWorkbench() {
 
           {/* KPI strip */}
           <KpiGrid columns={4}>
-            {kpiCard(trField("Total Invoices"), String(kpis.count), undefined, false)}
-            {kpiCard(trField("Total Sale Amount"), fmtMoney(kpis.sale))}
-            {kpiCard(trField("Total Payable"), fmtMoney(kpis.payable), "blue")}
+            {kpiCard(trField("TOTAL ပြေစာအမှတ်"), String(kpis.count), undefined, false)}
+            {kpiCard(trField("SALE AMOUNT"), fmtMoney(kpis.sale))}
+            {kpiCard(trField("စုစုပေါင်းကျသင့်ငွေ"), fmtMoney(kpis.payable), "blue")}
             {kpiCard(
-              trField("Net Receipt"),
+              trField("NET RECEIPT AMOUNT"),
               fmtMoney(kpis.net),
               kpis.net < 0 ? "rose" : "emerald",
             )}
@@ -357,14 +357,14 @@ export function SalesInvoicesWorkbench() {
                       />
                     </TableHead>
                   ) : null}
-                  <TableHead className="text-xs uppercase tracking-wide">{trField("Voucher No")}</TableHead>
-                  <TableHead className="text-xs uppercase tracking-wide">{trField("Date")}</TableHead>
-                  <TableHead className="text-xs uppercase tracking-wide">{trField("Branch")}</TableHead>
-                  <TableHead className="text-xs uppercase tracking-wide">{trField("Customer")}</TableHead>
+                  <TableHead className="text-xs uppercase tracking-wide">{trField("ပြေစာအမှတ်")}</TableHead>
+                  <TableHead className="text-xs uppercase tracking-wide">{trField("ရက်စွဲ")}</TableHead>
+                  <TableHead className="text-xs uppercase tracking-wide">{trField("ဆိုင်ခွဲအမှတ်")}</TableHead>
+                  <TableHead className="text-xs uppercase tracking-wide">{trField("ဝယ်ယူသူအမည်")}</TableHead>
                   <TableHead className="text-xs uppercase tracking-wide">{trField("Item Code")}</TableHead>
                   <TableHead className="text-xs uppercase tracking-wide">{trField("Book Type")}</TableHead>
                   <TableHead className="text-right text-xs uppercase tracking-wide">{trField("Sale Amount")}</TableHead>
-                  <TableHead className="text-right text-xs uppercase tracking-wide">{trField("Total Payable")}</TableHead>
+                  <TableHead className="text-right text-xs uppercase tracking-wide">{trField("စုစုပေါင်းကျသင့်ငွေ")}</TableHead>
                   <TableHead className="text-right text-xs uppercase tracking-wide">{trField("Net Receipt")}</TableHead>
                   <TableHead className="w-[8.5rem] text-xs uppercase tracking-wide">{trField("Actions")}</TableHead>
                 </TableRow>

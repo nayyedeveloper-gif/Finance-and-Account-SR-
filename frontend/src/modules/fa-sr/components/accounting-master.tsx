@@ -29,7 +29,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import {
   Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle,
 } from "@/components/ui/dialog";
-import { useI18n } from "@/lib/i18n/i18n-store";
+import { tStatic } from "@/lib/i18n/i18n-store";
 
 const ALL = "__all__";
 const DR_CR_OPTIONS = ["Debit", "Credit"] as const;
@@ -80,7 +80,7 @@ const CONFIG: Record<FaSrAccountingMasterKind, {
 type Mode = "create" | "edit" | "view";
 
 export function AccountingMaster({ kind }: { kind: FaSrAccountingMasterKind }) {
-  const { t } = useI18n();
+  const t = tStatic;
   const config = CONFIG[kind];
   const isCoa = kind === "chart-of-accounts";
   const isBank = kind === "bank-accounts";

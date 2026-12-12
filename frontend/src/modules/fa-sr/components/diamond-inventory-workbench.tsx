@@ -77,7 +77,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { ArrowRightLeft, Eye, History, Loader2, MoreHorizontal, Pencil, Plus, RotateCcw, ShoppingBag, Trash2, X } from "lucide-react";
-import { trField, useI18n } from "@/lib/i18n/i18n-store";
+import { trField, tStatic } from "@/lib/i18n/i18n-store";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 import { TruncatedText } from "@/components/ui/truncated-text";
@@ -610,7 +610,7 @@ function masterNameOptions(
 const COL_COUNT = 32;
 
 export function DiamondInventoryWorkbench() {
-  const { t } = useI18n();
+  const t = tStatic;
   const [draftSearch, setDraftSearch] = useState("");
   const [search, setSearch] = useState("");
   const [branchKey, setBranchKey] = useState(ALL_BRANCHES);

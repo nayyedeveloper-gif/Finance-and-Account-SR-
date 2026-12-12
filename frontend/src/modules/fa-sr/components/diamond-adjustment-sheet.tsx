@@ -34,7 +34,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { ArrowLeft, Loader2, Pencil } from "lucide-react";
-import { trField, useI18n } from "@/lib/i18n/i18n-store";
+import { trField, tStatic } from "@/lib/i18n/i18n-store";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 
@@ -130,7 +130,7 @@ export function DiamondAdjustmentSheet({
   id: string | null;
   mode: "view" | "edit";
 }) {
-  const { t } = useI18n();
+  const t = tStatic;
   const router = useRouter();
   const isNew = !id;
   const editable = mode === "edit" || isNew;

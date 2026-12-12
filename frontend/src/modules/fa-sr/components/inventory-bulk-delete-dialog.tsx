@@ -13,7 +13,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { useI18n } from "@/lib/i18n/i18n-store";
+import { tStatic } from "@/lib/i18n/i18n-store";
 import type { FaSrInventoryBulkCheckItem } from "@/modules/fa-sr/hooks";
 
 /**
@@ -40,7 +40,7 @@ export function InventoryBulkActionBar({
   /** Deleted view, super admin: purge the selected rows forever. */
   onPermanentDelete?: () => void;
 }) {
-  const { t } = useI18n();
+  const t = tStatic;
   if (count === 0) return null;
 
   return (
@@ -124,7 +124,7 @@ export function InventoryBulkDeleteDialog({
   check,
   onConfirm,
 }: InventoryBulkDeleteDialogProps) {
-  const { t } = useI18n();
+  const t = tStatic;
   const [items, setItems] = useState<FaSrInventoryBulkCheckItem[] | null>(null);
   const [checking, setChecking] = useState(false);
   const [confirmText, setConfirmText] = useState("");
@@ -309,7 +309,7 @@ export function InventoryPermanentDeleteDialog({
   busy = false,
   onConfirm,
 }: InventoryPermanentDeleteDialogProps) {
-  const { t } = useI18n();
+  const t = tStatic;
   const [confirmText, setConfirmText] = useState("");
 
   useEffect(() => {

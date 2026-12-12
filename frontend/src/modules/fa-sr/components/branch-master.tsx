@@ -34,7 +34,7 @@ import {
 } from "@/components/ui/dialog";
 import { ArrowLeft, Loader2, Plus } from "lucide-react";
 import { toast } from "sonner";
-import { useI18n } from "@/lib/i18n/i18n-store";
+import { tStatic } from "@/lib/i18n/i18n-store";
 import { cn } from "@/lib/utils";
 
 type DialogMode = "create" | "edit" | "view";
@@ -140,7 +140,7 @@ function SectionTitle({ children }: { children: ReactNode }) {
 }
 
 export function BranchMaster() {
-  const { t, locale } = useI18n();
+  const t = tStatic;
   const [draftSearch, setDraftSearch] = useState("");
   const [search, setSearch] = useState("");
 
@@ -179,7 +179,7 @@ export function BranchMaster() {
     if (dialogMode === "edit") return `${t("common.edit")} ${subject}`;
     return `${t("common.add")} ${t("nav.faSrBranch")}`;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [dialogMode, editing, t, locale]);
+  }, [dialogMode, editing, t]);
 
   const label = (key: keyof BranchForm) =>
     t(COLUMNS.find((c) => c.key === key)?.labelKey ?? key);

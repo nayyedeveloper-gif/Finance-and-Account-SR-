@@ -43,7 +43,7 @@ import {
   Trash2,
   Undo2,
 } from "lucide-react";
-import { trField, useI18n } from "@/lib/i18n/i18n-store";
+import { trField, tStatic } from "@/lib/i18n/i18n-store";
 import { cn } from "@/lib/utils";
 
 const inputCls =
@@ -98,7 +98,7 @@ function Th({
 }
 
 export function SaleAdvanceWorkbench() {
-  const { t } = useI18n();
+  const t = tStatic;
   const [filters, setFilters] = useState<SaleAdvanceFilters>({});
   const [searchText, setSearchText] = useState("");
   const [drawerReq, setDrawerReq] = useState<SaleAdvanceDrawerRequest | null>(null);
@@ -285,7 +285,7 @@ export function SaleAdvanceWorkbench() {
             onChange={(e) => setSearchText(e.target.value)}
           />
         </FilterField>
-        <FilterField label={trField("Branch")}>
+        <FilterField label={trField("ဆိုင်ခွဲအမှတ်")}>
           <SearchableSelect
             value={filters.branchId ?? ""}
             onChange={(v) => setFilters((d) => ({ ...d, branchId: v || undefined }))}
@@ -380,11 +380,11 @@ export function SaleAdvanceWorkbench() {
 
       {/* KPI strip */}
       <KpiGrid columns={5}>
-        {kpiCard(trField("Total Vouchers"), String(summary?.total_vouchers ?? 0), undefined, false)}
-        {kpiCard(trField("Advance Received"), formatMoney(summary?.total_receipt ?? 0), "emerald")}
-        {kpiCard(trField("Advance Used"), formatMoney(summary?.total_used ?? 0))}
-        {kpiCard(trField("Refunded Amount"), formatMoney(summary?.total_refund ?? 0), "rose")}
-        {kpiCard(trField("Remaining Balance"), formatMoney(summary?.total_balance ?? 0), "blue")}
+        {kpiCard(trField("TOTAL VOUCHERS"), String(summary?.total_vouchers ?? 0), undefined, false)}
+        {kpiCard(trField("RECEIPT AMOUNT"), formatMoney(summary?.total_receipt ?? 0), "emerald")}
+        {kpiCard(trField("USE AMOUNT"), formatMoney(summary?.total_used ?? 0))}
+        {kpiCard(trField("REFUND"), formatMoney(summary?.total_refund ?? 0), "rose")}
+        {kpiCard(trField("BALANCE"), formatMoney(summary?.total_balance ?? 0), "blue")}
       </KpiGrid>
 
       {/* Sale Advance Detail table */}
@@ -403,14 +403,16 @@ export function SaleAdvanceWorkbench() {
                   title={t("faSr.selectAllRows")}
                 />
               </TableHead>
-              <Th label="Date" />
               <Th label="Voucher No" />
+              <Th label="စာရင်းသွင်း ရက်စွဲ" />
+              <Th label="ဆိုင်ခွဲအမှတ်" />
               <Th label="Category" />
-              <Th label="Branch" />
-              <Th label="Customer" />
-              <Th label="NRC / ID" />
-              <Th label="Advance" right />
-              <Th label="Used" right />
+              <Th label="ဝယ်ယူသူအမည်" />
+              <Th label="နိုင်ငံသားစိစစ်ရေးကဒ်အမှတ်" />
+              <Th label="ဖုန်းနံမှတ်" />
+              <Th label="COA" />
+              <Th label="Receipt Amount" right />
+              <Th label="Use Amount" right />
               <Th label="Refund" right />
               <Th label="Balance" right />
               <Th label="Status" className="min-w-[110px]" />
@@ -420,13 +422,13 @@ export function SaleAdvanceWorkbench() {
           <TableBody>
             {loading ? (
               <TableRow>
-                <TableCell colSpan={13} className="py-10 text-center text-muted-foreground">
+                <TableCell colSpan={15} className="py-10 text-center text-muted-foreground">
                   <Loader2 className="mx-auto h-5 w-5 animate-spin" />
                 </TableCell>
               </TableRow>
             ) : !rows.length ? (
               <TableRow>
-                <TableCell colSpan={13} className="py-10 text-center text-muted-foreground">
+                <TableCell colSpan={15} className="py-10 text-center text-muted-foreground">
                   {trField("No sale advance vouchers found")}
                 </TableCell>
               </TableRow>
@@ -448,7 +450,6 @@ export function SaleAdvanceWorkbench() {
                       title={t("faSr.selectRow")}
                     />
                   </TableCell>
-                  <TableCell className="whitespace-nowrap text-sm">{v.entry_date}</TableCell>
                   <TableCell className="whitespace-nowrap text-sm">
                     <button
                       type="button"
@@ -458,6 +459,8 @@ export function SaleAdvanceWorkbench() {
                       {v.voucher_no}
                     </button>
                   </TableCell>
+                  <TableCell className="whitespace-nowrap text-sm">{v.entry_date}</TableCell>
+                  <TableCell className="whitespace-nowrap text-sm">{v.branch_name ?? "—"}</TableCell>
                   <TableCell className="whitespace-nowrap">
                     <Badge
                       className={cn(
@@ -468,13 +471,14 @@ export function SaleAdvanceWorkbench() {
                       {trField(v.jewellery_type === "platinum" ? "Platinum" : v.jewellery_type === "gold" ? "Gold" : "Diamond")}
                     </Badge>
                   </TableCell>
-                  <TableCell className="whitespace-nowrap text-sm">{v.branch_name ?? "—"}</TableCell>
                   <TableCell className="max-w-[11rem] text-sm">
                     <TruncatedText>{v.customer_name ?? "—"}</TruncatedText>
                   </TableCell>
                   <TableCell className="max-w-[10rem] text-sm">
                     <TruncatedText>{v.nrc_no ?? "—"}</TruncatedText>
                   </TableCell>
+                  <TableCell className="whitespace-nowrap text-sm">{v.phone ?? "—"}</TableCell>
+                  <TableCell className="whitespace-nowrap text-sm">{v.coa_id}</TableCell>
                   <TableCell className="whitespace-nowrap text-right text-sm tabular-nums">
                     {formatMoney(v.total_receipt_amount)}
                     <span className="ml-1 text-[10px] text-muted-foreground">Ks</span>

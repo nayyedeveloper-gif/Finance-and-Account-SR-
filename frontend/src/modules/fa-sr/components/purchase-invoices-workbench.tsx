@@ -46,7 +46,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Loader2, Plus, ReceiptText } from "lucide-react";
-import { trField, useI18n } from "@/lib/i18n/i18n-store";
+import { trField, tStatic } from "@/lib/i18n/i18n-store";
 import { TruncatedText } from "@/components/ui/truncated-text";
 import { cn } from "@/lib/utils";
 
@@ -65,7 +65,7 @@ const fmtMoney = (n: number | null | undefined) =>
     : Number(n).toLocaleString("en-US", { maximumFractionDigits: 2 });
 
 export function PurchaseInvoicesWorkbench() {
-  const { t } = useI18n();
+  const t = tStatic;
   const [tab, setTab] = useState<string>("diamond");
   const [search, setSearch] = useState("");
   const [branchId, setBranchId] = useState("");
@@ -140,12 +140,14 @@ export function PurchaseInvoicesWorkbench() {
 
   const kpis = useMemo(() => {
     let sale = 0;
+    let payable = 0;
     let net = 0;
     for (const r of rows) {
       sale += Number(r.sale_amount ?? 0);
+      payable += Number(r.total_due_voucher ?? 0);
       net += Number(r.net_receipt_amount ?? 0);
     }
-    return { count: rows.length, sale, net };
+    return { count: rows.length, sale, payable, net };
   }, [rows]);
 
   const hasFilters = !!(search || branchId || channel !== "all" || dateFrom || dateTo);
@@ -274,7 +276,7 @@ export function PurchaseInvoicesWorkbench() {
                 onChange={(e) => setSearch(e.target.value)}
               />
             </FilterField>
-            <FilterField label={t("faSr.branch")}>
+            <FilterField label={trField("ဆိုင်ခွဲအမှတ်")}>
               <Select value={branchId || ALL_BRANCHES} onValueChange={(v) => setBranchId(v === ALL_BRANCHES ? "" : v)}>
                 <SelectTrigger id="si-branch" className="w-full bg-background">
                   <SelectValue placeholder={t("faSr.allBranches")} />
@@ -301,7 +303,7 @@ export function PurchaseInvoicesWorkbench() {
                 </SelectContent>
               </Select>
             </FilterField>
-            <FilterField label={trField("Date From")}>
+            <FilterField label={trField("From")}>
               <Input
                 id="si-date-from"
                 type="date"
@@ -309,7 +311,7 @@ export function PurchaseInvoicesWorkbench() {
                 onChange={(e) => setDateFrom(e.target.value)}
               />
             </FilterField>
-            <FilterField label={trField("Date To")}>
+            <FilterField label={trField("To")}>
               <Input
                 id="si-date-to"
                 type="date"
@@ -337,10 +339,11 @@ export function PurchaseInvoicesWorkbench() {
 
           {/* KPI strip */}
           <KpiGrid columns={4}>
-            {kpiCard(trField("Total Vouchers"), String(kpis.count), undefined, false)}
-            {kpiCard(trField("Total Sale Amount"), fmtMoney(kpis.sale))}
+            {kpiCard(trField("TOTAL ပြေစာအမှတ်"), String(kpis.count), undefined, false)}
+            {kpiCard(trField("SALE AMOUNT"), fmtMoney(kpis.sale))}
+            {kpiCard(trField("စုစုပေါင်းကျသင့်ငွေ"), fmtMoney(kpis.payable), "blue")}
             {kpiCard(
-              trField("Net Receipt Amount"),
+              trField("NET RECEIPT AMOUNT"),
               fmtMoney(kpis.net),
               kpis.net < 0 ? "rose" : "emerald",
             )}
@@ -363,10 +366,10 @@ export function PurchaseInvoicesWorkbench() {
                       />
                     </TableHead>
                   ) : null}
-                  <TableHead className="text-xs uppercase tracking-wide">{trField("Voucher No")}</TableHead>
-                  <TableHead className="text-xs uppercase tracking-wide">{trField("Date")}</TableHead>
-                  <TableHead className="text-xs uppercase tracking-wide">{trField("Branch")}</TableHead>
-                  <TableHead className="text-xs uppercase tracking-wide">{trField("Customer")}</TableHead>
+                  <TableHead className="text-xs uppercase tracking-wide">{trField("ပြေစာအမှတ်")}</TableHead>
+                  <TableHead className="text-xs uppercase tracking-wide">{trField("ရက်စွဲ")}</TableHead>
+                  <TableHead className="text-xs uppercase tracking-wide">{trField("ဆိုင်ခွဲအမှတ်")}</TableHead>
+                  <TableHead className="text-xs uppercase tracking-wide">{trField("ဝယ်ယူသူအမည်")}</TableHead>
                   <TableHead className="text-xs uppercase tracking-wide">{trField("Item Code")}</TableHead>
                   <TableHead className="text-xs uppercase tracking-wide">{trField("Book Type")}</TableHead>
                   <TableHead className="text-right text-xs uppercase tracking-wide">{trField("Sale Amount")}</TableHead>
@@ -377,14 +380,14 @@ export function PurchaseInvoicesWorkbench() {
               <TableBody>
                 {initialLoading ? (
                   <TableRow>
-                    <TableCell colSpan={canBulk ? 10 : 9} className="py-12 text-center text-muted-foreground">
+                    <TableCell colSpan={canBulk ? 11 : 10} className="py-12 text-center text-muted-foreground">
                       <Loader2 className="mx-auto mb-2 h-5 w-5 animate-spin" />
                       {t("common.loading")}
                     </TableCell>
                   </TableRow>
                 ) : rows.length === 0 ? (
                   <TableRow>
-                    <TableCell colSpan={canBulk ? 10 : 9} className="py-12 text-center text-muted-foreground">
+                    <TableCell colSpan={canBulk ? 11 : 10} className="py-12 text-center text-muted-foreground">
                       {loading ? t("faSr.searching") : t("vouchers.emptyInvoices")}
                     </TableCell>
                   </TableRow>
@@ -437,6 +440,9 @@ export function PurchaseInvoicesWorkbench() {
                       <TableCell>{row.book_type || "—"}</TableCell>
                       <TableCell className="text-right tabular-nums">
                         {fmtMoney(row.sale_amount)}
+                      </TableCell>
+                      <TableCell className="text-right tabular-nums">
+                        {fmtMoney(row.total_due_voucher)}
                       </TableCell>
                       <TableCell
                         className={cn(

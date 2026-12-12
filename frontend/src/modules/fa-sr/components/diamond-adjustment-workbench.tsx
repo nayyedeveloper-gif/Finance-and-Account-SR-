@@ -32,7 +32,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { Eye, Loader2, Pencil, Plus, Trash2 } from "lucide-react";
-import { trField, useI18n } from "@/lib/i18n/i18n-store";
+import { trField, tStatic } from "@/lib/i18n/i18n-store";
 import { cn } from "@/lib/utils";
 import { TruncatedText } from "@/components/ui/truncated-text";
 
@@ -111,7 +111,7 @@ function SignedNum({
 }
 
 export function DiamondAdjustmentWorkbench() {
-  const { t } = useI18n();
+  const t = tStatic;
   const [draftSearch, setDraftSearch] = useState("");
   const [search, setSearch] = useState("");
 

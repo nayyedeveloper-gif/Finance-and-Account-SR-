@@ -24,7 +24,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { Loader2, Pencil, X } from "lucide-react";
-import { trField, useI18n } from "@/lib/i18n/i18n-store";
+import { trField, tStatic } from "@/lib/i18n/i18n-store";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 
@@ -115,7 +115,7 @@ export function PlatinumAdjustmentDrawer({
   onRequestClose: () => void;
   onSaved: (id: string) => void;
 }) {
-  const { t } = useI18n();
+  const t = tStatic;
 
   const [req, setReq] = useState<AdjustmentDrawerRequest | null>(request);
   const [visible, setVisible] = useState(false);

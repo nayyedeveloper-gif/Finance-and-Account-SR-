@@ -10,7 +10,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { useI18n } from "@/lib/i18n/i18n-store";
+import { tStatic } from "@/lib/i18n/i18n-store";
 import { Download, FileDown, FileSpreadsheet, Info, Loader2, Upload } from "lucide-react";
 
 /** Shared Branch-style import / export actions used across F&A (SR). */
@@ -28,7 +28,7 @@ export function ImportExportButtons({
   onImportFile: (file: File) => void | Promise<void>;
   onExport: () => void | Promise<void>;
 }) {
-  const { t } = useI18n();
+  const t = tStatic;
   const [open, setOpen] = useState(false);
   const [file, setFile] = useState<File | null>(null);
   const [importing, setImporting] = useState(false);

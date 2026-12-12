@@ -59,3 +59,26 @@ export const useI18n = create<I18nState>()(
  * label passed in code.
  */
 export const trField = (label: string): string => label;
+
+/**
+ * Toggle-independent translator for the F&A/SR module: always resolves against
+ * the English dictionary plus module-specific label overrides, so every label,
+ * table header, filter name and KPI title stays fixed regardless of locale.
+ */
+const STATIC_LABEL_OVERRIDES: Record<string, string> = {
+  "common.fromDate": "From",
+  "common.toDate": "To",
+};
+
+export const tStatic = (
+  key: string,
+  params?: Record<string, string | number>,
+): string => {
+  let str = STATIC_LABEL_OVERRIDES[key] ?? deepGet(translations.en, key);
+  if (params) {
+    for (const [k, v] of Object.entries(params)) {
+      str = str.replace(new RegExp(`\\{${k}\\}`, "g"), String(v));
+    }
+  }
+  return str;
+};

@@ -44,7 +44,7 @@ import {
   SaleAdvanceVoucherDrawer,
   type SaleAdvanceDrawerRequest,
 } from "@/modules/fa-sr/components/sale-advance-voucher-drawer";
-import { trField, useI18n } from "@/lib/i18n/i18n-store";
+import { trField } from "@/lib/i18n/i18n-store";
 import { cn } from "@/lib/utils";
 
 const inputCls =
@@ -110,7 +110,6 @@ interface Props {
 }
 
 export function LedgerBookView({ bookType, title, description }: Props) {
-  useI18n();
   const { data: branches } = useFaSrBranches();
   const { data: coaRows } = useFaSrAccountingMasters("chart-of-accounts");
 
@@ -390,19 +389,19 @@ export function LedgerBookView({ bookType, title, description }: Props) {
 
       {/* KPI strip */}
       <KpiGrid columns={4}>
-        {kpiCard(trField("Opening Balance"), fmtMoney(summary?.opening_balance ?? 0))}
+        {kpiCard(trField("OPENING BALANCE"), fmtMoney(summary?.opening_balance ?? 0))}
         {kpiCard(
-          trField("Total Receipt"),
+          trField("RECEIPT"),
           fmtMoney(summary?.total_receipt ?? 0),
           "emerald",
         )}
         {kpiCard(
-          trField("Total Payment"),
+          trField("PAYMENT"),
           fmtMoney(summary?.total_payment ?? 0),
           "rose",
         )}
         {kpiCard(
-          trField("Balance"),
+          trField("BALANCE"),
           fmtMoney(summary?.closing_balance ?? 0),
           (summary?.closing_balance ?? 0) < 0 ? "rose" : "blue",
         )}

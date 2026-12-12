@@ -32,7 +32,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { ArrowLeft, Loader2, Plus } from "lucide-react";
-import { useI18n } from "@/lib/i18n/i18n-store";
+import { tStatic } from "@/lib/i18n/i18n-store";
 import { cn } from "@/lib/utils";
 
 type DialogMode = "create" | "edit" | "view";
@@ -47,7 +47,7 @@ const emptyForm = (): FaSrSmithNameInput => ({
 });
 
 export function SmithNameMaster() {
-  const { t } = useI18n();
+  const t = tStatic;
   const [draftSearch, setDraftSearch] = useState("");
   const [search, setSearch] = useState("");
 

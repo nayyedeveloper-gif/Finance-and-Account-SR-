@@ -17,7 +17,7 @@ import { Label } from "@/components/ui/label";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Loader2, X } from "lucide-react";
-import { trField, useI18n } from "@/lib/i18n/i18n-store";
+import { trField } from "@/lib/i18n/i18n-store";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 
@@ -31,7 +31,6 @@ const inputCls = "h-9 text-sm";
 const numCls = "h-9 text-sm text-right tabular-nums";
 
 export function SaleAdvanceRefundDrawer({ voucher, onClose, onSaved }: Props) {
-  useI18n();
   const rendered = voucher !== null;
   const [visible, setVisible] = useState(false);
   const [refundDate, setRefundDate] = useState(new Date().toISOString().slice(0, 10));

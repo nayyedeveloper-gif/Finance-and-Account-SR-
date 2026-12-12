@@ -13,7 +13,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { useI18n } from "@/lib/i18n/i18n-store";
+import { tStatic } from "@/lib/i18n/i18n-store";
 import type { FaSrInventoryDeleteCheck } from "@/modules/fa-sr/hooks";
 
 type InventoryDeleteDialogProps = {
@@ -43,7 +43,7 @@ export function InventoryDeleteDialog({
   canForce = false,
   onConfirm,
 }: InventoryDeleteDialogProps) {
-  const { t } = useI18n();
+  const t = tStatic;
   const [deps, setDeps] = useState<FaSrInventoryDeleteCheck | null>(null);
   const [checking, setChecking] = useState(false);
   const [confirmText, setConfirmText] = useState("");

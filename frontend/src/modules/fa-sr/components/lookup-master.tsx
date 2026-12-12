@@ -37,7 +37,7 @@ import {
 } from "@/components/ui/dialog";
 import { ArrowLeft, Loader2, Plus } from "lucide-react";
 import { toast } from "sonner";
-import { useI18n } from "@/lib/i18n/i18n-store";
+import { tStatic } from "@/lib/i18n/i18n-store";
 
 type DialogMode = "create" | "edit" | "view";
 
@@ -68,7 +68,7 @@ export function LookupMaster({
   singular: string;
   caption: string;
 }) {
-  const { t } = useI18n();
+  const t = tStatic;
   const [draftSearch, setDraftSearch] = useState("");
   const [search, setSearch] = useState("");
 

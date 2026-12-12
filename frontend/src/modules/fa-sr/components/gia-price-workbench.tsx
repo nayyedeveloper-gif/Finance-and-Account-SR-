@@ -28,13 +28,13 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { ChevronDown, Eye, Loader2, Pencil, Plus, Trash2 } from "lucide-react";
-import { trField, useI18n } from "@/lib/i18n/i18n-store";
+import { trField, tStatic } from "@/lib/i18n/i18n-store";
 import { cn } from "@/lib/utils";
 
 const COL_COUNT = 9;
 
 export function GiaPriceWorkbench() {
-  const { t } = useI18n();
+  const t = tStatic;
   const [draftSearch, setDraftSearch] = useState("");
   const [search, setSearch] = useState("");
 
