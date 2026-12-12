@@ -153,14 +153,19 @@ class GiaPriceCard extends Model
         return (float) ($this->gold_gram ?? 0) * (float) ($this->gram_price ?? 0);
     }
 
-    /** ရွှေဖိုး ( - ) = − ရွှေဖိုး (auto from W) */
+    /**
+     * ရွှေဖိုး (−) — a manually typed signed value; the stored value wins.
+     * When the column was never set (NULL), fall back to the Excel default
+     * X = −W (auto-derived from gold_value).
+     */
     public function getGoldValueMinusAttribute($value): ?float
     {
-        $gold = $this->gold_value;
-        if ($gold === null) {
-            return $value === null ? null : (float) $value;
+        if ($value !== null) {
+            return (float) $value;
         }
 
-        return -1 * (float) $gold;
+        $gold = $this->gold_value;
+
+        return $gold === null ? null : -1 * (float) $gold;
     }
 }
