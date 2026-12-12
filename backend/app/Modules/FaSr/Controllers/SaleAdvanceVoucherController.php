@@ -23,6 +23,15 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class SaleAdvanceVoucherController extends Controller
 {
+    /** Writable columns for template / import — one row = one voucher + one receipt line. */
+    private const IMPORT_HEADERS = [
+        'COA', 'Category', 'Entry Date', 'Branch', 'Customer Name',
+        'NRC / ID', 'Phone', 'Township', 'Region', 'Address',
+        'Gold Price', 'Descriptions', 'Method', 'Bank Code', 'Bank Name',
+        'Holder Name', 'Bank Account', 'Receipt Amount', 'Remark',
+        'Cashier By', 'Paid By', 'Check By', 'Account By',
+    ];
+
     public function __construct(
         private OrganizationContext $context,
         private SaleAdvanceService $advance,
@@ -105,6 +114,137 @@ class SaleAdvanceVoucherController extends Controller
     }
 
     /** Excel/CSV export of the Sale Advance Detail rows matching the active filters. */
+    /** Blank import template — one row = one voucher (one receipt line). */
+    public function template(): StreamedResponse
+    {
+        return $this->streamSheet('Sale Advance Voucher Template.xlsx', [
+            self::IMPORT_HEADERS,
+            [
+                '2003', 'diamond', '2026-12-01', 'S1', 'Customer Name',
+                '12/PaKaTa(N)123456', '09123456789', 'Township', 'Region',
+                'Address', 100000, 'Advance payment', 'Cash',
+                '', '', '', '', 500000, 'remark',
+                'Cashier', 'Paid By', 'Check By', 'Account By',
+            ],
+        ]);
+    }
+
+    /** Bulk-create vouchers from the template — one row per voucher. */
+    public function import(Request $request)
+    {
+        $request->validate([
+            'file' => ['required', 'file', 'mimes:xlsx,xls,csv,txt', 'max:10240'],
+        ]);
+
+        $rows = \PhpOffice\PhpSpreadsheet\IOFactory::load($request->file('file')->getRealPath())
+            ->getActiveSheet()
+            ->toArray(null, true, true, false);
+
+        $orgId = $this->context->organizationId();
+        $imported = 0;
+        $skipped = 0;
+        $errors = [];
+
+        foreach ($rows as $i => $row) {
+            $coaId = trim((string) ($row[0] ?? ''));
+            if ($i === 0 && (strcasecmp($coaId, 'COA') === 0 || strcasecmp(trim((string) ($row[4] ?? '')), 'Customer Name') === 0)) {
+                continue;
+            }
+            if (! in_array($coaId, ['2003', '2037'], true)) {
+                if ($coaId !== '' || trim((string) ($row[4] ?? '')) !== '') $skipped++;
+                continue;
+            }
+
+            $branchRef = trim((string) ($row[3] ?? ''));
+            $branchId = $branchRef !== ''
+                ? \App\Modules\Core\Models\Branch::query()
+                    ->where('organization_id', $orgId)
+                    ->where(fn ($q) => $q->where('mtl_shop_no', $branchRef)->orWhere('name', $branchRef))
+                    ->value('id')
+                : null;
+
+            $category = strtolower(trim((string) ($row[1] ?? ''))) ?: 'diamond';
+            if (! in_array($category, SaleAdvanceVoucher::JEWELLERY_TYPES, true)) {
+                $category = 'diamond';
+            }
+
+            $receiptAmount = $this->importNum($row[17] ?? null);
+            if (! $receiptAmount || $receiptAmount <= 0) {
+                $errors[] = 'Row '.($i + 1).': Receipt Amount required';
+                $skipped++;
+                continue;
+            }
+
+            $method = ucfirst(strtolower(trim((string) ($row[12] ?? ''))));
+            if (! in_array($method, ['Cash', 'Bank'], true)) {
+                $method = 'Cash';
+            }
+
+            $attrs = [
+                'coa_id' => $coaId,
+                'jewellery_type' => $category,
+                'entry_date' => $this->importDate($row[2] ?? null) ?? now()->toDateString(),
+                'branch_id' => $branchId,
+                'customer_name' => $this->importStr($row[4] ?? null, 160),
+                'nrc_no' => Nrc::normalizeBurmese($this->importStr($row[5] ?? null, 120)),
+                'phone' => $this->importStr($row[6] ?? null, 40),
+                'township' => $this->importStr($row[7] ?? null, 120),
+                'region' => $this->importStr($row[8] ?? null, 120),
+                'address' => $this->importStr($row[9] ?? null, 1000),
+                'gold_price' => $this->importNum($row[10] ?? null),
+                'cashier_by' => $this->importStr($row[19] ?? null, 160),
+                'paid_by' => $this->importStr($row[20] ?? null, 160),
+                'check_by' => $this->importStr($row[21] ?? null, 160),
+                'account_by' => $this->importStr($row[22] ?? null, 160),
+            ];
+
+            $line = [
+                'line_no' => 1,
+                'descriptions' => $this->importStr($row[11] ?? null, 500),
+                'gold_price' => $this->importNum($row[10] ?? null),
+                'method' => $method,
+                'bank_code' => $method === 'Bank' ? $this->importStr($row[13] ?? null, 60) : null,
+                'bank_name' => $method === 'Bank' ? $this->importStr($row[14] ?? null, 160) : null,
+                'holder_name' => $method === 'Bank' ? $this->importStr($row[15] ?? null, 160) : null,
+                'bank_account' => $method === 'Bank' ? $this->importStr($row[16] ?? null, 120) : null,
+                'receipt_amount' => $receiptAmount,
+                'remark' => $this->importStr($row[18] ?? null, 500),
+            ];
+
+            try {
+                DB::transaction(function () use ($orgId, $attrs, $line, $request) {
+                    $voucherNo = $this->advance->nextVoucherNo(
+                        $orgId, $attrs['coa_id'], $attrs['branch_id'], $attrs['entry_date'],
+                    );
+                    $voucher = SaleAdvanceVoucher::create([
+                        ...$attrs,
+                        'organization_id' => $orgId,
+                        'voucher_no' => $voucherNo,
+                        'book_target' => SaleAdvanceVoucher::bookTargetForCoa($attrs['coa_id']),
+                        'total_receipt_amount' => $line['receipt_amount'],
+                        'used_amount' => 0,
+                        'refund_amount' => 0,
+                        'created_by' => $request->user()?->id,
+                    ]);
+                    $this->replaceLines($voucher, [$line]);
+                    $voucher->refreshTotals();
+                    $voucher->save();
+                    $this->advance->syncLedger($voucher);
+                });
+                $imported++;
+            } catch (\Throwable $e) {
+                $errors[] = 'Row '.($i + 1).': '.$e->getMessage();
+                $skipped++;
+            }
+        }
+
+        return response()->json([
+            'success' => true,
+            'data' => ['imported' => $imported, 'skipped' => $skipped, 'errors' => array_slice($errors, 0, 10)],
+            'message' => "Imported {$imported} voucher(s)".($skipped ? ", skipped {$skipped}" : ''),
+        ]);
+    }
+
     public function export(Request $request): StreamedResponse
     {
         $format = strtolower((string) $request->query('format', 'xlsx'));
@@ -494,6 +634,38 @@ class SaleAdvanceVoucherController extends Controller
     {
         return SaleAdvanceVoucher::query()
             ->where('organization_id', $this->context->organizationId());
+    }
+
+    private function importNum($value): ?float
+    {
+        if ($value === null || $value === '') {
+            return null;
+        }
+        if (is_string($value)) {
+            $value = str_replace([',', 'Ks', ' '], '', $value);
+        }
+        return is_numeric($value) ? (float) $value : null;
+    }
+
+    private function importStr($value, int $max): ?string
+    {
+        $value = trim((string) ($value ?? ''));
+        if ($value === '') {
+            return null;
+        }
+        return mb_substr($value, 0, $max);
+    }
+
+    private function importDate($value): ?string
+    {
+        if ($value === null || $value === '') {
+            return null;
+        }
+        if (is_numeric($value)) {
+            return \PhpOffice\PhpSpreadsheet\Shared\Date::excelToDateTimeObject($value)->format('Y-m-d');
+        }
+        $ts = strtotime((string) $value);
+        return $ts ? date('Y-m-d', $ts) : null;
     }
 
     private function streamSheet(string $filename, array $rows, string $format = 'xlsx'): StreamedResponse

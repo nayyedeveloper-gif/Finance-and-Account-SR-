@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   useFaSrBranches,
-  useFaSrExport,
+  useFaSrSaleAdvanceFileIo,
   useFaSrSaleAdvanceMutations,
   useFaSrSaleAdvanceVouchers,
   type SaleAdvanceFilters,
@@ -14,6 +14,7 @@ import {
   type SaleAdvanceDrawerRequest,
 } from "@/modules/fa-sr/components/sale-advance-voucher-drawer";
 import { SaleAdvanceRefundDrawer } from "@/modules/fa-sr/components/sale-advance-refund-drawer";
+import { ImportExportButtons } from "@/modules/fa-sr/components/import-export-buttons";
 import { InventoryBulkActionBar } from "@/modules/fa-sr/components/inventory-bulk-delete-dialog";
 import { formatMoney } from "@/modules/fa-sr/components/sales-invoice-model";
 import { Badge } from "@/components/ui/badge";
@@ -34,7 +35,6 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import {
-  Download,
   Eye,
   Loader2,
   Pencil,
@@ -117,22 +117,20 @@ export function SaleAdvanceWorkbench() {
   const { data, loading, refetch } = useFaSrSaleAdvanceVouchers(filters);
   const { data: branches } = useFaSrBranches();
   const { deleteVoucher } = useFaSrSaleAdvanceMutations();
-  const { exportFile, busy: exportBusy } = useFaSrExport();
+  const { downloadTemplate, exportFile, importFile, busy: ioBusy } =
+    useFaSrSaleAdvanceFileIo();
 
-  const onExport = () =>
-    void exportFile(
-      "/fa-sr/sale-advance-vouchers/export",
-      `Sale_Advance_Vouchers_${new Date().toISOString().slice(0, 10)}`,
-      {
-        search: filters.search,
-        branch_id: filters.branchId,
-        coa_id: filters.coaId && filters.coaId !== "all" ? filters.coaId : undefined,
-        jewellery_type: filters.jewelleryType && filters.jewelleryType !== "all" ? filters.jewelleryType : undefined,
-        status: filters.status && filters.status !== "all" ? filters.status : undefined,
-        date_from: filters.dateFrom,
-        date_to: filters.dateTo,
-      },
-    );
+  const onExport = () => {
+    const query: Record<string, string> = {};
+    if (filters.search) query.search = filters.search;
+    if (filters.branchId) query.branch_id = filters.branchId;
+    if (filters.coaId && filters.coaId !== "all") query.coa_id = filters.coaId;
+    if (filters.jewelleryType && filters.jewelleryType !== "all") query.jewellery_type = filters.jewelleryType;
+    if (filters.status && filters.status !== "all") query.status = filters.status;
+    if (filters.dateFrom) query.date_from = filters.dateFrom;
+    if (filters.dateTo) query.date_to = filters.dateTo;
+    void exportFile("xlsx", query);
+  };
 
   const branchOptions = useMemo(
     () =>
@@ -257,16 +255,12 @@ export function SaleAdvanceWorkbench() {
         subtitle={trField("Customer deposits held on account — redeemable against Sales Invoices")}
         actions={
           <>
-            <Button
-              variant="outline"
-              size="sm"
-              className="whitespace-nowrap"
-              disabled={exportBusy}
-              onClick={onExport}
-            >
-              <Download className="mr-1.5 h-4 w-4" />
-              {t("faSr.exportExcel")}
-            </Button>
+            <ImportExportButtons
+              busy={ioBusy}
+              onDownloadTemplate={() => downloadTemplate()}
+              onImportFile={async (file) => { if (await importFile(file)) await refetch(); }}
+              onExport={onExport}
+            />
             <Button onClick={() => setDrawerReq({ id: null, mode: "edit" })}>
               <Plus className="mr-1.5 h-4 w-4" />
               {trField("New Advance")}

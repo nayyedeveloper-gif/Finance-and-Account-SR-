@@ -453,6 +453,10 @@ Route::middleware(['auth:sanctum', 'org.context'])->prefix('fa-sr')->group(funct
             ->middleware('permission:fa_sr.sale_advance.view');
         Route::get('/open', [SaleAdvanceVoucherController::class, 'open'])
             ->middleware('permission:fa_sr.sale_advance.view');
+        Route::get('/template', [SaleAdvanceVoucherController::class, 'template'])
+            ->middleware('permission:fa_sr.sale_advance.view');
+        Route::post('/import', [SaleAdvanceVoucherController::class, 'import'])
+            ->middleware('permission:fa_sr.sale_advance.create');
         Route::get('/export', [SaleAdvanceVoucherController::class, 'export'])
             ->middleware('permission:fa_sr.sale_advance.view');
         Route::post('/', [SaleAdvanceVoucherController::class, 'store'])

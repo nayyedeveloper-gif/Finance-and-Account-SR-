@@ -1769,3 +1769,8 @@ export function useFaSrAccountReceivableFileIo() {
   const io = useMasterFileIo("account-receivables", "account-receivable");
   return io;
 }
+
+/** Template download + import + filtered export for the Sale Advance workbench header. */
+export function useFaSrSaleAdvanceFileIo() {
+  return useMasterFileIo("sale-advance-vouchers", "sale-advance-vouchers");
+}
