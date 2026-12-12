@@ -30,7 +30,7 @@ return new class extends Migration
                 $table->unique(['organization_id', 'voucher_no']);
             });
 
-            Schema::create("fa_sr_{$type}_voucher_items", function (Blueprint $table) {
+            Schema::create("fa_sr_{$type}_voucher_items", function (Blueprint $table) use ($type) {
                 $table->uuid('id')->primary();
                 $table->uuid("{$type}_voucher_id")->index();
                 $table->integer('line_no')->default(1);             // No
