@@ -24,6 +24,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { TruncatedText } from "@/components/ui/truncated-text";
 import {
   Table,
   TableBody,
@@ -173,7 +174,7 @@ function ReadOnly({ value }: { value: string | number | null | undefined }) {
     value === null || value === undefined || value === "" ? "—" : String(value);
   return (
     <div className="flex h-9 items-center">
-      <span className="truncate text-sm text-foreground">{text}</span>
+      <TruncatedText className="text-sm text-foreground">{text}</TruncatedText>
     </div>
   );
 }

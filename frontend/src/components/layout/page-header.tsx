@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 
+import { TruncatedText } from "@/components/ui/truncated-text";
 import { cn } from "@/lib/utils";
 
 /** Standard page header: title (+ optional subtitle/badge) with a wrapping actions slot. */
@@ -34,7 +35,9 @@ export function PageHeader({
           {badge}
         </div>
         {subtitle ? (
-          <p className="text-sm text-muted-foreground">{subtitle}</p>
+          <TruncatedText multiline className="text-sm text-muted-foreground">
+            {subtitle}
+          </TruncatedText>
         ) : null}
       </div>
       {actions ? (

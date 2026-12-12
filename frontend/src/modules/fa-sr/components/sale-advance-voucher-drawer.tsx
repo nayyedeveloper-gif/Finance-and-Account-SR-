@@ -175,7 +175,9 @@ function Field({
 function ReadOnly({ value }: { value: string | number | null | undefined }) {
   return (
     <div className="flex h-9 items-center rounded-md border border-border/60 bg-muted/40 px-3 text-sm">
-      {value === null || value === undefined || value === "" ? "—" : value}
+      <TruncatedText>
+        {value === null || value === undefined || value === "" ? "—" : value}
+      </TruncatedText>
     </div>
   );
 }

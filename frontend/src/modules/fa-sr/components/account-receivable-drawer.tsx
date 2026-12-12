@@ -28,6 +28,7 @@ import { Input } from "@/components/ui/input";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { Badge } from "@/components/ui/badge";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { TruncatedText } from "@/components/ui/truncated-text";
 import {
   Table,
   TableBody,
@@ -154,7 +155,7 @@ function ReadOnly({ value }: { value: string | number | null | undefined }) {
   const text = value === null || value === undefined || value === "" ? "—" : String(value);
   return (
     <div className="flex h-9 items-center">
-      <span className="truncate text-sm text-foreground">{text}</span>
+      <TruncatedText className="text-sm text-foreground">{text}</TruncatedText>
     </div>
   );
 }
@@ -888,8 +889,8 @@ export function AccountReceivableDrawer({ request, onClose, onSaved }: Props) {
                               <TableCell className="whitespace-nowrap text-right text-sm font-medium text-emerald-600 dark:text-emerald-400">
                                 {formatMoney(r.amount)}
                               </TableCell>
-                              <TableCell className="max-w-[180px] truncate text-sm text-muted-foreground">
-                                {r.remark || "—"}
+                              <TableCell className="max-w-[180px] text-sm text-muted-foreground">
+                                <TruncatedText>{r.remark || "—"}</TruncatedText>
                               </TableCell>
                               <TableCell className="text-center">
                                 <button

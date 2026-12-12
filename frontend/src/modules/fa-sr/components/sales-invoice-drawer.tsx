@@ -152,7 +152,9 @@ function Field({
 function ReadOnly({ value }: { value: string | number | null | undefined }) {
   return (
     <div className="flex h-9 items-center rounded-md border border-border/60 bg-muted/40 px-3 text-sm text-foreground">
-      {value === null || value === undefined || value === "" ? "—" : value}
+      <TruncatedText>
+        {value === null || value === undefined || value === "" ? "—" : value}
+      </TruncatedText>
     </div>
   );
 }
@@ -950,11 +952,11 @@ export function SalesInvoiceDrawer({ request, onClose, onSaved }: Props) {
       const line2 = [p.holder_name, p.bank_account].filter(Boolean).join(" · ");
       return (
         <div className="min-w-0">
-          <div className="truncate text-sm">{line1 || "—"}</div>
+          <TruncatedText className="text-sm">{line1 || "—"}</TruncatedText>
           {line2 ? (
-            <div className="truncate font-mono text-[11px] text-muted-foreground">
+            <TruncatedText className="font-mono text-[11px] text-muted-foreground">
               {line2}
-            </div>
+            </TruncatedText>
           ) : null}
         </div>
       );

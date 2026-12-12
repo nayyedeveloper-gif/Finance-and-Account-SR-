@@ -1,5 +1,6 @@
 import { Children, cloneElement, isValidElement, type ReactElement, type ReactNode } from "react";
 
+import { TruncatedText } from "@/components/ui/truncated-text";
 import { cn } from "@/lib/utils";
 
 const COL_SPAN_RE = /\s*(?:sm|md|lg|xl):col-span-\d+/g;
@@ -86,8 +87,8 @@ export function FilterField({
   return (
     <div className={cn("flex min-w-0 flex-col gap-1.5", className)}>
       {label ? (
-        <label className="truncate whitespace-nowrap text-[11px] font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-400">
-          {label}
+        <label className="block whitespace-nowrap text-[11px] font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-400">
+          <TruncatedText>{label}</TruncatedText>
         </label>
       ) : null}
       <div className="w-full min-w-0 [&>*]:w-full [&>*]:min-w-0 [&_input]:h-9 [&_button]:h-9">
