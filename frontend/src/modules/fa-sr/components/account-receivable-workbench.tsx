@@ -494,7 +494,7 @@ export function AccountReceivableWorkbench() {
                     </Badge>
                   </TableCell>
                   <TableCell className="sticky right-0 bg-background">
-                    <div className="flex items-center justify-center gap-1 opacity-0 transition-opacity group-hover:opacity-100">
+                    <div className="flex items-center justify-center gap-1">
                       <button
                         type="button"
                         className="rounded p-1.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
