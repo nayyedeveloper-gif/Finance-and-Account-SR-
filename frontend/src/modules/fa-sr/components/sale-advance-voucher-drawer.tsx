@@ -15,6 +15,10 @@ import type {
 } from "@/modules/fa-sr/types";
 import { SegmentedPillToggle } from "@/modules/fa-sr/components/segmented-pill-toggle";
 import {
+  SalesInvoiceDrawer,
+  type SalesInvoiceDrawerRequest,
+} from "@/modules/fa-sr/components/sales-invoice-drawer";
+import {
   NRC_CITIZENSHIPS,
   NRC_STATES,
   NRC_TOWNSHIPS,
@@ -41,7 +45,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { TruncatedText } from "@/components/ui/truncated-text";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
-import { Loader2, Pencil, Plus, Printer, Trash2, X } from "lucide-react";
+import { Eye, History, Loader2, Pencil, Plus, Printer, Trash2, X } from "lucide-react";
 import { trField } from "@/lib/i18n/i18n-store";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
@@ -275,6 +279,7 @@ export function SaleAdvanceVoucherDrawer({ request, onClose, onSaved }: Props) {
   const [nrc, setNrc] = useState<NrcParts>({ state: "", township: "", citizenship: "", digits: "" });
   const [nrcMode, setNrcMode] = useState<"registered" | "other">("registered");
   const [confirmDiscard, setConfirmDiscard] = useState(false);
+  const [invoiceReq, setInvoiceReq] = useState<SalesInvoiceDrawerRequest | null>(null);
   const dirtyRef = useRef(false);
 
   const voucherId = request?.id ?? null;
@@ -1116,6 +1121,71 @@ export function SaleAdvanceVoucherDrawer({ request, onClose, onSaved }: Props) {
                   </Field>
                 </div>
               </div>
+
+              {/* Usage history — invoices that consumed this advance */}
+              {(voucher?.usages?.length ?? 0) > 0 ? (
+                <div className="rounded-lg border border-border/70 bg-card/40 p-4">
+                  <p className="mb-3 flex items-center gap-2 text-sm font-medium text-violet-600 dark:text-violet-400">
+                    <History className="h-4 w-4" />
+                    {trField("အသုံးပြုမှတ်တမ်း")} ({trField("Usage History")})
+                  </p>
+                  <div className="overflow-x-auto rounded-md border border-border/60">
+                    <table className="w-full text-sm">
+                      <thead>
+                        <tr className="border-b border-border/60 bg-muted/50 text-left text-[11px] uppercase tracking-wide text-muted-foreground">
+                          <th className="w-10 px-3 py-2 font-medium">{trField("စဉ်")}</th>
+                          <th className="px-3 py-2 font-medium">{trField("VOUCHER")}</th>
+                          <th className="px-3 py-2 font-medium">{trField("ကုန်သွည်း")}</th>
+                          <th className="px-3 py-2 text-right font-medium">{trField("အသုံးပြုငွေ")}</th>
+                          <th className="px-3 py-2 font-medium">{trField("ရက်စွဲ")}</th>
+                          <th className="px-3 py-2 text-right font-medium">{trField("ACTIONS")}</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {voucher!.usages!.map((u, i) => (
+                          <tr key={u.id} className="border-b border-border/40 last:border-0">
+                            <td className="px-3 py-2 tabular-nums text-muted-foreground">{i + 1}</td>
+                            <td className="px-3 py-2 font-medium">{u.invoice_no ?? "—"}</td>
+                            <td className="px-3 py-2">{u.customer_name ?? "—"}</td>
+                            <td className="px-3 py-2 text-right font-semibold tabular-nums text-emerald-600 dark:text-emerald-400">
+                              {u.amount.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                            </td>
+                            <td className="px-3 py-2 tabular-nums">{u.invoice_date ?? "—"}</td>
+                            <td className="px-3 py-2 text-right">
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="icon"
+                                className="h-7 w-7 text-blue-600 hover:text-blue-700 dark:text-blue-400"
+                                title={trField("View")}
+                                onClick={() =>
+                                  setInvoiceReq({
+                                    id: u.invoice_id,
+                                    mode: "view",
+                                    metal: u.metal ?? undefined,
+                                  })
+                                }
+                              >
+                                <Eye className="h-4 w-4" />
+                              </Button>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                      <tfoot>
+                        <tr className="bg-muted/60 text-sm font-semibold">
+                          <td className="px-3 py-2.5" colSpan={3}>{trField("စုစုပေါင်း:")}</td>
+                          <td className="px-3 py-2.5 text-right tabular-nums text-emerald-600 dark:text-emerald-400">
+                            {(voucher!.usages ?? []).reduce((s, u) => s + Number(u.amount ?? 0), 0)
+                              .toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                          </td>
+                          <td className="px-3 py-2.5" colSpan={2} />
+                        </tr>
+                      </tfoot>
+                    </table>
+                  </div>
+                </div>
+              ) : null}
             </>
           ) : null}
         </div>
@@ -1156,6 +1226,11 @@ export function SaleAdvanceVoucherDrawer({ request, onClose, onSaved }: Props) {
           setVisible(false);
         }}
         onCancel={() => setConfirmDiscard(false)}
+      />
+      <SalesInvoiceDrawer
+        request={invoiceReq}
+        onClose={() => setInvoiceReq(null)}
+        onSaved={() => setInvoiceReq(null)}
       />
     </div>
   );

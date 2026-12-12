@@ -593,14 +593,39 @@ export function SalesInvoiceDrawer({ request, onClose, onSaved }: Props) {
     }
   };
 
+  /** Receipts this invoice already saved against each advance voucher — added
+   *  back to the cap so editing a row doesn't count its own usage twice. */
+  const ownAdvanceUsage = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const p of invoice?.payments ?? []) {
+      if (p.paid_type === "Advance" && p.sale_advance_voucher_id) {
+        map.set(
+          p.sale_advance_voucher_id,
+          (map.get(p.sale_advance_voucher_id) ?? 0) + Number(p.receipt ?? 0),
+        );
+      }
+    }
+    return map;
+  }, [invoice]);
+
+  /** Max receipt an advance row may claim: remaining balance + this invoice's
+   *  own already-saved usage on that voucher. */
+  const advanceCapFor = (voucherId: string): number | null => {
+    const v = (openAdvances ?? []).find((x) => x.id === voucherId);
+    const own = ownAdvanceUsage.get(voucherId) ?? 0;
+    if (!v && own <= 0) return null;
+    return (v?.balance_amount ?? 0) + own;
+  };
+
   /** Balance still open on the advance linked to this payment row (receipt cap). */
-  const advanceBalanceFor = (p: PaymentDraft): number | null => {
-    if (p.paid_type !== "Advance" || !p.sale_advance_voucher_id) return null;
-    const v = (openAdvances ?? []).find((x) => x.id === p.sale_advance_voucher_id);
-    // When editing an existing invoice the voucher's own usage on THIS invoice
-    // is already in used_amount — recompute would be circular, so cap on the
-    // raw balance anyway (backend re-validates atomically).
-    return v?.balance_amount ?? null;
+  const advanceBalanceFor = (p: PaymentDraft): number | null =>
+    p.paid_type === "Advance" && p.sale_advance_voucher_id
+      ? advanceCapFor(p.sale_advance_voucher_id)
+      : null;
+
+  const advanceOver = (p: PaymentDraft): boolean => {
+    const cap = advanceBalanceFor(p);
+    return cap !== null && Number(p.receipt ?? 0) > cap + 0.005;
   };
 
   const save = async () => {
@@ -638,6 +663,24 @@ export function SalesInvoiceDrawer({ request, onClose, onSaved }: Props) {
     if (!hasPayment) {
       toast.error(trField("Fill at least one payment row"));
       return;
+    }
+    // Reject advance receipts above the voucher's remaining balance.
+    const advanceTotals = new Map<string, number>();
+    for (const p of row.payments) {
+      if (p.paid_type === "Advance" && p.sale_advance_voucher_id) {
+        const vid = p.sale_advance_voucher_id;
+        advanceTotals.set(vid, (advanceTotals.get(vid) ?? 0) + Number(p.receipt ?? 0));
+      }
+    }
+    for (const [vid, amount] of advanceTotals) {
+      const cap = advanceCapFor(vid);
+      if (cap !== null && amount > cap + 0.005) {
+        const v = (openAdvances ?? []).find((x) => x.id === vid);
+        toast.error(
+          `${v?.voucher_no ?? trField("Advance")}: ${trField("Sale Advance receipt exceeds the remaining balance")} (${trField("Available")}: ${formatMoney(cap)})`,
+        );
+        return;
+      }
     }
     if (!(row.sale_reason?.normal?.on || row.sale_reason?.promotion?.on)) {
       toast.error(trField("Select an အကြောင်းအရာ option"));
@@ -1904,12 +1947,23 @@ export function SalesInvoiceDrawer({ request, onClose, onSaved }: Props) {
                           {editable ? (
                             <>
                               <Input
-                                className={numCls}
+                                className={cn(
+                                  numCls,
+                                  advanceOver(p) &&
+                                    "border-rose-500 text-rose-600 focus-visible:ring-rose-500/40 dark:text-rose-400",
+                                )}
                                 inputMode="decimal"
                                 {...amountInputProps(p.clientKey, "receipt", p.receipt)}
                               />
                               {advanceBalanceFor(p) !== null ? (
-                                <div className="mt-0.5 text-right text-[10px] text-amber-600 dark:text-amber-400">
+                                <div
+                                  className={cn(
+                                    "mt-0.5 text-right text-[10px]",
+                                    advanceOver(p)
+                                      ? "font-semibold text-rose-600 dark:text-rose-400"
+                                      : "text-amber-600 dark:text-amber-400",
+                                  )}
+                                >
                                   {trField("Available")}: {formatMoney(advanceBalanceFor(p))}
                                 </div>
                               ) : null}

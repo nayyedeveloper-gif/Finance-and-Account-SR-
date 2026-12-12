@@ -1353,8 +1353,20 @@ export interface FaSrSaleAdvanceVoucher {
   descriptions?: string | null;
   lines?: FaSrSaleAdvanceLine[];
   refunds?: FaSrSaleAdvanceRefund[];
+  /** live invoice payment lines consuming this advance (detail only) */
+  usages?: FaSrSaleAdvanceUsage[];
   created_at: string;
   updated_at: string;
+}
+
+export interface FaSrSaleAdvanceUsage {
+  id: string;
+  invoice_id: string | null;
+  invoice_no: string | null;
+  invoice_date: string | null;
+  customer_name: string | null;
+  metal: FaSrInvoiceMetal | null;
+  amount: number;
 }
 
 export interface FaSrOpenSaleAdvance {

@@ -5,6 +5,7 @@ namespace App\Modules\FaSr\Controllers;
 use App\Modules\FaSr\Models\SaleAdvanceLine;
 use App\Modules\FaSr\Models\SaleAdvanceRefund;
 use App\Modules\FaSr\Models\SaleAdvanceVoucher;
+use App\Modules\FaSr\Models\SalesInvoicePayment;
 use App\Modules\FaSr\Support\Nrc;
 use App\Modules\FaSr\Support\SaleAdvanceService;
 use App\Support\OrganizationContext;
@@ -465,6 +466,25 @@ class SaleAdvanceVoucherController extends Controller
             if ($v->relationLoaded('refunds')) {
                 $data['refunds'] = $v->refunds->values();
             }
+            // Usage history — live sales-invoice payment lines consuming this advance.
+            $data['usages'] = SalesInvoicePayment::query()
+                ->where('sale_advance_voucher_id', $v->id)
+                ->whereHas('invoice', fn ($q) => $q
+                    ->whereNull('deleted_at')
+                    ->whereNotIn('status', ['void', 'cancelled']))
+                ->with(['invoice:id,invoice_no,invoice_date,customer_name,metal_type'])
+                ->orderBy('created_at')
+                ->get()
+                ->map(fn (SalesInvoicePayment $l) => [
+                    'id' => $l->id,
+                    'invoice_id' => $l->invoice_id,
+                    'invoice_no' => $l->invoice?->invoice_no,
+                    'invoice_date' => $l->invoice?->invoice_date,
+                    'customer_name' => $l->invoice?->customer_name,
+                    'metal' => $l->invoice?->metal_type,
+                    'amount' => (float) $l->receipt,
+                ])
+                ->values();
         }
 
         return $data;
