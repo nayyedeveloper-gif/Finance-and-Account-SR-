@@ -62,13 +62,13 @@ class AccountReceivableService
         ];
 
         if ($ar) {
-            $ar->update($attrs);
             // Never let a shrunk credit_sale go below money already collected.
             if ($credit < (float) $ar->receipt_amount) {
                 throw ValidationException::withMessages([
                     'payments' => ['Credit Sale cannot be less than Receipt Amount already collected ('.number_format((float) $ar->receipt_amount, 2).').'],
                 ]);
             }
+            $ar->update($attrs);
             $ar->refreshReceiptState();
         } else {
             AccountReceivable::create([

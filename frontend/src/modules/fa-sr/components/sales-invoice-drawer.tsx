@@ -91,6 +91,7 @@ const PAID_TYPE_OPTIONS = [
   { value: "Cash", label: "Cash" },
   { value: "Bank", label: "Bank" },
   { value: "Advance", label: "Advance" },
+  { value: "Credit", label: "Credit" },
 ];
 
 const ADVANCE_COA_LABEL: Record<string, string> = {
@@ -297,10 +298,11 @@ export function SalesInvoiceDrawer({ request, onClose, onSaved }: Props) {
     const receiptsOf = (pred: (p: PaymentDraft) => boolean) =>
       pays.filter(pred).reduce((s, p) => s + Number(p.receipt ?? 0), 0);
     return {
-      receipt: pays.reduce((s, p) => s + Number(p.receipt ?? 0), 0),
+      receipt: receiptsOf((p) => p.paid_type !== "Credit"),
       payment: pays.reduce((s, p) => s + Number(p.payment ?? 0), 0),
       advance: receiptsOf((p) => p.paid_type === "Advance"),
-      newPaid: receiptsOf((p) => p.paid_type !== "Advance"),
+      credit: receiptsOf((p) => p.paid_type === "Credit"),
+      newPaid: receiptsOf((p) => p.paid_type !== "Advance" && p.paid_type !== "Credit"),
     };
   }, [row?.payments]);
 
@@ -1885,7 +1887,7 @@ export function SalesInvoiceDrawer({ request, onClose, onSaved }: Props) {
                             p.account_id
                           }
                         >
-                          {editable && p.paid_type !== "Advance" ? (
+                          {editable && p.paid_type !== "Advance" && p.paid_type !== "Credit" ? (
                             <SearchableSelect
                               value={p.account_id ?? ""}
                               onChange={(v) => onCoaSelect(p.clientKey, v)}
@@ -1905,7 +1907,7 @@ export function SalesInvoiceDrawer({ request, onClose, onSaved }: Props) {
                             <div
                               className="grid w-full rounded-lg border border-slate-200 bg-slate-100/60 p-0.5 dark:border-slate-800 dark:bg-slate-950/60"
                               style={{
-                                gridTemplateColumns: `repeat(${canUseAdvance ? 3 : 2}, minmax(0, 1fr))`,
+                                gridTemplateColumns: `repeat(${canUseAdvance ? 4 : 3}, minmax(0, 1fr))`,
                               }}
                             >
                               {(canUseAdvance
@@ -1918,9 +1920,9 @@ export function SalesInvoiceDrawer({ request, onClose, onSaved }: Props) {
                                   onClick={() =>
                                     patchPay(p.clientKey, {
                                       paid_type: o.value,
-                                      // Advance redemption is an inflow — any
-                                      // amount typed on payment moves to receipt.
-                                      ...(o.value === "Advance"
+                                      // Advance redemption / Credit balance is an
+                                      // inflow-side amount — never a payment.
+                                      ...(o.value === "Advance" || o.value === "Credit"
                                         ? { receipt: p.receipt || p.payment || null, payment: null }
                                         : {}),
                                       ...(o.value === "Bank"
@@ -1931,6 +1933,9 @@ export function SalesInvoiceDrawer({ request, onClose, onSaved }: Props) {
                                             holder_name: null,
                                             bank_account: null,
                                           }),
+                                      ...(o.value === "Credit"
+                                        ? { account_id: null, account_name: null }
+                                        : {}),
                                       ...(o.value === "Advance"
                                         ? {}
                                         : { sale_advance_voucher_id: null }),
@@ -2195,6 +2200,18 @@ export function SalesInvoiceDrawer({ request, onClose, onSaved }: Props) {
                             <td />
                             <td />
                           </tr>
+                          {payTotals.credit > 0 ? (
+                            <tr>
+                              <td colSpan={4} className="px-2 py-1 pl-4 text-muted-foreground">
+                                {trField("Credit Sale (AR)")}
+                              </td>
+                              <td className="px-2 py-1 text-right tabular-nums text-rose-600 dark:text-rose-400">
+                                {formatMoney(payTotals.credit)}
+                              </td>
+                              <td />
+                              <td />
+                            </tr>
+                          ) : null}
                           <tr>
                             <td colSpan={4} className="px-2 py-1 pl-4 font-medium">
                               {trField("Net Receipt Amount")}

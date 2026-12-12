@@ -26,6 +26,7 @@ class LedgerEntry extends Model
         'source_type',
         'source_id',
         'sale_invoice_payment_id',
+        'ar_receipt_id',
         'entry_date',
         'branch_id',
         'voucher_no',

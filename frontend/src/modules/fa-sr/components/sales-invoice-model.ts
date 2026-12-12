@@ -162,7 +162,8 @@ export function fromApi(row: FaSrSalesInvoice): DraftRow {
     const pay = { ...p };
     // Advance redemption is an inflow — it belongs on receipt, never on
     // the payment (outflow) column. Migrate any legacy rows on load.
-    if (pay.paid_type === "Advance") {
+    // Credit rows likewise carry the owed amount on receipt only.
+    if (pay.paid_type === "Advance" || pay.paid_type === "Credit") {
       if (!Number(pay.receipt) && Number(pay.payment)) pay.receipt = pay.payment;
       pay.payment = null;
     }
@@ -282,6 +283,8 @@ export function derive(row: DraftRow): InvoiceDerived {
   let grandReceipt = 0;
   let grandPayment = 0;
   for (const p of row.payments) {
+    // Credit rows are receivables — they document money owed, not cash collected.
+    if (p.paid_type === "Credit") continue;
     grandReceipt += Number(p.receipt ?? 0);
     grandPayment += Number(p.payment ?? 0);
   }
