@@ -39,7 +39,6 @@ import {
   Eye,
   Loader2,
   Pencil,
-  Plus,
   RotateCcw,
   Trash2,
 } from "lucide-react";
@@ -256,10 +255,6 @@ export function AccountReceivableWorkbench() {
               onImportFile={async (file) => { if (await importFile(file)) await refetch(); }}
               onExport={onExport}
             />
-            <Button onClick={() => setDrawerReq({ id: null, mode: "edit" })}>
-              <Plus className="mr-1.5 h-4 w-4" />
-              {trField("New Credit Sale")}
-            </Button>
           </div>
         }
       />
