@@ -14,6 +14,7 @@ class SaleAdvanceRefund extends Model
 
     protected $fillable = [
         'sale_advance_voucher_id',
+        'payment_vr',
         'refund_date',
         'refund_amount',
         'method',

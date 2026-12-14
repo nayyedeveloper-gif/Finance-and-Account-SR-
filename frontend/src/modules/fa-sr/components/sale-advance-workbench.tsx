@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import {
   useFaSrBranches,
   useFaSrSaleAdvanceFileIo,
@@ -35,6 +35,8 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import {
+  ChevronDown,
+  ChevronRight,
   Eye,
   Loader2,
   Pencil,
@@ -116,7 +118,7 @@ export function SaleAdvanceWorkbench() {
 
   const { data, loading, refetch } = useFaSrSaleAdvanceVouchers(filters);
   const { data: branches } = useFaSrBranches();
-  const { deleteVoucher } = useFaSrSaleAdvanceMutations();
+  const { deleteVoucher, deleteRefundVoucher } = useFaSrSaleAdvanceMutations();
   const { downloadTemplate, exportFile, importFile, busy: ioBusy } =
     useFaSrSaleAdvanceFileIo();
 
@@ -143,6 +145,56 @@ export function SaleAdvanceWorkbench() {
   );
 
   const rows = data ?? [];
+
+  // Grouped refund sub-rows: expanded by default whenever a voucher has
+  // >= 1 refund Payment Vr; explicit user choice wins over the default.
+  const [expandedIds, setExpandedIds] = useState<ReadonlySet<string>>(new Set());
+  const [dismissedIds, setDismissedIds] = useState<ReadonlySet<string>>(new Set());
+  const expandable = (v: FaSrSaleAdvanceVoucher) =>
+    (v.refund_vouchers?.length ?? 0) >= 1;
+  const isExpanded = (v: FaSrSaleAdvanceVoucher) => {
+    const n = v.refund_vouchers?.length ?? 0;
+    if (n < 1) return false;
+    if (expandedIds.has(v.id)) return true;
+    if (dismissedIds.has(v.id)) return false;
+    return true;
+  };
+  const toggleExpand = (v: FaSrSaleAdvanceVoucher) => {
+    if (isExpanded(v)) {
+      setExpandedIds((s) => { const n = new Set(s); n.delete(v.id); return n; });
+      setDismissedIds((s) => new Set(s).add(v.id));
+    } else {
+      setDismissedIds((s) => { const n = new Set(s); n.delete(v.id); return n; });
+      setExpandedIds((s) => new Set(s).add(v.id));
+    }
+  };
+  const expandableIds = useMemo(
+    () => new Set(rows.filter(expandable).map((v) => v.id)),
+    [rows],
+  );
+  const anyCollapsed = rows.some((v) => expandableIds.has(v.id) && !isExpanded(v));
+  const setAllExpanded = (open: boolean) => {
+    setExpandedIds(open ? new Set(expandableIds) : new Set());
+    setDismissedIds(open ? new Set() : new Set(expandableIds));
+  };
+
+  const onDeleteRefundVoucher = async (
+    v: FaSrSaleAdvanceVoucher,
+    vr: string | null,
+  ) => {
+    if (!(await confirm({
+      title: `Remove refund ${vr ?? ""} on ${v.voucher_no}?`,
+      description: "All its refund lines and Cash Book / Director Office Book entries will also be removed.",
+      confirmText: trField("Remove"),
+      cancelText: trField("Cancel"),
+      variant: "destructive",
+    }))) return;
+    const res = await deleteRefundVoucher(v.id, vr);
+    if (res !== null) {
+      refetch();
+    }
+  };
+
   const hasFilters = !!(
     searchText ||
     filters.branchId ||
@@ -382,6 +434,23 @@ export function SaleAdvanceWorkbench() {
       </KpiGrid>
 
       {/* Sale Advance Detail table */}
+      {expandableIds.size > 0 ? (
+        <div className="flex justify-end">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => setAllExpanded(anyCollapsed)}
+          >
+            {anyCollapsed ? (
+              <ChevronDown className="mr-1 h-3.5 w-3.5" />
+            ) : (
+              <ChevronRight className="mr-1 h-3.5 w-3.5" />
+            )}
+            {anyCollapsed ? trField("Expand All") : trField("Collapse All")}
+          </Button>
+        </div>
+      ) : null}
       <div className="overflow-x-auto rounded-lg border border-border/70">
         <Table>
           <TableHeader>
@@ -428,8 +497,8 @@ export function SaleAdvanceWorkbench() {
               </TableRow>
             ) : (
               rows.map((v) => (
+                <Fragment key={v.id}>
                 <TableRow
-                  key={v.id}
                   className={cn(
                     "group",
                     selectedIds.has(v.id) && "bg-blue-50/70 dark:bg-blue-500/10",
@@ -445,13 +514,35 @@ export function SaleAdvanceWorkbench() {
                     />
                   </TableCell>
                   <TableCell className="whitespace-nowrap text-sm">
-                    <button
-                      type="button"
-                      className="rounded-full bg-primary/10 px-2.5 py-0.5 text-xs font-semibold text-primary transition-colors hover:bg-primary/20"
-                      onClick={() => setDrawerReq({ id: v.id, mode: "view" })}
-                    >
-                      {v.voucher_no}
-                    </button>
+                    <span className="inline-flex items-center gap-1">
+                      {expandable(v) ? (
+                        <button
+                          type="button"
+                          className="rounded p-0.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                          title={isExpanded(v) ? trField("Collapse refunds") : trField("Expand refunds")}
+                          onClick={() => toggleExpand(v)}
+                        >
+                          {isExpanded(v) ? (
+                            <ChevronDown className="h-3.5 w-3.5" />
+                          ) : (
+                            <ChevronRight className="h-3.5 w-3.5" />
+                          )}
+                        </button>
+                      ) : null}
+                      <button
+                        type="button"
+                        className="rounded-full bg-primary/10 px-2.5 py-0.5 text-xs font-semibold text-primary transition-colors hover:bg-primary/20"
+                        onClick={() => setDrawerReq({ id: v.id, mode: "view" })}
+                      >
+                        {v.voucher_no}
+                      </button>
+                      {expandable(v) ? (
+                        <span className="rounded-full bg-rose-500/10 px-1.5 py-px text-[10px] font-semibold text-rose-600 dark:text-rose-400">
+                          {v.refund_vouchers!.length}{" "}
+                          {trField(v.refund_vouchers!.length === 1 ? "refund" : "refunds")}
+                        </span>
+                      ) : null}
+                    </span>
                   </TableCell>
                   <TableCell className="whitespace-nowrap text-sm">{v.entry_date}</TableCell>
                   <TableCell className="whitespace-nowrap text-sm">{v.branch_name ?? "—"}</TableCell>
@@ -549,6 +640,71 @@ export function SaleAdvanceWorkbench() {
                     </div>
                   </TableCell>
                 </TableRow>
+                {isExpanded(v)
+                  ? v.refund_vouchers!.map((rv, i) => {
+                      const running =
+                        Math.round(
+                          (v.total_receipt_amount -
+                            v.used_amount -
+                            v.refund_vouchers!
+                              .slice(0, i + 1)
+                              .reduce((s, x) => s + (x.amount ?? 0), 0)) * 100,
+                        ) / 100;
+                      const remarks = rv.lines
+                        .map((l) => l.remark)
+                        .filter(Boolean)
+                        .join(" · ");
+                      return (
+                        <TableRow
+                          key={rv.payment_vr ?? i}
+                          className="border-b border-slate-200/60 bg-slate-50/70 hover:bg-slate-100/70 dark:border-slate-800/70 dark:bg-slate-900/50 dark:hover:bg-slate-800/50"
+                        >
+                          <TableCell className="w-9 min-w-9 border-l-2 border-rose-500/60" />
+                          <TableCell className="whitespace-nowrap">
+                            <span className="rounded bg-slate-500/10 px-1.5 py-px font-mono text-xs text-slate-700 dark:text-slate-300">
+                              {rv.payment_vr ?? "—"}
+                            </span>
+                          </TableCell>
+                          <TableCell className="whitespace-nowrap text-sm">{rv.refund_date ?? "—"}</TableCell>
+                          <TableCell colSpan={8} className="whitespace-nowrap">
+                            <span className="inline-flex items-center gap-2 pl-2 text-xs">
+                              <span className="font-medium text-slate-500 dark:text-slate-400">
+                                ↳ {trField("Refund")} #{i + 1}
+                              </span>
+                              <span className="text-slate-600 dark:text-slate-300">
+                                {rv.method_summary}
+                              </span>
+                              {remarks ? (
+                                <span className="italic text-slate-500 dark:text-slate-400">
+                                  · {trField("Remark")}: {remarks}
+                                </span>
+                              ) : null}
+                            </span>
+                          </TableCell>
+                          <TableCell className="whitespace-nowrap text-right text-sm font-medium tabular-nums text-rose-600 dark:text-rose-400">
+                            {formatMoney(rv.amount)}
+                            <span className="ml-1 text-[10px] font-normal text-muted-foreground">Ks</span>
+                          </TableCell>
+                          <TableCell className="whitespace-nowrap text-right text-sm font-medium tabular-nums">
+                            {formatMoney(Math.max(0, running))}
+                            <span className="ml-1 text-[10px] font-normal text-muted-foreground">Ks</span>
+                          </TableCell>
+                          <TableCell />
+                          <TableCell className="sticky right-0 bg-slate-50 text-center dark:bg-slate-900">
+                            <button
+                              type="button"
+                              className="rounded p-1 text-muted-foreground/60 transition-colors hover:bg-rose-500/10 hover:text-rose-500"
+                              title={trField("Remove this refund voucher")}
+                              onClick={() => onDeleteRefundVoucher(v, rv.payment_vr)}
+                            >
+                              <Trash2 className="h-3 w-3" />
+                            </button>
+                          </TableCell>
+                        </TableRow>
+                      );
+                    })
+                  : null}
+                </Fragment>
               ))
             )}
           </TableBody>

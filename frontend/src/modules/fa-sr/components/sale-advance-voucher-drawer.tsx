@@ -290,6 +290,7 @@ export function SaleAdvanceVoucherDrawer({ request, onClose, onSaved }: Props) {
   const [nrc, setNrc] = useState<NrcParts>({ state: "", township: "", citizenship: "", digits: "" });
   const [nrcMode, setNrcMode] = useState<"registered" | "other">("registered");
   const [confirmDiscard, setConfirmDiscard] = useState(false);
+  const [confirmRemoveRefund, setConfirmRemoveRefund] = useState<string | null>(null);
   const [invoiceReq, setInvoiceReq] = useState<SalesInvoiceDrawerRequest | null>(null);
   const dirtyRef = useRef(false);
   const [ferrs, setFerrs] = useState<Record<string, string>>({});
@@ -306,10 +307,11 @@ export function SaleAdvanceVoucherDrawer({ request, onClose, onSaved }: Props) {
   };
 
   const voucherId = request?.id ?? null;
-  const { data: voucher, loading: initialLoading } = useFaSrSaleAdvanceVoucher(
+  const { data: voucher, loading: initialLoading, refetch } = useFaSrSaleAdvanceVoucher(
     rendered ? voucherId : null,
   );
-  const { createVoucher, updateVoucher, loading: saving } = useFaSrSaleAdvanceMutations();
+  const { createVoucher, updateVoucher, deleteRefundVoucher, loading: saving } =
+    useFaSrSaleAdvanceMutations();
   const { data: branches } = useFaSrBranches();
   const { data: bankRows } = useFaSrAccountingMasters("bank-accounts");
 
@@ -544,6 +546,19 @@ export function SaleAdvanceVoucherDrawer({ request, onClose, onSaved }: Props) {
       onSaved();
       setVisible(false);
     }
+  };
+
+  const onRemoveRefund = async () => {
+    if (!voucherId || !confirmRemoveRefund) return;
+    const res = await deleteRefundVoucher(
+      voucherId,
+      confirmRemoveRefund === "_" ? null : confirmRemoveRefund,
+    );
+    if (res !== null) {
+      refetch();
+      onSaved();
+    }
+    setConfirmRemoveRefund(null);
   };
 
   const requestClose = () => {
@@ -1237,6 +1252,97 @@ export function SaleAdvanceVoucherDrawer({ request, onClose, onSaved }: Props) {
                   </div>
                 </div>
               ) : null}
+
+              {/* Refund history — one card per Payment Vr */}
+              {(voucher?.refund_vouchers?.length ?? 0) > 0 ? (
+                <div className="rounded-lg border border-border/70 bg-card/40 p-4">
+                  <p className="mb-3 flex items-center gap-2 text-sm font-medium text-rose-600 dark:text-rose-400">
+                    <History className="h-4 w-4" />
+                    {trField("Refund History")}
+                  </p>
+                  <div className="space-y-2">
+                    {voucher!.refund_vouchers!.map((rv, vi) => (
+                      <div
+                        key={rv.payment_vr ?? vi}
+                        className="overflow-x-auto rounded-md border border-border/60"
+                      >
+                        <div className="flex items-center justify-between gap-2 border-b border-border/60 bg-muted/40 px-3 py-1.5">
+                          <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs">
+                            <span className="font-semibold text-muted-foreground">#{vi + 1}</span>
+                            <span className="rounded bg-slate-500/10 px-1.5 py-px font-mono text-slate-700 dark:text-slate-300">
+                              {rv.payment_vr ?? "—"}
+                            </span>
+                            <span className="text-muted-foreground">{rv.refund_date ?? "—"}</span>
+                          </div>
+                          <div className="flex items-center gap-2">
+                            <span className="text-sm font-semibold tabular-nums text-rose-600 dark:text-rose-400">
+                              {formatMoney(rv.amount)}
+                            </span>
+                            <button
+                              type="button"
+                              className="rounded p-1 text-muted-foreground transition-colors hover:bg-rose-500/10 hover:text-rose-500"
+                              title={trField("Remove this refund voucher")}
+                              onClick={() => setConfirmRemoveRefund(rv.payment_vr ?? "_")}
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </button>
+                          </div>
+                        </div>
+                        <table className="w-full text-sm">
+                          <thead>
+                            <tr className="border-b border-border/60 bg-muted/50 text-left text-[11px] uppercase tracking-wide text-muted-foreground">
+                              <th className="w-10 px-3 py-2 font-medium">{trField("စဉ်")}</th>
+                              <th className="px-3 py-2 font-medium">{trField("Method")}</th>
+                              <th className="px-3 py-2 font-medium">{trField("Bank Details")}</th>
+                              <th className="px-3 py-2 text-right font-medium">{trField("Refund Amount")}</th>
+                              <th className="px-3 py-2 font-medium">{trField("Remark")}</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {rv.lines.map((l, li) => (
+                              <tr key={l.id} className="border-b border-border/40 last:border-0">
+                                <td className="px-3 py-2 tabular-nums text-muted-foreground">{li + 1}</td>
+                                <td className="px-3 py-2">{l.method ?? "—"}</td>
+                                <td className="max-w-[180px] px-3 py-2">
+                                  {l.method === "Bank" ? (
+                                    <TruncatedText>
+                                      {[l.bank_code, l.bank_name, l.holder_name, l.bank_account]
+                                        .filter(Boolean)
+                                        .join(" · ") || "—"}
+                                    </TruncatedText>
+                                  ) : (
+                                    "—"
+                                  )}
+                                </td>
+                                <td className="px-3 py-2 text-right font-medium tabular-nums text-rose-600 dark:text-rose-400">
+                                  {formatMoney(l.refund_amount)}
+                                </td>
+                                <td className="max-w-[180px] px-3 py-2 text-muted-foreground">
+                                  <TruncatedText>{l.remark || "—"}</TruncatedText>
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    ))}
+                    <div className="flex flex-wrap items-center justify-end gap-x-6 gap-y-1 rounded-md border border-border/60 bg-muted/40 px-3 py-2 text-xs text-muted-foreground">
+                      <span>
+                        {trField("Total Refund")}:{" "}
+                        <span className="font-semibold tabular-nums text-rose-600 dark:text-rose-400">
+                          {formatMoney(voucher?.refund_amount ?? 0)}
+                        </span>
+                      </span>
+                      <span>
+                        {trField("Balance")}:{" "}
+                        <span className="font-semibold tabular-nums text-foreground">
+                          {formatMoney(voucher?.balance_amount ?? 0)}
+                        </span>
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              ) : null}
             </>
           ) : null}
         </div>
@@ -1277,6 +1383,16 @@ export function SaleAdvanceVoucherDrawer({ request, onClose, onSaved }: Props) {
           setVisible(false);
         }}
         onCancel={() => setConfirmDiscard(false)}
+      />
+      <ConfirmDialog
+        open={confirmRemoveRefund !== null}
+        title={trField("Remove this refund voucher?")}
+        description={trField("All its refund lines and Cash Book / Director Office Book entries will also be removed.")}
+        confirmText={trField("Remove")}
+        cancelText={trField("Cancel")}
+        variant="destructive"
+        onConfirm={onRemoveRefund}
+        onCancel={() => setConfirmRemoveRefund(null)}
       />
       <SalesInvoiceDrawer
         request={invoiceReq}

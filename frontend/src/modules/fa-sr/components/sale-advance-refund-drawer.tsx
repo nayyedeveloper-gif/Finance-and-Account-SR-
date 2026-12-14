@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import {
   useFaSrAccountingMasters,
   useFaSrSaleAdvanceMutations,
+  useFaSrSaleAdvanceRefundVr,
 } from "@/modules/fa-sr/hooks";
 import type {
   FaSrSaleAdvanceRefundInput,
@@ -56,6 +57,8 @@ export function SaleAdvanceRefundDrawer({ voucher, onClose, onSaved }: Props) {
   const rendered = voucher !== null;
   const [visible, setVisible] = useState(false);
   const [refundDate, setRefundDate] = useState(new Date().toISOString().slice(0, 10));
+  const [paymentVr, setPaymentVr] = useState("");
+  const [vrManual, setVrManual] = useState(false);
   const [lines, setLines] = useState<RefundLine[]>([emptyLine()]);
   const [confirmDiscard, setConfirmDiscard] = useState(false);
   const dirtyRef = useRef(false);
@@ -69,6 +72,17 @@ export function SaleAdvanceRefundDrawer({ voucher, onClose, onSaved }: Props) {
 
   const { refundVoucher, loading: saving } = useFaSrSaleAdvanceMutations();
   const { data: bankRows } = useFaSrAccountingMasters("bank-accounts");
+  const { data: vrPreview } = useFaSrSaleAdvanceRefundVr(
+    voucher?.branch_id ?? null,
+    refundDate,
+    rendered && !vrManual,
+  );
+
+  useEffect(() => {
+    if (!vrManual && vrPreview?.payment_vr) {
+      setPaymentVr(vrPreview.payment_vr);
+    }
+  }, [vrPreview, vrManual]);
 
   const bankOptions = useMemo(
     () =>
@@ -83,6 +97,8 @@ export function SaleAdvanceRefundDrawer({ voucher, onClose, onSaved }: Props) {
   useEffect(() => {
     if (!voucher) return;
     setRefundDate(new Date().toISOString().slice(0, 10));
+    setPaymentVr("");
+    setVrManual(false);
     setLines([emptyLine(voucher.balance_amount > 0 ? voucher.balance_amount : null)]);
     dirtyRef.current = false;
     const t = requestAnimationFrame(() => setVisible(true));
@@ -109,8 +125,16 @@ export function SaleAdvanceRefundDrawer({ voucher, onClose, onSaved }: Props) {
       toast.error(`${trField("Refund cannot exceed balance")} (${formatMoney(voucher.balance_amount)})`);
       return;
     }
+    if (lines.some((l) => l.method === "Bank"
+      && (!l.bankCode?.trim() || !l.bankName?.trim() || !l.holderName?.trim() || !l.bankAccount?.trim()))) {
+      toast.error(trField(
+        "Bank Code, Bank Name, Holder Name, and Bank Account are required when Method is Bank",
+      ));
+      return;
+    }
     const payload: FaSrSaleAdvanceRefundInput = {
       refund_date: refundDate,
+      payment_vr: paymentVr.trim() || null,
       lines: lines.map((l) => ({
         refund_amount: l.amount!,
         method: l.method,
@@ -206,18 +230,20 @@ export function SaleAdvanceRefundDrawer({ voucher, onClose, onSaved }: Props) {
                 onChange={(e) => { dirtyRef.current = true; setRefundDate(e.target.value); }}
               />
             </div>
-            <div className="flex items-end justify-end text-xs text-muted-foreground">
-              {trField("Total")}:{" "}
-              <span
-                className={cn(
-                  "ml-1 font-semibold tabular-nums",
-                  refundTotal > voucher.balance_amount + 0.005
-                    ? "text-rose-600 dark:text-rose-400"
-                    : "text-emerald-600 dark:text-emerald-400",
-                )}
-              >
-                {formatMoney(refundTotal)}
-              </span>
+            <div className="space-y-1">
+              <Label className="text-xs text-muted-foreground">
+                {trField("Payment Vr")} <span className="text-destructive">*</span>
+              </Label>
+              <Input
+                className={cn(inputCls, "font-mono")}
+                value={paymentVr}
+                placeholder="PV-SARF S1 141226001"
+                onChange={(e) => {
+                  dirtyRef.current = true;
+                  setVrManual(true);
+                  setPaymentVr(e.target.value);
+                }}
+              />
             </div>
           </div>
 
@@ -340,25 +366,49 @@ export function SaleAdvanceRefundDrawer({ voucher, onClose, onSaved }: Props) {
             </div>
           ))}
 
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={() => {
-              dirtyRef.current = true;
-              setLines((ls) => [...ls, emptyLine()]);
-            }}
-          >
-            <Plus className="mr-1.5 h-3.5 w-3.5" />
-            {trField("Add Line")}
-          </Button>
+          <div className="flex items-center justify-between">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                dirtyRef.current = true;
+                setLines((ls) => [...ls, emptyLine()]);
+              }}
+            >
+              <Plus className="mr-1.5 h-3.5 w-3.5" />
+              {trField("Add Line")}
+            </Button>
+            <div className="text-xs text-muted-foreground">
+              {trField("Total")}:{" "}
+              <span
+                className={cn(
+                  "font-semibold tabular-nums",
+                  refundTotal > voucher.balance_amount + 0.005
+                    ? "text-rose-600 dark:text-rose-400"
+                    : "text-emerald-600 dark:text-emerald-400",
+                )}
+              >
+                {formatMoney(refundTotal)}
+              </span>
+              {" / "}
+              {trField("Balance")}:{" "}
+              <span className="font-semibold tabular-nums text-foreground">
+                {formatMoney(voucher.balance_amount)}
+              </span>
+            </div>
+          </div>
         </div>
 
         <div className="flex items-center justify-end gap-2 border-t border-border/80 bg-card/60 px-5 py-3.5">
           <Button type="button" variant="outline" onClick={requestClose}>
             {trField("Cancel")}
           </Button>
-          <Button type="button" onClick={save} disabled={saving}>
+          <Button
+            type="button"
+            onClick={save}
+            disabled={saving || refundTotal > voucher.balance_amount + 0.005}
+          >
             {saving ? <Loader2 className="mr-1.5 h-4 w-4 animate-spin" /> : null}
             {trField("Post Refund")}
           </Button>

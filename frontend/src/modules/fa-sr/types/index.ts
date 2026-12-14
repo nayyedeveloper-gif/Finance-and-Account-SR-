@@ -1308,6 +1308,7 @@ export interface FaSrSaleAdvanceLine {
 export interface FaSrSaleAdvanceRefund {
   id: string;
   sale_advance_voucher_id: string;
+  payment_vr: string | null;
   refund_date: string;
   refund_amount: number;
   method: "Cash" | "Bank" | null;
@@ -1317,6 +1318,16 @@ export interface FaSrSaleAdvanceRefund {
   bank_account: string | null;
   remark: string | null;
   created_at: string;
+}
+
+/** One Payment Vr = one refund; may contain split payment lines. */
+export interface FaSrSaleAdvanceRefundVoucher {
+  payment_vr: string | null;
+  refund_date: string | null;
+  amount: number;
+  /** e.g. "Cash (500,000) + Bank · KBZ (428,500)" */
+  method_summary: string;
+  lines: FaSrSaleAdvanceRefund[];
 }
 
 export type FaSrJewelleryType = "diamond" | "platinum" | "gold";
@@ -1353,6 +1364,8 @@ export interface FaSrSaleAdvanceVoucher {
   descriptions?: string | null;
   lines?: FaSrSaleAdvanceLine[];
   refunds?: FaSrSaleAdvanceRefund[];
+  /** Refund vouchers (grouped by Payment Vr) on refunds-loaded payloads. */
+  refund_vouchers?: FaSrSaleAdvanceRefundVoucher[];
   /** live invoice payment lines consuming this advance (detail only) */
   usages?: FaSrSaleAdvanceUsage[];
   created_at: string;
@@ -1430,6 +1443,7 @@ export interface FaSrSaleAdvanceRefundLineInput {
 
 export interface FaSrSaleAdvanceRefundInput {
   refund_date: string;
+  payment_vr?: string | null;
   lines: FaSrSaleAdvanceRefundLineInput[];
 }
 

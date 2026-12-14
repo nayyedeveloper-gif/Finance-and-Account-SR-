@@ -3,9 +3,11 @@
 namespace App\Modules\FaSr\Support;
 
 use App\Modules\FaSr\Models\LedgerEntry;
+use App\Modules\FaSr\Models\SaleAdvanceRefund;
 use App\Modules\FaSr\Models\SaleAdvanceVoucher;
 use App\Modules\FaSr\Models\SalesInvoice;
 use App\Modules\FaSr\Models\SalesInvoicePayment;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -40,6 +42,64 @@ class SaleAdvanceService
             ->count();
 
         return $base.str_pad((string) ($count + 1), 3, '0', STR_PAD_LEFT);
+    }
+
+    /** PV-SARF S1 141226001 — per (org, branch, day) sequence. */
+    public function nextPaymentVr(string $orgId, ?string $branchId, string $refundDate): string
+    {
+        $branchCode = 'S'.$this->branchDigit($orgId, $branchId);
+        $datePart = \Carbon\Carbon::parse($refundDate)->format('dmY');
+        $base = "PV-SARF {$branchCode} {$datePart}";
+
+        // Count distinct VRs — a split refund shares one VR across lines.
+        $count = SaleAdvanceRefund::query()
+            ->where('payment_vr', 'like', $base.'%')
+            ->whereHas('voucher', fn ($q) => $q->where('organization_id', $orgId))
+            ->distinct()
+            ->pluck('payment_vr')
+            ->count();
+
+        return $base.str_pad((string) ($count + 1), 3, '0', STR_PAD_LEFT);
+    }
+
+    /**
+     * Delete an entire Payment Vr — every split refund line under that
+     * voucher plus their synced Cash Book / Director Office Book rows.
+     */
+    public function deleteRefundVoucher(SaleAdvanceVoucher $voucher, ?string $vr): void
+    {
+        DB::transaction(function () use ($voucher, $vr) {
+            $refunds = $voucher->refunds()
+                ->when(
+                    $vr !== null && $vr !== '',
+                    fn ($q) => $q->where('payment_vr', $vr),
+                    fn ($q) => $q->where(function ($w) {
+                        $w->whereNull('payment_vr')->orWhere('payment_vr', '');
+                    }),
+                )
+                ->get();
+
+            LedgerEntry::where('organization_id', $voucher->organization_id)
+                ->where('source_type', 'sale_advance')
+                ->where('source_id', $voucher->id)
+                ->where('descriptions', 'Sale Advance Refund')
+                ->where('payment_amount', '>', 0)
+                ->when(
+                    $vr !== null && $vr !== '',
+                    fn ($q) => $q->where('voucher_no', $vr),
+                    // Legacy refund rows posted under the advance voucher_no:
+                    // remove only those matching the deleted lines' dates.
+                    fn ($q) => $q->whereIn('entry_date', $refunds->pluck('refund_date')),
+                )
+                ->delete();
+
+            $refunds->each->delete();
+            $voucher->refund_amount = round(
+                (float) $voucher->refunds()->sum('refund_amount'), 2,
+            );
+            $voucher->refreshTotals();
+            $voucher->save();
+        });
     }
 
     /** ဆိုင်အမှတ်-၁ / ဆိုင်အမှတ်-၂ … → 1, 2 … (Burmese or ASCII digits). */
@@ -137,8 +197,8 @@ class SaleAdvanceService
             'source_id' => $voucher->id,
             'entry_date' => $refund['refund_date'],
             'branch_id' => $voucher->branch_id,
-            'voucher_no' => $voucher->voucher_no,
-            'product_code_ref' => 'Advance '.$voucher->voucher_no,
+            'voucher_no' => $refund['payment_vr'] ?? $voucher->voucher_no,
+            'product_code_ref' => $voucher->voucher_no,
             'customer_name' => $voucher->customer_name,
             'descriptions' => 'Sale Advance Refund',
             'coa_id' => $voucher->coa_id,

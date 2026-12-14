@@ -40,7 +40,7 @@ class SaleAdvanceVoucherController extends Controller
     /** Sale Advance Detail tracker rows. */
     public function index(Request $request)
     {
-        $query = $this->filtered($request)->with(['lines', 'branch:id,name,mtl_shop_no']);
+        $query = $this->filtered($request)->with(['lines', 'refunds', 'branch:id,name,mtl_shop_no']);
 
         $rows = $query->orderByDesc('entry_date')->orderByDesc('created_at')->get();
 
@@ -430,6 +430,7 @@ class SaleAdvanceVoucherController extends Controller
 
         $validated = $request->validate([
             'refund_date' => ['required', 'date'],
+            'payment_vr' => ['nullable', 'string', 'max:60'],
             'lines' => ['required', 'array', 'min:1'],
             'lines.*.refund_amount' => ['required', 'numeric', 'gt:0'],
             'lines.*.method' => ['required', 'string', Rule::in(['Cash', 'Bank'])],
@@ -440,7 +441,30 @@ class SaleAdvanceVoucherController extends Controller
             'lines.*.remark' => ['nullable', 'string', 'max:500'],
         ]);
 
-        DB::transaction(function () use ($voucher, $validated, $orgId, $request) {
+        $errors = [];
+        foreach ($validated['lines'] as $i => $line) {
+            if (($line['method'] ?? '') === 'Bank') {
+                foreach (['bank_code' => 'Bank Code', 'bank_name' => 'Bank Name',
+                          'holder_name' => 'Holder Name', 'bank_account' => 'Bank Account'] as $k => $lbl) {
+                    if (! trim((string) ($line[$k] ?? ''))) {
+                        $errors["lines.{$i}.{$k}"] = "{$lbl} is required when Method is Bank.";
+                    }
+                }
+            }
+        }
+        if ($errors) {
+            throw ValidationException::withMessages($errors);
+        }
+
+        // One Payment Vr per submission — the lines are the voucher's
+        // payment-method splits (e.g. 500,000 Cash + 428,500 Bank).
+        $paymentVr = trim((string) ($validated['payment_vr'] ?? '')) !== ''
+            ? trim((string) $validated['payment_vr'])
+            : $this->advance->nextPaymentVr(
+                $orgId, $voucher->branch_id, $validated['refund_date'],
+            );
+
+        DB::transaction(function () use ($voucher, $validated, $paymentVr, $orgId, $request) {
             $voucher = SaleAdvanceVoucher::where('organization_id', $orgId)
                 ->lockForUpdate()
                 ->findOrFail($voucher->id);
@@ -460,9 +484,11 @@ class SaleAdvanceVoucherController extends Controller
                     }
                 }
                 $line['refund_date'] = $validated['refund_date'];
+                $line['payment_vr'] = $paymentVr;
 
                 SaleAdvanceRefund::create([
                     'sale_advance_voucher_id' => $voucher->id,
+                    'payment_vr' => $paymentVr,
                     'refund_date' => $validated['refund_date'],
                     'refund_amount' => $amount,
                     'method' => $line['method'],
@@ -489,6 +515,49 @@ class SaleAdvanceVoucherController extends Controller
                 true,
             ),
             'message' => 'Refund posted',
+        ]);
+    }
+
+    /** Preview the next Payment Vr for a branch + refund date (drawer field). */
+    public function refundVrPreview(Request $request)
+    {
+        $data = $request->validate([
+            'branch_id' => ['nullable', 'uuid'],
+            'refund_date' => ['required', 'date'],
+        ]);
+
+        return response()->json([
+            'success' => true,
+            'data' => [
+                'payment_vr' => $this->advance->nextPaymentVr(
+                    $this->context->organizationId(),
+                    $data['branch_id'] ?? null,
+                    $data['refund_date'],
+                ),
+            ],
+        ]);
+    }
+
+    /**
+     * Remove an entire Payment Vr — every split refund line under that
+     * voucher and its synced Cash Book / Director Office Book rows.
+     */
+    public function deleteRefundVoucher(string $id, string $vr)
+    {
+        $voucher = $this->orgQuery()->findOrFail($id);
+        $vr = urldecode($vr);
+        $this->advance->deleteRefundVoucher(
+            $voucher,
+            in_array($vr, ['_', ''], true) ? null : $vr,
+        );
+
+        return response()->json([
+            'success' => true,
+            'data' => $this->serialize(
+                $this->orgQuery()->with(['lines', 'refunds', 'branch:id,name,mtl_shop_no'])->findOrFail($voucher->id),
+                true,
+            ),
+            'message' => 'Refund voucher removed',
         ]);
     }
 
@@ -607,6 +676,29 @@ class SaleAdvanceVoucherController extends Controller
                 ? $v->lines->pluck('descriptions')->filter()->unique()->implode(', ')
                 : null,
         ];
+        if ($v->relationLoaded('refunds')) {
+            // Group refund lines into refund vouchers — one Payment Vr is
+            // one refund even when split across Cash + Bank.
+            $data['refund_vouchers'] = $v->refunds
+                ->groupBy(fn ($r) => (string) ($r->payment_vr ?? ''))
+                ->map(function ($lines, $vr) {
+                    $ls = $lines->values();
+
+                    return [
+                        'payment_vr' => $vr === '' ? null : $vr,
+                        'refund_date' => optional($ls->first()->refund_date)?->format('Y-m-d'),
+                        'amount' => (float) $ls->sum(fn ($r) => (float) $r->refund_amount),
+                        'method_summary' => $ls
+                            ->map(fn ($r) => $r->method === 'Bank'
+                                ? 'Bank'.($r->bank_name ? ' · '.$r->bank_name : '')
+                                    .' ('.number_format((float) $r->refund_amount).')'
+                                : 'Cash ('.number_format((float) $r->refund_amount).')')
+                            ->implode(' + '),
+                        'lines' => $ls->values(),
+                    ];
+                })
+                ->values();
+        }
         if ($withDetail) {
             $data['lines'] = $v->lines->values();
             if ($v->relationLoaded('refunds')) {

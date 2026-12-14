@@ -462,6 +462,8 @@ Route::middleware(['auth:sanctum', 'org.context'])->prefix('fa-sr')->group(funct
             ->middleware('permission:fa_sr.sale_advance.view');
         Route::post('/', [SaleAdvanceVoucherController::class, 'store'])
             ->middleware('permission:fa_sr.sale_advance.create');
+        Route::get('/refund-vr-preview', [SaleAdvanceVoucherController::class, 'refundVrPreview'])
+            ->middleware('permission:fa_sr.sale_advance.view');
         Route::get('/{id}', [SaleAdvanceVoucherController::class, 'show'])
             ->middleware('permission:fa_sr.sale_advance.view');
         Route::put('/{id}', [SaleAdvanceVoucherController::class, 'update'])
@@ -469,6 +471,8 @@ Route::middleware(['auth:sanctum', 'org.context'])->prefix('fa-sr')->group(funct
         Route::delete('/{id}', [SaleAdvanceVoucherController::class, 'destroy'])
             ->middleware('permission:fa_sr.sale_advance.delete');
         Route::post('/{id}/refund', [SaleAdvanceVoucherController::class, 'refund'])
+            ->middleware('permission:fa_sr.sale_advance.update');
+        Route::delete('/{id}/refund-vouchers/{vr}', [SaleAdvanceVoucherController::class, 'deleteRefundVoucher'])
             ->middleware('permission:fa_sr.sale_advance.update');
     });
 

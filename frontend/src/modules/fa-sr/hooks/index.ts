@@ -1634,6 +1634,22 @@ export function useFaSrOpenSaleAdvances(enabled = true) {
   );
 }
 
+/** Preview of the next Payment Vr for the Refund drawer field. */
+export function useFaSrSaleAdvanceRefundVr(
+  branchId: string | null,
+  refundDate: string | null,
+  enabled = true,
+) {
+  const qs = new URLSearchParams();
+  if (branchId) qs.set("branch_id", branchId);
+  if (refundDate) qs.set("refund_date", refundDate);
+  return useApi<{ payment_vr: string }>(
+    enabled && refundDate
+      ? `/fa-sr/sale-advance-vouchers/refund-vr-preview?${qs.toString()}`
+      : null,
+  );
+}
+
 export function useFaSrSaleAdvanceMutations() {
   const { mutate, loading } = useApiMutation();
 
@@ -1669,7 +1685,15 @@ export function useFaSrSaleAdvanceMutations() {
       "Refund posted",
     );
 
-  return { createVoucher, updateVoucher, deleteVoucher, refundVoucher, loading };
+  const deleteRefundVoucher = (id: string, vr: string | null) =>
+    mutate<FaSrSaleAdvanceVoucher>(
+      `/fa-sr/sale-advance-vouchers/${id}/refund-vouchers/${encodeURIComponent(vr ?? "_")}`,
+      "DELETE",
+      undefined,
+      "Refund voucher removed",
+    );
+
+  return { createVoucher, updateVoucher, deleteVoucher, refundVoucher, deleteRefundVoucher, loading };
 }
 
 /* ---------------- Account Receivable ---------------- */
