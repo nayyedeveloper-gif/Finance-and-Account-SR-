@@ -58,7 +58,6 @@ export function SaleAdvanceRefundDrawer({ voucher, onClose, onSaved }: Props) {
   const [visible, setVisible] = useState(false);
   const [refundDate, setRefundDate] = useState(new Date().toISOString().slice(0, 10));
   const [paymentVr, setPaymentVr] = useState("");
-  const [vrManual, setVrManual] = useState(false);
   const [lines, setLines] = useState<RefundLine[]>([emptyLine()]);
   const [confirmDiscard, setConfirmDiscard] = useState(false);
   const dirtyRef = useRef(false);
@@ -75,14 +74,14 @@ export function SaleAdvanceRefundDrawer({ voucher, onClose, onSaved }: Props) {
   const { data: vrPreview } = useFaSrSaleAdvanceRefundVr(
     voucher?.branch_id ?? null,
     refundDate,
-    rendered && !vrManual,
+    rendered,
   );
 
   useEffect(() => {
-    if (!vrManual && vrPreview?.payment_vr) {
+    if (vrPreview?.payment_vr) {
       setPaymentVr(vrPreview.payment_vr);
     }
-  }, [vrPreview, vrManual]);
+  }, [vrPreview]);
 
   const bankOptions = useMemo(
     () =>
@@ -98,7 +97,6 @@ export function SaleAdvanceRefundDrawer({ voucher, onClose, onSaved }: Props) {
     if (!voucher) return;
     setRefundDate(new Date().toISOString().slice(0, 10));
     setPaymentVr("");
-    setVrManual(false);
     setLines([emptyLine(voucher.balance_amount > 0 ? voucher.balance_amount : null)]);
     dirtyRef.current = false;
     const t = requestAnimationFrame(() => setVisible(true));
@@ -234,16 +232,9 @@ export function SaleAdvanceRefundDrawer({ voucher, onClose, onSaved }: Props) {
               <Label className="text-xs text-muted-foreground">
                 {trField("Payment Vr")} <span className="text-destructive">*</span>
               </Label>
-              <Input
-                className={cn(inputCls, "font-mono")}
-                value={paymentVr}
-                placeholder="PV-SARF S1 141226001"
-                onChange={(e) => {
-                  dirtyRef.current = true;
-                  setVrManual(true);
-                  setPaymentVr(e.target.value);
-                }}
-              />
+              <div className="flex h-9 items-center rounded-md border border-border/60 bg-muted/40 px-3 font-mono text-sm">
+                {paymentVr || "…"}
+              </div>
             </div>
           </div>
 
