@@ -151,10 +151,10 @@ export function AccountReceivableWorkbench() {
   const [expandedIds, setExpandedIds] = useState<ReadonlySet<string>>(new Set());
   const [dismissedIds, setDismissedIds] = useState<ReadonlySet<string>>(new Set());
   const expandable = (r: FaSrAccountReceivable) =>
-    (r.receipt_vouchers?.length ?? 0) > 1;
+    (r.receipt_vouchers?.length ?? 0) >= 1;
   const isExpanded = (r: FaSrAccountReceivable) => {
     const n = r.receipt_vouchers?.length ?? 0;
-    if (n <= 1) return false;
+    if (n < 1) return false;
     if (expandedIds.has(r.id)) return true;
     if (dismissedIds.has(r.id)) return false;
     return true;
@@ -523,7 +523,8 @@ export function AccountReceivableWorkbench() {
                       </button>
                       {expandable(r) ? (
                         <span className="rounded-full bg-blue-500/10 px-1.5 py-px text-[10px] font-semibold text-blue-600 dark:text-blue-400">
-                          {r.receipt_vouchers!.length} {trField("payments")}
+                          {r.receipt_vouchers!.length}{" "}
+                          {trField(r.receipt_vouchers!.length === 1 ? "payment" : "payments")}
                         </span>
                       ) : null}
                     </span>
