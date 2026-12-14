@@ -163,26 +163,63 @@ class AccountReceivableController extends Controller
         ]);
     }
 
-    /** Receive Payment — record an installment and post a ledger Receipt. */
+    /**
+     * Receive Payment — one or more installment lines (e.g. 200,000 Cash +
+     * 300,000 Bank) recorded atomically; each line becomes its own receipt
+     * row + ledger Receipt with a sequential auto VR.
+     */
     public function receive(Request $request, string $id)
     {
         $ar = $this->orgQuery()->findOrFail($id);
-        $orgId = $this->context->organizationId();
 
         $data = $request->validate([
             'receipt_date' => ['required', 'date'],
-            'method' => ['required', 'string', Rule::in(['Cash', 'Bank'])],
-            'bank_code' => ['required_if:method,Bank', 'nullable', 'string', 'max:60', 'not_in:—'],
-            'bank_name' => ['required_if:method,Bank', 'nullable', 'string', 'max:160', 'not_in:—'],
-            'holder_name' => ['required_if:method,Bank', 'nullable', 'string', 'max:160', 'not_in:—'],
-            'bank_account' => ['required_if:method,Bank', 'nullable', 'string', 'max:120', 'not_in:—'],
-            'coa_id' => ['required', 'string', 'max:40', 'not_in:—'],
-            'coa_name' => ['nullable', 'string', 'max:160'],
-            'amount' => ['required', 'numeric', 'gt:0'],
-            'remark' => ['nullable', 'string', 'max:500'],
+            'lines' => ['required', 'array', 'min:1'],
+            'lines.*.method' => ['required', 'string', Rule::in(['Cash', 'Bank'])],
+            'lines.*.bank_code' => ['nullable', 'string', 'max:60', 'not_in:—'],
+            'lines.*.bank_name' => ['nullable', 'string', 'max:160', 'not_in:—'],
+            'lines.*.holder_name' => ['nullable', 'string', 'max:160', 'not_in:—'],
+            'lines.*.bank_account' => ['nullable', 'string', 'max:120', 'not_in:—'],
+            'lines.*.coa_id' => ['required', 'string', 'max:40', 'not_in:—'],
+            'lines.*.coa_name' => ['nullable', 'string', 'max:160'],
+            'lines.*.amount' => ['required', 'numeric', 'gt:0'],
+            'lines.*.remark' => ['nullable', 'string', 'max:500'],
         ]);
 
-        $receipt = $this->service->receive($ar, $data, $request->user()?->id);
+        $errors = [];
+        foreach ($data['lines'] as $i => &$line) {
+            if (($line['method'] ?? '') === 'Bank') {
+                foreach (['bank_code', 'bank_name', 'holder_name', 'bank_account'] as $f) {
+                    if (trim((string) ($line[$f] ?? '')) === '') {
+                        $errors["lines.{$i}.{$f}"] =
+                            'Bank Code, Bank Name, Holder Name, and Bank Account are required when Paid Type is Bank.';
+                    }
+                }
+            } else {
+                foreach (['bank_code', 'bank_name', 'holder_name', 'bank_account'] as $f) {
+                    $line[$f] = null;
+                }
+            }
+        }
+        unset($line);
+        $total = collect($data['lines'])->sum(fn ($l) => (float) $l['amount']);
+        if ($total - (float) $ar->ar_balance > 0.005) {
+            $errors['amount'] =
+                'Total Receipt Amount cannot exceed AR Balance ('.number_format((float) $ar->ar_balance, 2).').';
+        }
+        if ($errors) {
+            throw ValidationException::withMessages($errors);
+        }
+
+        DB::transaction(function () use ($ar, $data, $request) {
+            foreach ($data['lines'] as $line) {
+                $this->service->receive(
+                    $ar,
+                    [...$line, 'receipt_date' => $data['receipt_date']],
+                    $request->user()?->id,
+                );
+            }
+        });
 
         return response()->json([
             'success' => true,

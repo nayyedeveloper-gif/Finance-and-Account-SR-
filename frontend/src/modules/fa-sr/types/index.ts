@@ -1418,8 +1418,7 @@ export interface FaSrSaleAdvanceInput {
   lines: FaSrSaleAdvanceLineInput[];
 }
 
-export interface FaSrSaleAdvanceRefundInput {
-  refund_date: string;
+export interface FaSrSaleAdvanceRefundLineInput {
   refund_amount: number;
   method: "Cash" | "Bank";
   bank_code?: string | null;
@@ -1427,6 +1426,11 @@ export interface FaSrSaleAdvanceRefundInput {
   holder_name?: string | null;
   bank_account?: string | null;
   remark?: string | null;
+}
+
+export interface FaSrSaleAdvanceRefundInput {
+  refund_date: string;
+  lines: FaSrSaleAdvanceRefundLineInput[];
 }
 
 /* ---------------- Account Receivable (Voucher123.xlsx sheet) ---------------- */
@@ -1498,9 +1502,7 @@ export interface FaSrAccountReceivableInput {
   manager?: string | null;
 }
 
-export interface FaSrArReceiptInput {
-  receipt_date: string;
-  receipt_vr?: string | null;
+export interface FaSrArReceiptLineInput {
   method: "Cash" | "Bank";
   bank_code?: string | null;
   bank_name?: string | null;
@@ -1510,6 +1512,11 @@ export interface FaSrArReceiptInput {
   coa_name?: string | null;
   amount: number;
   remark?: string | null;
+}
+
+export interface FaSrArReceiptInput {
+  receipt_date: string;
+  lines: FaSrArReceiptLineInput[];
 }
 
 // --------------------------------------------------------- Receipt/Payment Vouchers

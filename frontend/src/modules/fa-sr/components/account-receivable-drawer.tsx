@@ -10,7 +10,6 @@ import {
 import type {
   FaSrAccountReceivable,
   FaSrAccountReceivableInput,
-  FaSrArReceiptInput,
   FaSrBranch,
   FaSrLedgerBookType,
 } from "@/modules/fa-sr/types";
@@ -43,6 +42,7 @@ import {
   History,
   Loader2,
   Pencil,
+  Plus,
   Trash2,
   X,
 } from "lucide-react";
@@ -106,17 +106,29 @@ const emptyDraft = (): Draft => ({
   manager: "",
 });
 
-const emptyReceipt = (): FaSrArReceiptInput => ({
-  receipt_date: new Date().toISOString().slice(0, 10),
-  receipt_vr: "",
+interface ReceiptLineDraft {
+  clientKey: string;
+  method: "Cash" | "Bank";
+  coa_id: string;
+  coa_name: string;
+  bank_code: string;
+  bank_name: string;
+  holder_name: string;
+  bank_account: string;
+  amountText: string;
+  remark: string;
+}
+
+const emptyReceiptLine = (amountText = ""): ReceiptLineDraft => ({
+  clientKey: crypto.randomUUID(),
   method: "Cash",
+  coa_id: "",
+  coa_name: "",
   bank_code: "",
   bank_name: "",
   holder_name: "",
   bank_account: "",
-  coa_id: "",
-  coa_name: "",
-  amount: 0,
+  amountText,
   remark: "",
 });
 
@@ -166,8 +178,8 @@ export function AccountReceivableDrawer({ request, onClose, onSaved }: Props) {
   const [mode, setMode] = useState<"view" | "edit">("view");
   const [draft, setDraft] = useState<Draft | null>(null);
   const [receiptOpen, setReceiptOpen] = useState(false);
-  const [receiptDraft, setReceiptDraft] = useState<FaSrArReceiptInput>(emptyReceipt());
-  const [receiptText, setReceiptText] = useState("");
+  const [receiptDate, setReceiptDate] = useState(new Date().toISOString().slice(0, 10));
+  const [receiptLines, setReceiptLines] = useState<ReceiptLineDraft[]>([emptyReceiptLine()]);
   const [confirmDiscard, setConfirmDiscard] = useState(false);
   const [confirmRemoveReceipt, setConfirmRemoveReceipt] = useState<string | null>(null);
   const [invoiceReq, setInvoiceReq] = useState<SalesInvoiceDrawerRequest | null>(null);
@@ -198,8 +210,8 @@ export function AccountReceivableDrawer({ request, onClose, onSaved }: Props) {
     if (!request) return;
     setMode(request.mode);
     setReceiptOpen(!!request.receive);
-    setReceiptDraft(emptyReceipt());
-    setReceiptText("");
+    setReceiptDate(new Date().toISOString().slice(0, 10));
+    setReceiptLines([emptyReceiptLine()]);
     setDraft(request.id === null ? emptyDraft() : null);
     setDirty(false);
     const t = requestAnimationFrame(() => setVisible(true));
@@ -272,7 +284,24 @@ export function AccountReceivableDrawer({ request, onClose, onSaved }: Props) {
   );
 
   const receipts = row?.receipts ?? [];
-  const receiptOver = (parseAmountInput(receiptText) ?? 0) - balance > 0.005;
+  const lineTotal = receiptLines.reduce(
+    (s, l) => s + (parseAmountInput(l.amountText) ?? 0),
+    0,
+  );
+  const receiptOver = lineTotal - balance > 0.005;
+  /** Balance left for a line = AR Balance minus the other lines' amounts. */
+  const lineRemaining = (excludeKey: string) =>
+    Math.max(
+      0,
+      balance -
+        receiptLines
+          .filter((l) => l.clientKey !== excludeKey)
+          .reduce((s, l) => s + (parseAmountInput(l.amountText) ?? 0), 0),
+    );
+  const patchLine = (key: string, partial: Partial<ReceiptLineDraft>) =>
+    setReceiptLines((lines) =>
+      lines.map((l) => (l.clientKey === key ? { ...l, ...partial } : l)),
+    );
 
   const [ferrs, setFerrs] = useState<Record<string, string>>({});
   const ferr = (k: string) => ferrs[k];
@@ -305,7 +334,11 @@ export function AccountReceivableDrawer({ request, onClose, onSaved }: Props) {
     }
     if (!prefilledRef.current && row && row.ar_balance > 0) {
       prefilledRef.current = true;
-      setReceiptText(String(row.ar_balance));
+      setReceiptLines((lines) =>
+        lines.length
+          ? [{ ...lines[0], amountText: String(row.ar_balance) }, ...lines.slice(1)]
+          : lines,
+      );
     }
   }, [receiptOpen, row]);
 
@@ -354,28 +387,28 @@ export function AccountReceivableDrawer({ request, onClose, onSaved }: Props) {
 
   const onReceive = async () => {
     if (!arId || busy) return;
-    const amount = parseAmountInput(receiptText);
 
     const errors: Record<string, string> = {};
-    if (!receiptDraft.receipt_date)
+    if (!receiptDate)
       errors["rc.date"] = trField("Receipt Date is required.");
-    if (!receiptDraft.coa_id?.trim())
-      errors["rc.coa"] = trField("Account ID is required.");
-    if (receiptDraft.method === "Bank") {
-      const bankErr = trField(
-        "Bank Code, Bank Name, Holder Name, and Bank Account are required when Paid Type is Bank",
-      );
-      if (!receiptDraft.bank_code?.trim()) errors["rc.bank_code"] = bankErr;
-      if (!receiptDraft.bank_name?.trim()) errors["rc.bank_name"] = bankErr;
-      if (!receiptDraft.holder_name?.trim()) errors["rc.holder"] = bankErr;
-      if (!receiptDraft.bank_account?.trim()) errors["rc.bank_account"] = bankErr;
+    const bankErr = trField(
+      "Bank Code, Bank Name, Holder Name, and Bank Account are required when Paid Type is Bank",
+    );
+    for (const l of receiptLines) {
+      const k = `rc.${l.clientKey}`;
+      const amount = parseAmountInput(l.amountText);
+      if (!l.coa_id?.trim()) errors[`${k}.coa`] = trField("Account ID is required.");
+      if (l.method === "Bank") {
+        if (!l.bank_code?.trim()) errors[`${k}.bank_code`] = bankErr;
+        if (!l.bank_name?.trim()) errors[`${k}.bank_name`] = bankErr;
+        if (!l.holder_name?.trim()) errors[`${k}.holder`] = bankErr;
+        if (!l.bank_account?.trim()) errors[`${k}.bank_account`] = bankErr;
+      }
+      if (!amount || amount <= 0)
+        errors[`${k}.amount`] = trField("Receipt Amount must be greater than zero");
     }
-    if (!amount || amount <= 0) {
-      errors["rc.amount"] = trField("Receipt Amount must be greater than zero");
-    } else if (amount - balance > 0.005) {
-      errors["rc.amount"] = trField(
-        `Receipt Amount cannot exceed AR Balance (${formatMoney(balance)})`,
-      );
+    if (lineTotal - balance > 0.005) {
+      errors["rc.amount_total"] = `${trField("Receipt Amount cannot exceed AR Balance")} (${formatMoney(balance)})`;
     }
     if (Object.keys(errors).length) {
       setFerrs(errors);
@@ -387,12 +420,22 @@ export function AccountReceivableDrawer({ request, onClose, onSaved }: Props) {
     setBusy(true);
     try {
       const res = await receivePayment(arId, {
-        ...receiptDraft,
-        amount: amount!,
+        receipt_date: receiptDate,
+        lines: receiptLines.map((l) => ({
+          method: l.method,
+          coa_id: l.coa_id || null,
+          coa_name: l.coa_name || null,
+          bank_code: l.method === "Bank" ? l.bank_code || null : null,
+          bank_name: l.method === "Bank" ? l.bank_name || null : null,
+          holder_name: l.method === "Bank" ? l.holder_name || null : null,
+          bank_account: l.method === "Bank" ? l.bank_account || null : null,
+          amount: parseAmountInput(l.amountText) ?? 0,
+          remark: l.remark || null,
+        })),
       });
       if (res !== null) {
-        setReceiptDraft(emptyReceipt());
-        setReceiptText("");
+        setReceiptDate(new Date().toISOString().slice(0, 10));
+        setReceiptLines([emptyReceiptLine()]);
         setReceiptOpen(false);
         refetch();
         onSaved();
@@ -712,134 +755,195 @@ export function AccountReceivableDrawer({ request, onClose, onSaved }: Props) {
                       <Input
                         type="date"
                         className={cn(inputCls, ferr("rc.date") && errCls)}
-                        value={receiptDraft.receipt_date}
-                        onChange={(e) => setReceiptDraft((d) => ({ ...d, receipt_date: e.target.value }))}
+                        value={receiptDate}
+                        onChange={(e) => setReceiptDate(e.target.value)}
                       />
                     </Field>
                     <Field label={trField("Receipt Vr")}>
                       <ReadOnly value={trField("(auto-generated: RV-AR …)")} />
                     </Field>
-                    <Field label={trField("Paid Type")} required>
-                      <SegmentedPillToggle
-                        variant="wide"
-                        value={receiptDraft.method}
-                        onChange={(v) =>
-                          setReceiptDraft((d) => ({ ...d, method: v as "Cash" | "Bank" }))
-                        }
-                        options={[
-                          { value: "Cash", label: trField("Cash") },
-                          { value: "Bank", label: trField("Bank") },
-                        ]}
-                      />
-                    </Field>
-                    <Field label={trField("Receipt Amount")} required errKey="rc.amount" error={ferr("rc.amount")}>
-                      <Input
-                        className={cn(inputCls, "text-right", (receiptOver || ferr("rc.amount")) && "border-rose-500 text-rose-600 dark:text-rose-400")}
-                        inputMode="decimal"
-                        value={receiptText}
-                        onChange={(e) => {
-                          const text = e.target.value.replace(/[^\d.-]/g, "");
-                          const n = parseAmountInput(text);
-                          if (n !== null && n > balance) {
-                            setReceiptText(String(Math.max(0, Math.min(n, balance))));
-                            flashCapHit();
-                            return;
-                          }
-                          setReceiptText(text);
-                        }}
-                      />
-                      <div className="mt-0.5 flex items-center justify-between gap-2 text-[10px]">
-                        <span className="text-amber-600 dark:text-amber-400">
-                          {trField("Available")}: {formatMoney(balance)}
-                        </span>
-                        {capHit ? (
-                          <button
-                            type="button"
-                            className="rounded border border-rose-500/50 px-1.5 py-0.5 font-semibold uppercase tracking-wide text-rose-700 transition-colors hover:bg-rose-500/10 dark:text-rose-300"
-                            onClick={() => setReceiptText(String(balance))}
-                          >
-                            {trField("Max")}
-                          </button>
-                        ) : null}
-                      </div>
-                      {capHit ? (
-                        <p className="mt-0.5 text-right text-[10px] font-medium text-rose-600 dark:text-rose-400">
-                          {trField("Capped at available balance")}: {formatMoney(balance)}
-                        </p>
-                      ) : null}
-                    </Field>
-                    <Field label={trField("COA ID / COA Name")} required errKey="rc.coa" error={ferr("rc.coa")}>
-                      <SearchableSelect
-                        triggerClassName={ferr("rc.coa") ? "border-rose-500" : undefined}
-                        value={receiptDraft.coa_id ?? ""}
-                        onChange={(v) => {
-                          const coa = (coaRows ?? []).find((r) => r.account_id === v);
-                          setReceiptDraft((d) => ({
-                            ...d,
-                            coa_id: v || "",
-                            coa_name: coa?.account_name ?? "",
-                          }));
-                        }}
-                        options={coaOptions}
-                        placeholder={trField("Select COA")}
-                        searchThreshold={0}
-                      />
-                    </Field>
-                    {receiptDraft.method === "Bank" ? (
-                      <>
-                        <Field label={trField("Bank Code")} required errKey="rc.bank_code" error={ferr("rc.bank_code")}>
-                          <SearchableSelect
-                            triggerClassName={ferr("rc.bank_code") ? "border-rose-500" : undefined}
-                            value={receiptDraft.bank_code ?? ""}
-                            onChange={(v) => {
-                              const b = (bankRows ?? []).find((r) => r.bank_code === v);
-                              setReceiptDraft((d) => ({
-                                ...d,
-                                bank_code: v || "",
-                                bank_name: b?.bank_name ?? d.bank_name,
-                                holder_name: b?.holder_name ?? d.holder_name,
-                                bank_account: b?.account_no ?? d.bank_account,
-                              }));
-                            }}
-                            options={bankOptions}
-                            placeholder={trField("Select bank")}
-                            searchThreshold={6}
-                          />
-                        </Field>
-                        <Field label={trField("Bank Name")} required errKey="rc.bank_name" error={ferr("rc.bank_name")}>
-                          <Input
-                            className={cn(inputCls, ferr("rc.bank_name") && errCls)}
-                            value={receiptDraft.bank_name ?? ""}
-                            onChange={(e) => setReceiptDraft((d) => ({ ...d, bank_name: e.target.value }))}
-                          />
-                        </Field>
-                        <Field label={trField("Holder Name")} required errKey="rc.holder" error={ferr("rc.holder")}>
-                          <Input
-                            className={cn(inputCls, ferr("rc.holder") && errCls)}
-                            value={receiptDraft.holder_name ?? ""}
-                            onChange={(e) => setReceiptDraft((d) => ({ ...d, holder_name: e.target.value }))}
-                          />
-                        </Field>
-                        <Field label={trField("Bank Account")} required errKey="rc.bank_account" error={ferr("rc.bank_account")}>
-                          <Input
-                            className={cn(inputCls, ferr("rc.bank_account") && errCls)}
-                            value={receiptDraft.bank_account ?? ""}
-                            onChange={(e) => setReceiptDraft((d) => ({ ...d, bank_account: e.target.value }))}
-                          />
-                        </Field>
-                      </>
-                    ) : null}
-                    <Field label={trField("Remark")} className="col-span-2">
-                      <Input
-                        className={inputCls}
-                        value={receiptDraft.remark ?? ""}
-                        onChange={(e) => setReceiptDraft((d) => ({ ...d, remark: e.target.value }))}
-                      />
-                    </Field>
                   </div>
-                  {receiptOver ? (
+                  {receiptLines.map((line, idx) => {
+                    const k = `rc.${line.clientKey}`;
+                    const remaining = lineRemaining(line.clientKey);
+                    return (
+                      <div
+                        key={line.clientKey}
+                        className="mt-3 rounded-md border border-border/60 bg-card/40 p-3"
+                      >
+                        <div className="mb-2 flex items-center justify-between">
+                          <span className="text-xs font-semibold text-muted-foreground">
+                            {trField("Payment")} #{idx + 1}
+                          </span>
+                          {receiptLines.length > 1 ? (
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="icon"
+                              className="h-6 w-6 text-muted-foreground hover:text-destructive"
+                              onClick={() =>
+                                setReceiptLines((ls) => ls.filter((l) => l.clientKey !== line.clientKey))
+                              }
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </Button>
+                          ) : null}
+                        </div>
+                        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+                          <Field label={trField("Paid Type")} required>
+                            <SegmentedPillToggle
+                              variant="wide"
+                              value={line.method}
+                              onChange={(v) =>
+                                patchLine(line.clientKey, { method: v as "Cash" | "Bank" })
+                              }
+                              options={[
+                                { value: "Cash", label: trField("Cash") },
+                                { value: "Bank", label: trField("Bank") },
+                              ]}
+                            />
+                          </Field>
+                          <Field label={trField("Receipt Amount")} required errKey={`${k}.amount`} error={ferr(`${k}.amount`)}>
+                            <Input
+                              className={cn(inputCls, "text-right", ferr(`${k}.amount`) && "border-rose-500 text-rose-600 dark:text-rose-400")}
+                              inputMode="decimal"
+                              value={line.amountText}
+                              onChange={(e) => {
+                                const text = e.target.value.replace(/[^\d.-]/g, "");
+                                const n = parseAmountInput(text);
+                                if (n !== null && n > remaining) {
+                                  patchLine(line.clientKey, {
+                                    amountText: String(Math.max(0, Math.min(n, remaining))),
+                                  });
+                                  flashCapHit();
+                                  return;
+                                }
+                                patchLine(line.clientKey, { amountText: text });
+                              }}
+                            />
+                            <div className="mt-0.5 flex items-center justify-between gap-2 text-[10px]">
+                              <span className="text-amber-600 dark:text-amber-400">
+                                {trField("Available")}: {formatMoney(remaining)}
+                              </span>
+                              {capHit ? (
+                                <button
+                                  type="button"
+                                  className="rounded border border-rose-500/50 px-1.5 py-0.5 font-semibold uppercase tracking-wide text-rose-700 transition-colors hover:bg-rose-500/10 dark:text-rose-300"
+                                  onClick={() => patchLine(line.clientKey, { amountText: String(remaining) })}
+                                >
+                                  {trField("Max")}
+                                </button>
+                              ) : null}
+                            </div>
+                            {capHit ? (
+                              <p className="mt-0.5 text-right text-[10px] font-medium text-rose-600 dark:text-rose-400">
+                                {trField("Capped at available balance")}: {formatMoney(remaining)}
+                              </p>
+                            ) : null}
+                          </Field>
+                          <Field label={trField("COA ID / COA Name")} required errKey={`${k}.coa`} error={ferr(`${k}.coa`)}>
+                            <SearchableSelect
+                              triggerClassName={ferr(`${k}.coa`) ? "border-rose-500" : undefined}
+                              value={line.coa_id}
+                              onChange={(v) => {
+                                const coa = (coaRows ?? []).find((r) => r.account_id === v);
+                                patchLine(line.clientKey, {
+                                  coa_id: v || "",
+                                  coa_name: coa?.account_name ?? "",
+                                });
+                              }}
+                              options={coaOptions}
+                              placeholder={trField("Select COA")}
+                              searchThreshold={0}
+                            />
+                          </Field>
+                          {line.method === "Bank" ? (
+                            <>
+                              <Field label={trField("Bank Code")} required errKey={`${k}.bank_code`} error={ferr(`${k}.bank_code`)}>
+                                <SearchableSelect
+                                  triggerClassName={ferr(`${k}.bank_code`) ? "border-rose-500" : undefined}
+                                  value={line.bank_code}
+                                  onChange={(v) => {
+                                    const b = (bankRows ?? []).find((r) => r.bank_code === v);
+                                    patchLine(line.clientKey, {
+                                      bank_code: v || "",
+                                      bank_name: b?.bank_name ?? line.bank_name,
+                                      holder_name: b?.holder_name ?? line.holder_name,
+                                      bank_account: b?.account_no ?? line.bank_account,
+                                    });
+                                  }}
+                                  options={bankOptions}
+                                  placeholder={trField("Select bank")}
+                                  searchThreshold={6}
+                                />
+                              </Field>
+                              <Field label={trField("Bank Name")} required errKey={`${k}.bank_name`} error={ferr(`${k}.bank_name`)}>
+                                <Input
+                                  className={cn(inputCls, ferr(`${k}.bank_name`) && errCls)}
+                                  value={line.bank_name}
+                                  onChange={(e) => patchLine(line.clientKey, { bank_name: e.target.value })}
+                                />
+                              </Field>
+                              <Field label={trField("Holder Name")} required errKey={`${k}.holder`} error={ferr(`${k}.holder`)}>
+                                <Input
+                                  className={cn(inputCls, ferr(`${k}.holder`) && errCls)}
+                                  value={line.holder_name}
+                                  onChange={(e) => patchLine(line.clientKey, { holder_name: e.target.value })}
+                                />
+                              </Field>
+                              <Field label={trField("Bank Account")} required errKey={`${k}.bank_account`} error={ferr(`${k}.bank_account`)}>
+                                <Input
+                                  className={cn(inputCls, ferr(`${k}.bank_account`) && errCls)}
+                                  value={line.bank_account}
+                                  onChange={(e) => patchLine(line.clientKey, { bank_account: e.target.value })}
+                                />
+                              </Field>
+                            </>
+                          ) : null}
+                          <Field label={trField("Remark")} className="col-span-2">
+                            <Input
+                              className={inputCls}
+                              value={line.remark}
+                              onChange={(e) => patchLine(line.clientKey, { remark: e.target.value })}
+                            />
+                          </Field>
+                        </div>
+                      </div>
+                    );
+                  })}
+                  <div className="mt-3 flex items-center justify-between gap-2">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => setReceiptLines((ls) => [...ls, emptyReceiptLine()])}
+                    >
+                      <Plus className="mr-1.5 h-3.5 w-3.5" />
+                      {trField("Add Line")}
+                    </Button>
+                    <div className="text-xs text-muted-foreground">
+                      {trField("Total")}:{" "}
+                      <span
+                        className={cn(
+                          "font-semibold tabular-nums",
+                          receiptOver
+                            ? "text-rose-600 dark:text-rose-400"
+                            : "text-emerald-600 dark:text-emerald-400",
+                        )}
+                      >
+                        {formatMoney(lineTotal)}
+                      </span>
+                      {" / "}
+                      {trField("AR Balance")}:{" "}
+                      <span className="font-semibold tabular-nums text-foreground">
+                        {formatMoney(balance)}
+                      </span>
+                    </div>
+                  </div>
+                  {receiptOver || ferr("rc.amount_total") ? (
                     <p className="mt-2 text-xs text-rose-600 dark:text-rose-400">
-                      {trField("Receipt Amount cannot exceed AR Balance")} ({formatMoney(balance)})
+                      {ferr("rc.amount_total") ??
+                        `${trField("Receipt Amount cannot exceed AR Balance")} (${formatMoney(balance)})`}
                     </p>
                   ) : null}
                   <div className="mt-3 flex justify-end gap-2">

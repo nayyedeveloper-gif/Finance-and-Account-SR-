@@ -430,13 +430,14 @@ class SaleAdvanceVoucherController extends Controller
 
         $validated = $request->validate([
             'refund_date' => ['required', 'date'],
-            'refund_amount' => ['required', 'numeric', 'gt:0'],
-            'method' => ['required', 'string', Rule::in(['Cash', 'Bank'])],
-            'bank_code' => ['nullable', 'string', 'max:60'],
-            'bank_name' => ['nullable', 'string', 'max:160'],
-            'holder_name' => ['nullable', 'string', 'max:160'],
-            'bank_account' => ['nullable', 'string', 'max:120'],
-            'remark' => ['nullable', 'string', 'max:500'],
+            'lines' => ['required', 'array', 'min:1'],
+            'lines.*.refund_amount' => ['required', 'numeric', 'gt:0'],
+            'lines.*.method' => ['required', 'string', Rule::in(['Cash', 'Bank'])],
+            'lines.*.bank_code' => ['nullable', 'string', 'max:60'],
+            'lines.*.bank_name' => ['nullable', 'string', 'max:160'],
+            'lines.*.holder_name' => ['nullable', 'string', 'max:160'],
+            'lines.*.bank_account' => ['nullable', 'string', 'max:120'],
+            'lines.*.remark' => ['nullable', 'string', 'max:500'],
         ]);
 
         DB::transaction(function () use ($voucher, $validated, $orgId, $request) {
@@ -444,36 +445,41 @@ class SaleAdvanceVoucherController extends Controller
                 ->lockForUpdate()
                 ->findOrFail($voucher->id);
 
-            $amount = round((float) $validated['refund_amount'], 2);
-            if ($amount > (float) $voucher->balance_amount + 0.005) {
+            $total = round(collect($validated['lines'])->sum(fn ($l) => (float) $l['refund_amount']), 2);
+            if ($total > (float) $voucher->balance_amount + 0.005) {
                 throw ValidationException::withMessages([
                     'refund_amount' => ['Refund amount cannot exceed the remaining balance.'],
                 ]);
             }
-            if (($validated['method'] ?? '') !== 'Bank') {
-                foreach (['bank_code', 'bank_name', 'holder_name', 'bank_account'] as $k) {
-                    $validated[$k] = null;
+
+            foreach ($validated['lines'] as $line) {
+                $amount = round((float) $line['refund_amount'], 2);
+                if (($line['method'] ?? '') !== 'Bank') {
+                    foreach (['bank_code', 'bank_name', 'holder_name', 'bank_account'] as $k) {
+                        $line[$k] = null;
+                    }
                 }
+                $line['refund_date'] = $validated['refund_date'];
+
+                SaleAdvanceRefund::create([
+                    'sale_advance_voucher_id' => $voucher->id,
+                    'refund_date' => $validated['refund_date'],
+                    'refund_amount' => $amount,
+                    'method' => $line['method'],
+                    'bank_code' => $line['bank_code'] ?? null,
+                    'bank_name' => $line['bank_name'] ?? null,
+                    'holder_name' => $line['holder_name'] ?? null,
+                    'bank_account' => $line['bank_account'] ?? null,
+                    'remark' => $line['remark'] ?? null,
+                    'created_by' => $request->user()?->id,
+                ]);
+
+                $this->advance->postRefundLedger($voucher, $line, $amount);
             }
 
-            SaleAdvanceRefund::create([
-                'sale_advance_voucher_id' => $voucher->id,
-                'refund_date' => $validated['refund_date'],
-                'refund_amount' => $amount,
-                'method' => $validated['method'],
-                'bank_code' => $validated['bank_code'] ?? null,
-                'bank_name' => $validated['bank_name'] ?? null,
-                'holder_name' => $validated['holder_name'] ?? null,
-                'bank_account' => $validated['bank_account'] ?? null,
-                'remark' => $validated['remark'] ?? null,
-                'created_by' => $request->user()?->id,
-            ]);
-
-            $voucher->refund_amount = round((float) $voucher->refund_amount + $amount, 2);
+            $voucher->refund_amount = round((float) $voucher->refund_amount + $total, 2);
             $voucher->refreshTotals();
             $voucher->save();
-
-            $this->advance->postRefundLedger($voucher, $validated, $amount);
         });
 
         return response()->json([
