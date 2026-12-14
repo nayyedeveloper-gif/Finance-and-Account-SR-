@@ -231,9 +231,13 @@ class AccountReceivableService
         $datePart = \Carbon\Carbon::parse($receiptDate)->format('dmY');
         $base = "RV-AR {$branchCode} {$datePart}";
 
+        // Count distinct VRs, not rows — a split payment shares one VR
+        // across several payment-method lines.
         $count = AccountReceivableReceipt::query()
             ->where('organization_id', $orgId)
             ->where('receipt_vr', 'like', $base.'%')
+            ->distinct()
+            ->pluck('receipt_vr')
             ->count();
 
         return $base.str_pad((string) ($count + 1), 3, '0', STR_PAD_LEFT);

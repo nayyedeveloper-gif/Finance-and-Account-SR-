@@ -174,6 +174,7 @@ class AccountReceivableController extends Controller
 
         $data = $request->validate([
             'receipt_date' => ['required', 'date'],
+            'receipt_vr' => ['nullable', 'string', 'max:60'],
             'lines' => ['required', 'array', 'min:1'],
             'lines.*.method' => ['required', 'string', Rule::in(['Cash', 'Bank'])],
             'lines.*.bank_code' => ['nullable', 'string', 'max:60', 'not_in:—'],
@@ -211,11 +212,23 @@ class AccountReceivableController extends Controller
             throw ValidationException::withMessages($errors);
         }
 
-        DB::transaction(function () use ($ar, $data, $request) {
+        // One Receipt VR per submission — the lines are the voucher's
+        // payment-method splits (e.g. 200,000 Cash + 300,000 Bank).
+        $receiptVr = trim((string) ($data['receipt_vr'] ?? '')) !== ''
+            ? trim((string) $data['receipt_vr'])
+            : $this->service->nextReceiptVr(
+                $ar->organization_id, $ar->branch_id, $data['receipt_date'],
+            );
+
+        DB::transaction(function () use ($ar, $data, $receiptVr, $request) {
             foreach ($data['lines'] as $line) {
                 $this->service->receive(
                     $ar,
-                    [...$line, 'receipt_date' => $data['receipt_date']],
+                    [
+                        ...$line,
+                        'receipt_date' => $data['receipt_date'],
+                        'receipt_vr' => $receiptVr,
+                    ],
                     $request->user()?->id,
                 );
             }
