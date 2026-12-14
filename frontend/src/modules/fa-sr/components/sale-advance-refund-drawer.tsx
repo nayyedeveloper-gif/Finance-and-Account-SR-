@@ -68,6 +68,13 @@ export function SaleAdvanceRefundDrawer({ voucher, onClose, onSaved }: Props) {
   };
 
   const refundTotal = lines.reduce((s, l) => s + (l.amount ?? 0), 0);
+  const balance = voucher?.balance_amount ?? 0;
+  /** Refundable headroom left for a given line (its own amount excluded). */
+  const lineAvailable = (key: string) =>
+    Math.max(
+      0,
+      balance - lines.reduce((s, l) => s + (l.clientKey === key ? 0 : (l.amount ?? 0)), 0),
+    );
 
   const { refundVoucher, loading: saving } = useFaSrSaleAdvanceMutations();
   const { data: bankRows } = useFaSrAccountingMasters("bank-accounts");
@@ -270,12 +277,19 @@ export function SaleAdvanceRefundDrawer({ voucher, onClose, onSaved }: Props) {
                     className={numCls}
                     inputMode="decimal"
                     value={line.amount ?? ""}
-                    onChange={(e) =>
+                    onChange={(e) => {
+                      const raw = parseAmountInput(e.target.value);
                       patchLine(line.clientKey, {
-                        amount: parseAmountInput(e.target.value),
-                      })
-                    }
+                        amount:
+                          raw === null
+                            ? null
+                            : Math.min(raw, lineAvailable(line.clientKey)),
+                      });
+                    }}
                   />
+                  <p className="text-[10px] text-muted-foreground">
+                    {trField("Available")}: {formatMoney(lineAvailable(line.clientKey))}
+                  </p>
                 </div>
                 <div className="space-y-1">
                   <Label className="text-xs text-muted-foreground">{trField("Method")}</Label>
