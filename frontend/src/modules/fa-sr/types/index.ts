@@ -1476,6 +1476,8 @@ export interface FaSrAccountReceivable {
   ar_balance: number;
   status: FaSrArStatus;
   receipts?: FaSrAccountReceivableReceipt[];
+  /** Lightweight installment list on list payloads (Receipt Date/Vr/Amount). */
+  payments?: { id: string; receipt_date: string; receipt_vr: string | null; amount: number }[];
   created_at: string;
   updated_at: string;
 }

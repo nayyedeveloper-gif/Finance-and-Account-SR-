@@ -471,7 +471,19 @@ export function AccountReceivableWorkbench() {
                     <TruncatedText className="text-sm">{r.manager ?? "—"}</TruncatedText>
                   </TableCell>
                   <TableCell className="whitespace-nowrap text-sm">{r.receipt_date ?? "—"}</TableCell>
-                  <TableCell className="whitespace-nowrap text-sm">{r.receipt_vr ?? "—"}</TableCell>
+                  <TableCell className="whitespace-nowrap text-sm">
+                    <span className="inline-flex items-center gap-1.5">
+                      {r.receipt_vr ?? "—"}
+                      {(r.payments?.length ?? 0) > 1 ? (
+                        <span
+                          className="rounded-full bg-primary/10 px-1.5 py-px text-[10px] font-semibold text-primary"
+                          title={`${r.payments!.length} ${trField("installments received")}`}
+                        >
+                          +{r.payments!.length - 1}
+                        </span>
+                      ) : null}
+                    </span>
+                  </TableCell>
                   <TableCell className="whitespace-nowrap text-right text-sm text-emerald-600 dark:text-emerald-400">
                     {formatMoney(r.receipt_amount)}
                   </TableCell>

@@ -42,7 +42,10 @@ class AccountReceivableController extends Controller
     public function index(Request $request)
     {
         $rows = $this->filtered($request)
-            ->with(['branch:id,name,mtl_shop_no'])
+            ->with([
+                'branch:id,name,mtl_shop_no',
+                'receipts:id,account_receivable_id,receipt_date,receipt_vr,amount',
+            ])
             ->orderByDesc('sale_date')
             ->orderByDesc('created_at')
             ->get();
@@ -225,8 +228,12 @@ class AccountReceivableController extends Controller
         }
 
         $data = [self::EXPORT_HEADERS];
-        foreach ($this->filtered($request)->with('branch:id,name,mtl_shop_no')->orderByDesc('sale_date')->get() as $r) {
-            $data[] = [
+        $rows = $this->filtered($request)
+            ->with(['branch:id,name,mtl_shop_no', 'receipts'])
+            ->orderByDesc('sale_date')
+            ->get();
+        foreach ($rows as $r) {
+            $head = [
                 $r->book_type,
                 $r->branch?->mtl_shop_no ?? $r->branch?->name,
                 optional($r->sale_date)?->format('Y-m-d'),
@@ -240,11 +247,24 @@ class AccountReceivableController extends Controller
                 (float) $r->credit_sale,
                 $r->sale_name,
                 $r->manager,
-                optional($r->receipt_date)?->format('Y-m-d'),
-                $r->receipt_vr,
-                (float) $r->receipt_amount,
-                $r->ar_balance,
             ];
+            if ($r->receipts->isEmpty()) {
+                $data[] = [...$head, null, null, 0, (float) $r->ar_balance];
+                continue;
+            }
+            // One line per installment — each keeps its own Receipt
+            // Date / Vr / Amount, with the running AR Balance after it.
+            $collected = 0.0;
+            foreach ($r->receipts as $p) {
+                $collected += (float) $p->amount;
+                $data[] = [
+                    ...$head,
+                    optional($p->receipt_date)?->format('Y-m-d'),
+                    $p->receipt_vr,
+                    (float) $p->amount,
+                    round((float) $r->credit_sale - $collected, 2),
+                ];
+            }
         }
 
         return $this->streamSheet("Account Receivable.{$format}", $data, $format);
@@ -420,6 +440,16 @@ class AccountReceivableController extends Controller
             ...$r->toArray(),
             'branch_name' => $r->branch?->mtl_shop_no ?? $r->branch?->name,
         ];
+        if ($r->relationLoaded('receipts')) {
+            $data['payments'] = $r->receipts
+                ->map(fn ($p) => [
+                    'id' => $p->id,
+                    'receipt_date' => optional($p->receipt_date)?->format('Y-m-d'),
+                    'receipt_vr' => $p->receipt_vr,
+                    'amount' => (float) $p->amount,
+                ])
+                ->values();
+        }
         if ($withDetail) {
             $data['receipts'] = $r->receipts->values();
             $data['invoice_id'] = $r->sales_invoice_id;

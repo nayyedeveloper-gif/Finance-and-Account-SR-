@@ -869,8 +869,9 @@ export function AccountReceivableDrawer({ request, onClose, onSaved }: Props) {
                             <TableHead className="w-10 text-center text-xs">{trField("စဉ်")}</TableHead>
                             <TableHead className="whitespace-nowrap text-xs">{trField("Receipt Date")}</TableHead>
                             <TableHead className="whitespace-nowrap text-xs">{trField("Receipt Vr")}</TableHead>
-                            <TableHead className="whitespace-nowrap text-xs">{trField("Method")}</TableHead>
+                            <TableHead className="whitespace-nowrap text-xs">{trField("Paid Type")}</TableHead>
                             <TableHead className="whitespace-nowrap text-xs">{trField("COA")}</TableHead>
+                            <TableHead className="whitespace-nowrap text-xs">{trField("Bank Details")}</TableHead>
                             <TableHead className="whitespace-nowrap text-right text-xs">{trField("Receipt Amount")}</TableHead>
                             <TableHead className="whitespace-nowrap text-xs">{trField("Remark")}</TableHead>
                             <TableHead className="w-10 text-center text-xs" />
@@ -885,6 +886,17 @@ export function AccountReceivableDrawer({ request, onClose, onSaved }: Props) {
                               <TableCell className="whitespace-nowrap text-sm">{r.method}</TableCell>
                               <TableCell className="whitespace-nowrap text-sm">
                                 {r.coa_id ? `${r.coa_id} ${r.coa_name ?? ""}`.trim() : "—"}
+                              </TableCell>
+                              <TableCell className="max-w-[180px] text-sm">
+                                {r.method === "Bank" ? (
+                                  <TruncatedText>
+                                    {[r.bank_code, r.bank_name, r.holder_name, r.bank_account]
+                                      .filter(Boolean)
+                                      .join(" · ") || "—"}
+                                  </TruncatedText>
+                                ) : (
+                                  "—"
+                                )}
                               </TableCell>
                               <TableCell className="whitespace-nowrap text-right text-sm font-medium text-emerald-600 dark:text-emerald-400">
                                 {formatMoney(r.amount)}
@@ -905,13 +917,31 @@ export function AccountReceivableDrawer({ request, onClose, onSaved }: Props) {
                             </TableRow>
                           ))}
                           <TableRow className="bg-muted/40 font-medium">
-                            <TableCell colSpan={5} className="text-right text-xs">
-                              {trField("စုစုပေါင်း")}:
+                            <TableCell colSpan={6} className="text-right text-xs">
+                              {trField("Total Receipt Amount")}:
                             </TableCell>
                             <TableCell className="text-right text-sm">
                               {formatMoney(row?.receipt_amount ?? 0)}
                             </TableCell>
                             <TableCell colSpan={2} />
+                          </TableRow>
+                          <TableRow className="bg-muted/40 text-xs">
+                            <TableCell colSpan={9} className="py-1.5">
+                              <div className="flex flex-wrap items-center justify-end gap-x-6 gap-y-1 text-muted-foreground">
+                                <span>
+                                  {trField("Credit Sale")}:{" "}
+                                  <span className="font-semibold tabular-nums text-blue-600 dark:text-blue-400">
+                                    {formatMoney(row?.credit_sale ?? 0)}
+                                  </span>
+                                </span>
+                                <span>
+                                  {trField("AR Balance")}:{" "}
+                                  <span className="font-semibold tabular-nums text-rose-600 dark:text-rose-400">
+                                    {formatMoney(row?.ar_balance ?? 0)}
+                                  </span>
+                                </span>
+                              </div>
+                            </TableCell>
                           </TableRow>
                         </TableBody>
                       </Table>
