@@ -15,6 +15,7 @@ use Illuminate\Routing\Controller;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 use PhpOffice\PhpSpreadsheet\IOFactory;
 use PhpOffice\PhpSpreadsheet\Cell\DataType;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
@@ -447,12 +448,14 @@ class PurchaseInvoiceController extends Controller
     /**
      * Strict financial rules on the payment grid — bank detail required for
      * Bank rows, COA + a positive Receipt or Payment for every row, and a
-     * settlement check: Net Receipt must equal စုစုပေါင်းကျသင့်ငွေ.
+     * settlement check: Grand Total Receipt must equal စုစုပေါင်းကျသင့်ငွေ
+     * Voucher Amount. Payment-column entries (e.g. Tax Surplus / Shortage)
+     * are adjustments, not settlement.
      */
     private function validatePaymentRows(array $payments, ?float $voucherAmount): void
     {
         $errors = [];
-        $net = 0.0;
+        $receiptTotal = 0.0;
 
         if (count($payments) === 0) {
             $errors['payments'] = 'At least one payment row is required.';
@@ -479,13 +482,15 @@ class PurchaseInvoiceController extends Controller
             if ($receipt <= 0 && $payment <= 0) {
                 $errors["payments.{$i}.receipt"] = 'Receipt or Payment must be greater than zero.';
             }
-            $net += $receipt - $payment;
+            $receiptTotal += $receipt;
         }
 
         if ($voucherAmount !== null
-            && abs($net - $voucherAmount) > 0.005) {
-            $errors['settlement'] =
-                'Settlement mismatch: Net Receipt Amount must equal စုစုပေါင်းကျသင့်ငွေ.';
+            && abs(round($receiptTotal) - round($voucherAmount)) > 0.5) {
+            $errors['settlement'] = sprintf(
+                'Settlement mismatch: Grand Total Receipt (%s) must equal စုစုပေါင်းကျသင့်ငွေ Voucher Amount (%s).',
+                number_format($receiptTotal),
+                number_format($voucherAmount));
         }
 
         if ($errors) {
