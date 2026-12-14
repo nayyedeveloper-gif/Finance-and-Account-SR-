@@ -44,7 +44,7 @@ class AccountReceivableController extends Controller
         $rows = $this->filtered($request)
             ->with([
                 'branch:id,name,mtl_shop_no',
-                'receipts:id,account_receivable_id,receipt_date,receipt_vr,amount',
+                'receipts',
             ])
             ->orderByDesc('sale_date')
             ->orderByDesc('created_at')
@@ -446,7 +446,15 @@ class AccountReceivableController extends Controller
                     'id' => $p->id,
                     'receipt_date' => optional($p->receipt_date)?->format('Y-m-d'),
                     'receipt_vr' => $p->receipt_vr,
+                    'method' => $p->method,
+                    'bank_code' => $p->bank_code,
+                    'bank_name' => $p->bank_name,
+                    'holder_name' => $p->holder_name,
+                    'bank_account' => $p->bank_account,
+                    'coa_id' => $p->coa_id,
+                    'coa_name' => $p->coa_name,
                     'amount' => (float) $p->amount,
+                    'remark' => $p->remark,
                 ])
                 ->values();
         }

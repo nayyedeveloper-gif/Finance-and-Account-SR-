@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import {
   useFaSrAccountReceivableMutations,
   useFaSrAccountReceivables,
@@ -36,6 +36,10 @@ import {
 } from "@/components/ui/table";
 import {
   Banknote,
+  ChevronDown,
+  ChevronRight,
+  ChevronsDownUp,
+  ChevronsUpDown,
   Eye,
   Loader2,
   Pencil,
@@ -141,6 +145,37 @@ export function AccountReceivableWorkbench() {
   );
 
   const rows = data ?? [];
+
+  // Grouped installment sub-rows: expanded by default for multi-payment
+  // receivables; explicit user choice wins over the default.
+  const [expandedIds, setExpandedIds] = useState<ReadonlySet<string>>(new Set());
+  const [dismissedIds, setDismissedIds] = useState<ReadonlySet<string>>(new Set());
+  const expandable = (r: FaSrAccountReceivable) => (r.payments?.length ?? 0) >= 1;
+  const isExpanded = (r: FaSrAccountReceivable) => {
+    const n = r.payments?.length ?? 0;
+    if (n < 1) return false;
+    if (expandedIds.has(r.id)) return true;
+    if (dismissedIds.has(r.id)) return false;
+    return n > 1;
+  };
+  const toggleExpand = (r: FaSrAccountReceivable) => {
+    if (isExpanded(r)) {
+      setExpandedIds((s) => { const n = new Set(s); n.delete(r.id); return n; });
+      setDismissedIds((s) => new Set(s).add(r.id));
+    } else {
+      setDismissedIds((s) => { const n = new Set(s); n.delete(r.id); return n; });
+      setExpandedIds((s) => new Set(s).add(r.id));
+    }
+  };
+  const expandableIds = useMemo(
+    () => new Set(rows.filter(expandable).map((r) => r.id)),
+    [rows],
+  );
+  const anyCollapsed = rows.some((r) => expandableIds.has(r.id) && !isExpanded(r));
+  const setAllExpanded = (open: boolean) => {
+    setExpandedIds(open ? new Set(expandableIds) : new Set());
+    setDismissedIds(open ? new Set() : new Set(expandableIds));
+  };
   const hasFilters = !!(
     searchText ||
     filters.bookTarget ||
@@ -359,6 +394,25 @@ export function AccountReceivableWorkbench() {
         {kpiCard(trField("AR BALANCE"), formatMoney(summary.total_balance), "rose")}
       </KpiGrid>
 
+      {expandableIds.size > 0 ? (
+        <div className="flex items-center justify-end">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="h-8 text-xs"
+            onClick={() => setAllExpanded(anyCollapsed)}
+          >
+            {anyCollapsed ? (
+              <ChevronsUpDown className="mr-1.5 h-3.5 w-3.5" />
+            ) : (
+              <ChevronsDownUp className="mr-1.5 h-3.5 w-3.5" />
+            )}
+            {anyCollapsed ? trField("Expand All") : trField("Collapse All")}
+          </Button>
+        </div>
+      ) : null}
+
       <div className="overflow-x-auto rounded-lg border border-border/70">
         <Table>
           <TableHeader>
@@ -410,8 +464,8 @@ export function AccountReceivableWorkbench() {
               </TableRow>
             ) : (
               rows.map((r) => (
+                <Fragment key={r.id}>
                 <TableRow
-                  key={r.id}
                   className={cn(
                     "group",
                     selectedIds.has(r.id) && "bg-blue-50/70 dark:bg-blue-500/10",
@@ -430,13 +484,34 @@ export function AccountReceivableWorkbench() {
                   <TableCell className="whitespace-nowrap text-sm">{r.branch_name ?? "—"}</TableCell>
                   <TableCell className="whitespace-nowrap text-sm">{r.sale_date ?? "—"}</TableCell>
                   <TableCell className="whitespace-nowrap text-sm">
-                    <button
-                      type="button"
-                      className="rounded-full bg-primary/10 px-2.5 py-0.5 text-xs font-semibold text-primary transition-colors hover:bg-primary/20"
-                      onClick={() => setDrawerReq({ id: r.id, mode: "view" })}
-                    >
-                      {r.invoice_no}
-                    </button>
+                    <span className="inline-flex items-center gap-1">
+                      {expandable(r) ? (
+                        <button
+                          type="button"
+                          className="rounded p-0.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                          title={isExpanded(r) ? trField("Collapse payments") : trField("Expand payments")}
+                          onClick={() => toggleExpand(r)}
+                        >
+                          {isExpanded(r) ? (
+                            <ChevronDown className="h-3.5 w-3.5" />
+                          ) : (
+                            <ChevronRight className="h-3.5 w-3.5" />
+                          )}
+                        </button>
+                      ) : null}
+                      <button
+                        type="button"
+                        className="rounded-full bg-primary/10 px-2.5 py-0.5 text-xs font-semibold text-primary transition-colors hover:bg-primary/20"
+                        onClick={() => setDrawerReq({ id: r.id, mode: "view" })}
+                      >
+                        {r.invoice_no}
+                      </button>
+                      {expandable(r) ? (
+                        <span className="rounded-full bg-blue-500/10 px-1.5 py-px text-[10px] font-semibold text-blue-600 dark:text-blue-400">
+                          {r.payments!.length} {trField("payments")}
+                        </span>
+                      ) : null}
+                    </span>
                   </TableCell>
                   <TableCell className="whitespace-nowrap text-sm">{r.item_code ?? "—"}</TableCell>
                   <TableCell className="max-w-[160px]">
@@ -541,6 +616,76 @@ export function AccountReceivableWorkbench() {
                     </div>
                   </TableCell>
                 </TableRow>
+                {isExpanded(r)
+                  ? r.payments!.map((p, i) => {
+                      const running =
+                        Math.round(
+                          (r.credit_sale -
+                            r.payments!
+                              .slice(0, i + 1)
+                              .reduce((s, x) => s + (x.amount ?? 0), 0)) * 100,
+                        ) / 100;
+                      const bankDetail = [p.bank_name, p.bank_code ? `(${p.bank_code})` : null, p.bank_account]
+                        .filter(Boolean)
+                        .join(" ");
+                      return (
+                        <TableRow
+                          key={p.id}
+                          className="bg-slate-50/80 hover:bg-slate-100/80 dark:bg-slate-900/60 dark:hover:bg-slate-800/60"
+                        >
+                          <TableCell className="w-9 min-w-9 border-l-2 border-blue-500/50" />
+                          <TableCell />
+                          <TableCell />
+                          <TableCell />
+                          <TableCell className="whitespace-nowrap text-xs text-muted-foreground">
+                            <span className="pl-4">↳ {trField("Payment")} #{i + 1}</span>
+                          </TableCell>
+                          <TableCell className="max-w-[200px]">
+                            <span className="inline-flex items-center gap-1.5">
+                              <Badge
+                                className={cn(
+                                  "border-0",
+                                  p.method === "Bank"
+                                    ? "bg-sky-500/15 text-sky-700 dark:text-sky-300"
+                                    : "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300",
+                                )}
+                              >
+                                {p.method}
+                              </Badge>
+                              {p.method === "Bank" && bankDetail ? (
+                                <TruncatedText className="text-xs text-muted-foreground">
+                                  {bankDetail}
+                                </TruncatedText>
+                              ) : null}
+                            </span>
+                          </TableCell>
+                          <TableCell className="max-w-[160px]">
+                            <TruncatedText className="text-xs text-muted-foreground">
+                              {p.remark ?? "—"}
+                            </TruncatedText>
+                          </TableCell>
+                          <TableCell />
+                          <TableCell />
+                          <TableCell />
+                          <TableCell className="text-right text-xs text-muted-foreground">—</TableCell>
+                          <TableCell className="text-right text-xs text-muted-foreground">—</TableCell>
+                          <TableCell />
+                          <TableCell />
+                          <TableCell className="whitespace-nowrap text-sm">{p.receipt_date ?? "—"}</TableCell>
+                          <TableCell className="whitespace-nowrap text-sm">{p.receipt_vr ?? "—"}</TableCell>
+                          <TableCell className="whitespace-nowrap text-right text-sm text-emerald-600 dark:text-emerald-400">
+                            {formatMoney(p.amount)}
+                          </TableCell>
+                          <TableCell className="whitespace-nowrap text-right text-sm font-medium text-rose-600 dark:text-rose-400">
+                            {formatMoney(running)}
+                          </TableCell>
+                          <TableCell />
+                          <TableCell className="sticky right-0 bg-slate-50 dark:bg-slate-900" />
+                        </TableRow>
+                      );
+                    })
+                  : null}
+                </Fragment>
               ))
             )}
           </TableBody>
