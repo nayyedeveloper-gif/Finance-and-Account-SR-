@@ -1454,6 +1454,16 @@ export interface FaSrAccountReceivableReceipt {
   created_at?: string;
 }
 
+/** One Receipt Vr = one AR repayment; may contain split payment lines. */
+export interface FaSrArReceiptVoucher {
+  receipt_vr: string | null;
+  receipt_date: string | null;
+  amount: number;
+  /** e.g. "Cash (100,000) + Bank · K Pay (400,000)" */
+  method_summary: string;
+  lines: Omit<FaSrAccountReceivableReceipt, "account_receivable_id" | "created_at">[];
+}
+
 export interface FaSrAccountReceivable {
   id: string;
   organization_id: string;
@@ -1480,8 +1490,8 @@ export interface FaSrAccountReceivable {
   ar_balance: number;
   status: FaSrArStatus;
   receipts?: FaSrAccountReceivableReceipt[];
-  /** Installment list on list payloads — powers grouped child sub-rows. */
-  payments?: Omit<FaSrAccountReceivableReceipt, "account_receivable_id" | "created_at">[];
+  /** Repayment vouchers (grouped by Receipt Vr) on receipts-loaded payloads. */
+  receipt_vouchers?: FaSrArReceiptVoucher[];
   created_at: string;
   updated_at: string;
 }

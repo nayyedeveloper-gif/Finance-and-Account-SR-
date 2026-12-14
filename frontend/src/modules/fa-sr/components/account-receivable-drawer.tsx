@@ -194,7 +194,7 @@ export function AccountReceivableDrawer({ request, onClose, onSaved }: Props) {
     createReceivable,
     updateReceivable,
     receivePayment,
-    deleteReceipt,
+    deleteReceiptVoucher,
     loading: saving,
   } = useFaSrAccountReceivableMutations();
   const { data: branches } = useFaSrBranches();
@@ -283,7 +283,7 @@ export function AccountReceivableDrawer({ request, onClose, onSaved }: Props) {
     [coaRows],
   );
 
-  const receipts = row?.receipts ?? [];
+  const vouchers = row?.receipt_vouchers ?? [];
   const lineTotal = receiptLines.reduce(
     (s, l) => s + (parseAmountInput(l.amountText) ?? 0),
     0,
@@ -449,7 +449,10 @@ export function AccountReceivableDrawer({ request, onClose, onSaved }: Props) {
     if (!arId || !confirmRemoveReceipt || busy) return;
     setBusy(true);
     try {
-      const res = await deleteReceipt(arId, confirmRemoveReceipt);
+      const res = await deleteReceiptVoucher(
+        arId,
+        confirmRemoveReceipt === "_" ? null : confirmRemoveReceipt,
+      );
       if (res !== null) {
         refetch();
         onSaved();
@@ -965,90 +968,97 @@ export function AccountReceivableDrawer({ request, onClose, onSaved }: Props) {
                     <History className="h-4 w-4 text-violet-500" />
                     {trField("ငွေပေးချေမှု မှတ်တမ်း (Receipt History)")}
                   </div>
-                  {receipts.length ? (
-                    <div className="overflow-x-auto rounded-md border border-border/60">
-                      <Table>
-                        <TableHeader>
-                          <TableRow className="hover:bg-transparent">
-                            <TableHead className="w-10 text-center text-xs">{trField("စဉ်")}</TableHead>
-                            <TableHead className="whitespace-nowrap text-xs">{trField("Receipt Date")}</TableHead>
-                            <TableHead className="whitespace-nowrap text-xs">{trField("Receipt Vr")}</TableHead>
-                            <TableHead className="whitespace-nowrap text-xs">{trField("Paid Type")}</TableHead>
-                            <TableHead className="whitespace-nowrap text-xs">{trField("COA")}</TableHead>
-                            <TableHead className="whitespace-nowrap text-xs">{trField("Bank Details")}</TableHead>
-                            <TableHead className="whitespace-nowrap text-right text-xs">{trField("Receipt Amount")}</TableHead>
-                            <TableHead className="whitespace-nowrap text-xs">{trField("Remark")}</TableHead>
-                            <TableHead className="w-10 text-center text-xs" />
-                          </TableRow>
-                        </TableHeader>
-                        <TableBody>
-                          {receipts.map((r, i) => (
-                            <TableRow key={r.id}>
-                              <TableCell className="text-center text-xs">{i + 1}</TableCell>
-                              <TableCell className="whitespace-nowrap text-sm">{r.receipt_date}</TableCell>
-                              <TableCell className="whitespace-nowrap text-sm">{r.receipt_vr || "—"}</TableCell>
-                              <TableCell className="whitespace-nowrap text-sm">{r.method}</TableCell>
-                              <TableCell className="whitespace-nowrap text-sm">
-                                {r.coa_id ? `${r.coa_id} ${r.coa_name ?? ""}`.trim() : "—"}
-                              </TableCell>
-                              <TableCell className="max-w-[180px] text-sm">
-                                {r.method === "Bank" ? (
-                                  <TruncatedText>
-                                    {[r.bank_code, r.bank_name, r.holder_name, r.bank_account]
-                                      .filter(Boolean)
-                                      .join(" · ") || "—"}
-                                  </TruncatedText>
-                                ) : (
-                                  "—"
-                                )}
-                              </TableCell>
-                              <TableCell className="whitespace-nowrap text-right text-sm font-medium text-emerald-600 dark:text-emerald-400">
-                                {formatMoney(r.amount)}
-                              </TableCell>
-                              <TableCell className="max-w-[180px] text-sm text-muted-foreground">
-                                <TruncatedText>{r.remark || "—"}</TruncatedText>
-                              </TableCell>
-                              <TableCell className="text-center">
-                                <button
-                                  type="button"
-                                  className="rounded p-1 text-muted-foreground transition-colors hover:bg-rose-500/10 hover:text-rose-500"
-                                  title={trField("Remove receipt")}
-                                  onClick={() => setConfirmRemoveReceipt(r.id)}
-                                >
-                                  <Trash2 className="h-3.5 w-3.5" />
-                                </button>
-                              </TableCell>
-                            </TableRow>
-                          ))}
-                          <TableRow className="bg-muted/40 font-medium">
-                            <TableCell colSpan={6} className="text-right text-xs">
-                              {trField("Total Receipt Amount")}:
-                            </TableCell>
-                            <TableCell className="text-right text-sm">
-                              {formatMoney(row?.receipt_amount ?? 0)}
-                            </TableCell>
-                            <TableCell colSpan={2} />
-                          </TableRow>
-                          <TableRow className="bg-muted/40 text-xs">
-                            <TableCell colSpan={9} className="py-1.5">
-                              <div className="flex flex-wrap items-center justify-end gap-x-6 gap-y-1 text-muted-foreground">
-                                <span>
-                                  {trField("Credit Sale")}:{" "}
-                                  <span className="font-semibold tabular-nums text-blue-600 dark:text-blue-400">
-                                    {formatMoney(row?.credit_sale ?? 0)}
-                                  </span>
-                                </span>
-                                <span>
-                                  {trField("AR Balance")}:{" "}
-                                  <span className="font-semibold tabular-nums text-rose-600 dark:text-rose-400">
-                                    {formatMoney(row?.ar_balance ?? 0)}
-                                  </span>
-                                </span>
-                              </div>
-                            </TableCell>
-                          </TableRow>
-                        </TableBody>
-                      </Table>
+                  {vouchers.length ? (
+                    <div className="space-y-2">
+                      {vouchers.map((v, vi) => (
+                        <div
+                          key={v.receipt_vr ?? vi}
+                          className="overflow-x-auto rounded-md border border-border/60"
+                        >
+                          <div className="flex items-center justify-between gap-2 border-b border-border/60 bg-muted/40 px-3 py-1.5">
+                            <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs">
+                              <span className="font-semibold text-muted-foreground">#{vi + 1}</span>
+                              <span className="rounded bg-slate-500/10 px-1.5 py-px font-mono text-slate-700 dark:text-slate-300">
+                                {v.receipt_vr ?? "—"}
+                              </span>
+                              <span className="text-muted-foreground">{v.receipt_date ?? "—"}</span>
+                            </div>
+                            <div className="flex items-center gap-2">
+                              <span className="text-sm font-semibold tabular-nums text-emerald-600 dark:text-emerald-400">
+                                {formatMoney(v.amount)}
+                              </span>
+                              <button
+                                type="button"
+                                className="rounded p-1 text-muted-foreground transition-colors hover:bg-rose-500/10 hover:text-rose-500"
+                                title={trField("Remove this receipt voucher")}
+                                onClick={() => setConfirmRemoveReceipt(v.receipt_vr ?? "_")}
+                              >
+                                <Trash2 className="h-3.5 w-3.5" />
+                              </button>
+                            </div>
+                          </div>
+                          <Table>
+                            <TableHeader>
+                              <TableRow className="hover:bg-transparent">
+                                <TableHead className="w-10 text-center text-xs">{trField("စဉ်")}</TableHead>
+                                <TableHead className="whitespace-nowrap text-xs">{trField("Paid Type")}</TableHead>
+                                <TableHead className="whitespace-nowrap text-xs">{trField("COA")}</TableHead>
+                                <TableHead className="whitespace-nowrap text-xs">{trField("Bank Details")}</TableHead>
+                                <TableHead className="whitespace-nowrap text-right text-xs">{trField("Receipt Amount")}</TableHead>
+                                <TableHead className="whitespace-nowrap text-xs">{trField("Remark")}</TableHead>
+                              </TableRow>
+                            </TableHeader>
+                            <TableBody>
+                              {v.lines.map((l, li) => (
+                                <TableRow key={l.id}>
+                                  <TableCell className="text-center text-xs">{li + 1}</TableCell>
+                                  <TableCell className="whitespace-nowrap text-sm">{l.method}</TableCell>
+                                  <TableCell className="whitespace-nowrap text-sm">
+                                    {l.coa_id ? `${l.coa_id} ${l.coa_name ?? ""}`.trim() : "—"}
+                                  </TableCell>
+                                  <TableCell className="max-w-[180px] text-sm">
+                                    {l.method === "Bank" ? (
+                                      <TruncatedText>
+                                        {[l.bank_code, l.bank_name, l.holder_name, l.bank_account]
+                                          .filter(Boolean)
+                                          .join(" · ") || "—"}
+                                      </TruncatedText>
+                                    ) : (
+                                      "—"
+                                    )}
+                                  </TableCell>
+                                  <TableCell className="whitespace-nowrap text-right text-sm font-medium text-emerald-600 dark:text-emerald-400">
+                                    {formatMoney(l.amount)}
+                                  </TableCell>
+                                  <TableCell className="max-w-[180px] text-sm text-muted-foreground">
+                                    <TruncatedText>{l.remark || "—"}</TruncatedText>
+                                  </TableCell>
+                                </TableRow>
+                              ))}
+                            </TableBody>
+                          </Table>
+                        </div>
+                      ))}
+                      <div className="flex flex-wrap items-center justify-end gap-x-6 gap-y-1 rounded-md border border-border/60 bg-muted/40 px-3 py-2 text-xs text-muted-foreground">
+                        <span>
+                          {trField("Total Receipt Amount")}:{" "}
+                          <span className="font-semibold tabular-nums text-emerald-600 dark:text-emerald-400">
+                            {formatMoney(row?.receipt_amount ?? 0)}
+                          </span>
+                        </span>
+                        <span>
+                          {trField("Credit Sale")}:{" "}
+                          <span className="font-semibold tabular-nums text-blue-600 dark:text-blue-400">
+                            {formatMoney(row?.credit_sale ?? 0)}
+                          </span>
+                        </span>
+                        <span>
+                          {trField("AR Balance")}:{" "}
+                          <span className="font-semibold tabular-nums text-rose-600 dark:text-rose-400">
+                            {formatMoney(row?.ar_balance ?? 0)}
+                          </span>
+                        </span>
+                      </div>
                     </div>
                   ) : (
                     <p className="text-sm text-muted-foreground">{trField("No payments received yet")}</p>
@@ -1089,8 +1099,8 @@ export function AccountReceivableDrawer({ request, onClose, onSaved }: Props) {
       />
       <ConfirmDialog
         open={confirmRemoveReceipt !== null}
-        title={trField("Remove this receipt?")}
-        description={trField("Its Cash Book / Director Office Book entry will also be removed.")}
+        title={trField("Remove this receipt voucher?")}
+        description={trField("All its payment lines and Cash Book / Director Office Book entries will also be removed.")}
         confirmText={trField("Remove")}
         cancelText={trField("Cancel")}
         variant="destructive"

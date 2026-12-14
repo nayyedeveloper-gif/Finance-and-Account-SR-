@@ -1748,6 +1748,14 @@ export function useFaSrAccountReceivableMutations() {
       "Receipt removed",
     );
 
+  const deleteReceiptVoucher = (id: string, vr: string | null) =>
+    mutate<FaSrAccountReceivable>(
+      `/fa-sr/account-receivables/${id}/receipt-vouchers/${encodeURIComponent(vr ?? "_")}`,
+      "DELETE",
+      undefined,
+      "Receipt voucher removed",
+    );
+
   const bulkDelete = (ids: string[]) =>
     mutate<{ deleted: number }>(
       "/fa-sr/account-receivables/bulk-delete",
@@ -1762,6 +1770,7 @@ export function useFaSrAccountReceivableMutations() {
     deleteReceivable,
     receivePayment,
     deleteReceipt,
+    deleteReceiptVoucher,
     bulkDelete,
     loading,
   };

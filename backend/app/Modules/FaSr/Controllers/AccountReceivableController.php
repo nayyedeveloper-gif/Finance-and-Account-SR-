@@ -257,6 +257,26 @@ class AccountReceivableController extends Controller
         ]);
     }
 
+    /**
+     * Remove an entire Receipt Vr — every split payment line under that
+     * voucher and its synced Cash Book / Director Office Book rows.
+     */
+    public function deleteReceiptVoucher(string $id, string $vr)
+    {
+        $ar = $this->orgQuery()->findOrFail($id);
+        $vr = urldecode($vr);
+        $this->service->deleteReceiptVoucher(
+            $ar,
+            in_array($vr, ['_', '', '—'], true) ? null : $vr,
+        );
+
+        return response()->json([
+            'success' => true,
+            'data' => $this->serialize($ar->fresh(['branch', 'receipts']), true),
+            'message' => 'Receipt voucher removed',
+        ]);
+    }
+
     public function template(): StreamedResponse
     {
         return $this->streamSheet('Account Receivable Template.xlsx', [
@@ -491,21 +511,41 @@ class AccountReceivableController extends Controller
             'branch_name' => $r->branch?->mtl_shop_no ?? $r->branch?->name,
         ];
         if ($r->relationLoaded('receipts')) {
-            $data['payments'] = $r->receipts
-                ->map(fn ($p) => [
-                    'id' => $p->id,
-                    'receipt_date' => optional($p->receipt_date)?->format('Y-m-d'),
-                    'receipt_vr' => $p->receipt_vr,
-                    'method' => $p->method,
-                    'bank_code' => $p->bank_code,
-                    'bank_name' => $p->bank_name,
-                    'holder_name' => $p->holder_name,
-                    'bank_account' => $p->bank_account,
-                    'coa_id' => $p->coa_id,
-                    'coa_name' => $p->coa_name,
-                    'amount' => (float) $p->amount,
-                    'remark' => $p->remark,
-                ])
+            // Group payment lines into repayment vouchers — one Receipt Vr
+            // is one AR repayment even when split across Cash + Bank.
+            $data['receipt_vouchers'] = $r->receipts
+                ->groupBy(fn ($p) => (string) ($p->receipt_vr ?? ''))
+                ->map(function ($lines, $vr) {
+                    $ls = $lines->values();
+
+                    return [
+                        'receipt_vr' => $vr === '' ? null : $vr,
+                        'receipt_date' => optional($ls->first()->receipt_date)?->format('Y-m-d'),
+                        'amount' => (float) $ls->sum(fn ($p) => (float) $p->amount),
+                        'method_summary' => $ls
+                            ->map(fn ($p) => $p->method === 'Bank'
+                                ? 'Bank'.($p->bank_name ? ' · '.$p->bank_name : '')
+                                    .' ('.number_format((float) $p->amount).')'
+                                : 'Cash ('.number_format((float) $p->amount).')')
+                            ->implode(' + '),
+                        'lines' => $ls
+                            ->map(fn ($p) => [
+                                'id' => $p->id,
+                                'receipt_date' => optional($p->receipt_date)?->format('Y-m-d'),
+                                'receipt_vr' => $p->receipt_vr,
+                                'method' => $p->method,
+                                'bank_code' => $p->bank_code,
+                                'bank_name' => $p->bank_name,
+                                'holder_name' => $p->holder_name,
+                                'bank_account' => $p->bank_account,
+                                'coa_id' => $p->coa_id,
+                                'coa_name' => $p->coa_name,
+                                'amount' => (float) $p->amount,
+                                'remark' => $p->remark,
+                            ])
+                            ->values(),
+                    ];
+                })
                 ->values();
         }
         if ($withDetail) {

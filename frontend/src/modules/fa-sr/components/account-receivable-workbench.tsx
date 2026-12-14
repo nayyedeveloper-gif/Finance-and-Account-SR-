@@ -115,7 +115,7 @@ export function AccountReceivableWorkbench() {
 
   const { data, loading, refetch } = useFaSrAccountReceivables(filters);
   const { data: branches } = useFaSrBranches();
-  const { deleteReceivable, deleteReceipt, bulkDelete } = useFaSrAccountReceivableMutations();
+  const { deleteReceivable, deleteReceiptVoucher, bulkDelete } = useFaSrAccountReceivableMutations();
   const { exportFile, busy: exportBusy } = useFaSrExport();
   const { downloadTemplate, importFile, busy: ioBusy } = useFaSrAccountReceivableFileIo();
 
@@ -150,13 +150,14 @@ export function AccountReceivableWorkbench() {
   // receivables; explicit user choice wins over the default.
   const [expandedIds, setExpandedIds] = useState<ReadonlySet<string>>(new Set());
   const [dismissedIds, setDismissedIds] = useState<ReadonlySet<string>>(new Set());
-  const expandable = (r: FaSrAccountReceivable) => (r.payments?.length ?? 0) >= 1;
+  const expandable = (r: FaSrAccountReceivable) =>
+    (r.receipt_vouchers?.length ?? 0) > 1;
   const isExpanded = (r: FaSrAccountReceivable) => {
-    const n = r.payments?.length ?? 0;
-    if (n < 1) return false;
+    const n = r.receipt_vouchers?.length ?? 0;
+    if (n <= 1) return false;
     if (expandedIds.has(r.id)) return true;
     if (dismissedIds.has(r.id)) return false;
-    return n > 1;
+    return true;
   };
   const toggleExpand = (r: FaSrAccountReceivable) => {
     if (isExpanded(r)) {
@@ -275,15 +276,15 @@ export function AccountReceivableWorkbench() {
     }
   };
 
-  const onDeleteReceipt = async (r: FaSrAccountReceivable, receiptId: string) => {
+  const onDeleteReceiptVoucher = async (r: FaSrAccountReceivable, vr: string | null) => {
     if (!(await confirm({
-      title: `Remove this payment on ${r.invoice_no}?`,
-      description: "Its Cash Book / Director Office Book entry will also be removed.",
+      title: `Remove receipt ${vr ?? ""} on ${r.invoice_no}?`,
+      description: "All its payment lines and Cash Book / Director Office Book entries will also be removed.",
       confirmText: trField("Remove"),
       cancelText: trField("Cancel"),
       variant: "destructive",
     }))) return;
-    const res = await deleteReceipt(r.id, receiptId);
+    const res = await deleteReceiptVoucher(r.id, vr);
     if (res !== null) {
       refetch();
     }
@@ -522,7 +523,7 @@ export function AccountReceivableWorkbench() {
                       </button>
                       {expandable(r) ? (
                         <span className="rounded-full bg-blue-500/10 px-1.5 py-px text-[10px] font-semibold text-blue-600 dark:text-blue-400">
-                          {r.payments!.length} {trField("payments")}
+                          {r.receipt_vouchers!.length} {trField("payments")}
                         </span>
                       ) : null}
                     </span>
@@ -563,12 +564,12 @@ export function AccountReceivableWorkbench() {
                   <TableCell className="whitespace-nowrap text-sm">
                     <span className="inline-flex items-center gap-1.5">
                       {r.receipt_vr ?? "—"}
-                      {(r.payments?.length ?? 0) > 1 ? (
+                      {(r.receipt_vouchers?.length ?? 0) > 1 ? (
                         <span
                           className="rounded-full bg-primary/10 px-1.5 py-px text-[10px] font-semibold text-primary"
-                          title={`${r.payments!.length} ${trField("installments received")}`}
+                          title={`${r.receipt_vouchers!.length} ${trField("repayments received")}`}
                         >
-                          +{r.payments!.length - 1}
+                          +{r.receipt_vouchers!.length - 1}
                         </span>
                       ) : null}
                     </span>
@@ -631,24 +632,21 @@ export function AccountReceivableWorkbench() {
                   </TableCell>
                 </TableRow>
                 {isExpanded(r)
-                  ? r.payments!.map((p, i) => {
+                  ? r.receipt_vouchers!.map((v, i) => {
                       const running =
                         Math.round(
                           (r.credit_sale -
-                            r.payments!
+                            r.receipt_vouchers!
                               .slice(0, i + 1)
                               .reduce((s, x) => s + (x.amount ?? 0), 0)) * 100,
                         ) / 100;
-                      const bankDetail = [
-                        p.bank_name,
-                        p.bank_code ? `(${p.bank_code})` : null,
-                        p.bank_account,
-                      ]
+                      const remarks = v.lines
+                        .map((l) => l.remark)
                         .filter(Boolean)
                         .join(" · ");
                       return (
                         <TableRow
-                          key={p.id}
+                          key={v.receipt_vr ?? i}
                           className="border-b border-slate-200/60 bg-slate-50/70 hover:bg-slate-100/70 dark:border-slate-800/70 dark:bg-slate-900/50 dark:hover:bg-slate-800/50"
                         >
                           <TableCell className="w-9 min-w-9 border-l-2 border-blue-500/60" />
@@ -660,36 +658,24 @@ export function AccountReceivableWorkbench() {
                               <span className="font-medium text-slate-500 dark:text-slate-400">
                                 ↳ {trField("Payment")} #{i + 1}
                               </span>
-                              <Badge
-                                className={cn(
-                                  "border-0",
-                                  p.method === "Bank"
-                                    ? "bg-sky-500/15 text-sky-700 dark:text-sky-300"
-                                    : "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300",
-                                )}
-                              >
-                                {p.method}
-                              </Badge>
-                              {p.method === "Bank" && bankDetail ? (
-                                <span className="text-slate-600 dark:text-slate-300">
-                                  {bankDetail}
-                                </span>
-                              ) : null}
-                              {p.remark ? (
+                              <span className="text-slate-600 dark:text-slate-300">
+                                {v.method_summary}
+                              </span>
+                              {remarks ? (
                                 <span className="italic text-slate-500 dark:text-slate-400">
-                                  · {trField("Remark")}: {p.remark}
+                                  · {trField("Remark")}: {remarks}
                                 </span>
                               ) : null}
                             </span>
                           </TableCell>
-                          <TableCell className="whitespace-nowrap text-sm">{p.receipt_date ?? "—"}</TableCell>
+                          <TableCell className="whitespace-nowrap text-sm">{v.receipt_date ?? "—"}</TableCell>
                           <TableCell className="whitespace-nowrap">
                             <span className="rounded bg-slate-500/10 px-1.5 py-px font-mono text-xs text-slate-700 dark:text-slate-300">
-                              {p.receipt_vr ?? "—"}
+                              {v.receipt_vr ?? "—"}
                             </span>
                           </TableCell>
                           <TableCell className="whitespace-nowrap text-right text-sm font-medium text-emerald-600 dark:text-emerald-400">
-                            {formatMoney(p.amount)}
+                            {formatMoney(v.amount)}
                           </TableCell>
                           <TableCell className="whitespace-nowrap text-right text-sm font-medium text-rose-600 dark:text-rose-400">
                             {formatMoney(running)}
@@ -699,8 +685,8 @@ export function AccountReceivableWorkbench() {
                             <button
                               type="button"
                               className="rounded p-1 text-muted-foreground/60 transition-colors hover:bg-rose-500/10 hover:text-rose-500"
-                              title={trField("Remove this payment")}
-                              onClick={() => onDeleteReceipt(r, p.id)}
+                              title={trField("Remove this receipt voucher")}
+                              onClick={() => onDeleteReceiptVoucher(r, v.receipt_vr)}
                             >
                               <Trash2 className="h-3 w-3" />
                             </button>

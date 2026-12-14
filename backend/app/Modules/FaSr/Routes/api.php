@@ -495,6 +495,8 @@ Route::middleware(['auth:sanctum', 'org.context'])->prefix('fa-sr')->group(funct
             ->middleware('permission:fa_sr.account_receivable.update');
         Route::delete('/{id}/receipts/{receiptId}', [AccountReceivableController::class, 'deleteReceipt'])
             ->middleware('permission:fa_sr.account_receivable.update');
+        Route::delete('/{id}/receipt-vouchers/{vr}', [AccountReceivableController::class, 'deleteReceiptVoucher'])
+            ->middleware('permission:fa_sr.account_receivable.update');
     });
 
     foreach ([

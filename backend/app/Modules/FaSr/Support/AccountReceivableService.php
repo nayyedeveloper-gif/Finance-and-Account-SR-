@@ -213,6 +213,32 @@ class AccountReceivableService
         });
     }
 
+    /**
+     * Delete an entire Receipt Vr — every split payment line under that
+     * voucher plus their synced Cash Book / Director Office Book rows.
+     */
+    public function deleteReceiptVoucher(AccountReceivable $ar, ?string $vr): void
+    {
+        DB::transaction(function () use ($ar, $vr) {
+            $receipts = $ar->receipts()
+                ->when(
+                    $vr !== null && $vr !== '',
+                    fn ($q) => $q->where('receipt_vr', $vr),
+                    fn ($q) => $q->where(function ($w) {
+                        $w->whereNull('receipt_vr')->orWhereIn('receipt_vr', ['', '—']);
+                    }),
+                )
+                ->get();
+
+            LedgerEntry::where('organization_id', $ar->organization_id)
+                ->where('source_type', 'account_receivable')
+                ->whereIn('ar_receipt_id', $receipts->pluck('id'))
+                ->delete();
+            $receipts->each->delete();
+            $ar->refreshReceiptState();
+        });
+    }
+
     /** Delete the receivable, its receipts, and their ledger rows. */
     public function deleteReceivable(AccountReceivable $ar): void
     {
