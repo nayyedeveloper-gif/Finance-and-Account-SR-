@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Manrope, Outfit, Geist_Mono, Noto_Sans_Myanmar } from "next/font/google";
 import "./globals.css";
 import { Toaster } from "@/components/ui/sonner";
+import { EllipsisTooltip } from "@/components/ui/ellipsis-tooltip";
 import { LocaleSync } from "@/components/locale-sync";
 import { ThemeProvider } from "next-themes";
 
@@ -47,6 +48,7 @@ export default function RootLayout({
         <ThemeProvider attribute="class" defaultTheme="system" enableSystem disableTransitionOnChange>
           <LocaleSync />
           {children}
+          <EllipsisTooltip />
           <Toaster richColors position="top-right" />
         </ThemeProvider>
       </body>

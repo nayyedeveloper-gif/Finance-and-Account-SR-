@@ -40,9 +40,14 @@ export function TruncatedText({
           el.scrollHeight > el.clientHeight + 1,
       );
     check();
+    document.fonts?.ready.then(check).catch(() => {});
+    document.fonts?.addEventListener("loadingdone", check);
     const observer = new ResizeObserver(check);
     observer.observe(el);
-    return () => observer.disconnect();
+    return () => {
+      document.fonts?.removeEventListener("loadingdone", check);
+      observer.disconnect();
+    };
   }, [children]);
 
   const span = (
