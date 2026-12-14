@@ -141,7 +141,11 @@ class VoucherController extends Controller
         $type = $this->typeOf($request);
 
         DB::transaction(function () use ($voucher, $validated, $type, $request) {
-            $bookChanged = $voucher->book_target !== $validated['book_target'];
+            // Auto-generated numbers embed prefix + branch + date —
+            // renumber when any of them change (ဆိုင်အမှတ်-၁ → S1, -၂ → S2).
+            $bookChanged = $voucher->book_target !== $validated['book_target']
+                || ($voucher->branch_id ?? null) !== ($validated['branch_id'] ?? null)
+                || $voucher->voucher_date?->format('Y-m-d') !== $validated['voucher_date'];
 
             $voucher->update([
                 'book_target' => $validated['book_target'],

@@ -136,6 +136,9 @@ class SaleAdvanceService
             ->where('organization_id', $voucher->organization_id)
             ->where('source_type', 'sale_advance')
             ->where('source_id', $voucher->id)
+            // Refund Payment rows belong to refund vouchers — syncLedger
+            // only rebuilds the receipt rows, so never touch outflows.
+            ->where('payment_amount', '<=', 0)
             ->forceDelete();
 
         $lines = $voucher->lines()->get();

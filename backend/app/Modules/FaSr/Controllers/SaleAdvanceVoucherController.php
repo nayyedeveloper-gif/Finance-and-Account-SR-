@@ -377,7 +377,7 @@ class SaleAdvanceVoucherController extends Controller
         $row = $this->orgQuery()->findOrFail($id);
         [$validated, $lines] = $this->validatePayload($request, $orgId);
 
-        DB::transaction(function () use ($row, $validated, $lines) {
+        DB::transaction(function () use ($row, $validated, $lines, $orgId) {
             // Editing money lines is unsafe once the advance is in play.
             $touched = (float) $row->used_amount > 0 || (float) $row->refund_amount > 0;
             $newTotal = collect($lines)->sum('receipt_amount');
@@ -385,6 +385,20 @@ class SaleAdvanceVoucherController extends Controller
                 throw ValidationException::withMessages([
                     'lines' => ['Receipt amount cannot change after the advance is used or refunded.'],
                 ]);
+            }
+
+            // Auto-generated numbers embed COA + branch + date — renumber
+            // when any of them change (ဆိုင်အမှတ်-၁ → S1, ဆိုင်အမှတ်-၂ → S2).
+            if (preg_match('/^(SARC|SARD) S\d+ \d{9}$/', (string) $row->voucher_no)
+                && ($validated['coa_id'] !== $row->coa_id
+                    || ($validated['branch_id'] ?? null) !== $row->branch_id
+                    || $validated['entry_date'] !== $row->entry_date?->format('Y-m-d'))) {
+                $row->voucher_no = $this->advance->nextVoucherNo(
+                    $orgId,
+                    $validated['coa_id'],
+                    $validated['branch_id'] ?? null,
+                    $validated['entry_date'],
+                );
             }
 
             $row->update($validated);
