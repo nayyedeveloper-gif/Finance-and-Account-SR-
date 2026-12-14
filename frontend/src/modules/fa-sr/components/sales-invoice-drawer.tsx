@@ -797,14 +797,13 @@ export function SalesInvoiceDrawer({ request, onClose, onSaved }: Props) {
         });
       }
     }
+    const grandTotalReceipt = (d?.grandReceipt ?? 0) + creditTotal;
     if (
       d != null &&
       d.totalDueVoucher != null &&
-      Math.abs(d.netReceipt + creditTotal - d.totalDueVoucher) > 0.005
+      Math.round(grandTotalReceipt) !== Math.round(d.totalDueVoucher)
     ) {
-      errors.settlement = trField(
-        "Settlement mismatch: Net Receipt Amount must equal စုစုပေါင်းကျသင့်ငွေ.",
-      );
+      errors.settlement = `${trField("Settlement mismatch: Grand Total Receipt")} (${formatMoney(grandTotalReceipt)}) ${trField("must equal စုစုပေါင်းကျသင့်ငွေ Voucher Amount")} (${formatMoney(d.totalDueVoucher)}).`;
     }
 
     if (Object.keys(errors).length) {

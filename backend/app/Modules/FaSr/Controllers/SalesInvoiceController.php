@@ -729,19 +729,21 @@ class SalesInvoiceController extends Controller
      * Strict financial rules on the payment grid — bank detail required for
      * Bank rows, COA for Cash/Bank rows, a Sale Advance voucher + positive
      * receipt for Advance rows, positive receipt for Credit rows, and a
-     * settlement check: Net Receipt + Credit must equal စုစုပေါင်းကျသင့်ငွေ.
+     * settlement check: Grand Total Receipt (Cash + Bank + Advance + Credit)
+     * must equal စုစုပေါင်းကျသင့်ငွေ Voucher Amount. Payment-column entries
+     * (e.g. Tax Surplus / Shortage) are adjustments, not settlement.
      */
     private function validatePaymentRows(array $payments, ?float $voucherAmount): void
     {
         $errors = [];
-        $net = 0.0;
-        $creditTotal = 0.0;
+        $receiptTotal = 0.0;
         $advanceByVoucher = [];
 
         foreach ($payments as $i => $p) {
             $type = $p['paid_type'] ?? 'Cash';
             $receipt = (float) ($p['receipt'] ?? 0);
             $payment = (float) ($p['payment'] ?? 0);
+            $receiptTotal += $receipt;
 
             if ($type === 'Bank') {
                 foreach (['bank_code', 'bank_name', 'holder_name', 'bank_account'] as $f) {
@@ -773,7 +775,6 @@ class SalesInvoiceController extends Controller
                 if (abs($payment) > 0.005) {
                     $errors["payments.{$i}.payment"] = 'Credit rows cannot have a Payment amount.';
                 }
-                $creditTotal += $receipt;
             } else {
                 if (empty($p['account_id'])) {
                     $errors["payments.{$i}.account_id"] = 'Account ID is required.';
@@ -781,14 +782,15 @@ class SalesInvoiceController extends Controller
                 if ($receipt <= 0 && $payment <= 0) {
                     $errors["payments.{$i}.receipt"] = 'Receipt or Payment must be greater than zero.';
                 }
-                $net += $receipt - $payment;
             }
         }
 
         if ($voucherAmount !== null
-            && abs(($net + $creditTotal) - $voucherAmount) > 0.005) {
-            $errors['settlement'] =
-                'Settlement mismatch: Net Receipt Amount must equal စုစုပေါင်းကျသင့်ငွေ.';
+            && abs(round($receiptTotal) - round($voucherAmount)) > 0.5) {
+            $errors['settlement'] = sprintf(
+                'Settlement mismatch: Grand Total Receipt (%s) must equal စုစုပေါင်းကျသင့်ငွေ Voucher Amount (%s).',
+                number_format($receiptTotal),
+                number_format($voucherAmount));
         }
 
         if ($errors) {
