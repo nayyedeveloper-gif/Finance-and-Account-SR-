@@ -120,7 +120,7 @@ interface ReceiptLineDraft {
 }
 
 const emptyReceiptLine = (amountText = ""): ReceiptLineDraft => ({
-  clientKey: crypto.randomUUID(),
+  clientKey: `r-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
   method: "Cash",
   coa_id: "",
   coa_name: "",

@@ -42,7 +42,7 @@ interface RefundLine {
 }
 
 const emptyLine = (amount: number | null = null): RefundLine => ({
-  clientKey: crypto.randomUUID(),
+  clientKey: `r-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
   amount,
   method: "Cash",
   bankCode: null,
