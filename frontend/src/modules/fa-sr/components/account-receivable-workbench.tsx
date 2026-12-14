@@ -115,7 +115,7 @@ export function AccountReceivableWorkbench() {
 
   const { data, loading, refetch } = useFaSrAccountReceivables(filters);
   const { data: branches } = useFaSrBranches();
-  const { deleteReceivable, bulkDelete } = useFaSrAccountReceivableMutations();
+  const { deleteReceivable, deleteReceipt, bulkDelete } = useFaSrAccountReceivableMutations();
   const { exportFile, busy: exportBusy } = useFaSrExport();
   const { downloadTemplate, importFile, busy: ioBusy } = useFaSrAccountReceivableFileIo();
 
@@ -270,6 +270,20 @@ export function AccountReceivableWorkbench() {
       variant: "destructive",
     }))) return;
     const res = await deleteReceivable(r.id);
+    if (res !== null) {
+      refetch();
+    }
+  };
+
+  const onDeleteReceipt = async (r: FaSrAccountReceivable, receiptId: string) => {
+    if (!(await confirm({
+      title: `Remove this payment on ${r.invoice_no}?`,
+      description: "Its Cash Book / Director Office Book entry will also be removed.",
+      confirmText: trField("Remove"),
+      cancelText: trField("Cancel"),
+      variant: "destructive",
+    }))) return;
+    const res = await deleteReceipt(r.id, receiptId);
     if (res !== null) {
       refetch();
     }
@@ -625,23 +639,27 @@ export function AccountReceivableWorkbench() {
                               .slice(0, i + 1)
                               .reduce((s, x) => s + (x.amount ?? 0), 0)) * 100,
                         ) / 100;
-                      const bankDetail = [p.bank_name, p.bank_code ? `(${p.bank_code})` : null, p.bank_account]
+                      const bankDetail = [
+                        p.bank_name,
+                        p.bank_code ? `(${p.bank_code})` : null,
+                        p.bank_account,
+                      ]
                         .filter(Boolean)
-                        .join(" ");
+                        .join(" · ");
                       return (
                         <TableRow
                           key={p.id}
-                          className="bg-slate-50/80 hover:bg-slate-100/80 dark:bg-slate-900/60 dark:hover:bg-slate-800/60"
+                          className="border-b border-slate-200/60 bg-slate-50/70 hover:bg-slate-100/70 dark:border-slate-800/70 dark:bg-slate-900/50 dark:hover:bg-slate-800/50"
                         >
-                          <TableCell className="w-9 min-w-9 border-l-2 border-blue-500/50" />
+                          <TableCell className="w-9 min-w-9 border-l-2 border-blue-500/60" />
                           <TableCell />
                           <TableCell />
                           <TableCell />
-                          <TableCell className="whitespace-nowrap text-xs text-muted-foreground">
-                            <span className="pl-4">↳ {trField("Payment")} #{i + 1}</span>
-                          </TableCell>
-                          <TableCell className="max-w-[200px]">
-                            <span className="inline-flex items-center gap-1.5">
+                          <TableCell colSpan={10} className="whitespace-nowrap">
+                            <span className="inline-flex items-center gap-2 pl-4 text-xs">
+                              <span className="font-medium text-slate-500 dark:text-slate-400">
+                                ↳ {trField("Payment")} #{i + 1}
+                              </span>
                               <Badge
                                 className={cn(
                                   "border-0",
@@ -653,34 +671,40 @@ export function AccountReceivableWorkbench() {
                                 {p.method}
                               </Badge>
                               {p.method === "Bank" && bankDetail ? (
-                                <TruncatedText className="text-xs text-muted-foreground">
+                                <span className="text-slate-600 dark:text-slate-300">
                                   {bankDetail}
-                                </TruncatedText>
+                                </span>
+                              ) : null}
+                              {p.remark ? (
+                                <span className="italic text-slate-500 dark:text-slate-400">
+                                  · {trField("Remark")}: {p.remark}
+                                </span>
                               ) : null}
                             </span>
                           </TableCell>
-                          <TableCell className="max-w-[160px]">
-                            <TruncatedText className="text-xs text-muted-foreground">
-                              {p.remark ?? "—"}
-                            </TruncatedText>
-                          </TableCell>
-                          <TableCell />
-                          <TableCell />
-                          <TableCell />
-                          <TableCell className="text-right text-xs text-muted-foreground">—</TableCell>
-                          <TableCell className="text-right text-xs text-muted-foreground">—</TableCell>
-                          <TableCell />
-                          <TableCell />
                           <TableCell className="whitespace-nowrap text-sm">{p.receipt_date ?? "—"}</TableCell>
-                          <TableCell className="whitespace-nowrap text-sm">{p.receipt_vr ?? "—"}</TableCell>
-                          <TableCell className="whitespace-nowrap text-right text-sm text-emerald-600 dark:text-emerald-400">
+                          <TableCell className="whitespace-nowrap">
+                            <span className="rounded bg-slate-500/10 px-1.5 py-px font-mono text-xs text-slate-700 dark:text-slate-300">
+                              {p.receipt_vr ?? "—"}
+                            </span>
+                          </TableCell>
+                          <TableCell className="whitespace-nowrap text-right text-sm font-medium text-emerald-600 dark:text-emerald-400">
                             {formatMoney(p.amount)}
                           </TableCell>
                           <TableCell className="whitespace-nowrap text-right text-sm font-medium text-rose-600 dark:text-rose-400">
                             {formatMoney(running)}
                           </TableCell>
                           <TableCell />
-                          <TableCell className="sticky right-0 bg-slate-50 dark:bg-slate-900" />
+                          <TableCell className="sticky right-0 bg-slate-50 text-center dark:bg-slate-900">
+                            <button
+                              type="button"
+                              className="rounded p-1 text-muted-foreground/60 transition-colors hover:bg-rose-500/10 hover:text-rose-500"
+                              title={trField("Remove this payment")}
+                              onClick={() => onDeleteReceipt(r, p.id)}
+                            >
+                              <Trash2 className="h-3 w-3" />
+                            </button>
+                          </TableCell>
                         </TableRow>
                       );
                     })
