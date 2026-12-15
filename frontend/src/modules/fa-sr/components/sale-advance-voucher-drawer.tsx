@@ -48,7 +48,6 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Eye, History, Loader2, Pencil, Plus, Printer, Trash2, X } from "lucide-react";
 import { trField } from "@/lib/i18n/i18n-store";
 import { cn } from "@/lib/utils";
-import { useBranchScope } from "@/lib/access";
 import { toast } from "sonner";
 
 export type SaleAdvanceDrawerRequest = {
@@ -287,13 +286,6 @@ export function SaleAdvanceVoucherDrawer({ request, onClose, onSaved }: Props) {
   const [visible, setVisible] = useState(false);
   const [mode, setMode] = useState<"view" | "edit">("edit");
   const [draft, setDraft] = useState<Draft | null>(null);
-  const branchScope = useBranchScope();
-
-  useEffect(() => {
-    if (branchScope.locked) {
-      setDraft((p) => (p && !p.branch_id ? { ...p, branch_id: branchScope.branchId } : p));
-    }
-  }, [branchScope.locked, branchScope.branchId]);
   const [voucherNo, setVoucherNo] = useState<string | null>(null);
   const [nrc, setNrc] = useState<NrcParts>({ state: "", township: "", citizenship: "", digits: "" });
   const [nrcMode, setNrcMode] = useState<"registered" | "other">("registered");
@@ -722,7 +714,6 @@ export function SaleAdvanceVoucherDrawer({ request, onClose, onSaved }: Props) {
                     {editable ? (
                       <SearchableSelect
                         triggerClassName={ferr("branch") ? "border-rose-500" : undefined}
-                        disabled={branchScope.locked}
                         value={draft.branch_id ?? ""}
                         onChange={(v) => patch({ branch_id: v || null })}
                         options={branchOptions}

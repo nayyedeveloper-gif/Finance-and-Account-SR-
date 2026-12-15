@@ -439,13 +439,8 @@ class GoldAdjustmentController extends Controller
 
     private function orgQuery()
     {
-        $query = GoldAdjustment::query()
-            ->where('organization_id', $this->context->organizationId());
-        if (\App\Modules\Auth\Support\BranchAccess::isScoped()) {
-            $query->whereHas('inventory', fn ($q) => \App\Modules\Auth\Support\BranchAccess::scopeStockQuery($q));
-        }
-
-        return $query
+        return GoldAdjustment::query()
+            ->where('organization_id', $this->context->organizationId())
             ->orderBy('sort_order')
             ->orderBy('created_at');
     }

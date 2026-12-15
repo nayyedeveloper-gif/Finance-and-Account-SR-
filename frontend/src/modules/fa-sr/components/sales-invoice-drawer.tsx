@@ -64,7 +64,6 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { Loader2, Pencil, Plus, Trash2, X } from "lucide-react";
 import { useAuthStore } from "@/lib/auth-store";
-import { useBranchScope } from "@/lib/access";
 import { trField } from "@/lib/i18n/i18n-store";
 import { cn } from "@/lib/utils";
 
@@ -203,13 +202,6 @@ export function SalesInvoiceDrawer({ request, onClose, onSaved }: Props) {
   const [visible, setVisible] = useState(false);
   const [mode, setMode] = useState<"view" | "edit">("edit");
   const [row, setRow] = useState<DraftRow | null>(null);
-  const branchScope = useBranchScope();
-
-  useEffect(() => {
-    if (branchScope.locked) {
-      setRow((p) => (p && !p.branch_id ? { ...p, branch_id: branchScope.branchId } : p));
-    }
-  }, [branchScope.locked, branchScope.branchId]);
   const [nrc, setNrc] = useState<NrcParts>({ state: "", township: "", citizenship: "", digits: "" });
   const [nrcMode, setNrcMode] = useState<"registered" | "other">("registered");
   const [confirmDiscard, setConfirmDiscard] = useState(false);
@@ -1031,7 +1023,6 @@ export function SalesInvoiceDrawer({ request, onClose, onSaved }: Props) {
                       {editable ? (
                         <SearchableSelect
                           triggerClassName={verr("branch_id") ? "border-rose-500" : undefined}
-                          disabled={branchScope.locked}
                           value={row.branch_id ?? ""}
                           onChange={(v) => {
                             const next = v || null;

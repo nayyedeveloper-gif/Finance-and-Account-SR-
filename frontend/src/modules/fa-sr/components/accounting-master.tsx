@@ -346,7 +346,6 @@ export function AccountingMaster({ kind }: { kind: FaSrAccountingMasterKind }) {
                 {config.fields.map((field) => <TableCell key={field.key} className="min-w-32 whitespace-pre-wrap">{row[field.key] ?? ""}</TableCell>)}
                 <TableCell>
                   <CrudRowActions
-                    permModule="fa_sr.master_data"
                     disabled={busy}
                     viewLabel={`${t("common.view")} ${row[config.unique]}`}
                     editLabel={`${t("common.edit")} ${row[config.unique]}`}

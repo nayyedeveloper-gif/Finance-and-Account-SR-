@@ -1,9 +1,8 @@
 "use client";
 
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Users, Shield } from "lucide-react";
-import { AccessUsersTab, AccessRolesTab } from "@/modules/auth/components";
-import { PageHeader } from "@/components/layout/page-header";
+import { Users, Shield, Boxes, History } from "lucide-react";
+import { UserManagement, RoleManagement, ModuleManagement, UpdateHistory } from "@/modules/auth/components";
 import { useAuthStore } from "@/lib/auth-store";
 import { useI18n } from "@/lib/i18n/i18n-store";
 
@@ -21,10 +20,10 @@ export default function AdminPage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader
-        title="User & Access Management"
-        subtitle="Manage user accounts, roles, and branch-scoped permissions"
-      />
+      <div>
+        <h1 className="text-2xl font-semibold tracking-tight text-foreground">User Management</h1>
+        <p className="text-muted-foreground">Manage users, roles, permissions, and modules</p>
+      </div>
 
       <Tabs defaultValue="users">
         <TabsList>
@@ -34,15 +33,29 @@ export default function AdminPage() {
           </TabsTrigger>
           <TabsTrigger value="roles">
             <Shield className="mr-2 h-4 w-4" />
-            Roles &amp; Permissions
+            Roles
+          </TabsTrigger>
+          <TabsTrigger value="modules">
+            <Boxes className="mr-2 h-4 w-4" />
+            Modules
+          </TabsTrigger>
+          <TabsTrigger value="update-history">
+            <History className="mr-2 h-4 w-4" />
+            Update History
           </TabsTrigger>
         </TabsList>
 
         <TabsContent value="users">
-          <AccessUsersTab />
+          <UserManagement />
         </TabsContent>
         <TabsContent value="roles">
-          <AccessRolesTab />
+          <RoleManagement />
+        </TabsContent>
+        <TabsContent value="modules">
+          <ModuleManagement />
+        </TabsContent>
+        <TabsContent value="update-history">
+          <UpdateHistory />
         </TabsContent>
       </Tabs>
     </div>

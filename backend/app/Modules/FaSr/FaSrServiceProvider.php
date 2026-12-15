@@ -16,30 +16,6 @@ class FaSrServiceProvider extends ModuleServiceProvider
     private const MODULE_KEY = 'fa_sr';
 
     private const SECTIONS = [
-        'overview' => [
-            'display' => 'Dashboard / Overview',
-            'actions' => ['view'],
-        ],
-        'master_data' => [
-            'display' => 'Master Data',
-            'actions' => ['view', 'create', 'update', 'delete'],
-        ],
-        'adjustments' => [
-            'display' => 'Adjustments',
-            'actions' => ['view', 'create', 'update', 'delete'],
-        ],
-        'transfers' => [
-            'display' => 'Transfer History',
-            'actions' => ['view', 'transfer', 'approve'],
-        ],
-        'cash_book' => [
-            'display' => 'Cash Book',
-            'actions' => ['view', 'create'],
-        ],
-        'director_office_book' => [
-            'display' => 'Director Office Book',
-            'actions' => ['view', 'create'],
-        ],
         'diamond_stock' => [
             'display' => 'Diamond Stock',
             'actions' => ['view', 'create', 'update', 'delete'],

@@ -16,7 +16,6 @@ import { ImportExportButtons } from "@/modules/fa-sr/components/import-export-bu
 import { InventoryBulkActionBar } from "@/modules/fa-sr/components/inventory-bulk-delete-dialog";
 import { CrudRowActions } from "@/modules/fa-sr/components/crud-row-actions";
 import { useAuthStore } from "@/lib/auth-store";
-import { useBranchScope, useCan } from "@/lib/access";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -69,12 +68,6 @@ export function SalesInvoicesWorkbench() {
   const [tab, setTab] = useState<string>("diamond");
   const [search, setSearch] = useState("");
   const [branchId, setBranchId] = useState("");
-  const branchScope = useBranchScope();
-  const canCreate = useCan("fa_sr.sales_invoices.create");
-
-  useEffect(() => {
-    if (branchScope.locked) setBranchId(branchScope.branchId);
-  }, [branchScope.locked, branchScope.branchId]);
   const [channel, setChannel] = useState("all");
   const [dateFrom, setDateFrom] = useState("");
   const [dateTo, setDateTo] = useState("");
@@ -254,7 +247,7 @@ export function SalesInvoicesWorkbench() {
               onImportFile={onImportFile}
               onExport={() => exportFile("xlsx", exportQuery())}
             />
-            <Button hidden={!canCreate} onClick={() => setDrawerReq({ id: null, mode: "edit", metal: tab as "diamond" | "gold" | "platinum" })}>
+            <Button onClick={() => setDrawerReq({ id: null, mode: "edit", metal: tab as "diamond" | "gold" | "platinum" })}>
               <Plus className="mr-1 h-4 w-4" />
               {trField("New Sale Invoice")}
             </Button>
@@ -276,7 +269,7 @@ export function SalesInvoicesWorkbench() {
             </FilterField>
             <FilterField label={trField("ဆိုင်ခွဲအမှတ်")}>
               <Select value={branchId || ALL_BRANCHES} onValueChange={(v) => setBranchId(v === ALL_BRANCHES ? "" : v)}>
-                <SelectTrigger id="si-branch" className="w-full bg-background" disabled={branchScope.locked}>
+                <SelectTrigger id="si-branch" className="w-full bg-background">
                   <SelectValue placeholder={t("faSr.allBranches")} />
                 </SelectTrigger>
                 <SelectContent>
@@ -453,7 +446,6 @@ export function SalesInvoicesWorkbench() {
                       </TableCell>
                       <TableCell>
                         <CrudRowActions
-                          permModule="fa_sr.sales_invoices"
                           disabled={mutating}
                           onView={() => setDrawerReq({ id: row.id, mode: "view" })}
                           onEdit={() => setDrawerReq({ id: row.id, mode: "edit" })}

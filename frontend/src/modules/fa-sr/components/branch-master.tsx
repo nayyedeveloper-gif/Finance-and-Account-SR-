@@ -419,7 +419,6 @@ export function BranchMaster() {
                     ))}
                     <TableCell>
                       <CrudRowActions
-                        permModule="fa_sr.master_data"
                         disabled={busy}
                         viewLabel={`${t("common.view")} ${rowLabel(row)}`}
                         editLabel={`${t("common.edit")} ${rowLabel(row)}`}

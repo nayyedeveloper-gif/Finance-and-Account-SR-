@@ -1,5 +1,5 @@
 import { useApi, useApiMutation } from "@/lib/use-api";
-import type { User, Role, Permission, Module, ModuleWithSections, Branch, ModuleUpdateHistory, PaginatedResponse, AccessMatrix } from "@/modules/auth/types";
+import type { User, Role, Permission, Module, ModuleWithSections, Branch, ModuleUpdateHistory, PaginatedResponse } from "@/modules/auth/types";
 
 // Users
 export function useUsers() {
@@ -98,21 +98,4 @@ export function useModuleUpdateHistoryMutations() {
     mutate(`/admin/module-update-histories/${id}`, "DELETE", undefined, "Update history deleted successfully");
 
   return { createHistory, updateHistory, deleteHistory, loading };
-}
-
-// User & Access Management
-export function useAccessMatrix() {
-  return useApi<AccessMatrix>("/admin/access-matrix");
-}
-
-export function useUserAccessMutations() {
-  const { mutate, loading } = useApiMutation();
-
-  const resetPassword = (id: string) =>
-    mutate<{ temporary_password: string }>(`/admin/users/${id}/reset-password`, "POST", undefined, "Password reset");
-
-  const toggleStatus = (id: string) =>
-    mutate<User>(`/admin/users/${id}/toggle-status`, "POST", undefined, "Status updated");
-
-  return { resetPassword, toggleStatus, loading };
 }

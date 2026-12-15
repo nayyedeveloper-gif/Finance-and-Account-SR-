@@ -53,7 +53,6 @@ import {
   type VoucherDrawerRequest,
 } from "@/modules/fa-sr/components/voucher-drawer";
 import { trField } from "@/lib/i18n/i18n-store";
-import { useBranchScope } from "@/lib/access";
 import { cn } from "@/lib/utils";
 
 const inputCls =
@@ -118,19 +117,11 @@ interface Props {
 export function LedgerBookView({ bookType, title, description }: Props) {
   const { data: branches } = useFaSrBranches();
   const { data: coaRows } = useFaSrAccountingMasters("chart-of-accounts");
-  const branchScope = useBranchScope();
 
   // Filter drafts (inputs) vs applied filters (query) — applied live with a
   // short debounce so typing/selecting re-queries automatically.
   const [draft, setDraft] = useState<LedgerFilters>({});
   const [applied, setApplied] = useState<LedgerFilters>({});
-
-  useEffect(() => {
-    if (branchScope.locked) {
-      setDraft((d) => ({ ...d, branchId: branchScope.branchId }));
-      setApplied((d) => ({ ...d, branchId: branchScope.branchId }));
-    }
-  }, [branchScope.locked, branchScope.branchId]);
 
   useEffect(() => {
     const timer = window.setTimeout(() => setApplied({ ...draft }), 300);
@@ -346,7 +337,6 @@ export function LedgerBookView({ bookType, title, description }: Props) {
               setDraft((d) => ({ ...d, branchId: v || undefined }))
             }
             options={[{ value: "", label: trField("All Branches") }, ...branchOptions]}
-            disabled={branchScope.locked}
           />
         </FilterField>
         <FilterField label={trField("COA Account")}>

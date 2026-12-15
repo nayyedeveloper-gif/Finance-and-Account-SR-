@@ -8,7 +8,6 @@ import {
   useFaSrExport,
   type AccountReceivableFilters,
 } from "@/modules/fa-sr/hooks";
-import { useBranchScope, useCan } from "@/lib/access";
 import type { FaSrAccountReceivable, FaSrBranch } from "@/modules/fa-sr/types";
 import {
   AccountReceivableDrawer,
@@ -102,15 +101,6 @@ function Th({
 export function AccountReceivableWorkbench() {
   const t = tStatic;
   const [filters, setFilters] = useState<AccountReceivableFilters>({});
-  const branchScope = useBranchScope();
-  const canEditAr = useCan("fa_sr.account_receivable.update");
-  const canDeleteAr = useCan("fa_sr.account_receivable.delete");
-
-  useEffect(() => {
-    if (branchScope.locked) {
-      setFilters((d) => ({ ...d, branchId: branchScope.branchId }));
-    }
-  }, [branchScope.locked, branchScope.branchId]);
   const [searchText, setSearchText] = useState("");
   const [drawerReq, setDrawerReq] = useState<AccountReceivableDrawerRequest | null>(null);
   const { confirm, confirmDialog } = useConfirm();
@@ -345,7 +335,6 @@ export function AccountReceivableWorkbench() {
             value={filters.branchId ?? ""}
             onChange={(v) => setFilters((d) => ({ ...d, branchId: v || undefined }))}
             options={branchOptions}
-            disabled={branchScope.locked}
             placeholder={trField("All")}
             searchThreshold={6}
           />
@@ -617,7 +606,6 @@ export function AccountReceivableWorkbench() {
                           type="button"
                           className="rounded p-1.5 text-emerald-600 transition-colors hover:bg-emerald-500/10 dark:text-emerald-400"
                           title={trField("Receive Payment")}
-                          hidden={!canEditAr}
                           onClick={() => setDrawerReq({ id: r.id, mode: "view", receive: true })}
                         >
                           <Banknote className="h-3.5 w-3.5" />
@@ -637,7 +625,6 @@ export function AccountReceivableWorkbench() {
                         type="button"
                         className="rounded p-1.5 text-muted-foreground transition-colors hover:bg-rose-500/10 hover:text-rose-500"
                         title={trField("Delete")}
-                        hidden={!canDeleteAr}
                         onClick={() => onDelete(r)}
                       >
                         <Trash2 className="h-3.5 w-3.5" />
@@ -700,7 +687,6 @@ export function AccountReceivableWorkbench() {
                               type="button"
                               className="rounded p-1 text-muted-foreground/60 transition-colors hover:bg-rose-500/10 hover:text-rose-500"
                               title={trField("Remove this receipt voucher")}
-                              hidden={!canEditAr}
                               onClick={() => onDeleteReceiptVoucher(r, v.receipt_vr)}
                             >
                               <Trash2 className="h-3 w-3" />

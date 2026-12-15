@@ -2,8 +2,6 @@
 
 namespace App\Modules\FaSr\Controllers;
 
-use App\Modules\Auth\Services\PermissionService;
-use App\Modules\Auth\Support\BranchAccess;
 use App\Modules\FaSr\Models\LedgerEntry;
 use App\Support\OrganizationContext;
 use Illuminate\Database\Eloquent\Builder;
@@ -40,34 +38,12 @@ class LedgerEntryController extends Controller
         'balance' => 'Balance',
     ];
 
-    public function __construct(
-        private OrganizationContext $context,
-        private PermissionService $permissions
-    ) {}
-
-    /**
-     * Book-specific permission check: `fa_sr.{book_type}.{action}` (e.g.
-     * fa_sr.cash_book.view, fa_sr.director_office_book.create). Falls back
-     * to the umbrella `fa_sr.accounting_books.{action}` for legacy grants.
-     */
-    private function authorizeBook(Request $request, string $bookType, string $action): void
-    {
-        $user = $request->user();
-        if (! $user) {
-            abort(401, 'Unauthenticated');
-        }
-
-        $ok = $this->permissions->hasPermission($user, "fa_sr.{$bookType}.{$action}")
-            || $this->permissions->hasPermission($user, "fa_sr.accounting_books.{$action}");
-
-        abort_unless($ok, 403, 'You do not have permission to access this book');
-    }
+    public function __construct(private OrganizationContext $context) {}
 
     public function index(Request $request)
     {
         $request->validate(['book_type' => ['nullable', 'string', Rule::in(array_keys(LedgerEntry::BOOK_LABELS))]]);
         $bookType = $request->query('book_type', LedgerEntry::BOOK_CASH);
-        $this->authorizeBook($request, $bookType, 'view');
 
         $rows = $this->filtered($request, $bookType)
             ->orderBy('entry_date')->orderBy('created_at')->orderBy('id')
@@ -120,9 +96,6 @@ class LedgerEntryController extends Controller
             'remark' => ['nullable', 'string', 'max:2000'],
         ]);
 
-        $this->authorizeBook($request, $validated['book_type'], 'create');
-        BranchAccess::assert($validated['branch_id'] ?? null);
-
         if (empty($validated['receipt_amount']) && empty($validated['payment_amount'])) {
             throw \Illuminate\Validation\ValidationException::withMessages([
                 'receipt_amount' => ['Enter a receipt or payment amount.'],
@@ -152,7 +125,6 @@ class LedgerEntryController extends Controller
         ]);
 
         $bookType = $validated['book_type'];
-        $this->authorizeBook($request, $bookType, 'view');
         $columns = $validated['columns'];
 
         $rows = $this->filtered($request, $bookType)

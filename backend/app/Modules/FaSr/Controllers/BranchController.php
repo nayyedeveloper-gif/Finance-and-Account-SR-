@@ -40,9 +40,6 @@ class BranchController extends Controller
         $query = Branch::query()
             ->where('organization_id', $this->context->organizationId());
 
-        // Branch-scoped users only ever see their own branch in dropdowns.
-        \App\Modules\Auth\Support\BranchAccess::scopeQuery($query, 'id');
-
         if ($request->filled('search')) {
             $search = trim((string) $request->query('search'));
             $query->where(function ($q) use ($search) {

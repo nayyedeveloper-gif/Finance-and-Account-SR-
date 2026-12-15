@@ -29,11 +29,6 @@ Route::middleware(['auth:sanctum', 'org.context'])->group(function () {
         Route::delete('users/{id}', [UserController::class, 'destroy']);
         Route::post('users/{id}/roles', [UserController::class, 'assignRoles']);
         Route::get('users/{id}/permissions', [UserController::class, 'permissions']);
-        Route::post('users/{id}/reset-password', [UserController::class, 'resetPassword']);
-        Route::post('users/{id}/toggle-status', [UserController::class, 'toggleStatus']);
-
-        // User & Access Management permission matrix
-        Route::get('access-matrix', [\App\Modules\Auth\Controllers\AccessMatrixController::class, 'index']);
 
         // Roles
         Route::get('roles', [RoleController::class, 'index']);

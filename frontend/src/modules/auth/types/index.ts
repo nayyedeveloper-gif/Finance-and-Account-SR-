@@ -8,10 +8,7 @@ export interface User {
   is_super_admin: boolean;
   organization_id: string;
   branch_id: string;
-  branch_scope: string;
-  branch_scope_name?: string | null;
   status: string;
-  last_login_at?: string | null;
   created_at: string;
   updated_at: string;
   branch?: { id: string; name: string };
@@ -94,20 +91,4 @@ export interface PaginatedResponse<T> {
   last_page: number;
   per_page: number;
   total: number;
-}
-
-export interface AccessMatrixCell {
-  id: string;
-  name: string;
-}
-
-export interface AccessMatrixModule {
-  key: string;
-  label: string;
-  actions: Record<string, AccessMatrixCell[]>;
-}
-
-export interface AccessMatrix {
-  columns: string[];
-  modules: AccessMatrixModule[];
 }

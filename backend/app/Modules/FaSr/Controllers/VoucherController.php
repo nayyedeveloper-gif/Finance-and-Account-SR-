@@ -433,9 +433,8 @@ class VoucherController extends Controller
     {
         $model = $this->modelClass($request);
 
-        return \App\Modules\Auth\Support\BranchAccess::scopeQuery(
-            $model::query()->where('organization_id', $this->context->organizationId())
-        );
+        return $model::query()
+            ->where('organization_id', $this->context->organizationId());
     }
 
     private function validated(Request $request, bool $updating = false): array

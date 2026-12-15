@@ -17,7 +17,6 @@ return Application::configure(basePath: dirname(__DIR__))
             'org.context' => \App\Support\OrganizationContextMiddleware::class,
             'super.admin' => \App\Modules\Auth\Middleware\RequireSuperAdmin::class,
             'permission' => \App\Modules\Auth\Middleware\CheckPermission::class,
-            'branch.scope' => \App\Modules\Auth\Middleware\EnforceBranchScope::class,
             'abilities' => \Laravel\Sanctum\Http\Middleware\CheckAbilities::class,
             'ability' => \Laravel\Sanctum\Http\Middleware\CheckForAnyAbility::class,
         ]);

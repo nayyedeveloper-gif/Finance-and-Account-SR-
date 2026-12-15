@@ -59,7 +59,6 @@ export const navItems: NavItem[] = [
         href: "/dashboard/fa-sr/overview",
         icon: LayoutDashboard,
         module: "fa_sr",
-        section: "overview",
         i18nKey: "faSr.overview",
       },
       {
@@ -72,7 +71,6 @@ export const navItems: NavItem[] = [
           {
             label: "Branch",
             href: "/dashboard/fa-sr/master/branch",
-            section: "master_data",
             icon: Building2,
             module: "fa_sr",
             i18nKey: "nav.faSrBranch",
@@ -80,7 +78,6 @@ export const navItems: NavItem[] = [
           {
             label: "Item Category",
             href: "/dashboard/fa-sr/master/item-category",
-            section: "master_data",
             icon: Tags,
             module: "fa_sr",
             i18nKey: "nav.faSrItemCategory",
@@ -88,7 +85,6 @@ export const navItems: NavItem[] = [
           {
             label: "Item Type",
             href: "/dashboard/fa-sr/master/item-type",
-            section: "master_data",
             icon: Tags,
             module: "fa_sr",
             i18nKey: "nav.faSrItemType",
@@ -96,7 +92,6 @@ export const navItems: NavItem[] = [
           {
             label: "Item Group",
             href: "/dashboard/fa-sr/master/item-group",
-            section: "master_data",
             icon: Tags,
             module: "fa_sr",
             i18nKey: "nav.faSrItemGroup",
@@ -104,7 +99,6 @@ export const navItems: NavItem[] = [
           {
             label: "Density",
             href: "/dashboard/fa-sr/master/density",
-            section: "master_data",
             icon: Gauge,
             module: "fa_sr",
             i18nKey: "nav.faSrDensity",
@@ -112,7 +106,6 @@ export const navItems: NavItem[] = [
           {
             label: "Transaction Type",
             href: "/dashboard/fa-sr/master/transaction-type",
-            section: "master_data",
             icon: Workflow,
             module: "fa_sr",
             i18nKey: "nav.faSrTransactionType",
@@ -120,7 +113,6 @@ export const navItems: NavItem[] = [
           {
             label: "Smith Name",
             href: "/dashboard/fa-sr/master/smith-name",
-            section: "master_data",
             icon: Hammer,
             module: "fa_sr",
             i18nKey: "nav.faSrSmithName",
@@ -128,7 +120,6 @@ export const navItems: NavItem[] = [
           {
             label: "Production Type",
             href: "/dashboard/fa-sr/master/production-type",
-            section: "master_data",
             icon: Factory,
             module: "fa_sr",
             i18nKey: "nav.faSrProductionType",
@@ -136,7 +127,6 @@ export const navItems: NavItem[] = [
           {
             label: "Color Type",
             href: "/dashboard/fa-sr/master/color-type",
-            section: "master_data",
             icon: Palette,
             module: "fa_sr",
             i18nKey: "nav.faSrColorType",
@@ -144,7 +134,6 @@ export const navItems: NavItem[] = [
           {
             label: "Chart of Accounts",
             href: "/dashboard/fa-sr/master/chart-of-accounts",
-            section: "master_data",
             icon: BookOpen,
             module: "fa_sr",
             i18nKey: "nav.faSrChartOfAccounts",
@@ -152,7 +141,6 @@ export const navItems: NavItem[] = [
           {
             label: "Bank Accounts",
             href: "/dashboard/fa-sr/master/bank-accounts",
-            section: "master_data",
             icon: Landmark,
             module: "fa_sr",
             i18nKey: "nav.faSrBankAccounts",
@@ -176,7 +164,6 @@ export const navItems: NavItem[] = [
           {
             label: "Adjustment for Diamond",
             href: "/dashboard/fa-sr/adjustment-diamond",
-            section: "adjustments",
             icon: Calculator,
             module: "fa_sr",
             i18nKey: "nav.faSrDiamondAdjustment",
@@ -184,7 +171,6 @@ export const navItems: NavItem[] = [
           {
             label: "Adjustment for Platinum",
             href: "/dashboard/fa-sr/adjustment-platinum",
-            section: "adjustments",
             icon: Calculator,
             module: "fa_sr",
             i18nKey: "nav.faSrPlatinumAdjustment",
@@ -192,7 +178,6 @@ export const navItems: NavItem[] = [
           {
             label: "Adjustment for Gold",
             href: "/dashboard/fa-sr/adjustment-gold",
-            section: "adjustments",
             icon: Calculator,
             module: "fa_sr",
             i18nKey: "nav.faSrGoldAdjustment",
@@ -209,7 +194,6 @@ export const navItems: NavItem[] = [
           {
             label: "Diamond Inventory",
             href: "/dashboard/fa-sr/stock/diamond",
-            section: "diamond_stock",
             icon: Package,
             module: "fa_sr",
             i18nKey: "nav.faSrDiamondInventory",
@@ -217,7 +201,6 @@ export const navItems: NavItem[] = [
           {
             label: "Platinum Inventory",
             href: "/dashboard/fa-sr/stock/platinum",
-            section: "platinum_stock",
             icon: Package,
             module: "fa_sr",
             i18nKey: "nav.faSrPlatinumInventory",
@@ -225,7 +208,6 @@ export const navItems: NavItem[] = [
           {
             label: "Gold Inventory",
             href: "/dashboard/fa-sr/stock/gold",
-            section: "gold_stock",
             icon: Package,
             module: "fa_sr",
             i18nKey: "nav.faSrGoldInventory",
@@ -242,7 +224,6 @@ export const navItems: NavItem[] = [
           {
             label: "Diamond Stock Transfer History",
             href: "/dashboard/fa-sr/transfer-history/diamond",
-            section: "transfers",
             icon: ArrowRightLeft,
             module: "fa_sr",
             i18nKey: "nav.faSrDiamondStockTransferHistory",
@@ -250,7 +231,6 @@ export const navItems: NavItem[] = [
           {
             label: "Platinum Stock Transfer History",
             href: "/dashboard/fa-sr/transfer-history/platinum",
-            section: "transfers",
             icon: ArrowRightLeft,
             module: "fa_sr",
             i18nKey: "nav.faSrPlatinumStockTransferHistory",
@@ -258,7 +238,6 @@ export const navItems: NavItem[] = [
           {
             label: "Gold Stock Transfer History",
             href: "/dashboard/fa-sr/transfer-history/gold",
-            section: "transfers",
             icon: ArrowRightLeft,
             module: "fa_sr",
             i18nKey: "nav.faSrGoldStockTransferHistory",
@@ -318,7 +297,7 @@ export const navItems: NavItem[] = [
             href: "/dashboard/fa-sr/accounting/cash-book",
             icon: BookOpen,
             module: "fa_sr",
-            section: "cash_book",
+            section: "accounting_books",
             i18nKey: "nav.cashBook",
           },
           {
@@ -326,7 +305,7 @@ export const navItems: NavItem[] = [
             href: "/dashboard/fa-sr/accounting/director-office-book",
             icon: BookOpen,
             module: "fa_sr",
-            section: "director_office_book",
+            section: "accounting_books",
             i18nKey: "nav.directorOfficeBook",
           },
           {
@@ -349,6 +328,6 @@ export const navItems: NavItem[] = [
       },
     ],
   },
-  { label: "User & Access Management", href: "/dashboard/admin", icon: Shield, module: "auth", superAdminOnly: true, i18nKey: "nav.userManagement" },
+  { label: "User Management", href: "/dashboard/admin", icon: Shield, module: "auth", superAdminOnly: true, i18nKey: "nav.userManagement" },
 ];
 
