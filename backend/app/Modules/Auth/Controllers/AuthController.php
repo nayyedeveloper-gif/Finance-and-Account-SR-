@@ -29,6 +29,7 @@ class AuthController extends Controller
                     'is_super_admin' => $result['user']->is_super_admin,
                     'organization_id' => $result['user']->organization_id,
                     'branch_id' => $result['user']->branch_id,
+                    'branch_scope' => $result['user']->branch_scope ?? 'ALL',
                 ],
                 'token' => $result['token'],
             ],
@@ -84,6 +85,11 @@ class AuthController extends Controller
                 'is_super_admin' => $user->is_super_admin,
                 'organization_id' => $user->organization_id,
                 'branch_id' => $user->branch_id,
+                'branch_scope' => $user->branch_scope ?? 'ALL',
+                'branch_scope_name' => $user->branch_scope && $user->branch_scope !== 'ALL'
+                    ? \App\Modules\Core\Models\Branch::query()->where('id', $user->branch_scope)->value('name')
+                    : null,
+                'roles' => $user->roles()->pluck('name')->values(),
                 'employee_id' => $user->employee_id,
                 'status' => $user->status,
                 'permissions' => $permissions,

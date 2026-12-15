@@ -1127,8 +1127,8 @@ class PlatinumInventoryController extends Controller
 
     private function orgQuery()
     {
-        return PlatinumInventory::query()
-            ->where('organization_id', $this->context->organizationId())
+        return \App\Modules\Auth\Support\BranchAccess::scopeStockQuery(
+            PlatinumInventory::query()->where('organization_id', $this->context->organizationId()))
             ->orderBy('sort_order')
             ->orderBy('created_at');
     }

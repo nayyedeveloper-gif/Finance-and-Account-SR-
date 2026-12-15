@@ -13,6 +13,9 @@ export interface User {
   organization_id: string;
   employee_id?: string | null;
   branch_id: string;
+  branch_scope?: string;
+  branch_scope_name?: string | null;
+  roles?: string[];
   status: string;
   permissions?: string[];
   modules?: string[];

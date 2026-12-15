@@ -236,6 +236,7 @@ export function SmithNameMaster() {
                     </TableCell>
                     <TableCell>
                       <CrudRowActions
+                        permModule="fa_sr.master_data"
                         disabled={busy}
                         viewLabel={`${t("common.view")} ${row.name}`}
                         editLabel={`${t("common.edit")} ${row.name}`}

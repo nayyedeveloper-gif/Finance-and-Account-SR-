@@ -486,8 +486,13 @@ class DiamondAdjustmentController extends Controller
 
     private function orgQuery()
     {
-        return DiamondAdjustment::query()
-            ->where('organization_id', $this->context->organizationId())
+        $query = DiamondAdjustment::query()
+            ->where('organization_id', $this->context->organizationId());
+        if (\App\Modules\Auth\Support\BranchAccess::isScoped()) {
+            $query->whereHas('inventory', fn ($q) => \App\Modules\Auth\Support\BranchAccess::scopeStockQuery($q));
+        }
+
+        return $query
             ->orderBy('sort_order')
             ->orderBy('created_at');
     }

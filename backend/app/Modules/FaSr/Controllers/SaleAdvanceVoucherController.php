@@ -744,8 +744,9 @@ class SaleAdvanceVoucherController extends Controller
 
     private function orgQuery(): Builder
     {
-        return SaleAdvanceVoucher::query()
-            ->where('organization_id', $this->context->organizationId());
+        return \App\Modules\Auth\Support\BranchAccess::scopeQuery(
+            SaleAdvanceVoucher::query()->where('organization_id', $this->context->organizationId())
+        );
     }
 
     private function importNum($value): ?float

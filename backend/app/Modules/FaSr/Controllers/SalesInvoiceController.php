@@ -975,8 +975,9 @@ class SalesInvoiceController extends Controller
 
     private function orgQuery(): Builder
     {
-        return SalesInvoice::query()
-            ->where('organization_id', $this->context->organizationId());
+        return \App\Modules\Auth\Support\BranchAccess::scopeQuery(
+            SalesInvoice::query()->where('organization_id', $this->context->organizationId())
+        );
     }
 
     /**

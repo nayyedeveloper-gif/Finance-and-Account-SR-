@@ -29,158 +29,158 @@ use App\Modules\FaSr\Controllers\SmithNameController;
 use App\Modules\FaSr\Controllers\VoucherController;
 use Illuminate\Support\Facades\Route;
 
-Route::middleware(['auth:sanctum', 'org.context'])->prefix('fa-sr')->group(function () {
+Route::middleware(['auth:sanctum', 'org.context', 'branch.scope'])->prefix('fa-sr')->group(function () {
     Route::prefix('{masterType}')->whereIn('masterType', ['chart-of-accounts', 'bank-accounts'])->group(function () {
         Route::get('/', [AccountingMasterController::class, 'index'])
-            ->middleware('permission:fa_sr.diamond_stock.view');
+            ->middleware('permission:fa_sr.master_data.view');
         Route::get('/template', [AccountingMasterController::class, 'template'])
-            ->middleware('permission:fa_sr.diamond_stock.view');
+            ->middleware('permission:fa_sr.master_data.view');
         Route::get('/export', [AccountingMasterController::class, 'export'])
-            ->middleware('permission:fa_sr.diamond_stock.view');
+            ->middleware('permission:fa_sr.master_data.view');
         Route::post('/import', [AccountingMasterController::class, 'import'])
-            ->middleware('permission:fa_sr.diamond_stock.create');
+            ->middleware('permission:fa_sr.master_data.create');
         Route::post('/', [AccountingMasterController::class, 'store'])
-            ->middleware('permission:fa_sr.diamond_stock.create');
+            ->middleware('permission:fa_sr.master_data.create');
         Route::put('/{id}', [AccountingMasterController::class, 'update'])
-            ->middleware('permission:fa_sr.diamond_stock.update');
+            ->middleware('permission:fa_sr.master_data.update');
         Route::delete('/{id}', [AccountingMasterController::class, 'destroy'])
-            ->middleware('permission:fa_sr.diamond_stock.delete');
+            ->middleware('permission:fa_sr.master_data.delete');
     });
 
     Route::get('branches', [BranchController::class, 'index'])
-        ->middleware('permission:fa_sr.diamond_stock.view');
+        ->middleware('permission:fa_sr.master_data.view|fa_sr.sales_invoices.view|fa_sr.diamond_stock.view|fa_sr.accounting_books.view|fa_sr.account_receivable.view');
     Route::get('branches/export', [BranchController::class, 'export'])
-        ->middleware('permission:fa_sr.diamond_stock.view');
+        ->middleware('permission:fa_sr.master_data.view');
     Route::get('branches/template', [BranchController::class, 'template'])
-        ->middleware('permission:fa_sr.diamond_stock.view');
+        ->middleware('permission:fa_sr.master_data.view');
     Route::post('branches/import', [BranchController::class, 'import'])
-        ->middleware('permission:fa_sr.diamond_stock.create');
+        ->middleware('permission:fa_sr.master_data.create');
     Route::post('branches', [BranchController::class, 'store'])
-        ->middleware('permission:fa_sr.diamond_stock.create');
+        ->middleware('permission:fa_sr.master_data.create');
     Route::put('branches/{id}', [BranchController::class, 'update'])
-        ->middleware('permission:fa_sr.diamond_stock.update');
+        ->middleware('permission:fa_sr.master_data.update');
     Route::delete('branches/{id}', [BranchController::class, 'destroy'])
-        ->middleware('permission:fa_sr.diamond_stock.delete');
+        ->middleware('permission:fa_sr.master_data.delete');
 
     Route::get('item-categories', [ItemCategoryController::class, 'index'])
-        ->middleware('permission:fa_sr.diamond_stock.view');
+        ->middleware('permission:fa_sr.master_data.view');
     Route::get('item-categories/export', [ItemCategoryController::class, 'export'])
-        ->middleware('permission:fa_sr.diamond_stock.view');
+        ->middleware('permission:fa_sr.master_data.view');
     Route::get('item-categories/template', [ItemCategoryController::class, 'template'])
-        ->middleware('permission:fa_sr.diamond_stock.view');
+        ->middleware('permission:fa_sr.master_data.view');
     Route::post('item-categories/import', [ItemCategoryController::class, 'import'])
-        ->middleware('permission:fa_sr.diamond_stock.create');
+        ->middleware('permission:fa_sr.master_data.create');
     Route::post('item-categories', [ItemCategoryController::class, 'store'])
-        ->middleware('permission:fa_sr.diamond_stock.create');
+        ->middleware('permission:fa_sr.master_data.create');
     Route::put('item-categories/{id}', [ItemCategoryController::class, 'update'])
-        ->middleware('permission:fa_sr.diamond_stock.update');
+        ->middleware('permission:fa_sr.master_data.update');
     Route::delete('item-categories/{id}', [ItemCategoryController::class, 'destroy'])
-        ->middleware('permission:fa_sr.diamond_stock.delete');
+        ->middleware('permission:fa_sr.master_data.delete');
 
     Route::get('item-types', [ItemTypeController::class, 'index'])
-        ->middleware('permission:fa_sr.diamond_stock.view');
+        ->middleware('permission:fa_sr.master_data.view');
     Route::get('item-types/export', [ItemTypeController::class, 'export'])
-        ->middleware('permission:fa_sr.diamond_stock.view');
+        ->middleware('permission:fa_sr.master_data.view');
     Route::get('item-types/template', [ItemTypeController::class, 'template'])
-        ->middleware('permission:fa_sr.diamond_stock.view');
+        ->middleware('permission:fa_sr.master_data.view');
     Route::post('item-types/import', [ItemTypeController::class, 'import'])
-        ->middleware('permission:fa_sr.diamond_stock.create');
+        ->middleware('permission:fa_sr.master_data.create');
     Route::post('item-types', [ItemTypeController::class, 'store'])
-        ->middleware('permission:fa_sr.diamond_stock.create');
+        ->middleware('permission:fa_sr.master_data.create');
     Route::put('item-types/{id}', [ItemTypeController::class, 'update'])
-        ->middleware('permission:fa_sr.diamond_stock.update');
+        ->middleware('permission:fa_sr.master_data.update');
     Route::delete('item-types/{id}', [ItemTypeController::class, 'destroy'])
-        ->middleware('permission:fa_sr.diamond_stock.delete');
+        ->middleware('permission:fa_sr.master_data.delete');
 
     Route::get('item-groups', [ItemGroupController::class, 'index'])
-        ->middleware('permission:fa_sr.diamond_stock.view');
+        ->middleware('permission:fa_sr.master_data.view');
     Route::get('item-groups/export', [ItemGroupController::class, 'export'])
-        ->middleware('permission:fa_sr.diamond_stock.view');
+        ->middleware('permission:fa_sr.master_data.view');
     Route::get('item-groups/template', [ItemGroupController::class, 'template'])
-        ->middleware('permission:fa_sr.diamond_stock.view');
+        ->middleware('permission:fa_sr.master_data.view');
     Route::post('item-groups/import', [ItemGroupController::class, 'import'])
-        ->middleware('permission:fa_sr.diamond_stock.create');
+        ->middleware('permission:fa_sr.master_data.create');
     Route::post('item-groups', [ItemGroupController::class, 'store'])
-        ->middleware('permission:fa_sr.diamond_stock.create');
+        ->middleware('permission:fa_sr.master_data.create');
     Route::put('item-groups/{id}', [ItemGroupController::class, 'update'])
-        ->middleware('permission:fa_sr.diamond_stock.update');
+        ->middleware('permission:fa_sr.master_data.update');
     Route::delete('item-groups/{id}', [ItemGroupController::class, 'destroy'])
-        ->middleware('permission:fa_sr.diamond_stock.delete');
+        ->middleware('permission:fa_sr.master_data.delete');
 
     Route::get('densities', [DensityController::class, 'index'])
-        ->middleware('permission:fa_sr.diamond_stock.view');
+        ->middleware('permission:fa_sr.master_data.view');
     Route::get('densities/export', [DensityController::class, 'export'])
-        ->middleware('permission:fa_sr.diamond_stock.view');
+        ->middleware('permission:fa_sr.master_data.view');
     Route::get('densities/template', [DensityController::class, 'template'])
-        ->middleware('permission:fa_sr.diamond_stock.view');
+        ->middleware('permission:fa_sr.master_data.view');
     Route::post('densities/import', [DensityController::class, 'import'])
-        ->middleware('permission:fa_sr.diamond_stock.create');
+        ->middleware('permission:fa_sr.master_data.create');
     Route::post('densities', [DensityController::class, 'store'])
-        ->middleware('permission:fa_sr.diamond_stock.create');
+        ->middleware('permission:fa_sr.master_data.create');
     Route::put('densities/{id}', [DensityController::class, 'update'])
-        ->middleware('permission:fa_sr.diamond_stock.update');
+        ->middleware('permission:fa_sr.master_data.update');
     Route::delete('densities/{id}', [DensityController::class, 'destroy'])
-        ->middleware('permission:fa_sr.diamond_stock.delete');
+        ->middleware('permission:fa_sr.master_data.delete');
 
     Route::get('production-types', [ProductionTypeController::class, 'index'])
-        ->middleware('permission:fa_sr.diamond_stock.view');
+        ->middleware('permission:fa_sr.master_data.view');
     Route::get('production-types/export', [ProductionTypeController::class, 'export'])
-        ->middleware('permission:fa_sr.diamond_stock.view');
+        ->middleware('permission:fa_sr.master_data.view');
     Route::get('production-types/template', [ProductionTypeController::class, 'template'])
-        ->middleware('permission:fa_sr.diamond_stock.view');
+        ->middleware('permission:fa_sr.master_data.view');
     Route::post('production-types/import', [ProductionTypeController::class, 'import'])
-        ->middleware('permission:fa_sr.diamond_stock.create');
+        ->middleware('permission:fa_sr.master_data.create');
     Route::post('production-types', [ProductionTypeController::class, 'store'])
-        ->middleware('permission:fa_sr.diamond_stock.create');
+        ->middleware('permission:fa_sr.master_data.create');
     Route::put('production-types/{id}', [ProductionTypeController::class, 'update'])
-        ->middleware('permission:fa_sr.diamond_stock.update');
+        ->middleware('permission:fa_sr.master_data.update');
     Route::delete('production-types/{id}', [ProductionTypeController::class, 'destroy'])
-        ->middleware('permission:fa_sr.diamond_stock.delete');
+        ->middleware('permission:fa_sr.master_data.delete');
 
     Route::get('color-types', [ColorTypeController::class, 'index'])
-        ->middleware('permission:fa_sr.diamond_stock.view');
+        ->middleware('permission:fa_sr.master_data.view');
     Route::get('color-types/export', [ColorTypeController::class, 'export'])
-        ->middleware('permission:fa_sr.diamond_stock.view');
+        ->middleware('permission:fa_sr.master_data.view');
     Route::get('color-types/template', [ColorTypeController::class, 'template'])
-        ->middleware('permission:fa_sr.diamond_stock.view');
+        ->middleware('permission:fa_sr.master_data.view');
     Route::post('color-types/import', [ColorTypeController::class, 'import'])
-        ->middleware('permission:fa_sr.diamond_stock.create');
+        ->middleware('permission:fa_sr.master_data.create');
     Route::post('color-types', [ColorTypeController::class, 'store'])
-        ->middleware('permission:fa_sr.diamond_stock.create');
+        ->middleware('permission:fa_sr.master_data.create');
     Route::put('color-types/{id}', [ColorTypeController::class, 'update'])
-        ->middleware('permission:fa_sr.diamond_stock.update');
+        ->middleware('permission:fa_sr.master_data.update');
     Route::delete('color-types/{id}', [ColorTypeController::class, 'destroy'])
-        ->middleware('permission:fa_sr.diamond_stock.delete');
+        ->middleware('permission:fa_sr.master_data.delete');
 
     Route::get('smith-names', [SmithNameController::class, 'index'])
-        ->middleware('permission:fa_sr.diamond_stock.view');
+        ->middleware('permission:fa_sr.master_data.view');
     Route::get('smith-names/export', [SmithNameController::class, 'export'])
-        ->middleware('permission:fa_sr.diamond_stock.view');
+        ->middleware('permission:fa_sr.master_data.view');
     Route::get('smith-names/template', [SmithNameController::class, 'template'])
-        ->middleware('permission:fa_sr.diamond_stock.view');
+        ->middleware('permission:fa_sr.master_data.view');
     Route::post('smith-names/import', [SmithNameController::class, 'import'])
-        ->middleware('permission:fa_sr.diamond_stock.create');
+        ->middleware('permission:fa_sr.master_data.create');
     Route::post('smith-names', [SmithNameController::class, 'store'])
-        ->middleware('permission:fa_sr.diamond_stock.create');
+        ->middleware('permission:fa_sr.master_data.create');
     Route::put('smith-names/{id}', [SmithNameController::class, 'update'])
-        ->middleware('permission:fa_sr.diamond_stock.update');
+        ->middleware('permission:fa_sr.master_data.update');
     Route::delete('smith-names/{id}', [SmithNameController::class, 'destroy'])
-        ->middleware('permission:fa_sr.diamond_stock.delete');
+        ->middleware('permission:fa_sr.master_data.delete');
 
     Route::get('item-masters', [ItemMasterController::class, 'index'])
-        ->middleware('permission:fa_sr.diamond_stock.view');
+        ->middleware('permission:fa_sr.master_data.view');
     Route::get('item-masters/export', [ItemMasterController::class, 'export'])
-        ->middleware('permission:fa_sr.diamond_stock.view');
+        ->middleware('permission:fa_sr.master_data.view');
     Route::get('item-masters/template', [ItemMasterController::class, 'template'])
-        ->middleware('permission:fa_sr.diamond_stock.view');
+        ->middleware('permission:fa_sr.master_data.view');
     Route::get('item-masters/lookup', [ItemMasterController::class, 'lookup'])
-        ->middleware('permission:fa_sr.diamond_stock.view');
+        ->middleware('permission:fa_sr.master_data.view');
     Route::post('item-masters/import', [ItemMasterController::class, 'import'])
-        ->middleware('permission:fa_sr.diamond_stock.create');
+        ->middleware('permission:fa_sr.master_data.create');
     Route::post('item-masters', [ItemMasterController::class, 'store'])
-        ->middleware('permission:fa_sr.diamond_stock.create');
+        ->middleware('permission:fa_sr.master_data.create');
     Route::put('item-masters/{id}', [ItemMasterController::class, 'update'])
-        ->middleware('permission:fa_sr.diamond_stock.update');
+        ->middleware('permission:fa_sr.master_data.update');
     Route::delete('item-masters/{id}', [ItemMasterController::class, 'destroy'])
         ->middleware('permission:fa_sr.diamond_stock.delete');
 
@@ -198,28 +198,28 @@ Route::middleware(['auth:sanctum', 'org.context'])->prefix('fa-sr')->group(funct
         ->middleware('permission:fa_sr.diamond_stock.delete');
 
     Route::get('diamond-adjustments', [DiamondAdjustmentController::class, 'index'])
-        ->middleware('permission:fa_sr.diamond_stock.view');
+        ->middleware('permission:fa_sr.adjustments.view');
     Route::get('diamond-adjustments/export', [DiamondAdjustmentController::class, 'export'])
-        ->middleware('permission:fa_sr.diamond_stock.view');
+        ->middleware('permission:fa_sr.adjustments.view');
     Route::get('diamond-adjustments/template', [DiamondAdjustmentController::class, 'template'])
-        ->middleware('permission:fa_sr.diamond_stock.view');
+        ->middleware('permission:fa_sr.adjustments.view');
     Route::get('diamond-adjustments/lookup', [DiamondAdjustmentController::class, 'lookup'])
-        ->middleware('permission:fa_sr.diamond_stock.view');
+        ->middleware('permission:fa_sr.adjustments.view');
     Route::get('diamond-adjustments/{id}', [DiamondAdjustmentController::class, 'show'])
-        ->middleware('permission:fa_sr.diamond_stock.view');
+        ->middleware('permission:fa_sr.adjustments.view');
     Route::post('diamond-adjustments/import', [DiamondAdjustmentController::class, 'import'])
-        ->middleware('permission:fa_sr.diamond_stock.create');
+        ->middleware('permission:fa_sr.adjustments.create');
     Route::post('diamond-adjustments', [DiamondAdjustmentController::class, 'store'])
-        ->middleware('permission:fa_sr.diamond_stock.create');
+        ->middleware('permission:fa_sr.adjustments.create');
     Route::put('diamond-adjustments/{id}', [DiamondAdjustmentController::class, 'update'])
-        ->middleware('permission:fa_sr.diamond_stock.update');
+        ->middleware('permission:fa_sr.adjustments.update');
     Route::delete('diamond-adjustments/{id}', [DiamondAdjustmentController::class, 'destroy'])
-        ->middleware('permission:fa_sr.diamond_stock.delete');
+        ->middleware('permission:fa_sr.adjustments.delete');
 
     Route::get('diamond-stock-transfers', [DiamondStockTransferController::class, 'index'])
-        ->middleware('permission:fa_sr.diamond_stock.view');
+        ->middleware('permission:fa_sr.transfers.view');
     Route::get('diamond-stock-transfers/export', [DiamondStockTransferController::class, 'export'])
-        ->middleware('permission:fa_sr.diamond_stock.view');
+        ->middleware('permission:fa_sr.transfers.view');
 
     Route::get('diamond-inventories', [DiamondInventoryController::class, 'index'])
         ->middleware('permission:fa_sr.diamond_stock.view');
@@ -234,7 +234,7 @@ Route::middleware(['auth:sanctum', 'org.context'])->prefix('fa-sr')->group(funct
     Route::post('diamond-inventories/purchase', [DiamondInventoryController::class, 'purchase'])
         ->middleware('permission:fa_sr.diamond_stock.create');
     Route::post('diamond-inventories/{id}/transfer', [DiamondInventoryController::class, 'transfer'])
-        ->middleware('permission:fa_sr.diamond_stock.update');
+        ->middleware('permission:fa_sr.transfers.transfer');
     Route::post('diamond-inventories/{id}/sell', [DiamondInventoryController::class, 'sell'])
         ->middleware('permission:fa_sr.diamond_stock.update');
     Route::get('diamond-inventories/{id}/movements', [DiamondInventoryController::class, 'movements'])
@@ -259,28 +259,28 @@ Route::middleware(['auth:sanctum', 'org.context'])->prefix('fa-sr')->group(funct
         ->middleware('permission:fa_sr.diamond_stock.delete');
 
     Route::get('platinum-adjustments', [PlatinumAdjustmentController::class, 'index'])
-        ->middleware('permission:fa_sr.platinum_stock.view');
+        ->middleware('permission:fa_sr.adjustments.view');
     Route::get('platinum-adjustments/export', [PlatinumAdjustmentController::class, 'export'])
-        ->middleware('permission:fa_sr.platinum_stock.view');
+        ->middleware('permission:fa_sr.adjustments.view');
     Route::get('platinum-adjustments/template', [PlatinumAdjustmentController::class, 'template'])
-        ->middleware('permission:fa_sr.platinum_stock.view');
+        ->middleware('permission:fa_sr.adjustments.view');
     Route::get('platinum-adjustments/lookup', [PlatinumAdjustmentController::class, 'lookup'])
-        ->middleware('permission:fa_sr.platinum_stock.view');
+        ->middleware('permission:fa_sr.adjustments.view');
     Route::get('platinum-adjustments/{id}', [PlatinumAdjustmentController::class, 'show'])
-        ->middleware('permission:fa_sr.platinum_stock.view');
+        ->middleware('permission:fa_sr.adjustments.view');
     Route::post('platinum-adjustments/import', [PlatinumAdjustmentController::class, 'import'])
-        ->middleware('permission:fa_sr.platinum_stock.create');
+        ->middleware('permission:fa_sr.adjustments.create');
     Route::post('platinum-adjustments', [PlatinumAdjustmentController::class, 'store'])
-        ->middleware('permission:fa_sr.platinum_stock.create');
+        ->middleware('permission:fa_sr.adjustments.create');
     Route::put('platinum-adjustments/{id}', [PlatinumAdjustmentController::class, 'update'])
-        ->middleware('permission:fa_sr.platinum_stock.update');
+        ->middleware('permission:fa_sr.adjustments.update');
     Route::delete('platinum-adjustments/{id}', [PlatinumAdjustmentController::class, 'destroy'])
-        ->middleware('permission:fa_sr.platinum_stock.delete');
+        ->middleware('permission:fa_sr.adjustments.delete');
 
     Route::get('platinum-stock-transfers', [PlatinumStockTransferController::class, 'index'])
-        ->middleware('permission:fa_sr.platinum_stock.view');
+        ->middleware('permission:fa_sr.transfers.view');
     Route::get('platinum-stock-transfers/export', [PlatinumStockTransferController::class, 'export'])
-        ->middleware('permission:fa_sr.platinum_stock.view');
+        ->middleware('permission:fa_sr.transfers.view');
 
     Route::get('platinum-inventories', [PlatinumInventoryController::class, 'index'])
         ->middleware('permission:fa_sr.platinum_stock.view');
@@ -295,7 +295,7 @@ Route::middleware(['auth:sanctum', 'org.context'])->prefix('fa-sr')->group(funct
     Route::post('platinum-inventories/purchase', [PlatinumInventoryController::class, 'purchase'])
         ->middleware('permission:fa_sr.platinum_stock.create');
     Route::post('platinum-inventories/{id}/transfer', [PlatinumInventoryController::class, 'transfer'])
-        ->middleware('permission:fa_sr.platinum_stock.update');
+        ->middleware('permission:fa_sr.transfers.transfer');
     Route::post('platinum-inventories/{id}/sell', [PlatinumInventoryController::class, 'sell'])
         ->middleware('permission:fa_sr.platinum_stock.update');
     Route::get('platinum-inventories/{id}/movements', [PlatinumInventoryController::class, 'movements'])
@@ -320,28 +320,28 @@ Route::middleware(['auth:sanctum', 'org.context'])->prefix('fa-sr')->group(funct
         ->middleware('permission:fa_sr.platinum_stock.delete');
 
     Route::get('gold-adjustments', [GoldAdjustmentController::class, 'index'])
-        ->middleware('permission:fa_sr.gold_stock.view');
+        ->middleware('permission:fa_sr.adjustments.view');
     Route::get('gold-adjustments/export', [GoldAdjustmentController::class, 'export'])
-        ->middleware('permission:fa_sr.gold_stock.view');
+        ->middleware('permission:fa_sr.adjustments.view');
     Route::get('gold-adjustments/template', [GoldAdjustmentController::class, 'template'])
-        ->middleware('permission:fa_sr.gold_stock.view');
+        ->middleware('permission:fa_sr.adjustments.view');
     Route::get('gold-adjustments/lookup', [GoldAdjustmentController::class, 'lookup'])
-        ->middleware('permission:fa_sr.gold_stock.view');
+        ->middleware('permission:fa_sr.adjustments.view');
     Route::get('gold-adjustments/{id}', [GoldAdjustmentController::class, 'show'])
-        ->middleware('permission:fa_sr.gold_stock.view');
+        ->middleware('permission:fa_sr.adjustments.view');
     Route::post('gold-adjustments/import', [GoldAdjustmentController::class, 'import'])
-        ->middleware('permission:fa_sr.gold_stock.create');
+        ->middleware('permission:fa_sr.adjustments.create');
     Route::post('gold-adjustments', [GoldAdjustmentController::class, 'store'])
-        ->middleware('permission:fa_sr.gold_stock.create');
+        ->middleware('permission:fa_sr.adjustments.create');
     Route::put('gold-adjustments/{id}', [GoldAdjustmentController::class, 'update'])
-        ->middleware('permission:fa_sr.gold_stock.update');
+        ->middleware('permission:fa_sr.adjustments.update');
     Route::delete('gold-adjustments/{id}', [GoldAdjustmentController::class, 'destroy'])
-        ->middleware('permission:fa_sr.gold_stock.delete');
+        ->middleware('permission:fa_sr.adjustments.delete');
 
     Route::get('gold-stock-transfers', [GoldStockTransferController::class, 'index'])
-        ->middleware('permission:fa_sr.gold_stock.view');
+        ->middleware('permission:fa_sr.transfers.view');
     Route::get('gold-stock-transfers/export', [GoldStockTransferController::class, 'export'])
-        ->middleware('permission:fa_sr.gold_stock.view');
+        ->middleware('permission:fa_sr.transfers.view');
 
     Route::get('gold-inventories', [GoldInventoryController::class, 'index'])
         ->middleware('permission:fa_sr.gold_stock.view');
@@ -356,7 +356,7 @@ Route::middleware(['auth:sanctum', 'org.context'])->prefix('fa-sr')->group(funct
     Route::post('gold-inventories/purchase', [GoldInventoryController::class, 'purchase'])
         ->middleware('permission:fa_sr.gold_stock.create');
     Route::post('gold-inventories/{id}/transfer', [GoldInventoryController::class, 'transfer'])
-        ->middleware('permission:fa_sr.gold_stock.update');
+        ->middleware('permission:fa_sr.transfers.transfer');
     Route::post('gold-inventories/{id}/sell', [GoldInventoryController::class, 'sell'])
         ->middleware('permission:fa_sr.gold_stock.update');
     Route::get('gold-inventories/{id}/movements', [GoldInventoryController::class, 'movements'])
@@ -384,19 +384,19 @@ Route::middleware(['auth:sanctum', 'org.context'])->prefix('fa-sr')->group(funct
         ->whereIn('lookupType', ['transaction-types'])
         ->group(function () {
             Route::get('/', [MasterLookupController::class, 'index'])
-                ->middleware('permission:fa_sr.diamond_stock.view');
+                ->middleware('permission:fa_sr.master_data.view');
             Route::get('/export', [MasterLookupController::class, 'export'])
-                ->middleware('permission:fa_sr.diamond_stock.view');
+                ->middleware('permission:fa_sr.master_data.view');
             Route::get('/template', [MasterLookupController::class, 'template'])
-                ->middleware('permission:fa_sr.diamond_stock.view');
+                ->middleware('permission:fa_sr.master_data.view');
             Route::post('/import', [MasterLookupController::class, 'import'])
-                ->middleware('permission:fa_sr.diamond_stock.create');
+                ->middleware('permission:fa_sr.master_data.create');
             Route::post('/', [MasterLookupController::class, 'store'])
-                ->middleware('permission:fa_sr.diamond_stock.create');
+                ->middleware('permission:fa_sr.master_data.create');
             Route::put('/{id}', [MasterLookupController::class, 'update'])
-                ->middleware('permission:fa_sr.diamond_stock.update');
+                ->middleware('permission:fa_sr.master_data.update');
             Route::delete('/{id}', [MasterLookupController::class, 'destroy'])
-                ->middleware('permission:fa_sr.diamond_stock.delete');
+                ->middleware('permission:fa_sr.master_data.delete');
         });
 
     Route::prefix('sales-invoices')->group(function () {
@@ -531,10 +531,10 @@ Route::middleware(['auth:sanctum', 'org.context'])->prefix('fa-sr')->group(funct
 
     Route::prefix('ledger-entries')->group(function () {
         Route::get('/', [LedgerEntryController::class, 'index'])
-            ->middleware('permission:fa_sr.accounting_books.view');
+            ->middleware('permission:fa_sr.accounting_books.view|fa_sr.cash_book.view|fa_sr.director_office_book.view');
         Route::post('/', [LedgerEntryController::class, 'store'])
-            ->middleware('permission:fa_sr.accounting_books.create');
+            ->middleware('permission:fa_sr.accounting_books.create|fa_sr.cash_book.create|fa_sr.director_office_book.create');
         Route::post('/export', [LedgerEntryController::class, 'export'])
-            ->middleware('permission:fa_sr.accounting_books.view');
+            ->middleware('permission:fa_sr.accounting_books.view|fa_sr.cash_book.view|fa_sr.director_office_book.view');
     });
 });

@@ -8,6 +8,7 @@ import {
   useFaSrSaleAdvanceVouchers,
   type SaleAdvanceFilters,
 } from "@/modules/fa-sr/hooks";
+import { useBranchScope, useCan } from "@/lib/access";
 import type { FaSrBranch, FaSrSaleAdvanceVoucher } from "@/modules/fa-sr/types";
 import {
   SaleAdvanceVoucherDrawer,
@@ -102,6 +103,16 @@ function Th({
 export function SaleAdvanceWorkbench() {
   const t = tStatic;
   const [filters, setFilters] = useState<SaleAdvanceFilters>({});
+  const branchScope = useBranchScope();
+  const canCreateAdvance = useCan("fa_sr.sale_advance.create");
+  const canEditAdvance = useCan("fa_sr.sale_advance.update");
+  const canDeleteAdvance = useCan("fa_sr.sale_advance.delete");
+
+  useEffect(() => {
+    if (branchScope.locked) {
+      setFilters((d) => ({ ...d, branchId: branchScope.branchId }));
+    }
+  }, [branchScope.locked, branchScope.branchId]);
   const [searchText, setSearchText] = useState("");
   const [drawerReq, setDrawerReq] = useState<SaleAdvanceDrawerRequest | null>(null);
   const [refundTarget, setRefundTarget] = useState<FaSrSaleAdvanceVoucher | null>(null);
@@ -313,7 +324,7 @@ export function SaleAdvanceWorkbench() {
               onImportFile={async (file) => { if (await importFile(file)) await refetch(); }}
               onExport={onExport}
             />
-            <Button onClick={() => setDrawerReq({ id: null, mode: "edit" })}>
+            <Button hidden={!canCreateAdvance} onClick={() => setDrawerReq({ id: null, mode: "edit" })}>
               <Plus className="mr-1.5 h-4 w-4" />
               {trField("New Advance")}
             </Button>
@@ -336,6 +347,7 @@ export function SaleAdvanceWorkbench() {
             value={filters.branchId ?? ""}
             onChange={(v) => setFilters((d) => ({ ...d, branchId: v || undefined }))}
             options={branchOptions}
+            disabled={branchScope.locked}
             placeholder={trField("All")}
             searchThreshold={6}
           />
@@ -633,6 +645,7 @@ export function SaleAdvanceWorkbench() {
                         size="icon"
                         className="h-7 w-7 text-muted-foreground hover:text-destructive"
                         title={trField("Void")}
+                        hidden={!canDeleteAdvance}
                         onClick={() => onDelete(v)}
                       >
                         <Trash2 className="h-3.5 w-3.5" />
@@ -695,6 +708,7 @@ export function SaleAdvanceWorkbench() {
                               type="button"
                               className="rounded p-1 text-muted-foreground/60 transition-colors hover:bg-rose-500/10 hover:text-rose-500"
                               title={trField("Remove this refund voucher")}
+                              hidden={!canEditAdvance}
                               onClick={() => onDeleteRefundVoucher(v, rv.payment_vr)}
                             >
                               <Trash2 className="h-3 w-3" />

@@ -28,16 +28,33 @@ class UserController extends Controller
             ->orderBy('created_at', 'desc')
             ->paginate(20);
 
+        $users->getCollection()->transform(fn (User $u) => $this->serialize($u));
+
         return response()->json([
             'success' => true,
             'data' => $users,
         ]);
     }
 
+    private function serialize(User $user): User
+    {
+        $scope = $user->branch_scope ?: 'ALL';
+        $user->setAttribute('branch_scope', $scope);
+        $user->setAttribute(
+            'branch_scope_name',
+            $scope === 'ALL'
+                ? 'All Branches (Distribution / HQ)'
+                : Branch::query()->where('id', $scope)->value('name')
+        );
+
+        return $user;
+    }
+
     public function store(Request $request)
     {
         $validated = $request->validate([
-            'branch_id' => ['required', 'uuid', 'exists:branches,id'],
+            'branch_id' => ['nullable', 'uuid', 'exists:branches,id'],
+            'branch_scope' => ['nullable', 'string', 'max:40', Rule::in(array_merge(['ALL'], Branch::query()->pluck('id')->all()))],
             'name' => ['required', 'string', 'max:255'],
             'username' => ['nullable', 'string', 'max:100'],
             'email' => ['nullable', 'email', 'max:255'],
@@ -55,9 +72,13 @@ class UserController extends Controller
             'section_ids.*' => ['uuid', 'exists:sections,id'],
         ]);
 
+        $scope = $validated['branch_scope'] ?? 'ALL';
+        $branchId = $scope !== 'ALL' ? $scope : ($validated['branch_id'] ?? null);
+
         $user = User::create([
             'organization_id' => $request->user()->organization_id,
-            'branch_id' => $validated['branch_id'],
+            'branch_id' => $branchId,
+            'branch_scope' => $scope,
             'name' => $validated['name'],
             'username' => $validated['username'] ?? null,
             'email' => $validated['email'] ?? null,
@@ -135,7 +156,8 @@ class UserController extends Controller
             ->findOrFail($id);
 
         $validated = $request->validate([
-            'branch_id' => ['sometimes', 'uuid', 'exists:branches,id'],
+            'branch_id' => ['sometimes', 'nullable', 'uuid', 'exists:branches,id'],
+            'branch_scope' => ['sometimes', 'string', 'max:40', Rule::in(array_merge(['ALL'], Branch::query()->pluck('id')->all()))],
             'name' => ['sometimes', 'string', 'max:255'],
             'username' => ['sometimes', 'nullable', 'string', 'max:100'],
             'email' => ['sometimes', 'nullable', 'email', 'max:255'],
@@ -158,6 +180,11 @@ class UserController extends Controller
         // Note: User model casts 'password' => 'hashed', so we pass the
         // plain password and let Eloquent hash it. Do NOT Hash::make() here
         // or it will be double-hashed.
+        // Keep branch_id aligned with the assigned branch scope.
+        if (isset($validated['branch_scope']) && $validated['branch_scope'] !== 'ALL') {
+            $validated['branch_id'] = $validated['branch_scope'];
+        }
+
         $user->update($validated);
 
         // Sync roles if provided
@@ -266,6 +293,53 @@ class UserController extends Controller
             'success' => true,
             'data' => $user->load('roles'),
             'message' => 'Roles assigned successfully',
+        ]);
+    }
+
+    public function resetPassword(Request $request, string $id)
+    {
+        $user = User::where('organization_id', $request->user()->organization_id)
+            ->findOrFail($id);
+
+        $temporary = 'Tmp@'.strtoupper(bin2hex(random_bytes(4)));
+        $user->update(['password' => $temporary]);
+        $user->tokens()->delete();
+
+        $this->auditService->log('user.reset_password', 'auth', $user);
+
+        return response()->json([
+            'success' => true,
+            'data' => ['temporary_password' => $temporary],
+            'message' => 'Password reset — share the temporary password with the user',
+        ]);
+    }
+
+    public function toggleStatus(Request $request, string $id)
+    {
+        if ($id === $request->user()->id) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Cannot suspend yourself',
+            ], 422);
+        }
+
+        $user = User::where('organization_id', $request->user()->organization_id)
+            ->findOrFail($id);
+
+        $user->status = $user->status === 'active' ? 'suspended' : 'active';
+        $user->save();
+
+        // Suspended users lose all live sessions immediately.
+        if ($user->status === 'suspended') {
+            $user->tokens()->delete();
+        }
+
+        $this->auditService->log('user.toggle_status', 'auth', $user, null, ['status' => $user->status]);
+
+        return response()->json([
+            'success' => true,
+            'data' => $this->serialize($user->fresh(['branch', 'roles'])),
+            'message' => "User {$user->status}",
         ]);
     }
 

@@ -581,8 +581,9 @@ class PurchaseInvoiceController extends Controller
 
     private function orgQuery(): Builder
     {
-        return PurchaseInvoice::query()
-            ->where('organization_id', $this->context->organizationId());
+        return \App\Modules\Auth\Support\BranchAccess::scopeQuery(
+            PurchaseInvoice::query()->where('organization_id', $this->context->organizationId())
+        );
     }
 
     /**

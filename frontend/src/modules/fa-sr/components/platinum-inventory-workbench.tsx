@@ -79,6 +79,7 @@ import {
 import { ArrowRightLeft, ChevronDown, ChevronUp, Eye, History, Loader2, MoreHorizontal, Pencil, Plus, RotateCcw, ShoppingBag, Trash2, X } from "lucide-react";
 import { trField, tStatic } from "@/lib/i18n/i18n-store";
 import { cn } from "@/lib/utils";
+import { useBranchScope, useCan } from "@/lib/access";
 import { toast } from "sonner";
 import { TruncatedText } from "@/components/ui/truncated-text";
 
@@ -634,6 +635,12 @@ export function PlatinumInventoryWorkbench() {
   const [draftSearch, setDraftSearch] = useState("");
   const [search, setSearch] = useState("");
   const [branchKey, setBranchKey] = useState(ALL_BRANCHES);
+  const branchScope = useBranchScope();
+  const canTransfer = useCan("fa_sr.transfers.transfer");
+
+  useEffect(() => {
+    if (branchScope.locked) setBranchKey(branchScope.branchId);
+  }, [branchScope.locked, branchScope.branchId]);
   const [stockView, setStockView] = useState<"all" | "in_stock" | "sold_out" | "transferred" | "transferred_out" | "deleted">("all");
   const [lookingUp, setLookingUp] = useState<string | null>(null);
   const [viewRow, setViewRow] = useState<DraftRow | null>(null);
@@ -1440,7 +1447,7 @@ export function PlatinumInventoryWorkbench() {
             />
           </FilterField>
           <FilterField label={t("faSr.branch")}>
-            <Select value={branchKey} onValueChange={setBranchKey} disabled={busy}>
+            <Select value={branchKey} onValueChange={setBranchKey} disabled={busy || branchScope.locked}>
               <SelectTrigger id="di-branch" className="w-full bg-background">
                 <SelectValue placeholder={t("faSr.allBranches")} />
               </SelectTrigger>
@@ -1718,7 +1725,7 @@ export function PlatinumInventoryWorkbench() {
                       size="icon"
                       variant="ghost"
                       className="h-8 w-8"
-                      disabled={busy || !row.id || Number(row.closing_qty ?? 0) < 1 || deleted}
+                      disabled={busy || !canTransfer || !row.id || Number(row.closing_qty ?? 0) < 1 || deleted}
                       onClick={() => openTransfer(row)}
                       title={t("faSr.transferBranch")}
                     >

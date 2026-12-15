@@ -557,8 +557,9 @@ class AccountReceivableController extends Controller
 
     private function orgQuery(): Builder
     {
-        return AccountReceivable::query()
-            ->where('organization_id', $this->context->organizationId());
+        return \App\Modules\Auth\Support\BranchAccess::scopeQuery(
+            AccountReceivable::query()->where('organization_id', $this->context->organizationId())
+        );
     }
 
     private function numOf($value): ?float

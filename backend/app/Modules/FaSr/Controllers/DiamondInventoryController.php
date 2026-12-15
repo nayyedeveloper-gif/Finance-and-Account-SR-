@@ -1314,8 +1314,8 @@ class DiamondInventoryController extends Controller
 
     private function orgQuery()
     {
-        return DiamondInventory::query()
-            ->where('organization_id', $this->context->organizationId())
+        return \App\Modules\Auth\Support\BranchAccess::scopeStockQuery(
+            DiamondInventory::query()->where('organization_id', $this->context->organizationId()))
             ->orderBy('sort_order')
             ->orderBy('created_at');
     }
