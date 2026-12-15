@@ -2,6 +2,7 @@
 
 use App\Modules\FaSr\Controllers\AccountReceivableController;
 use App\Modules\FaSr\Controllers\AccountingMasterController;
+use App\Modules\FaSr\Controllers\AdvancePaymentController;
 use App\Modules\FaSr\Controllers\BranchController;
 use App\Modules\FaSr\Controllers\ColorTypeController;
 use App\Modules\FaSr\Controllers\DensityController;
@@ -16,6 +17,7 @@ use App\Modules\FaSr\Controllers\ItemCategoryController;
 use App\Modules\FaSr\Controllers\ItemGroupController;
 use App\Modules\FaSr\Controllers\ItemMasterController;
 use App\Modules\FaSr\Controllers\ItemTypeController;
+use App\Modules\FaSr\Controllers\JournalController;
 use App\Modules\FaSr\Controllers\LedgerEntryController;
 use App\Modules\FaSr\Controllers\MasterLookupController;
 use App\Modules\FaSr\Controllers\PlatinumAdjustmentController;
@@ -501,6 +503,58 @@ Route::middleware(['auth:sanctum', 'org.context'])->prefix('fa-sr')->group(funct
             ->middleware('permission:fa_sr.account_receivable.update');
         Route::delete('/{id}/receipt-vouchers/{vr}', [AccountReceivableController::class, 'deleteReceiptVoucher'])
             ->middleware('permission:fa_sr.account_receivable.update');
+    });
+
+    Route::prefix('journals')->group(function () {
+        Route::get('/', [JournalController::class, 'index'])
+            ->middleware('permission:fa_sr.journal.view');
+        Route::get('/template', [JournalController::class, 'template'])
+            ->middleware('permission:fa_sr.journal.view');
+        Route::get('/export', [JournalController::class, 'export'])
+            ->middleware('permission:fa_sr.journal.view');
+        Route::get('/jr-no-preview', [JournalController::class, 'jrNoPreview'])
+            ->middleware('permission:fa_sr.journal.view');
+        Route::post('/import', [JournalController::class, 'import'])
+            ->middleware('permission:fa_sr.journal.create');
+        Route::post('/bulk-delete', [JournalController::class, 'bulkDestroy'])
+            ->middleware('permission:fa_sr.journal.delete');
+        Route::post('/', [JournalController::class, 'store'])
+            ->middleware('permission:fa_sr.journal.create');
+        Route::get('/{id}', [JournalController::class, 'show'])
+            ->middleware('permission:fa_sr.journal.view');
+        Route::put('/{id}', [JournalController::class, 'update'])
+            ->middleware('permission:fa_sr.journal.update');
+        Route::delete('/{id}', [JournalController::class, 'destroy'])
+            ->middleware('permission:fa_sr.journal.delete');
+    });
+
+    Route::prefix('advance-payments')->group(function () {
+        Route::get('/', [AdvancePaymentController::class, 'index'])
+            ->middleware('permission:fa_sr.advance_payment.view');
+        Route::get('/template', [AdvancePaymentController::class, 'template'])
+            ->middleware('permission:fa_sr.advance_payment.view');
+        Route::get('/export', [AdvancePaymentController::class, 'export'])
+            ->middleware('permission:fa_sr.advance_payment.view');
+        Route::get('/payment-vr-preview', [AdvancePaymentController::class, 'paymentVrPreview'])
+            ->middleware('permission:fa_sr.advance_payment.view');
+        Route::post('/import', [AdvancePaymentController::class, 'import'])
+            ->middleware('permission:fa_sr.advance_payment.create');
+        Route::post('/bulk-delete', [AdvancePaymentController::class, 'bulkDestroy'])
+            ->middleware('permission:fa_sr.advance_payment.delete');
+        Route::post('/', [AdvancePaymentController::class, 'store'])
+            ->middleware('permission:fa_sr.advance_payment.create');
+        Route::get('/{id}', [AdvancePaymentController::class, 'show'])
+            ->middleware('permission:fa_sr.advance_payment.view');
+        Route::get('/{id}/receipt-vr-preview', [AdvancePaymentController::class, 'receiptVrPreview'])
+            ->middleware('permission:fa_sr.advance_payment.view');
+        Route::put('/{id}', [AdvancePaymentController::class, 'update'])
+            ->middleware('permission:fa_sr.advance_payment.update');
+        Route::delete('/{id}', [AdvancePaymentController::class, 'destroy'])
+            ->middleware('permission:fa_sr.advance_payment.delete');
+        Route::post('/{id}/receipt-vouchers', [AdvancePaymentController::class, 'settle'])
+            ->middleware('permission:fa_sr.advance_payment.update');
+        Route::delete('/{id}/receipt-vouchers/{voucherId}', [AdvancePaymentController::class, 'deleteReceiptVoucher'])
+            ->middleware('permission:fa_sr.advance_payment.update');
     });
 
     foreach ([

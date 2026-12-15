@@ -48,6 +48,14 @@ class FaSrServiceProvider extends ModuleServiceProvider
             'display' => 'Account Receivable',
             'actions' => ['view', 'create', 'update', 'delete'],
         ],
+        'journal' => [
+            'display' => 'Journal',
+            'actions' => ['view', 'create', 'update', 'delete'],
+        ],
+        'advance_payment' => [
+            'display' => 'Advance Payment',
+            'actions' => ['view', 'create', 'update', 'delete'],
+        ],
         'receipt_vouchers' => [
             'display' => 'Receipt Voucher',
             'actions' => ['view', 'create', 'update', 'delete'],

@@ -76,6 +76,12 @@ import type {
   FaSrSaleAdvanceRefundInput,
   FaSrSaleAdvanceVoucher,
   FaSrOpenSaleAdvance,
+  FaSrJournal,
+  FaSrJournalListRow,
+  FaSrJournalInput,
+  FaSrAdvancePayment,
+  FaSrAdvancePaymentInput,
+  FaSrAdvanceReceiptInput,
 } from "@/modules/fa-sr/types";
 import { toast } from "sonner";
 
@@ -1890,4 +1896,199 @@ export function useFaSrVoucherMutations(kind: FaSrVoucherKind) {
 /** Template download + filtered export + import for the voucher workbenches. */
 export function useFaSrVoucherFileIo(kind: FaSrVoucherKind) {
   return useMasterFileIo(`${kind}-vouchers`, `${kind}-vouchers`);
+}
+
+// ------------------------------------------------------------- Journal
+
+export interface JournalFilters {
+  search?: string;
+  bookTarget?: string;
+  branchId?: string;
+  dateFrom?: string;
+  dateTo?: string;
+}
+
+export function useFaSrJournals(filters: JournalFilters = {}) {
+  const qs = new URLSearchParams();
+  if (filters.search) qs.set("search", filters.search);
+  if (filters.bookTarget && filters.bookTarget !== "all") qs.set("book_target", filters.bookTarget);
+  if (filters.branchId) qs.set("branch_id", filters.branchId);
+  if (filters.dateFrom) qs.set("date_from", filters.dateFrom);
+  if (filters.dateTo) qs.set("date_to", filters.dateTo);
+  const query = qs.toString();
+  return useApi<FaSrJournalListRow[]>(
+    `/fa-sr/journals${query ? `?${query}` : ""}`,
+  );
+}
+
+export function useFaSrJournal(id: string | null) {
+  return useApi<FaSrJournal>(id ? `/fa-sr/journals/${id}` : null);
+}
+
+/** JR No preview — JRC/JRD-S{n} MMYY NNN for the drawer's read-only field. */
+export async function fetchFaSrJrNoPreview(params: {
+  bookTarget: FaSrLedgerBookType;
+  branchId?: string | null;
+  journalDate?: string;
+}) {
+  const qs = new URLSearchParams({ book_target: params.bookTarget });
+  if (params.branchId) qs.set("branch_id", params.branchId);
+  if (params.journalDate) qs.set("journal_date", params.journalDate);
+  const res = await api.get<{ jr_no: string }>(`/fa-sr/journals/jr-no-preview?${qs}`);
+  return res.data?.jr_no ?? "";
+}
+
+export function useFaSrJournalMutations() {
+  const { mutate, loading } = useApiMutation();
+
+  const createJournal = (input: FaSrJournalInput) =>
+    mutate<FaSrJournal>("/fa-sr/journals", "POST", input, "Journal created");
+
+  const updateJournal = (id: string, input: FaSrJournalInput) =>
+    mutate<FaSrJournal>(`/fa-sr/journals/${id}`, "PUT", input, "Journal updated");
+
+  const deleteJournal = (id: string) =>
+    mutate(`/fa-sr/journals/${id}`, "DELETE", undefined, "Journal deleted");
+
+  const bulkDelete = (ids: string[]) =>
+    mutate<{ deleted: number }>(
+      "/fa-sr/journals/bulk-delete",
+      "POST",
+      { ids },
+      "Journals deleted",
+    );
+
+  return { createJournal, updateJournal, deleteJournal, bulkDelete, loading };
+}
+
+/** Template download + import + filtered export for the Journal workbench header. */
+export function useFaSrJournalFileIo() {
+  return useMasterFileIo("journals", "journal");
+}
+
+// ------------------------------------------------------------- Advance Payment
+
+export interface AdvancePaymentFilters {
+  search?: string;
+  bookTarget?: string;
+  branchId?: string;
+  status?: string;
+  dateFrom?: string;
+  dateTo?: string;
+}
+
+export function useFaSrAdvancePayments(filters: AdvancePaymentFilters = {}) {
+  const qs = new URLSearchParams();
+  if (filters.search) qs.set("search", filters.search);
+  if (filters.bookTarget && filters.bookTarget !== "all") qs.set("book_target", filters.bookTarget);
+  if (filters.branchId) qs.set("branch_id", filters.branchId);
+  if (filters.status && filters.status !== "all") qs.set("status", filters.status);
+  if (filters.dateFrom) qs.set("date_from", filters.dateFrom);
+  if (filters.dateTo) qs.set("date_to", filters.dateTo);
+  const query = qs.toString();
+  return useApi<FaSrAdvancePayment[]>(
+    `/fa-sr/advance-payments${query ? `?${query}` : ""}`,
+  );
+}
+
+export function useFaSrAdvancePayment(id: string | null) {
+  return useApi<FaSrAdvancePayment>(
+    id ? `/fa-sr/advance-payments/${id}` : null,
+  );
+}
+
+/** Advance Payment Vr preview — PV-ADVC/ADVD-EXP S{n} DDMMYYYYNNN. */
+export async function fetchFaSrPaymentVrPreview(params: {
+  bookTarget: FaSrLedgerBookType;
+  branchId?: string | null;
+  advanceDate?: string;
+}) {
+  const qs = new URLSearchParams({ book_target: params.bookTarget });
+  if (params.branchId) qs.set("branch_id", params.branchId);
+  if (params.advanceDate) qs.set("advance_date", params.advanceDate);
+  const res = await api.get<{ advance_vr: string }>(
+    `/fa-sr/advance-payments/payment-vr-preview?${qs}`,
+  );
+  return res.data?.advance_vr ?? "";
+}
+
+/** Advance Receipt Vr preview — PV-ADVC/ADVD-REC S{n} DDMMYYYYNNN. */
+export async function fetchFaSrReceiptVrPreview(
+  advanceId: string,
+  receiptDate?: string,
+) {
+  const qs = new URLSearchParams();
+  if (receiptDate) qs.set("receipt_date", receiptDate);
+  const res = await api.get<{ receipt_vr: string }>(
+    `/fa-sr/advance-payments/${advanceId}/receipt-vr-preview${qs.size ? `?${qs}` : ""}`,
+  );
+  return res.data?.receipt_vr ?? "";
+}
+
+export function useFaSrAdvancePaymentMutations() {
+  const { mutate, loading } = useApiMutation();
+
+  const createAdvance = (input: FaSrAdvancePaymentInput) =>
+    mutate<FaSrAdvancePayment>(
+      "/fa-sr/advance-payments",
+      "POST",
+      input,
+      "Advance Payment created",
+    );
+
+  const updateAdvance = (id: string, input: FaSrAdvancePaymentInput) =>
+    mutate<FaSrAdvancePayment>(
+      `/fa-sr/advance-payments/${id}`,
+      "PUT",
+      input,
+      "Advance Payment updated",
+    );
+
+  const deleteAdvance = (id: string) =>
+    mutate(
+      `/fa-sr/advance-payments/${id}`,
+      "DELETE",
+      undefined,
+      "Advance Payment deleted",
+    );
+
+  /** Settle / claim / return — one Advance Receipt Vr (PV-…-REC). */
+  const settleAdvance = (id: string, input: FaSrAdvanceReceiptInput) =>
+    mutate<{ receipt_vr: string; advance: FaSrAdvancePayment }>(
+      `/fa-sr/advance-payments/${id}/receipt-vouchers`,
+      "POST",
+      input,
+      "Advance Receipt Voucher posted",
+    );
+
+  const deleteReceiptVoucher = (id: string, voucherId: string) =>
+    mutate<FaSrAdvancePayment>(
+      `/fa-sr/advance-payments/${id}/receipt-vouchers/${voucherId}`,
+      "DELETE",
+      undefined,
+      "Advance Receipt Voucher removed",
+    );
+
+  const bulkDelete = (ids: string[]) =>
+    mutate<{ deleted: number }>(
+      "/fa-sr/advance-payments/bulk-delete",
+      "POST",
+      { ids },
+      "Advances deleted",
+    );
+
+  return {
+    createAdvance,
+    updateAdvance,
+    deleteAdvance,
+    settleAdvance,
+    deleteReceiptVoucher,
+    bulkDelete,
+    loading,
+  };
+}
+
+/** Template download + import + filtered export for the Advance Payment workbench header. */
+export function useFaSrAdvancePaymentFileIo() {
+  return useMasterFileIo("advance-payments", "advance-payment");
 }

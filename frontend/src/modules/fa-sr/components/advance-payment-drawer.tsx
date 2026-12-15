@@ -1,0 +1,918 @@
+"use client";
+
+import { useEffect, useMemo, useState } from "react";
+import {
+  fetchFaSrPaymentVrPreview,
+  useFaSrAccountingMasters,
+  useFaSrAdvancePayment,
+  useFaSrAdvancePaymentMutations,
+  useFaSrBranches,
+} from "@/modules/fa-sr/hooks";
+import type {
+  FaSrAdvancePayment,
+  FaSrAdvancePaymentInput,
+  FaSrAdvancePaymentLineInput,
+  FaSrBranch,
+  FaSrLedgerBookType,
+} from "@/modules/fa-sr/types";
+import { SegmentedPillToggle } from "@/modules/fa-sr/components/segmented-pill-toggle";
+import { printAdvancePaymentVoucher } from "@/modules/fa-sr/components/advance-payment-print";
+import {
+  formatMoney,
+  parseAmountInput,
+} from "@/modules/fa-sr/components/sales-invoice-model";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { SearchableSelect } from "@/components/ui/searchable-select";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { TruncatedText } from "@/components/ui/truncated-text";
+import {
+  Banknote,
+  Loader2,
+  Pencil,
+  Plus,
+  Printer,
+  RefreshCw,
+  Trash2,
+  X,
+} from "lucide-react";
+import { cn } from "@/lib/utils";
+
+export type AdvancePaymentDrawerRequest = {
+  /** null id = issue a new Advance Payment Vr */
+  id: string | null;
+  mode: "view" | "edit";
+  /** view mode: open the settle (Advance Receipt Vr) flow from the drawer */
+  settle?: boolean;
+  /** view → settle handoff callback, wired by the workbench */
+  onSettle?: (advance: FaSrAdvancePayment) => void;
+};
+
+interface Props {
+  request: AdvancePaymentDrawerRequest | null;
+  onClose: () => void;
+  onSaved: () => void;
+}
+
+const inputCls =
+  "h-9 rounded-md border border-input bg-card px-3 text-sm shadow-sm dark:bg-input/30";
+
+const BOOK_OPTIONS: { value: FaSrLedgerBookType; label: string }[] = [
+  { value: "cash_book", label: "Cash Book" },
+  { value: "director_office_book", label: "Director Office Book" },
+];
+
+const PAID_TYPE_OPTIONS = [
+  { value: "Cash", label: "Cash" },
+  { value: "Bank", label: "Bank" },
+];
+
+const branchLabel = (b: FaSrBranch) => b.mtl_shop_no?.trim() || b.name;
+
+type LineDraft = Omit<FaSrAdvancePaymentLineInput, "amount"> & { amountText: string };
+
+type Draft = {
+  book_target: FaSrLedgerBookType;
+  branch_id: string | null;
+  advance_date: string;
+  advance_vr: string;
+  name: string;
+  descriptions: string;
+  due_date: string;
+  remark: string;
+  fine_override: string;
+  cashier_name: string;
+  account_by: string;
+  approving_authority: string;
+  lines: LineDraft[];
+};
+
+const emptyLine = (): LineDraft => ({
+  descriptions: "",
+  amountText: "",
+  coa_id: "1609",
+  coa_name: "Advance Payment",
+  paid_type: "Cash",
+  bank_code: "",
+  bank_name: "",
+  holder_name: "",
+  bank_account: "",
+  remark: "",
+});
+
+const emptyDraft = (): Draft => ({
+  book_target: "cash_book",
+  branch_id: null,
+  advance_date: new Date().toISOString().slice(0, 10),
+  advance_vr: "",
+  name: "",
+  descriptions: "",
+  due_date: "",
+  remark: "",
+  fine_override: "",
+  cashier_name: "",
+  account_by: "",
+  approving_authority: "",
+  lines: [emptyLine()],
+});
+
+const draftFromRow = (a: FaSrAdvancePayment): Draft => ({
+  book_target: a.book_target,
+  branch_id: a.branch_id,
+  advance_date: a.advance_date ?? new Date().toISOString().slice(0, 10),
+  advance_vr: a.advance_vr,
+  name: a.name ?? "",
+  descriptions: a.descriptions ?? "",
+  due_date: a.due_date ?? "",
+  remark: a.remark ?? "",
+  fine_override: a.fine_override != null ? String(a.fine_override) : "",
+  cashier_name: a.cashier_name ?? "",
+  account_by: a.account_by ?? "",
+  approving_authority: a.approving_authority ?? "",
+  lines: (a.lines ?? []).map((l) => ({
+    descriptions: l.descriptions ?? "",
+    amountText: l.amount > 0 ? String(l.amount) : "",
+    coa_id: l.coa_id ?? "1609",
+    coa_name: l.coa_name ?? "Advance Payment",
+    paid_type: l.paid_type,
+    bank_code: l.bank_code ?? "",
+    bank_name: l.bank_name ?? "",
+    holder_name: l.holder_name ?? "",
+    bank_account: l.bank_account ?? "",
+    remark: l.remark ?? "",
+  })),
+});
+
+const Field = ({
+  label,
+  children,
+  error,
+  className,
+}: {
+  label: string;
+  children: React.ReactNode;
+  error?: string;
+  className?: string;
+}) => (
+  <div className={className}>
+    <label className="mb-1 block text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+      {label}
+    </label>
+    {children}
+    {error ? <p className="mt-1 text-[11px] text-rose-500">{error}</p> : null}
+  </div>
+);
+
+export function AdvancePaymentDrawer({ request, onClose, onSaved }: Props) {
+  const rendered = request !== null;
+  const [visible, setVisible] = useState(false);
+  const [mode, setMode] = useState<"view" | "edit">("view");
+  const [draft, setDraft] = useState<Draft | null>(null);
+  const [confirmDiscard, setConfirmDiscard] = useState(false);
+  const [dirty, setDirty] = useState(false);
+  const [ferrs, setFerrs] = useState<Record<string, string>>({});
+  const [previewBusy, setPreviewBusy] = useState(false);
+  const ferr = (k: string) => ferrs[k];
+  const errCls = "border-rose-500 focus-visible:ring-rose-500/40";
+  const scrollToFirstError = (errors: Record<string, string>) => {
+    const first = Object.keys(errors)[0];
+    if (!first) return;
+    requestAnimationFrame(() => {
+      document
+        .querySelector(`[data-ferr="${first}"]`)
+        ?.scrollIntoView({ behavior: "smooth", block: "center" });
+    });
+  };
+
+  const advanceId = request?.id ?? null;
+  const { data: row, loading: initialLoading } = useFaSrAdvancePayment(
+    rendered ? advanceId : null,
+  );
+  const { createAdvance, updateAdvance, loading: saving } =
+    useFaSrAdvancePaymentMutations();
+  const { data: branches } = useFaSrBranches();
+  const { data: bankRows } = useFaSrAccountingMasters("bank-accounts");
+  const { data: coaRows } = useFaSrAccountingMasters("chart-of-accounts");
+
+  const isNew = advanceId === null;
+  const editable = mode === "edit";
+
+  useEffect(() => {
+    if (!request) return;
+    setMode(request.id === null ? "edit" : request.mode);
+    setDraft(request.id === null ? emptyDraft() : null);
+    setDirty(false);
+    setFerrs({});
+    const t = requestAnimationFrame(() => setVisible(true));
+    return () => cancelAnimationFrame(t);
+  }, [request]);
+
+  useEffect(() => {
+    if (visible) return;
+    const t = setTimeout(() => onClose(), 200);
+    return () => clearTimeout(t);
+  }, [visible, onClose]);
+
+  useEffect(() => {
+    if (!row || !advanceId) return;
+    setDraft(draftFromRow(row));
+    setDirty(false);
+  }, [row, advanceId]);
+
+  // Advance Payment Vr preview for new issues.
+  useEffect(() => {
+    if (!isNew || !draft || !visible) return;
+    let cancelled = false;
+    setPreviewBusy(true);
+    fetchFaSrPaymentVrPreview({
+      bookTarget: draft.book_target,
+      branchId: draft.branch_id,
+      advanceDate: draft.advance_date,
+    })
+      .then((vr) => {
+        if (!cancelled) {
+          setDraft((d) => (d ? { ...d, advance_vr: vr } : d));
+        }
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (!cancelled) setPreviewBusy(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [isNew, visible, draft?.book_target, draft?.branch_id, draft?.advance_date]);
+
+  const branchOptions = useMemo(
+    () =>
+      (branches ?? []).map((b) => ({
+        value: b.id,
+        label: branchLabel(b),
+        searchKeywords: `${b.name} ${b.code ?? ""}`,
+      })),
+    [branches],
+  );
+
+  const bankOptions = useMemo(
+    () =>
+      (bankRows ?? []).map((r) => ({
+        value: r.bank_code!,
+        label: `${r.bank_code} — ${r.bank_name ?? ""}`,
+        searchKeywords: `${r.bank_code} ${r.bank_name ?? ""} ${r.holder_name ?? ""}`,
+      })),
+    [bankRows],
+  );
+
+  const coaOptions = useMemo(
+    () =>
+      (coaRows ?? [])
+        .filter((r) => r.account_id)
+        .map((r) => ({
+          value: r.account_id!,
+          label: `${r.account_id} — ${r.account_name ?? ""}`,
+          searchKeywords: `${r.account_id} ${r.account_name ?? ""}`,
+        })),
+    [coaRows],
+  );
+
+  const grandTotal = useMemo(
+    () =>
+      (draft?.lines ?? []).reduce(
+        (s, l) => s + (parseAmountInput(l.amountText) ?? 0),
+        0,
+      ),
+    [draft?.lines],
+  );
+
+  const updateDraft = (patch: Partial<Draft>) => {
+    setDraft((d) => (d ? { ...d, ...patch } : d));
+    setDirty(true);
+  };
+
+  const updateLine = (i: number, patch: Partial<LineDraft>) => {
+    setDraft((d) =>
+      d
+        ? {
+            ...d,
+            lines: d.lines.map((l, li) => (li === i ? { ...l, ...patch } : l)),
+          }
+        : d,
+    );
+    setDirty(true);
+  };
+
+  const requestClose = () => {
+    if (editable && dirty) {
+      setConfirmDiscard(true);
+    } else {
+      setVisible(false);
+    }
+  };
+
+  const save = async () => {
+    if (!draft) return;
+
+    const errors: Record<string, string> = {};
+    if (!draft.branch_id) errors.branch = "ဆိုင်အမှတ် is required.";
+    if (!draft.advance_date) errors.date = "ရက်စွဲ is required.";
+    if (!draft.name.trim()) errors.name = "ငွေထုတ်သူအမည် is required.";
+    draft.lines.forEach((l, i) => {
+      if ((parseAmountInput(l.amountText) ?? 0) <= 0)
+        errors[`l${i}.amount`] = "Advance Payment Amount must be greater than zero.";
+      if (!l.coa_id?.trim()) errors[`l${i}.coa`] = "Account ID is required.";
+      if (l.paid_type === "Bank") {
+        const bankErr =
+          "Bank Code, Bank Name, Holder Name, and Bank Account are required when Paid Type is Bank.";
+        if (!l.bank_code?.trim()) errors[`l${i}.bank_code`] = bankErr;
+        if (!l.bank_name?.trim()) errors[`l${i}.bank_name`] = bankErr;
+        if (!l.holder_name?.trim()) errors[`l${i}.holder`] = bankErr;
+        if (!l.bank_account?.trim()) errors[`l${i}.bank_account`] = bankErr;
+      }
+    });
+    if (Object.keys(errors).length) {
+      setFerrs(errors);
+      scrollToFirstError(errors);
+      return;
+    }
+    setFerrs({});
+
+    const input: FaSrAdvancePaymentInput = {
+      book_target: draft.book_target,
+      branch_id: draft.branch_id,
+      advance_date: draft.advance_date,
+      advance_vr: draft.advance_vr || null,
+      name: draft.name,
+      descriptions: draft.descriptions || null,
+      remark: draft.remark || null,
+      due_date: draft.due_date || null,
+      fine_override: parseAmountInput(draft.fine_override),
+      cashier_name: draft.cashier_name || null,
+      account_by: draft.account_by || null,
+      approving_authority: draft.approving_authority || null,
+      lines: draft.lines.map((l) => ({
+        descriptions: l.descriptions || null,
+        amount: parseAmountInput(l.amountText) ?? 0,
+        coa_id: l.coa_id || null,
+        coa_name: l.coa_name || null,
+        paid_type: l.paid_type,
+        bank_code: l.paid_type === "Bank" ? l.bank_code || null : null,
+        bank_name: l.paid_type === "Bank" ? l.bank_name || null : null,
+        holder_name: l.paid_type === "Bank" ? l.holder_name || null : null,
+        bank_account: l.paid_type === "Bank" ? l.bank_account || null : null,
+        remark: l.remark || null,
+      })),
+    };
+
+    const ok = advanceId
+      ? await updateAdvance(advanceId, input)
+      : await createAdvance(input);
+    if (!ok) return;
+    setDirty(false);
+    if (advanceId) {
+      setMode("view");
+    } else {
+      setVisible(false);
+    }
+    onSaved();
+  };
+
+  const loadingRow = !isNew && (initialLoading || !draft);
+  const title = isNew
+    ? "+ New Advance Payment"
+    : `${editable ? "Edit" : "View"} — ${row?.advance_vr ?? ""}`;
+
+  if (!rendered) return null;
+
+  return (
+    <div className="fixed inset-0 z-50">
+      <div
+        className={cn(
+          "absolute inset-0 bg-black/40 transition-opacity duration-200",
+          visible ? "opacity-100" : "opacity-0",
+        )}
+        onClick={requestClose}
+      />
+      <aside
+        className={cn(
+          "absolute inset-y-0 right-0 flex w-full max-w-5xl flex-col border-l border-border bg-background shadow-2xl transition-transform duration-200",
+          visible ? "translate-x-0" : "translate-x-full",
+        )}
+      >
+        {/* Header */}
+        <div className="flex items-center justify-between border-b border-border/80 px-5 py-4">
+          <div>
+            <p className="text-xs uppercase tracking-wide text-muted-foreground">
+              Advance Payment Vr
+            </p>
+            <h2 className="text-lg font-semibold text-foreground">{title}</h2>
+          </div>
+          <div className="flex items-center gap-2">
+            {!isNew && !editable && row ? (
+              <>
+                {row.balance > 0.005 && request?.onSettle ? (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="text-emerald-600 dark:text-emerald-400"
+                    onClick={() => request.onSettle!(row)}
+                  >
+                    <Banknote className="mr-1.5 h-3.5 w-3.5" />
+                    Settle / Receive Advance
+                  </Button>
+                ) : null}
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => printAdvancePaymentVoucher(row)}
+                >
+                  <Printer className="mr-1.5 h-3.5 w-3.5" />
+                  Print Voucher
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setMode("edit")}
+                >
+                  <Pencil className="mr-1.5 h-3.5 w-3.5" />
+                  Edit
+                </Button>
+              </>
+            ) : null}
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              className="h-8 w-8"
+              onClick={requestClose}
+            >
+              <X className="h-4 w-4" />
+            </Button>
+          </div>
+        </div>
+
+        {/* Body */}
+        <div className="flex-1 space-y-5 overflow-y-auto px-5 py-5">
+          {loadingRow ? (
+            <div className="flex h-40 items-center justify-center text-muted-foreground">
+              <Loader2 className="h-5 w-5 animate-spin" />
+            </div>
+          ) : !draft ? null : !editable ? (
+            /* ------------------------- VIEW MODE ------------------------- */
+            <>
+              <div className="grid grid-cols-2 gap-x-6 gap-y-3 rounded-lg border border-border/70 p-4 text-sm sm:grid-cols-4">
+                <div>
+                  <p className="text-[11px] uppercase tracking-wide text-muted-foreground">Book Type</p>
+                  <p className="font-medium">{row?.book_type ?? "—"}</p>
+                </div>
+                <div>
+                  <p className="text-[11px] uppercase tracking-wide text-muted-foreground">ဆိုင်အမှတ်</p>
+                  <p className="font-medium">{row?.branch_name ?? "—"}</p>
+                </div>
+                <div>
+                  <p className="text-[11px] uppercase tracking-wide text-muted-foreground">ပြေစာအမှတ်</p>
+                  <p className="font-mono font-medium">{row?.advance_vr ?? "—"}</p>
+                </div>
+                <div>
+                  <p className="text-[11px] uppercase tracking-wide text-muted-foreground">ရက်စွဲ</p>
+                  <p className="font-medium">{row?.advance_date ?? "—"}</p>
+                </div>
+                <div>
+                  <p className="text-[11px] uppercase tracking-wide text-muted-foreground">ငွေထုတ်သူအမည်</p>
+                  <p className="font-medium">{row?.name ?? "—"}</p>
+                </div>
+                <div>
+                  <p className="text-[11px] uppercase tracking-wide text-muted-foreground">Descriptions</p>
+                  <p className="font-medium">{row?.descriptions ?? "—"}</p>
+                </div>
+                <div>
+                  <p className="text-[11px] uppercase tracking-wide text-muted-foreground">Due Information</p>
+                  <p className="font-medium">
+                    {row?.due_date ?? "—"}
+                    {(row?.overdue_days ?? 0) > 0 ? ` (+${row!.overdue_days}d)` : ""}
+                  </p>
+                </div>
+                <div>
+                  <p className="text-[11px] uppercase tracking-wide text-muted-foreground">2% Fine</p>
+                  <p className="font-medium">{(row?.fine_amount ?? 0) > 0 ? formatMoney(row!.fine_amount) : "—"}</p>
+                </div>
+                <div>
+                  <p className="text-[11px] uppercase tracking-wide text-muted-foreground">Advance Payment Amount</p>
+                  <p className="font-medium">{formatMoney(row?.advance_amount)}</p>
+                </div>
+                <div>
+                  <p className="text-[11px] uppercase tracking-wide text-muted-foreground">Advance Receipt Amount</p>
+                  <p className="font-medium text-emerald-600 dark:text-emerald-400">{formatMoney(row?.receipt_amount)}</p>
+                </div>
+                <div>
+                  <p className="text-[11px] uppercase tracking-wide text-muted-foreground">Advance Payment Balance</p>
+                  <p className="font-semibold text-rose-600 dark:text-rose-400">{formatMoney(row?.balance)}</p>
+                </div>
+                <div>
+                  <p className="text-[11px] uppercase tracking-wide text-muted-foreground">Status</p>
+                  <Badge className="border-0 capitalize" variant="secondary">{row?.effective_status}</Badge>
+                </div>
+                {row?.remark ? (
+                  <div className="col-span-2 sm:col-span-4">
+                    <p className="text-[11px] uppercase tracking-wide text-muted-foreground">Remark</p>
+                    <p className="font-medium">{row.remark}</p>
+                  </div>
+                ) : null}
+              </div>
+
+              {/* Payment lines */}
+              <div className="overflow-x-auto rounded-lg border border-border/70">
+                <table className="w-full text-sm">
+                  <thead>
+                    <tr className="border-b border-border/70 bg-muted/40 text-left text-[11px] uppercase tracking-wide text-muted-foreground">
+                      <th className="px-3 py-2">No</th>
+                      <th className="px-3 py-2">Descriptions</th>
+                      <th className="px-3 py-2 text-right">Advance Payment Amount</th>
+                      <th className="px-3 py-2">Account</th>
+                      <th className="px-3 py-2">Paid Type</th>
+                      <th className="px-3 py-2">Bank</th>
+                      <th className="px-3 py-2">Remark</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {(row?.lines ?? []).map((l, i) => (
+                      <tr key={l.id} className="border-b border-border/40 last:border-0">
+                        <td className="px-3 py-2 text-muted-foreground">{i + 1}</td>
+                        <td className="px-3 py-2"><TruncatedText>{l.descriptions ?? "—"}</TruncatedText></td>
+                        <td className="px-3 py-2 text-right font-medium">{formatMoney(l.amount)}</td>
+                        <td className="px-3 py-2">{l.coa_id} — {l.coa_name}</td>
+                        <td className="px-3 py-2">{l.paid_type}</td>
+                        <td className="px-3 py-2">
+                          {l.paid_type === "Bank"
+                            ? [l.bank_code, l.bank_name, l.holder_name, l.bank_account].filter(Boolean).join(" · ")
+                            : "—"}
+                        </td>
+                        <td className="px-3 py-2"><TruncatedText>{l.remark ?? "—"}</TruncatedText></td>
+                      </tr>
+                    ))}
+                    <tr className="bg-muted/40 font-semibold">
+                      <td className="px-3 py-2" colSpan={2}>Grand Total Amount</td>
+                      <td className="px-3 py-2 text-right">{formatMoney(row?.advance_amount)}</td>
+                      <td colSpan={4} />
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+
+              {/* Settlement vouchers */}
+              {(row?.settlement_vouchers?.length ?? 0) > 0 ? (
+                <div className="space-y-2">
+                  <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                    Advance Receipt Vouchers
+                  </p>
+                  <div className="overflow-x-auto rounded-lg border border-border/70">
+                    <table className="w-full text-sm">
+                      <thead>
+                        <tr className="border-b border-border/70 bg-muted/40 text-left text-[11px] uppercase tracking-wide text-muted-foreground">
+                          <th className="px-3 py-2">Claim Date</th>
+                          <th className="px-3 py-2">Advance Receipt Voucher</th>
+                          <th className="px-3 py-2">Method</th>
+                          <th className="px-3 py-2 text-right">Advance Receipt Amount</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {row!.settlement_vouchers!.map((v) => (
+                          <tr key={v.id} className="border-b border-border/40 last:border-0">
+                            <td className="px-3 py-2">{v.receipt_date ?? "—"}</td>
+                            <td className="px-3 py-2 font-mono">{v.receipt_vr ?? "—"}</td>
+                            <td className="px-3 py-2">{v.method_summary}</td>
+                            <td className="px-3 py-2 text-right text-emerald-600 dark:text-emerald-400">
+                              {formatMoney(v.amount)}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              ) : null}
+
+              {/* Signature block */}
+              <div className="grid grid-cols-2 gap-3 rounded-lg border border-border/70 p-4 text-sm sm:grid-cols-4">
+                <div>
+                  <p className="text-[11px] uppercase tracking-wide text-muted-foreground">Cashier</p>
+                  <p className="font-medium">{row?.cashier_name ?? "—"}</p>
+                </div>
+                <div>
+                  <p className="text-[11px] uppercase tracking-wide text-muted-foreground">Received By ( Name & Sign )</p>
+                  <p className="font-medium">{row?.name ?? "—"}</p>
+                </div>
+                <div>
+                  <p className="text-[11px] uppercase tracking-wide text-muted-foreground">Account By</p>
+                  <p className="font-medium">{row?.account_by ?? "—"}</p>
+                </div>
+                <div>
+                  <p className="text-[11px] uppercase tracking-wide text-muted-foreground">Approving / Authority</p>
+                  <p className="font-medium">{row?.approving_authority ?? "—"}</p>
+                </div>
+              </div>
+            </>
+          ) : (
+            /* ------------------------- EDIT MODE ------------------------- */
+            <>
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                <Field label="Book Type" className="col-span-2 sm:col-span-1">
+                  <SegmentedPillToggle
+                    variant="wide"
+                    options={BOOK_OPTIONS}
+                    value={draft.book_target}
+                    onChange={(v) => updateDraft({ book_target: v as FaSrLedgerBookType })}
+                  />
+                </Field>
+                <Field label="ဆိုင်အမှတ်" error={ferr("branch")}>
+                  <div data-ferr="branch">
+                    <SearchableSelect
+                      value={draft.branch_id ?? ""}
+                      onChange={(v) => updateDraft({ branch_id: v || null })}
+                      options={branchOptions}
+                      placeholder="— Select —"
+                      searchThreshold={6}
+                    />
+                  </div>
+                </Field>
+                <Field label="ပြေစာအမှတ်">
+                  <div className="relative">
+                    <Input
+                      className={cn(inputCls, "pr-9 font-mono")}
+                      value={draft.advance_vr}
+                      onChange={(e) => updateDraft({ advance_vr: e.target.value })}
+                      placeholder={isNew ? "auto" : ""}
+                    />
+                    {isNew ? (
+                      <span className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground">
+                        {previewBusy ? (
+                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                        ) : (
+                          <RefreshCw className="h-3.5 w-3.5" />
+                        )}
+                      </span>
+                    ) : null}
+                  </div>
+                </Field>
+                <Field label="ရက်စွဲ" error={ferr("date")}>
+                  <Input
+                    data-ferr="date"
+                    type="date"
+                    className={cn(inputCls, ferr("date") && errCls)}
+                    value={draft.advance_date}
+                    onChange={(e) => updateDraft({ advance_date: e.target.value })}
+                  />
+                </Field>
+                <Field label="ငွေထုတ်သူအမည်" error={ferr("name")} className="col-span-2">
+                  <Input
+                    data-ferr="name"
+                    className={cn(inputCls, ferr("name") && errCls)}
+                    value={draft.name}
+                    onChange={(e) => updateDraft({ name: e.target.value })}
+                  />
+                </Field>
+                <Field label="Descriptions" className="col-span-2">
+                  <Input
+                    className={inputCls}
+                    value={draft.descriptions}
+                    onChange={(e) => updateDraft({ descriptions: e.target.value })}
+                  />
+                </Field>
+                <Field label="Due Information (due date)">
+                  <Input
+                    type="date"
+                    className={inputCls}
+                    value={draft.due_date}
+                    onChange={(e) => updateDraft({ due_date: e.target.value })}
+                  />
+                </Field>
+                <Field label="2% Fine (override)">
+                  <Input
+                    className={cn(inputCls, "text-right")}
+                    inputMode="decimal"
+                    placeholder="auto when overdue"
+                    value={draft.fine_override}
+                    onChange={(e) => updateDraft({ fine_override: e.target.value })}
+                  />
+                </Field>
+                <Field label="Remark" className="col-span-2">
+                  <Input
+                    className={inputCls}
+                    value={draft.remark}
+                    onChange={(e) => updateDraft({ remark: e.target.value })}
+                  />
+                </Field>
+              </div>
+
+              {/* Voucher lines */}
+              <div className="space-y-3">
+                <div className="flex items-center justify-between">
+                  <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                    Advance Payment Vr Lines
+                  </p>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="h-8 text-xs"
+                    onClick={() =>
+                      setDraft((d) => (d ? { ...d, lines: [...d.lines, emptyLine()] } : d))
+                    }
+                  >
+                    <Plus className="mr-1 h-3.5 w-3.5" /> Add line
+                  </Button>
+                </div>
+
+                {draft.lines.map((l, i) => (
+                  <div key={i} className="relative rounded-lg border border-border/70 p-3">
+                    <div className="absolute -left-px top-3 rounded-r bg-primary/10 px-1.5 py-0.5 text-[10px] font-semibold text-primary">
+                      {i + 1}
+                    </div>
+                    <button
+                      type="button"
+                      className="absolute right-2 top-2 rounded p-1 text-muted-foreground/60 transition-colors hover:bg-rose-500/10 hover:text-rose-500 disabled:opacity-30"
+                      disabled={draft.lines.length <= 1}
+                      title="Remove line"
+                      onClick={() =>
+                        setDraft((d) =>
+                          d ? { ...d, lines: d.lines.filter((_, li) => li !== i) } : d,
+                        )
+                      }
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+
+                    <div className="grid grid-cols-12 gap-2 pl-8">
+                      <Field label="Descriptions" className="col-span-8 sm:col-span-6">
+                        <Input
+                          className={inputCls}
+                          value={l.descriptions ?? ""}
+                          onChange={(e) => updateLine(i, { descriptions: e.target.value })}
+                        />
+                      </Field>
+                      <Field label="Advance Payment Amount" error={ferr(`l${i}.amount`)} className="col-span-4 sm:col-span-3">
+                        <Input
+                          data-ferr={`l${i}.amount`}
+                          className={cn(inputCls, "w-full text-right", ferr(`l${i}.amount`) && errCls)}
+                          inputMode="decimal"
+                          placeholder="0"
+                          value={l.amountText}
+                          onChange={(e) => updateLine(i, { amountText: e.target.value })}
+                        />
+                      </Field>
+                      <Field label="Paid Type" className="col-span-6 sm:col-span-3">
+                        <SegmentedPillToggle
+                          variant="wide"
+                          options={PAID_TYPE_OPTIONS}
+                          value={l.paid_type}
+                          onChange={(v) => updateLine(i, { paid_type: v as "Cash" | "Bank" })}
+                        />
+                      </Field>
+                      <Field label="Account" error={ferr(`l${i}.coa`)} className="col-span-6 sm:col-span-4">
+                        <div data-ferr={`l${i}.coa`}>
+                          <SearchableSelect
+                            value={l.coa_id ?? ""}
+                            onChange={(v) => {
+                              const acc = (coaRows ?? []).find((r) => r.account_id === v);
+                              updateLine(i, {
+                                coa_id: v,
+                                coa_name: acc?.account_name ?? l.coa_name,
+                              });
+                            }}
+                            options={coaOptions}
+                            placeholder="1609 — Advance Payment"
+                            searchThreshold={6}
+                          />
+                        </div>
+                      </Field>
+                      <Field label="Remark" className="col-span-6 sm:col-span-4">
+                        <Input
+                          className={inputCls}
+                          value={l.remark ?? ""}
+                          onChange={(e) => updateLine(i, { remark: e.target.value })}
+                        />
+                      </Field>
+                      {l.paid_type === "Bank" ? (
+                        <>
+                          <Field label="Bank Code" error={ferr(`l${i}.bank_code`)} className="col-span-6 sm:col-span-3">
+                            <div data-ferr={`l${i}.bank_code`}>
+                              <SearchableSelect
+                                value={l.bank_code ?? ""}
+                                onChange={(v) => {
+                                  const bank = (bankRows ?? []).find((r) => r.bank_code === v);
+                                  updateLine(i, {
+                                    bank_code: v,
+                                    bank_name: bank?.bank_name ?? l.bank_name,
+                                    holder_name: bank?.holder_name ?? l.holder_name,
+                                    bank_account: bank?.account_no ?? l.bank_account,
+                                  });
+                                }}
+                                options={bankOptions}
+                                placeholder="Bank Code"
+                                searchThreshold={6}
+                              />
+                            </div>
+                          </Field>
+                          <Field label="Bank Name" error={ferr(`l${i}.bank_name`)} className="col-span-6 sm:col-span-3">
+                            <Input
+                              data-ferr={`l${i}.bank_name`}
+                              className={cn(inputCls, ferr(`l${i}.bank_name`) && errCls)}
+                              value={l.bank_name ?? ""}
+                              onChange={(e) => updateLine(i, { bank_name: e.target.value })}
+                            />
+                          </Field>
+                          <Field label="Holder Name" error={ferr(`l${i}.holder`)} className="col-span-6 sm:col-span-3">
+                            <Input
+                              data-ferr={`l${i}.holder`}
+                              className={cn(inputCls, ferr(`l${i}.holder`) && errCls)}
+                              value={l.holder_name ?? ""}
+                              onChange={(e) => updateLine(i, { holder_name: e.target.value })}
+                            />
+                          </Field>
+                          <Field label="Bank Account" error={ferr(`l${i}.bank_account`)} className="col-span-6 sm:col-span-3">
+                            <Input
+                              data-ferr={`l${i}.bank_account`}
+                              className={cn(inputCls, ferr(`l${i}.bank_account`) && errCls)}
+                              value={l.bank_account ?? ""}
+                              onChange={(e) => updateLine(i, { bank_account: e.target.value })}
+                            />
+                          </Field>
+                        </>
+                      ) : null}
+                    </div>
+                  </div>
+                ))}
+
+                <div className="flex items-center justify-end gap-x-6 rounded-lg border border-border/70 bg-muted/30 px-4 py-2.5 text-sm">
+                  <span className="text-muted-foreground">
+                    Grand Total Amount:{" "}
+                    <b className="text-foreground">{formatMoney(grandTotal)}</b>
+                  </span>
+                </div>
+              </div>
+
+              {/* Signature fields */}
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+                <Field label="Cashier">
+                  <Input
+                    className={inputCls}
+                    value={draft.cashier_name}
+                    onChange={(e) => updateDraft({ cashier_name: e.target.value })}
+                  />
+                </Field>
+                <Field label="Account By">
+                  <Input
+                    className={inputCls}
+                    value={draft.account_by}
+                    onChange={(e) => updateDraft({ account_by: e.target.value })}
+                  />
+                </Field>
+                <Field label="Approving / Authority">
+                  <Input
+                    className={inputCls}
+                    value={draft.approving_authority}
+                    onChange={(e) => updateDraft({ approving_authority: e.target.value })}
+                  />
+                </Field>
+              </div>
+            </>
+          )}
+        </div>
+
+        {/* Footer */}
+        {editable && draft ? (
+          <div className="flex items-center justify-between border-t border-border/80 px-5 py-4">
+            <p className="text-xs text-muted-foreground">
+              Lines post as Payments to the selected book
+            </p>
+            <div className="flex items-center gap-2">
+              <Button type="button" variant="outline" onClick={requestClose}>
+                Cancel
+              </Button>
+              <Button type="button" disabled={saving || grandTotal <= 0} onClick={save}>
+                {saving ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : null}
+                {isNew ? "Issue Advance Payment" : "Save Changes"}
+              </Button>
+            </div>
+          </div>
+        ) : null}
+      </aside>
+
+      <ConfirmDialog
+        open={confirmDiscard}
+        title="Discard changes?"
+        description="Your unsaved voucher changes will be lost."
+        confirmText="Discard"
+        variant="destructive"
+        onConfirm={() => {
+          setConfirmDiscard(false);
+          setVisible(false);
+        }}
+        onCancel={() => setConfirmDiscard(false)}
+      />
+    </div>
+  );
+}

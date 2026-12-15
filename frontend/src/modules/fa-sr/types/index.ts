@@ -1576,3 +1576,222 @@ export interface FaSrVoucherInput {
   approving_authority?: string | null;
   items: FaSrVoucherItemInput[];
 }
+
+// ------------------------------------------------------------- Journal
+// (Software.xlsx — Journal sheet: Branch, Date, Book Type, JR No,
+//  Product Code/ Reference, Description, Debit, Credit, COA ID,
+//  COA Name, CF, Remark)
+
+/** One journal entry line — a flat row in the index list. */
+export interface FaSrJournalListRow {
+  id: string;
+  journal_id: string;
+  jr_no: string;
+  /** First line of its JR No group (row shows the journal pill + actions). */
+  jr_group_head: boolean;
+  line_count: number;
+  branch_name: string | null;
+  date: string | null;
+  book_type: string; // "Cash Book" | "Director Office Book"
+  book_target: FaSrLedgerBookType;
+  product_code_ref: string | null;
+  description: string | null;
+  debit: number;
+  credit: number;
+  coa_id: string | null;
+  coa_name: string | null;
+  cf: boolean;
+  remark: string | null;
+}
+
+export interface FaSrJournalLine {
+  id: string;
+  line_no: number;
+  product_code_ref: string | null;
+  description: string | null;
+  debit: number;
+  credit: number;
+  coa_id: string | null;
+  coa_name: string | null;
+  cf: boolean;
+  remark: string | null;
+}
+
+/** One double-entry journal (one JR No, ≥2 balanced lines). */
+export interface FaSrJournal {
+  id: string;
+  jr_no: string;
+  book_target: FaSrLedgerBookType;
+  book_type: string;
+  branch_id: string | null;
+  branch_name?: string | null;
+  journal_date: string | null;
+  total_debit: number;
+  total_credit: number;
+  remark: string | null;
+  lines: FaSrJournalLine[];
+  created_at?: string;
+}
+
+export interface FaSrJournalLineInput {
+  product_code_ref?: string | null;
+  description?: string | null;
+  debit?: number;
+  credit?: number;
+  coa_id: string;
+  coa_name?: string | null;
+  cf?: boolean;
+  remark?: string | null;
+}
+
+export interface FaSrJournalInput {
+  book_target: FaSrLedgerBookType;
+  branch_id?: string | null;
+  journal_date: string;
+  jr_no?: string | null;
+  remark?: string | null;
+  lines: FaSrJournalLineInput[];
+}
+
+// ------------------------------------------------------------- Advance Payment
+// (Software.xlsx — Advance Payment tracking sheet + Advance Payment Vr
+//  + Advance Receipt Vr settlement vouchers)
+
+/** Payment Vr line — one payment-method row of the issued advance. */
+export interface FaSrAdvancePaymentLine {
+  id: string;
+  line_no: number;
+  descriptions: string | null;
+  amount: number;
+  coa_id: string | null;
+  coa_name: string | null;
+  paid_type: "Cash" | "Bank";
+  bank_code: string | null;
+  bank_name: string | null;
+  holder_name: string | null;
+  bank_account: string | null;
+  remark: string | null;
+}
+
+/** Receipt Vr line — one payment-method row of a settlement voucher. */
+export interface FaSrAdvanceReceiptLine {
+  id: string;
+  descriptions: string | null;
+  /** Linked Advance Payment Vr (Product Code/ Reference in the ledger). */
+  reference: string | null;
+  amount: number;
+  coa_id: string | null;
+  coa_name: string | null;
+  paid_type: "Cash" | "Bank";
+  bank_code: string | null;
+  bank_name: string | null;
+  holder_name: string | null;
+  bank_account: string | null;
+  remark: string | null;
+}
+
+/** One Advance Receipt Vr = one settlement; may hold split-method lines. */
+export interface FaSrAdvanceReceiptVoucher {
+  id: string;
+  receipt_vr: string | null;
+  receipt_date: string | null;
+  amount: number;
+  /** e.g. "Cash (400,000) + Bank · K Pay (600,000)" */
+  method_summary: string;
+  lines: FaSrAdvanceReceiptLine[];
+}
+
+export type FaSrAdvanceStatus = "open" | "partial" | "settled";
+
+export interface FaSrAdvancePayment {
+  id: string;
+  organization_id: string;
+  book_target: FaSrLedgerBookType;
+  book_type: string; // "Cash Book" | "Director Office Book"
+  branch_id: string | null;
+  branch_name?: string | null;
+  advance_date: string | null;
+  /** Advance Payment Vr — PV-ADVC-EXP / PV-ADVD-EXP S{n} DDMMYYYYNNN */
+  advance_vr: string;
+  name: string;
+  descriptions: string | null;
+  advance_amount: number;
+  claim_date: string | null;
+  /** Latest Advance Receipt Vr (main-column view of the settlements). */
+  receipt_vr: string | null;
+  receipt_amount: number;
+  remark: string | null;
+  /** Due Information — due date the fine/Overdue status keys off. */
+  due_date: string | null;
+  fine_override: number | null;
+  status: FaSrAdvanceStatus;
+  cashier_name: string | null;
+  account_by: string | null;
+  approving_authority: string | null;
+  created_by: string | null;
+  created_at?: string;
+  updated_at?: string;
+  /** Derived — Advance Payment Amount − Advance Receipt Amount. */
+  balance: number;
+  overdue_days: number;
+  /** ROUND(balance × 0.02) when overdue, or the manual override. */
+  fine_amount: number;
+  /** "overdue" overrides open/partial when past the due date. */
+  effective_status: FaSrAdvanceStatus | "overdue";
+  lines?: FaSrAdvancePaymentLine[];
+  /** Grouped settlement vouchers (expandable sub-rows). */
+  settlement_vouchers?: FaSrAdvanceReceiptVoucher[];
+}
+
+export interface FaSrAdvancePaymentLineInput {
+  descriptions?: string | null;
+  amount: number;
+  coa_id?: string | null;
+  coa_name?: string | null;
+  paid_type: "Cash" | "Bank";
+  bank_code?: string | null;
+  bank_name?: string | null;
+  holder_name?: string | null;
+  bank_account?: string | null;
+  remark?: string | null;
+}
+
+export interface FaSrAdvancePaymentInput {
+  book_target: FaSrLedgerBookType;
+  branch_id?: string | null;
+  advance_date: string;
+  advance_vr?: string | null;
+  name: string;
+  descriptions?: string | null;
+  remark?: string | null;
+  due_date?: string | null;
+  fine_override?: number | null;
+  cashier_name?: string | null;
+  account_by?: string | null;
+  approving_authority?: string | null;
+  lines: FaSrAdvancePaymentLineInput[];
+}
+
+export interface FaSrAdvanceReceiptLineInput {
+  descriptions?: string | null;
+  reference?: string | null;
+  amount: number;
+  coa_id?: string | null;
+  coa_name?: string | null;
+  paid_type: "Cash" | "Bank";
+  bank_code?: string | null;
+  bank_name?: string | null;
+  holder_name?: string | null;
+  bank_account?: string | null;
+  remark?: string | null;
+}
+
+export interface FaSrAdvanceReceiptInput {
+  receipt_date: string;
+  receipt_vr?: string | null;
+  name?: string | null;
+  cashier_name?: string | null;
+  account_by?: string | null;
+  approving_authority?: string | null;
+  lines: FaSrAdvanceReceiptLineInput[];
+}
