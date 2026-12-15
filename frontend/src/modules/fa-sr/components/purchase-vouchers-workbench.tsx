@@ -192,7 +192,7 @@ export function PurchaseVouchersWorkbench() {
             />
             <Button onClick={() => setDrawerReq({ id: null, mode: "edit", metal: tab })}>
               <Plus className="mr-1 h-4 w-4" />
-              + New Purchase Voucher
+              New Purchase Voucher
             </Button>
           </>
         }
