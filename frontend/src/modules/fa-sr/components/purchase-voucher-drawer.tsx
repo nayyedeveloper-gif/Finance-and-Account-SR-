@@ -192,7 +192,33 @@ function printPurchaseVoucher(v: FaSrPurchaseVoucher) {
 /* ------------------------------- atoms ------------------------------- */
 
 const inputCls = "h-9 text-sm";
+const numCls = "h-9 text-sm text-right tabular-nums";
 const errCls = "border-rose-500 focus-visible:ring-rose-500/40";
+
+/** Labelled cell inside the payment-row card grid (same as Sales Invoice). */
+function PayCell({
+  label,
+  span,
+  errKey,
+  error,
+  children,
+}: {
+  label: string;
+  span: string;
+  errKey?: string;
+  error?: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <div className={cn("min-w-0", span)} data-ferr={errKey}>
+      <div className="mb-0.5 text-[10px] text-muted-foreground">{label}</div>
+      {children}
+      {error ? (
+        <p className="mt-0.5 text-[10px] font-medium text-rose-600 dark:text-rose-400">{error}</p>
+      ) : null}
+    </div>
+  );
+}
 
 function Field({
   label,
@@ -959,151 +985,263 @@ export function PurchaseVoucherDrawer({ request, onClose, onSaved }: Props) {
     });
   };
 
+  /** Compact card per row (same style as Sales Invoice) — no horizontal scroll. */
   const renderPayments = () => {
     if (!draft || !dv) return null;
-    return (
-      <div className="overflow-x-auto">
-        <table className="w-full min-w-[62rem] text-sm">
-          <thead>
-            <tr className="border-b border-border/60 text-xs text-muted-foreground">
-              <th className="px-1 py-1.5 text-left font-medium">Account ID</th>
-              <th className="px-1 py-1.5 text-left font-medium">Account Name</th>
-              <th className="px-1 py-1.5 text-left font-medium">Paid Type</th>
-              <th className="px-1 py-1.5 text-left font-medium">Bank Code</th>
-              <th className="px-1 py-1.5 text-left font-medium">Bank Name</th>
-              <th className="px-1 py-1.5 text-left font-medium">Holder Name</th>
-              <th className="px-1 py-1.5 text-left font-medium">Bank Account</th>
-              <th className="px-1 py-1.5 text-right font-medium">Receipt</th>
-              <th className="px-1 py-1.5 text-right font-medium">Payment</th>
-              <th className="px-1 py-1.5 text-left font-medium">Remark</th>
-              <th className="px-1 py-1.5 text-left font-medium">Book Type</th>
-              {editable ? <th className="w-8" /> : null}
-            </tr>
-          </thead>
-          <tbody>
-            {draft.payments.map((p) => (
-              <tr key={p.clientKey} className="border-b border-border/40 align-top">
-                <td className="min-w-[11rem] px-1 py-1">
-                  {editable ? (
-                    <SearchableSelect
-                      triggerClassName={ferr(`p.${p.clientKey}.coa_id`) ? "border-rose-500" : undefined}
-                      value={p.coa_id ?? ""}
-                      onChange={(v) => onCoaSelect(p.clientKey, v)}
-                      options={coaOptions}
-                    />
-                  ) : (
-                    <ReadOnly value={p.coa_id} />
-                  )}
-                  {ferr(`p.${p.clientKey}.coa_id`) ? <p className="mt-0.5 text-[11px] text-rose-500">{ferr(`p.${p.clientKey}.coa_id`)}</p> : null}
-                </td>
-                <td className="min-w-[8rem] px-1 py-1"><ReadOnly value={p.coa_name} /></td>
-                <td className="min-w-[7.5rem] px-1 py-1">
-                  {editable ? (
-                    <SegmentedPillToggle
-                      variant="wide"
-                      value={p.paid_type}
-                      onChange={(v) => patchPayment(p.clientKey, { paid_type: (v as "Cash" | "Bank") || "Cash" })}
-                      options={[{ value: "Cash", label: "Cash" }, { value: "Bank", label: "Bank" }]}
-                    />
-                  ) : (
-                    <ReadOnly value={p.paid_type} />
-                  )}
-                </td>
-                <td className="min-w-[9rem] px-1 py-1">
-                  {p.paid_type === "Bank" ? (
-                    editable ? (
-                      <SearchableSelect
-                        triggerClassName={ferr(`p.${p.clientKey}.bank_code`) ? "border-rose-500" : undefined}
-                        value={p.bank_code ?? ""}
-                        onChange={(v) => onBankSelect(p.clientKey, v)}
-                        options={bankOptions}
-                      />
-                    ) : (
-                      <ReadOnly value={p.bank_code} />
-                    )
-                  ) : (
-                    <span className="px-2 text-muted-foreground">—</span>
-                  )}
-                </td>
-                <td className="min-w-[7rem] px-1 py-1">
-                  {p.paid_type === "Bank" ? (editable ? <Input className={cn(inputCls, ferr(`p.${p.clientKey}.bank_name`) && errCls)} value={p.bank_name ?? ""} onChange={(e) => patchPayment(p.clientKey, { bank_name: e.target.value })} /> : <ReadOnly value={p.bank_name} />) : <span className="px-2 text-muted-foreground">—</span>}
-                </td>
-                <td className="min-w-[7rem] px-1 py-1">
-                  {p.paid_type === "Bank" ? (editable ? <Input className={cn(inputCls, ferr(`p.${p.clientKey}.holder_name`) && errCls)} value={p.holder_name ?? ""} onChange={(e) => patchPayment(p.clientKey, { holder_name: e.target.value })} /> : <ReadOnly value={p.holder_name} />) : <span className="px-2 text-muted-foreground">—</span>}
-                </td>
-                <td className="min-w-[8rem] px-1 py-1">
-                  {p.paid_type === "Bank" ? (editable ? <Input className={cn(inputCls, ferr(`p.${p.clientKey}.bank_account`) && errCls)} value={p.bank_account ?? ""} onChange={(e) => patchPayment(p.clientKey, { bank_account: e.target.value })} /> : <ReadOnly value={p.bank_account} />) : <span className="px-2 text-muted-foreground">—</span>}
-                </td>
-                <td className="min-w-[7rem] px-1 py-1">
-                  {editable ? <DecimalInput className={cn(inputCls, "text-right", ferr(`p.${p.clientKey}.receipt`) && errCls)} value={p.receipt} onValue={(v) => patchPayment(p.clientKey, { receipt: v })} /> : <span className="block px-2 text-right tabular-nums">{fmtMoney(p.receipt)}</span>}
-                  {ferr(`p.${p.clientKey}.receipt`) ? <p className="mt-0.5 text-[11px] text-rose-500">{ferr(`p.${p.clientKey}.receipt`)}</p> : null}
-                </td>
-                <td className="min-w-[7rem] px-1 py-1">
-                  {editable ? <DecimalInput className={cn(inputCls, "text-right")} value={p.payment} onValue={(v) => patchPayment(p.clientKey, { payment: v })} /> : <span className="block px-2 text-right tabular-nums">{fmtMoney(p.payment)}</span>}
-                </td>
-                <td className="min-w-[7rem] px-1 py-1">
-                  {editable ? <Input className={inputCls} value={p.remark ?? ""} onChange={(e) => patchPayment(p.clientKey, { remark: e.target.value })} /> : <ReadOnly value={p.remark} />}
-                </td>
-                <td className="min-w-[9rem] px-1 py-1">
-                  {editable ? (
-                    <SearchableSelect
-                      value={p.book_type}
-                      onChange={(v) => patchPayment(p.clientKey, { book_type: (v as PaymentDraft["book_type"]) || "cash_book" })}
-                      options={BOOK_TYPE_OPTIONS}
-                      searchThreshold={3}
-                    />
-                  ) : (
-                    <ReadOnly value={BOOK_TYPE_OPTIONS.find((o) => o.value === p.book_type)?.label ?? p.book_type} />
-                  )}
-                </td>
-                {editable ? (
-                  <td className="px-1 py-1">
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon"
-                      className="h-8 w-8 text-muted-foreground hover:text-destructive"
-                      disabled={draft.payments.length <= 1}
-                      onClick={() => setDraft((d) => (d ? { ...d, payments: d.payments.filter((x) => x.clientKey !== p.clientKey) } : d))}
-                    >
-                      <Trash2 className="h-4 w-4" />
-                    </Button>
-                  </td>
-                ) : null}
+
+    const paymentReference = (p: PaymentDraft) =>
+      p.paid_type === "Bank"
+        ? [p.bank_name, p.bank_code, p.bank_account].filter(Boolean).join(" · ") || "—"
+        : "—";
+
+    if (!editable) {
+      return (
+        <div className="overflow-hidden rounded-md border border-border/60">
+          <table className="w-full text-sm">
+            <thead>
+              <tr className="border-b border-border/60 bg-muted/30 text-left text-[11px] uppercase tracking-wide text-muted-foreground">
+                <th className="w-8 px-2 py-1.5">#</th>
+                <th className="px-2 py-1.5">Account</th>
+                <th className="px-2 py-1.5">Paid Type</th>
+                <th className="px-2 py-1.5">Bank Details</th>
+                <th className="px-2 py-1.5">Book Type</th>
+                <th className="px-2 py-1.5 text-right">Receipt</th>
+                <th className="px-2 py-1.5 text-right">Payment</th>
+                <th className="px-2 py-1.5">Remark</th>
               </tr>
-            ))}
-            <tr className="bg-muted/20 font-medium">
-              <td colSpan={7} className="px-2 py-1.5 text-sm">Grand Total</td>
-              <td className="px-2 py-1.5 text-right text-sm tabular-nums">{fmtMoney(dv.grand_receipt)}</td>
-              <td className="px-2 py-1.5 text-right text-sm tabular-nums">{fmtMoney(dv.grand_payment)}</td>
-              <td colSpan={editable ? 3 : 2} />
-            </tr>
-            <tr className="bg-muted/20 font-medium" data-ferr="net_paid_amount">
-              <td colSpan={7} className="px-2 py-1.5 text-sm">Net Paid Amount</td>
-              <td colSpan={2} className={cn("px-2 py-1.5 text-right text-sm tabular-nums", ferr("net_paid_amount") && "text-rose-500")}>
-                {fmtMoney(dv.net_paid)}
-              </td>
-              <td colSpan={editable ? 3 : 2} />
-            </tr>
-          </tbody>
-        </table>
-        {editable ? (
-          <div className="flex items-center justify-between pt-2">
+            </thead>
+            <tbody>
+              {draft.payments.map((p, i) => (
+                <tr key={p.clientKey} className="border-b border-border/40 last:border-0">
+                  <td className="px-2 py-1.5 text-muted-foreground">{i + 1}</td>
+                  <td className="max-w-[11rem] px-2 py-1.5">
+                    <TruncatedText>
+                      {[p.coa_id, p.coa_name].filter(Boolean).join(" — ") || "—"}
+                    </TruncatedText>
+                  </td>
+                  <td className="px-2 py-1.5">{p.paid_type}</td>
+                  <td className="max-w-[11rem] px-2 py-1.5">
+                    <TruncatedText>{paymentReference(p)}</TruncatedText>
+                  </td>
+                  <td className="px-2 py-1.5 text-muted-foreground">
+                    {BOOK_TYPE_OPTIONS.find((o) => o.value === p.book_type)?.label ?? p.book_type}
+                  </td>
+                  <td className="px-2 py-1.5 text-right tabular-nums">
+                    {p.receipt ? fmtMoney(p.receipt) : "—"}
+                  </td>
+                  <td className="px-2 py-1.5 text-right tabular-nums">
+                    {p.payment ? fmtMoney(p.payment) : "—"}
+                  </td>
+                  <td className="max-w-[10rem] px-2 py-1.5">
+                    <TruncatedText>{p.remark ?? "—"}</TruncatedText>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+            <tfoot>
+              <tr className="border-t border-border/60 bg-muted/30 font-medium">
+                <td colSpan={5} className="px-2 py-1.5">Grand Total</td>
+                <td className="px-2 py-1.5 text-right tabular-nums">{fmtMoney(dv.grand_receipt)}</td>
+                <td className="px-2 py-1.5 text-right tabular-nums">{fmtMoney(dv.grand_payment)}</td>
+                <td />
+              </tr>
+              <tr className="bg-muted/30 font-medium" data-ferr="net_paid_amount">
+                <td colSpan={5} className="px-2 py-1.5">Net Paid Amount</td>
+                <td colSpan={2} className="px-2 py-1.5 text-right tabular-nums">{fmtMoney(dv.net_paid)}</td>
+                <td />
+              </tr>
+            </tfoot>
+          </table>
+        </div>
+      );
+    }
+
+    return (
+      <div className="space-y-2" data-ferr="payments">
+        {draft.payments.map((p) => (
+          <div
+            key={p.clientKey}
+            className="relative rounded-md border border-border/60 bg-card/30 p-2 pr-9"
+          >
             <Button
               type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => setDraft((d) => (d ? { ...d, payments: [...d.payments, emptyPayment()] } : d))}
+              variant="ghost"
+              size="icon"
+              className="absolute right-1.5 top-1.5 h-7 w-7 text-muted-foreground hover:text-destructive"
+              disabled={draft.payments.length <= 1}
+              onClick={() =>
+                setDraft((d) =>
+                  d ? { ...d, payments: d.payments.filter((x) => x.clientKey !== p.clientKey) } : d,
+                )
+              }
             >
-              <Plus className="mr-1 h-3.5 w-3.5" /> Add Line
+              <Trash2 className="h-3.5 w-3.5" />
             </Button>
-            <p className="text-xs text-muted-foreground">
-              Net Paid <span className="font-medium">{fmtMoney(dv.net_paid)}</span> / Net Payment <span className="font-medium">{fmtMoney(dv.net_payment_amount)}</span>
-            </p>
+            <div className="grid grid-cols-12 gap-3">
+              {/* line 1: Account ID / Account Name / Paid Type */}
+              <PayCell
+                label="Account ID"
+                span="col-span-12 sm:col-span-3"
+                errKey={`p.${p.clientKey}.coa_id`}
+                error={ferr(`p.${p.clientKey}.coa_id`)}
+              >
+                <SearchableSelect
+                  triggerClassName={ferr(`p.${p.clientKey}.coa_id`) ? "border-rose-500" : undefined}
+                  value={p.coa_id ?? ""}
+                  onChange={(v) => onCoaSelect(p.clientKey, v)}
+                  options={coaOptions}
+                  placeholder="—"
+                  searchThreshold={4}
+                />
+              </PayCell>
+              <PayCell label="Account Name" span="col-span-12 sm:col-span-5">
+                <TruncatedText className="px-1.5 py-1.5 text-sm">{p.coa_name ?? "—"}</TruncatedText>
+              </PayCell>
+              <PayCell label="Paid Type" span="col-span-12 sm:col-span-4">
+                <SegmentedPillToggle
+                  variant="wide"
+                  value={p.paid_type}
+                  onChange={(v) =>
+                    patchPayment(p.clientKey, {
+                      paid_type: (v as "Cash" | "Bank") || "Cash",
+                      ...(v === "Bank"
+                        ? {}
+                        : { bank_code: null, bank_name: null, holder_name: null, bank_account: null }),
+                    })
+                  }
+                  options={[
+                    { value: "Cash", label: "Cash" },
+                    { value: "Bank", label: "Bank" },
+                  ]}
+                />
+              </PayCell>
+              {/* line 2 (Bank only): bank fields */}
+              {p.paid_type === "Bank" ? (
+                <>
+                  <PayCell
+                    label="Bank Code"
+                    span="col-span-12 sm:col-span-3"
+                    errKey={`p.${p.clientKey}.bank_code`}
+                    error={ferr(`p.${p.clientKey}.bank_code`)}
+                  >
+                    <SearchableSelect
+                      triggerClassName={ferr(`p.${p.clientKey}.bank_code`) ? "border-rose-500" : undefined}
+                      value={p.bank_code ?? ""}
+                      onChange={(v) => onBankSelect(p.clientKey, v)}
+                      options={bankOptions}
+                      placeholder="—"
+                      searchThreshold={4}
+                    />
+                  </PayCell>
+                  <PayCell
+                    label="Bank Name"
+                    span="col-span-12 sm:col-span-3"
+                    errKey={`p.${p.clientKey}.bank_name`}
+                    error={ferr(`p.${p.clientKey}.bank_name`)}
+                  >
+                    <Input
+                      className={cn(inputCls, ferr(`p.${p.clientKey}.bank_name`) && errCls)}
+                      value={p.bank_name ?? ""}
+                      onChange={(e) => patchPayment(p.clientKey, { bank_name: e.target.value || null })}
+                    />
+                  </PayCell>
+                  <PayCell
+                    label="Holder Name"
+                    span="col-span-12 sm:col-span-3"
+                    errKey={`p.${p.clientKey}.holder_name`}
+                    error={ferr(`p.${p.clientKey}.holder_name`)}
+                  >
+                    <Input
+                      className={cn(inputCls, ferr(`p.${p.clientKey}.holder_name`) && errCls)}
+                      value={p.holder_name ?? ""}
+                      onChange={(e) => patchPayment(p.clientKey, { holder_name: e.target.value || null })}
+                    />
+                  </PayCell>
+                  <PayCell
+                    label="Bank Account"
+                    span="col-span-12 sm:col-span-3"
+                    errKey={`p.${p.clientKey}.bank_account`}
+                    error={ferr(`p.${p.clientKey}.bank_account`)}
+                  >
+                    <Input
+                      className={cn(inputCls, ferr(`p.${p.clientKey}.bank_account`) && errCls)}
+                      value={p.bank_account ?? ""}
+                      onChange={(e) => patchPayment(p.clientKey, { bank_account: e.target.value || null })}
+                    />
+                  </PayCell>
+                </>
+              ) : null}
+              {/* last line: Receipt / Payment / Remark / Book Type */}
+              <PayCell
+                label="Receipt"
+                span="col-span-6 sm:col-span-2"
+                errKey={`p.${p.clientKey}.receipt`}
+                error={ferr(`p.${p.clientKey}.receipt`)}
+              >
+                <DecimalInput
+                  className={cn(numCls, ferr(`p.${p.clientKey}.receipt`) && errCls)}
+                  value={p.receipt}
+                  onValue={(v) => patchPayment(p.clientKey, { receipt: v })}
+                />
+              </PayCell>
+              <PayCell
+                label="Payment"
+                span="col-span-6 sm:col-span-2"
+                errKey={`p.${p.clientKey}.payment`}
+                error={ferr(`p.${p.clientKey}.payment`)}
+              >
+                <DecimalInput
+                  className={cn(numCls, ferr(`p.${p.clientKey}.payment`) && errCls)}
+                  value={p.payment}
+                  onValue={(v) => patchPayment(p.clientKey, { payment: v })}
+                />
+              </PayCell>
+              <PayCell label="Remark" span="col-span-8 sm:col-span-4">
+                <Input
+                  className={inputCls}
+                  value={p.remark ?? ""}
+                  onChange={(e) => patchPayment(p.clientKey, { remark: e.target.value || null })}
+                />
+              </PayCell>
+              <PayCell label="Book Type" span="col-span-4 sm:col-span-4">
+                <SearchableSelect
+                  value={p.book_type}
+                  onChange={(v) =>
+                    patchPayment(p.clientKey, {
+                      book_type: (v as PaymentDraft["book_type"]) || "cash_book",
+                    })
+                  }
+                  options={BOOK_TYPE_OPTIONS}
+                  searchThreshold={3}
+                />
+              </PayCell>
+            </div>
           </div>
+        ))}
+
+        <div className="flex items-center justify-between gap-3 pt-1">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() =>
+              setDraft((d) => (d ? { ...d, payments: [...d.payments, emptyPayment()] } : d))
+            }
+          >
+            <Plus className="mr-1 h-3.5 w-3.5" /> Add payment row
+          </Button>
+          <p className="text-xs text-muted-foreground" data-ferr="net_paid_amount">
+            Grand Total {fmtMoney(dv.grand_receipt)} / {fmtMoney(dv.grand_payment)} — Net Paid{" "}
+            <span className={cn("font-medium", ferr("net_paid_amount") && "text-rose-500")}>
+              {fmtMoney(dv.net_paid)}
+            </span>{" "}
+            / Net Payment <span className="font-medium">{fmtMoney(dv.net_payment_amount)}</span>
+          </p>
+        </div>
+        {ferr("payments") ? <p className="text-xs text-rose-500">{ferr("payments")}</p> : null}
+        {ferr("net_paid_amount") ? (
+          <p className="text-xs text-rose-500">{ferr("net_paid_amount")}</p>
         ) : null}
-        {ferr("payments") ? <p className="pt-1 text-xs text-rose-500">{ferr("payments")}</p> : null}
-        {ferr("net_paid_amount") ? <p className="pt-1 text-xs text-rose-500">{ferr("net_paid_amount")}</p> : null}
       </div>
     );
   };
