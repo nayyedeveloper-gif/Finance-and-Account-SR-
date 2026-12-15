@@ -119,10 +119,23 @@ export function printAdvancePaymentVoucher(a: FaSrAdvancePayment) {
   finish(w);
 }
 
+/** Minimal parent context needed by the receipt voucher print layout —
+ *  satisfied by both FaSrAdvancePayment and the flat receipt row's
+ *  `advance` sub-object. */
+export interface FaSrAdvancePrintContext {
+  advance_vr: string;
+  name: string;
+  branch_name?: string | null;
+  book_type: string;
+  cashier_name?: string | null;
+  account_by?: string | null;
+  approving_authority?: string | null;
+}
+
 /** ADVANCE RECEIPT VOUCHER — one settlement of an advance. */
 export function printAdvanceReceiptVoucher(
-  a: FaSrAdvancePayment,
-  v: FaSrAdvanceReceiptVoucher,
+  a: FaSrAdvancePrintContext,
+  v: Pick<FaSrAdvanceReceiptVoucher, "receipt_vr" | "receipt_date" | "amount" | "lines">,
 ) {
   const w = openPrintWindow(v.receipt_vr ?? "receipt");
   if (!w) return;

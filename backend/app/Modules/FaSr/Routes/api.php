@@ -529,14 +529,19 @@ Route::middleware(['auth:sanctum', 'org.context'])->prefix('fa-sr')->group(funct
     });
 
     Route::prefix('advance-payments')->group(function () {
+        // Advance Receipt page reads this list too (open-advance picker) → OR with advance_receipt.view
         Route::get('/', [AdvancePaymentController::class, 'index'])
-            ->middleware('permission:fa_sr.advance_payment.view');
+            ->middleware('permission:fa_sr.advance_payment.view|fa_sr.advance_receipt.view');
         Route::get('/template', [AdvancePaymentController::class, 'template'])
             ->middleware('permission:fa_sr.advance_payment.view');
         Route::get('/export', [AdvancePaymentController::class, 'export'])
             ->middleware('permission:fa_sr.advance_payment.view');
         Route::get('/payment-vr-preview', [AdvancePaymentController::class, 'paymentVrPreview'])
             ->middleware('permission:fa_sr.advance_payment.view');
+        Route::get('/receipt-vouchers', [AdvancePaymentController::class, 'receiptVoucherIndex'])
+            ->middleware('permission:fa_sr.advance_payment.view|fa_sr.advance_receipt.view');
+        Route::get('/receipt-vouchers/export', [AdvancePaymentController::class, 'receiptVoucherExport'])
+            ->middleware('permission:fa_sr.advance_payment.view|fa_sr.advance_receipt.view');
         Route::post('/import', [AdvancePaymentController::class, 'import'])
             ->middleware('permission:fa_sr.advance_payment.create');
         Route::post('/bulk-delete', [AdvancePaymentController::class, 'bulkDestroy'])
@@ -546,15 +551,15 @@ Route::middleware(['auth:sanctum', 'org.context'])->prefix('fa-sr')->group(funct
         Route::get('/{id}', [AdvancePaymentController::class, 'show'])
             ->middleware('permission:fa_sr.advance_payment.view');
         Route::get('/{id}/receipt-vr-preview', [AdvancePaymentController::class, 'receiptVrPreview'])
-            ->middleware('permission:fa_sr.advance_payment.view');
+            ->middleware('permission:fa_sr.advance_payment.view|fa_sr.advance_receipt.view');
         Route::put('/{id}', [AdvancePaymentController::class, 'update'])
             ->middleware('permission:fa_sr.advance_payment.update');
         Route::delete('/{id}', [AdvancePaymentController::class, 'destroy'])
             ->middleware('permission:fa_sr.advance_payment.delete');
         Route::post('/{id}/receipt-vouchers', [AdvancePaymentController::class, 'settle'])
-            ->middleware('permission:fa_sr.advance_payment.update');
+            ->middleware('permission:fa_sr.advance_payment.update|fa_sr.advance_receipt.create');
         Route::delete('/{id}/receipt-vouchers/{voucherId}', [AdvancePaymentController::class, 'deleteReceiptVoucher'])
-            ->middleware('permission:fa_sr.advance_payment.update');
+            ->middleware('permission:fa_sr.advance_payment.update|fa_sr.advance_receipt.delete');
     });
 
     foreach ([

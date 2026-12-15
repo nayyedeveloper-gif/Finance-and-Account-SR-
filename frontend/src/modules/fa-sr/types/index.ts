@@ -1795,3 +1795,40 @@ export interface FaSrAdvanceReceiptInput {
   approving_authority?: string | null;
   lines: FaSrAdvanceReceiptLineInput[];
 }
+
+/** Flat Advance Receipt row — one Advance Receipt Vr in the stacked
+ *  "Advance Receipt" section under the Advance Payment table. */
+export interface FaSrAdvanceReceiptRow {
+  id: string;
+  advance_payment_id: string;
+  /** ပြေစာအမှတ် — PV-ADVC-REC / PV-ADVD-REC S{n} DDMMYYYYNNN */
+  receipt_vr: string | null;
+  /** ရက်စွဲ (Claim Date) */
+  receipt_date: string | null;
+  branch_name: string | null;
+  book_type: string;
+  /** ငွေသွင်းသူအမည် */
+  name: string | null;
+  /** Reference — linked Advance Payment Vr */
+  reference: string | null;
+  descriptions: string | null;
+  /** "Cash" | "Bank" | "Cash + Bank" for split-method vouchers */
+  paid_type: string;
+  amount: number;
+  method_summary: string;
+  lines: FaSrAdvanceReceiptLine[];
+  /** Minimal parent context for the View drawer + voucher printer. */
+  advance: {
+    id: string;
+    advance_vr: string;
+    advance_date: string | null;
+    advance_amount: number;
+    name: string;
+    branch_name: string | null;
+    book_type: string;
+    book_target: FaSrLedgerBookType;
+    cashier_name: string | null;
+    account_by: string | null;
+    approving_authority: string | null;
+  } | null;
+}

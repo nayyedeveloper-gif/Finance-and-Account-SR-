@@ -75,6 +75,50 @@ class AdvancePaymentController extends Controller
         ]);
     }
 
+    /**
+     * Flat list of every Advance Receipt Vr across advances — feeds the
+     * stacked "Advance Receipt" section under the Advance Payment table.
+     */
+    public function receiptVoucherIndex(Request $request)
+    {
+        $rows = $this->receiptVoucherQuery($request)->get();
+
+        return response()->json([
+            'success' => true,
+            'data' => $rows->map(fn (AdvanceReceiptVoucher $v) => $this->serializeReceiptVoucher($v))->values(),
+        ]);
+    }
+
+    public function receiptVoucherExport(Request $request): StreamedResponse
+    {
+        $format = strtolower((string) $request->query('format', 'xlsx'));
+        if (! in_array($format, ['xlsx', 'csv'], true)) {
+            abort(422, 'format must be xlsx or csv');
+        }
+
+        $headers = [
+            'ပြေစာအမှတ်', 'ရက်စွဲ', 'ဆိုင်အမှတ်', 'Book Type',
+            'ငွေသွင်းသူအမည်', 'Reference', 'Descriptions', 'Paid Type',
+            'Advance Receipt Amount',
+        ];
+        $data = [$headers];
+        foreach ($this->receiptVoucherQuery($request)->get() as $v) {
+            $data[] = [
+                $v->receipt_vr,
+                optional($v->receipt_date)?->format('Y-m-d'),
+                $v->advance?->branch?->mtl_shop_no ?? $v->advance?->branch?->name,
+                $v->advance?->book_type,
+                $v->name ?? $v->advance?->name,
+                $v->advance?->advance_vr,
+                $v->lines->map(fn ($l) => $l->descriptions)->filter()->implode(' · '),
+                $v->lines->pluck('paid_type')->unique()->implode(' + '),
+                (float) $v->total_amount,
+            ];
+        }
+
+        return $this->streamSheet("Advance Receipt.{$format}", $data, $format);
+    }
+
     /** Advance Payment Vr preview for the create drawer. */
     public function paymentVrPreview(Request $request)
     {
@@ -447,7 +491,10 @@ class AdvancePaymentController extends Controller
         }
         if ($request->filled('status') && $request->query('status') !== 'all') {
             $status = $request->query('status');
-            if ($status === 'overdue') {
+            if ($status === 'unsettled') {
+                // Open + Partial + Overdue — anything with balance left.
+                $query->whereColumn('receipt_amount', '<', 'advance_amount');
+            } elseif ($status === 'overdue') {
                 $query->where('status', '!=', 'settled')
                     ->whereNotNull('due_date')
                     ->whereDate('due_date', '<', now()->toDateString());
@@ -603,6 +650,102 @@ class AdvancePaymentController extends Controller
         }
 
         return $data;
+    }
+
+    /** Shared filtered query for the Advance Receipt section + export. */
+    private function receiptVoucherQuery(Request $request): Builder
+    {
+        $query = AdvanceReceiptVoucher::query()
+            ->where('organization_id', $this->context->organizationId())
+            ->with(['lines', 'advance.branch:id,name,mtl_shop_no']);
+
+        if ($request->filled('search')) {
+            $search = trim((string) $request->query('search'));
+            $query->where(function ($q) use ($search) {
+                $q->where('receipt_vr', 'like', "%{$search}%")
+                    ->orWhere('name', 'like', "%{$search}%")
+                    ->orWhereHas('lines', fn ($l) => $l
+                        ->where('descriptions', 'like', "%{$search}%")
+                        ->orWhere('reference', 'like', "%{$search}%"))
+                    ->orWhereHas('advance', fn ($a) => $a
+                        ->where('advance_vr', 'like', "%{$search}%")
+                        ->orWhere('name', 'like', "%{$search}%"));
+            });
+        }
+        if ($request->filled('branch_id')) {
+            $query->whereHas('advance', fn ($a) => $a->where('branch_id', $request->query('branch_id')));
+        }
+        if ($request->filled('book_target')) {
+            $query->whereHas('advance', fn ($a) => $a->where('book_target', $request->query('book_target')));
+        }
+        if ($request->filled('paid_type')) {
+            $query->whereHas('lines', fn ($l) => $l->where('paid_type', $request->query('paid_type')));
+        }
+        if ($request->filled('date_from')) {
+            $query->whereDate('receipt_date', '>=', $request->query('date_from'));
+        }
+        if ($request->filled('date_to')) {
+            $query->whereDate('receipt_date', '<=', $request->query('date_to'));
+        }
+
+        return $query
+            ->orderByDesc('receipt_date')
+            ->orderByDesc('created_at');
+    }
+
+    /** One flat Advance Receipt row for the stacked section table. */
+    private function serializeReceiptVoucher(AdvanceReceiptVoucher $v): array
+    {
+        $a = $v->advance;
+        $ls = $v->lines->values();
+
+        return [
+            'id' => $v->id,
+            'advance_payment_id' => $v->advance_payment_id,
+            'receipt_vr' => $v->receipt_vr,
+            'receipt_date' => optional($v->receipt_date)?->format('Y-m-d'),
+            'branch_name' => $a?->branch?->mtl_shop_no ?? $a?->branch?->name,
+            'book_type' => $a?->book_type,
+            'name' => $v->name ?? $a?->name,
+            'reference' => $a?->advance_vr,
+            'descriptions' => $ls->map(fn ($l) => $l->descriptions)->filter()->implode(' · '),
+            'paid_type' => $ls->pluck('paid_type')->unique()->implode(' + '),
+            'amount' => (float) $v->total_amount,
+            'method_summary' => $ls
+                ->map(fn ($p) => $p->paid_type === 'Bank'
+                    ? 'Bank'.($p->bank_name ? ' · '.$p->bank_name : '')
+                        .' ('.number_format((float) $p->amount).')'
+                    : 'Cash ('.number_format((float) $p->amount).')')
+                ->implode(' + '),
+            'lines' => $ls->map(fn ($p) => [
+                'id' => $p->id,
+                'descriptions' => $p->descriptions,
+                'reference' => $p->reference,
+                'amount' => (float) $p->amount,
+                'coa_id' => $p->coa_id,
+                'coa_name' => $p->coa_name,
+                'paid_type' => $p->paid_type,
+                'bank_code' => $p->bank_code,
+                'bank_name' => $p->bank_name,
+                'holder_name' => $p->holder_name,
+                'bank_account' => $p->bank_account,
+                'remark' => $p->remark,
+            ])->values(),
+            // Minimal parent context for the View drawer + voucher printer.
+            'advance' => $a ? [
+                'id' => $a->id,
+                'advance_vr' => $a->advance_vr,
+                'advance_date' => optional($a->advance_date)?->format('Y-m-d'),
+                'advance_amount' => (float) $a->advance_amount,
+                'name' => $a->name,
+                'branch_name' => $a->branch?->mtl_shop_no ?? $a->branch?->name,
+                'book_type' => $a->book_type,
+                'book_target' => $a->book_target,
+                'cashier_name' => $a->cashier_name,
+                'account_by' => $a->account_by,
+                'approving_authority' => $a->approving_authority,
+            ] : null,
+        ];
     }
 
     private function orgQuery(): Builder

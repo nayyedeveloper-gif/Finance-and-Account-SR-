@@ -109,6 +109,7 @@
         "accountReceivable": "Account Receivable",
         "journal": "Journal",
         "advancePayment": "Advance Payment",
+        "advanceReceipt": "Advance Receipt",
         "receiptVoucher": "Receipt Voucher",
         "paymentVoucher": "Payment Voucher",
         "accountingManagement": "Accounting Management",

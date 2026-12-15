@@ -56,6 +56,10 @@ class FaSrServiceProvider extends ModuleServiceProvider
             'display' => 'Advance Payment',
             'actions' => ['view', 'create', 'update', 'delete'],
         ],
+        'advance_receipt' => [
+            'display' => 'Advance Receipt',
+            'actions' => ['view', 'create', 'update', 'delete'],
+        ],
         'receipt_vouchers' => [
             'display' => 'Receipt Voucher',
             'actions' => ['view', 'create', 'update', 'delete'],

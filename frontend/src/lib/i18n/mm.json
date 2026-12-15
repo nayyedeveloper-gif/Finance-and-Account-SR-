@@ -111,6 +111,7 @@
         "accountReceivable": "ရရန်ကျန်ငွေ",
         "journal": "ဂျာနယ်",
         "advancePayment": "အကြိုပေးငွေ",
+        "advanceReceipt": "အကြိုပြန်အပ်ငွေ",
         "receiptVoucher": "ငွေလက်ခံပြေစာ",
         "paymentVoucher": "ငွေထုတ်ပေးပြေစာ",
         "accountingManagement": "ငွေစာရင်း စီမံခန့်ခွဲမှု",

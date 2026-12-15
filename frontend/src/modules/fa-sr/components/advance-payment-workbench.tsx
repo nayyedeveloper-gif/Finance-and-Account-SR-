@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment, useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   useFaSrAdvancePaymentFileIo,
   useFaSrAdvancePaymentMutations,
@@ -11,7 +11,6 @@ import {
 } from "@/modules/fa-sr/hooks";
 import type {
   FaSrAdvancePayment,
-  FaSrAdvanceReceiptVoucher,
   FaSrBranch,
 } from "@/modules/fa-sr/types";
 import {
@@ -22,10 +21,7 @@ import {
   AdvanceReceiptDrawer,
   type AdvanceReceiptDrawerRequest,
 } from "@/modules/fa-sr/components/advance-receipt-drawer";
-import {
-  printAdvancePaymentVoucher,
-  printAdvanceReceiptVoucher,
-} from "@/modules/fa-sr/components/advance-payment-print";
+import { printAdvancePaymentVoucher } from "@/modules/fa-sr/components/advance-payment-print";
 import { ImportExportButtons } from "@/modules/fa-sr/components/import-export-buttons";
 import { formatMoney } from "@/modules/fa-sr/components/sales-invoice-model";
 import { Badge } from "@/components/ui/badge";
@@ -47,10 +43,6 @@ import {
 } from "@/components/ui/table";
 import {
   Banknote,
-  ChevronDown,
-  ChevronRight,
-  ChevronsDownUp,
-  ChevronsUpDown,
   Eye,
   Loader2,
   Pencil,
@@ -65,8 +57,8 @@ const inputCls =
   "h-9 rounded-md border border-input bg-card px-3 text-sm shadow-sm dark:bg-input/30";
 
 const STATUS_BADGE: Record<string, string> = {
-  open: "bg-amber-500/15 text-amber-600 dark:text-amber-400",
-  partial: "bg-blue-500/15 text-blue-600 dark:text-blue-400",
+  open: "bg-slate-500/15 text-slate-600 dark:text-slate-400",
+  partial: "bg-amber-500/15 text-amber-600 dark:text-amber-400",
   settled: "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400",
   overdue: "bg-rose-500/15 text-rose-600 dark:text-rose-400",
 };
@@ -125,7 +117,7 @@ export function AdvancePaymentWorkbench() {
 
   const { data, loading, refetch } = useFaSrAdvancePayments(filters);
   const { data: branches } = useFaSrBranches();
-  const { deleteAdvance, deleteReceiptVoucher } = useFaSrAdvancePaymentMutations();
+  const { deleteAdvance } = useFaSrAdvancePaymentMutations();
   const { exportFile, busy: exportBusy } = useFaSrExport();
   const { downloadTemplate, importFile, busy: ioBusy } = useFaSrAdvancePaymentFileIo();
 
@@ -154,38 +146,6 @@ export function AdvancePaymentWorkbench() {
   );
 
   const rows = data ?? [];
-
-  // Grouped settlement sub-rows: expanded by default when an advance has
-  // ≥1 Advance Receipt Voucher; explicit user choice wins.
-  const [expandedIds, setExpandedIds] = useState<ReadonlySet<string>>(new Set());
-  const [dismissedIds, setDismissedIds] = useState<ReadonlySet<string>>(new Set());
-  const expandable = (r: FaSrAdvancePayment) =>
-    (r.settlement_vouchers?.length ?? 0) >= 1;
-  const isExpanded = (r: FaSrAdvancePayment) => {
-    const n = r.settlement_vouchers?.length ?? 0;
-    if (n < 1) return false;
-    if (expandedIds.has(r.id)) return true;
-    if (dismissedIds.has(r.id)) return false;
-    return true;
-  };
-  const toggleExpand = (r: FaSrAdvancePayment) => {
-    if (isExpanded(r)) {
-      setExpandedIds((s) => { const n = new Set(s); n.delete(r.id); return n; });
-      setDismissedIds((s) => new Set(s).add(r.id));
-    } else {
-      setDismissedIds((s) => { const n = new Set(s); n.delete(r.id); return n; });
-      setExpandedIds((s) => new Set(s).add(r.id));
-    }
-  };
-  const expandableIds = useMemo(
-    () => new Set(rows.filter(expandable).map((r) => r.id)),
-    [rows],
-  );
-  const anyCollapsed = rows.some((r) => expandableIds.has(r.id) && !isExpanded(r));
-  const setAllExpanded = (open: boolean) => {
-    setExpandedIds(open ? new Set(expandableIds) : new Set());
-    setDismissedIds(open ? new Set() : new Set(expandableIds));
-  };
 
   const hasFilters = !!(
     searchText ||
@@ -220,23 +180,6 @@ export function AdvancePaymentWorkbench() {
       variant: "destructive",
     }))) return;
     const res = await deleteAdvance(r.id);
-    if (res !== null) {
-      refetch();
-    }
-  };
-
-  const onDeleteReceiptVoucher = async (
-    r: FaSrAdvancePayment,
-    v: FaSrAdvanceReceiptVoucher,
-  ) => {
-    if (!(await confirm({
-      title: `Remove receipt ${v.receipt_vr ?? ""} on ${r.advance_vr}?`,
-      description: "Its payment lines and Cash Book / Director Office Book entries will also be removed.",
-      confirmText: "Remove",
-      cancelText: "Cancel",
-      variant: "destructive",
-    }))) return;
-    const res = await deleteReceiptVoucher(r.id, v.id);
     if (res !== null) {
       refetch();
     }
@@ -344,25 +287,6 @@ export function AdvancePaymentWorkbench() {
         <KpiCard label="2% FINE" value={formatMoney(summary.fine)} unit="Ks" tone="blue" />
       </KpiGrid>
 
-      {expandableIds.size > 0 ? (
-        <div className="flex items-center justify-end">
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            className="h-8 text-xs"
-            onClick={() => setAllExpanded(anyCollapsed)}
-          >
-            {anyCollapsed ? (
-              <ChevronsUpDown className="mr-1.5 h-3.5 w-3.5" />
-            ) : (
-              <ChevronsDownUp className="mr-1.5 h-3.5 w-3.5" />
-            )}
-            {anyCollapsed ? "Expand All" : "Collapse All"}
-          </Button>
-        </div>
-      ) : null}
-
       <div className="overflow-x-auto rounded-lg border border-border/70">
         <Table>
           <TableHeader>
@@ -399,217 +323,120 @@ export function AdvancePaymentWorkbench() {
               </TableRow>
             ) : (
               rows.map((r) => (
-                <Fragment key={r.id}>
-                  <TableRow className="group">
-                    <TableCell className="whitespace-nowrap text-sm">{r.branch_name ?? "—"}</TableCell>
-                    <TableCell className="whitespace-nowrap text-sm">{r.advance_date ?? "—"}</TableCell>
-                    <TableCell className="whitespace-nowrap text-sm">
-                      <span className="inline-flex items-center gap-1">
-                        {expandable(r) ? (
-                          <button
-                            type="button"
-                            className="rounded p-0.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-                            title={isExpanded(r) ? "Collapse settlements" : "Expand settlements"}
-                            onClick={() => toggleExpand(r)}
-                          >
-                            {isExpanded(r) ? (
-                              <ChevronDown className="h-3.5 w-3.5" />
-                            ) : (
-                              <ChevronRight className="h-3.5 w-3.5" />
-                            )}
-                          </button>
-                        ) : null}
-                        <button
-                          type="button"
-                          className="rounded-full bg-primary/10 px-2.5 py-0.5 text-xs font-semibold text-primary transition-colors hover:bg-primary/20"
-                          onClick={() => setDrawerReq({ id: r.id, mode: "view", onSettle: (a) => { setDrawerReq(null); setSettleReq({ advance: a }); } })}
+                <TableRow key={r.id} className="group">
+                  <TableCell className="whitespace-nowrap text-sm">{r.branch_name ?? "—"}</TableCell>
+                  <TableCell className="whitespace-nowrap text-sm">{r.advance_date ?? "—"}</TableCell>
+                  <TableCell className="whitespace-nowrap text-sm">
+                    <button
+                      type="button"
+                      className="rounded-full bg-primary/10 px-2.5 py-0.5 text-xs font-semibold text-primary transition-colors hover:bg-primary/20"
+                      onClick={() => setDrawerReq({ id: r.id, mode: "view", onSettle: (a) => { setDrawerReq(null); setSettleReq({ advance: a }); } })}
+                    >
+                      {r.advance_vr}
+                    </button>
+                  </TableCell>
+                  <TableCell className="max-w-[160px]">
+                    <TruncatedText className="text-sm">{r.name ?? "—"}</TruncatedText>
+                  </TableCell>
+                  <TableCell className="max-w-[180px]">
+                    <TruncatedText className="text-sm">{r.descriptions ?? "—"}</TruncatedText>
+                  </TableCell>
+                  <TableCell className="whitespace-nowrap text-right text-sm">
+                    {formatMoney(r.advance_amount)}
+                  </TableCell>
+                  <TableCell className="whitespace-nowrap text-sm">{r.claim_date ?? "—"}</TableCell>
+                  <TableCell className="whitespace-nowrap text-sm">
+                    <span className="inline-flex items-center gap-1.5">
+                      {r.receipt_vr ?? "—"}
+                      {(r.settlement_vouchers?.length ?? 0) > 1 ? (
+                        <span
+                          className="rounded-full bg-primary/10 px-1.5 py-px text-[10px] font-semibold text-primary"
+                          title={`${r.settlement_vouchers!.length} settlements received`}
                         >
-                          {r.advance_vr}
-                        </button>
-                        {expandable(r) ? (
-                          <span className="rounded-full bg-blue-500/10 px-1.5 py-px text-[10px] font-semibold text-blue-600 dark:text-blue-400">
-                            {r.settlement_vouchers!.length}{" "}
-                            {r.settlement_vouchers!.length === 1 ? "settlement" : "settlements"}
-                          </span>
-                        ) : null}
-                      </span>
-                    </TableCell>
-                    <TableCell className="max-w-[160px]">
-                      <TruncatedText className="text-sm">{r.name ?? "—"}</TruncatedText>
-                    </TableCell>
-                    <TableCell className="max-w-[180px]">
-                      <TruncatedText className="text-sm">{r.descriptions ?? "—"}</TruncatedText>
-                    </TableCell>
-                    <TableCell className="whitespace-nowrap text-right text-sm">
-                      {formatMoney(r.advance_amount)}
-                    </TableCell>
-                    <TableCell className="whitespace-nowrap text-sm">{r.claim_date ?? "—"}</TableCell>
-                    <TableCell className="whitespace-nowrap text-sm">
-                      <span className="inline-flex items-center gap-1.5">
-                        {r.receipt_vr ?? "—"}
-                        {(r.settlement_vouchers?.length ?? 0) > 1 ? (
-                          <span
-                            className="rounded-full bg-primary/10 px-1.5 py-px text-[10px] font-semibold text-primary"
-                            title={`${r.settlement_vouchers!.length} settlements received`}
-                          >
-                            +{r.settlement_vouchers!.length - 1}
-                          </span>
-                        ) : null}
-                      </span>
-                    </TableCell>
-                    <TableCell className="whitespace-nowrap text-right text-sm text-emerald-600 dark:text-emerald-400">
-                      {formatMoney(r.receipt_amount)}
-                    </TableCell>
-                    <TableCell className="whitespace-nowrap text-right text-sm font-semibold text-rose-600 dark:text-rose-400">
-                      {formatMoney(r.balance)}
-                    </TableCell>
-                    <TableCell className="max-w-[140px]">
-                      <TruncatedText className="text-sm">{r.remark ?? "—"}</TruncatedText>
-                    </TableCell>
-                    <TableCell
+                          +{r.settlement_vouchers!.length - 1}
+                        </span>
+                      ) : null}
+                    </span>
+                  </TableCell>
+                  <TableCell className="whitespace-nowrap text-right text-sm text-emerald-600 dark:text-emerald-400">
+                    {formatMoney(r.receipt_amount)}
+                  </TableCell>
+                  <TableCell className="whitespace-nowrap text-right text-sm font-semibold text-rose-600 dark:text-rose-400">
+                    {formatMoney(r.balance)}
+                  </TableCell>
+                  <TableCell className="max-w-[140px]">
+                    <TruncatedText className="text-sm">{r.remark ?? "—"}</TruncatedText>
+                  </TableCell>
+                  <TableCell
+                    className={cn(
+                      "whitespace-nowrap text-sm",
+                      r.overdue_days > 0 && r.balance > 0.005
+                        ? "font-medium text-rose-600 dark:text-rose-400"
+                        : "",
+                    )}
+                  >
+                    {dueLabel(r)}
+                  </TableCell>
+                  <TableCell className="whitespace-nowrap text-right text-sm text-amber-600 dark:text-amber-400">
+                    {r.fine_amount > 0 ? formatMoney(r.fine_amount) : "—"}
+                  </TableCell>
+                  <TableCell className="whitespace-nowrap">
+                    <Badge
                       className={cn(
-                        "whitespace-nowrap text-sm",
-                        r.overdue_days > 0 && r.balance > 0.005
-                          ? "font-medium text-rose-600 dark:text-rose-400"
-                          : "",
+                        "border-0 capitalize",
+                        STATUS_BADGE[r.effective_status] ?? "bg-muted text-muted-foreground",
                       )}
                     >
-                      {dueLabel(r)}
-                    </TableCell>
-                    <TableCell className="whitespace-nowrap text-right text-sm text-amber-600 dark:text-amber-400">
-                      {r.fine_amount > 0 ? formatMoney(r.fine_amount) : "—"}
-                    </TableCell>
-                    <TableCell className="whitespace-nowrap">
-                      <Badge
-                        className={cn(
-                          "border-0 capitalize",
-                          STATUS_BADGE[r.effective_status] ?? "bg-muted text-muted-foreground",
-                        )}
+                      {STATUS_LABEL[r.effective_status] ?? r.effective_status}
+                    </Badge>
+                  </TableCell>
+                  <TableCell className="sticky right-0 bg-background">
+                    <div className="flex items-center justify-center gap-1">
+                      <button
+                        type="button"
+                        className="rounded p-1.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                        title="View"
+                        onClick={() => setDrawerReq({ id: r.id, mode: "view", onSettle: (a) => { setDrawerReq(null); setSettleReq({ advance: a }); } })}
                       >
-                        {STATUS_LABEL[r.effective_status] ?? r.effective_status}
-                      </Badge>
-                    </TableCell>
-                    <TableCell className="sticky right-0 bg-background">
-                      <div className="flex items-center justify-center gap-1">
+                        <Eye className="h-3.5 w-3.5" />
+                      </button>
+                      {r.balance > 0.005 ? (
                         <button
                           type="button"
-                          className="rounded p-1.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-                          title="View"
-                          onClick={() => setDrawerReq({ id: r.id, mode: "view", onSettle: (a) => { setDrawerReq(null); setSettleReq({ advance: a }); } })}
+                          className="rounded p-1.5 text-emerald-600 transition-colors hover:bg-emerald-500/10 dark:text-emerald-400"
+                          title="Settle / Receive Advance"
+                          onClick={() => setSettleReq({ advance: r })}
                         >
-                          <Eye className="h-3.5 w-3.5" />
+                          <Banknote className="h-3.5 w-3.5" />
                         </button>
-                        {r.balance > 0.005 ? (
-                          <button
-                            type="button"
-                            className="rounded p-1.5 text-emerald-600 transition-colors hover:bg-emerald-500/10 dark:text-emerald-400"
-                            title="Settle / Receive Advance"
-                            onClick={() => setSettleReq({ advance: r })}
-                          >
-                            <Banknote className="h-3.5 w-3.5" />
-                          </button>
-                        ) : null}
-                        <button
-                          type="button"
-                          className="rounded p-1.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-                          title="Print Advance Payment Vr"
-                          onClick={() => printAdvancePaymentVoucher(r)}
-                        >
-                          <Printer className="h-3.5 w-3.5" />
-                        </button>
-                        <button
-                          type="button"
-                          className="rounded p-1.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-                          title="Edit"
-                          onClick={() => setDrawerReq({ id: r.id, mode: "edit" })}
-                        >
-                          <Pencil className="h-3.5 w-3.5" />
-                        </button>
-                        <button
-                          type="button"
-                          className="rounded p-1.5 text-muted-foreground transition-colors hover:bg-rose-500/10 hover:text-rose-500"
-                          title="Delete"
-                          onClick={() => onDelete(r)}
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </button>
-                      </div>
-                    </TableCell>
-                  </TableRow>
-                  {isExpanded(r)
-                    ? r.settlement_vouchers!.map((v, i) => {
-                        const running =
-                          Math.round(
-                            (r.advance_amount -
-                              r.settlement_vouchers!
-                                .slice(0, i + 1)
-                                .reduce((s, x) => s + (x.amount ?? 0), 0)) * 100,
-                          ) / 100;
-                        const remarks = v.lines
-                          .map((l) => l.remark)
-                          .filter(Boolean)
-                          .join(" · ");
-                        return (
-                          <TableRow
-                            key={v.id}
-                            className="border-b border-slate-200/60 bg-slate-50/70 hover:bg-slate-100/70 dark:border-slate-800/70 dark:bg-slate-900/50 dark:hover:bg-slate-800/50"
-                          >
-                            <TableCell className="border-l-2 border-blue-500/60" />
-                            <TableCell />
-                            <TableCell colSpan={4} className="whitespace-nowrap">
-                              <span className="inline-flex items-center gap-2 pl-4 text-xs">
-                                <span className="font-medium text-slate-500 dark:text-slate-400">
-                                  ↳ Settlement #{i + 1}
-                                </span>
-                                <span className="text-slate-600 dark:text-slate-300">
-                                  {v.method_summary}
-                                </span>
-                                {remarks ? (
-                                  <span className="italic text-slate-500 dark:text-slate-400">
-                                    · Remark: {remarks}
-                                  </span>
-                                ) : null}
-                              </span>
-                            </TableCell>
-                            <TableCell className="whitespace-nowrap text-sm">{v.receipt_date ?? "—"}</TableCell>
-                            <TableCell className="whitespace-nowrap">
-                              <span className="rounded bg-slate-500/10 px-1.5 py-px font-mono text-xs text-slate-700 dark:text-slate-300">
-                                {v.receipt_vr ?? "—"}
-                              </span>
-                            </TableCell>
-                            <TableCell className="whitespace-nowrap text-right text-sm font-medium text-emerald-600 dark:text-emerald-400">
-                              {formatMoney(v.amount)}
-                            </TableCell>
-                            <TableCell className="whitespace-nowrap text-right text-sm font-medium text-rose-600 dark:text-rose-400">
-                              {formatMoney(running)}
-                            </TableCell>
-                            <TableCell colSpan={3} />
-                            <TableCell />
-                            <TableCell className="sticky right-0 bg-slate-50 dark:bg-slate-900">
-                              <div className="flex items-center justify-center gap-1">
-                                <button
-                                  type="button"
-                                  className="rounded p-1 text-muted-foreground/60 transition-colors hover:bg-muted hover:text-foreground"
-                                  title="Print Advance Receipt Vr"
-                                  onClick={() => printAdvanceReceiptVoucher(r, v)}
-                                >
-                                  <Printer className="h-3 w-3" />
-                                </button>
-                                <button
-                                  type="button"
-                                  className="rounded p-1 text-muted-foreground/60 transition-colors hover:bg-rose-500/10 hover:text-rose-500"
-                                  title="Remove this receipt voucher"
-                                  onClick={() => onDeleteReceiptVoucher(r, v)}
-                                >
-                                  <Trash2 className="h-3 w-3" />
-                                </button>
-                              </div>
-                            </TableCell>
-                          </TableRow>
-                        );
-                      })
-                    : null}
-                </Fragment>
+                      ) : null}
+                      <button
+                        type="button"
+                        className="rounded p-1.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                        title="Print Advance Payment Vr"
+                        onClick={() => printAdvancePaymentVoucher(r)}
+                      >
+                        <Printer className="h-3.5 w-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        className="rounded p-1.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                        title="Edit"
+                        onClick={() => setDrawerReq({ id: r.id, mode: "edit" })}
+                      >
+                        <Pencil className="h-3.5 w-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        className="rounded p-1.5 text-muted-foreground transition-colors hover:bg-rose-500/10 hover:text-rose-500"
+                        title="Delete"
+                        onClick={() => onDelete(r)}
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  </TableCell>
+                </TableRow>
               ))
             )}
           </TableBody>

@@ -5,6 +5,7 @@ import {
   fetchFaSrReceiptVrPreview,
   useFaSrAccountingMasters,
   useFaSrAdvancePaymentMutations,
+  useFaSrAdvancePayments,
 } from "@/modules/fa-sr/hooks";
 import type {
   FaSrAdvancePayment,
@@ -28,7 +29,9 @@ import {
 import { cn } from "@/lib/utils";
 
 export type AdvanceReceiptDrawerRequest = {
-  advance: FaSrAdvancePayment;
+  /** null → "+ New Advance Receipt" — the user picks an unsettled
+   *  Advance Payment Vr inside the drawer. */
+  advance: FaSrAdvancePayment | null;
 };
 
 interface Props {
@@ -77,9 +80,26 @@ const Field = ({
   </div>
 );
 
+const emptyLineDraft = (ref: string): Omit<FaSrAdvanceReceiptLineInput, "amount"> & { amountText: string } => ({
+  descriptions: ref ? `Settlement — ${ref}` : "",
+  reference: ref,
+  amountText: "",
+  coa_id: "1609",
+  coa_name: "Advance Payment",
+  paid_type: "Cash",
+  bank_code: "",
+  bank_name: "",
+  holder_name: "",
+  bank_account: "",
+  remark: "",
+});
+
 export function AdvanceReceiptDrawer({ request, onClose, onSaved }: Props) {
   const rendered = request !== null;
-  const advance = request?.advance ?? null;
+  // `advance` — pre-selected from the workbench row, or picked inside
+  // the drawer when opened via "+ New Advance Receipt".
+  const [advance, setAdvance] = useState<FaSrAdvancePayment | null>(null);
+  const needsAdvancePick = request !== null && request.advance === null;
   const [visible, setVisible] = useState(false);
   const [draft, setDraft] = useState<Draft | null>(null);
   const [ferrs, setFerrs] = useState<Record<string, string>>({});
@@ -98,37 +118,76 @@ export function AdvanceReceiptDrawer({ request, onClose, onSaved }: Props) {
   const { settleAdvance, loading: saving } = useFaSrAdvancePaymentMutations();
   const { data: bankRows } = useFaSrAccountingMasters("bank-accounts");
   const { data: coaRows } = useFaSrAccountingMasters("chart-of-accounts");
+  // Unsettled advances for the "+ New Advance Receipt" picker.
+  const { data: openAdvances } = useFaSrAdvancePayments(
+    { status: "unsettled" },
+    needsAdvancePick,
+  );
+  const advanceOptions = useMemo(
+    () =>
+      (openAdvances ?? [])
+        .filter((a) => a.balance > 0.005)
+        .map((a) => ({
+          value: a.id,
+          label: `${a.advance_vr} — ${a.name ?? ""} (${formatMoney(a.balance)})`,
+          searchKeywords: `${a.advance_vr} ${a.name ?? ""}`,
+        })),
+    [openAdvances],
+  );
 
   useEffect(() => {
     if (!request) return;
     const a = request.advance;
+    setAdvance(a);
     setFerrs({});
     setDraft({
       receipt_date: new Date().toISOString().slice(0, 10),
       receipt_vr: "",
-      name: a.name ?? "",
-      cashier_name: a.cashier_name ?? "",
-      account_by: a.account_by ?? "",
-      approving_authority: a.approving_authority ?? "",
+      name: a?.name ?? "",
+      cashier_name: a?.cashier_name ?? "",
+      account_by: a?.account_by ?? "",
+      approving_authority: a?.approving_authority ?? "",
       lines: [
         {
-          descriptions: `Settlement — ${a.advance_vr}`,
-          reference: a.advance_vr,
-          amountText: a.balance > 0 ? String(a.balance) : "",
-          coa_id: "1609",
-          coa_name: "Advance Payment",
-          paid_type: "Cash",
-          bank_code: "",
-          bank_name: "",
-          holder_name: "",
-          bank_account: "",
-          remark: "",
+          ...emptyLineDraft(a?.advance_vr ?? ""),
+          amountText: a && a.balance > 0 ? String(a.balance) : "",
         },
       ],
     });
     const t = requestAnimationFrame(() => setVisible(true));
     return () => cancelAnimationFrame(t);
   }, [request]);
+
+  /** Selecting an unsettled advance auto-fills depositor, reference and
+   *  the remaining balance. */
+  const pickAdvance = (id: string) => {
+    const a = (openAdvances ?? []).find((x) => x.id === id) ?? null;
+    setAdvance(a);
+    setDraft((d) =>
+      d
+        ? {
+            ...d,
+            name: a?.name ?? "",
+            cashier_name: a?.cashier_name ?? d.cashier_name,
+            account_by: a?.account_by ?? d.account_by,
+            approving_authority: a?.approving_authority ?? d.approving_authority,
+            lines: d.lines.map((l, i) =>
+              i === 0
+                ? {
+                    ...l,
+                    reference: a?.advance_vr ?? l.reference,
+                    descriptions:
+                      l.descriptions && !l.descriptions.startsWith("Settlement —")
+                        ? l.descriptions
+                        : `Settlement — ${a?.advance_vr ?? ""}`,
+                    amountText: a && a.balance > 0 ? String(a.balance) : l.amountText,
+                  }
+                : { ...l, reference: a?.advance_vr ?? l.reference },
+            ),
+          }
+        : d,
+    );
+  };
 
   useEffect(() => {
     if (visible) return;
@@ -201,9 +260,10 @@ export function AdvanceReceiptDrawer({ request, onClose, onSaved }: Props) {
   };
 
   const save = async () => {
-    if (!draft || !advance) return;
+    if (!draft) return;
 
     const errors: Record<string, string> = {};
+    if (!advance) errors.advance = "Advance Payment Vr is required.";
     if (!draft.receipt_date) errors.date = "ရက်စွဲ is required.";
     if (!draft.name.trim()) errors.name = "ငွေသွင်းသူအမည် is required.";
     draft.lines.forEach((l, i) => {
@@ -220,7 +280,7 @@ export function AdvanceReceiptDrawer({ request, onClose, onSaved }: Props) {
     });
     if (overBalance)
       errors.lines = `Total Advance Receipt Amount cannot exceed Advance Payment Balance (${formatMoney(balance)}).`;
-    if (Object.keys(errors).length) {
+    if (Object.keys(errors).length || !advance) {
       setFerrs(errors);
       scrollToFirstError(errors);
       return;
@@ -255,7 +315,7 @@ export function AdvanceReceiptDrawer({ request, onClose, onSaved }: Props) {
     onSaved();
   };
 
-  if (!rendered || !advance) return null;
+  if (!rendered) return null;
 
   return (
     <div className="fixed inset-0 z-50">
@@ -279,7 +339,7 @@ export function AdvanceReceiptDrawer({ request, onClose, onSaved }: Props) {
               Advance Receipt Vr
             </p>
             <h2 className="text-lg font-semibold text-foreground">
-              + Settle / Receive — {advance.advance_vr}
+              {advance ? `+ Settle / Receive — ${advance.advance_vr}` : "+ New Advance Receipt"}
             </h2>
           </div>
           <Button
@@ -297,25 +357,42 @@ export function AdvanceReceiptDrawer({ request, onClose, onSaved }: Props) {
         <div className="flex-1 space-y-5 overflow-y-auto px-5 py-5">
           {!draft ? null : (
             <>
+              {/* Advance Payment Vr picker (opened via "+ New Advance Receipt") */}
+              {needsAdvancePick ? (
+                <Field label="Advance Payment Vr" error={ferr("advance")}>
+                  <div data-ferr="advance">
+                    <SearchableSelect
+                      value={advance?.id ?? ""}
+                      onChange={pickAdvance}
+                      options={advanceOptions}
+                      placeholder="Select an unsettled Advance Payment Vr"
+                      searchThreshold={4}
+                    />
+                  </div>
+                </Field>
+              ) : null}
+
               {/* Parent context */}
-              <div className="grid grid-cols-2 gap-x-6 gap-y-3 rounded-lg border border-border/70 bg-muted/30 p-4 text-sm sm:grid-cols-4">
-                <div>
-                  <p className="text-[11px] uppercase tracking-wide text-muted-foreground">Advance Payment Vr</p>
-                  <p className="font-mono font-medium">{advance.advance_vr}</p>
+              {advance ? (
+                <div className="grid grid-cols-2 gap-x-6 gap-y-3 rounded-lg border border-border/70 bg-muted/30 p-4 text-sm sm:grid-cols-4">
+                  <div>
+                    <p className="text-[11px] uppercase tracking-wide text-muted-foreground">Advance Payment Vr</p>
+                    <p className="font-mono font-medium">{advance.advance_vr}</p>
+                  </div>
+                  <div>
+                    <p className="text-[11px] uppercase tracking-wide text-muted-foreground">Book Type</p>
+                    <p className="font-medium">{advance.book_type}</p>
+                  </div>
+                  <div>
+                    <p className="text-[11px] uppercase tracking-wide text-muted-foreground">Advance Payment Amount</p>
+                    <p className="font-medium">{formatMoney(advance.advance_amount)}</p>
+                  </div>
+                  <div>
+                    <p className="text-[11px] uppercase tracking-wide text-muted-foreground">Advance Payment Balance</p>
+                    <p className="font-semibold text-rose-600 dark:text-rose-400">{formatMoney(balance)}</p>
+                  </div>
                 </div>
-                <div>
-                  <p className="text-[11px] uppercase tracking-wide text-muted-foreground">Book Type</p>
-                  <p className="font-medium">{advance.book_type}</p>
-                </div>
-                <div>
-                  <p className="text-[11px] uppercase tracking-wide text-muted-foreground">Advance Payment Amount</p>
-                  <p className="font-medium">{formatMoney(advance.advance_amount)}</p>
-                </div>
-                <div>
-                  <p className="text-[11px] uppercase tracking-wide text-muted-foreground">Advance Payment Balance</p>
-                  <p className="font-semibold text-rose-600 dark:text-rose-400">{formatMoney(balance)}</p>
-                </div>
-              </div>
+              ) : null}
 
               <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
                 <Field label="ပြေစာအမှတ်">
@@ -365,7 +442,7 @@ export function AdvanceReceiptDrawer({ request, onClose, onSaved }: Props) {
                                 ...d.lines,
                                 {
                                   descriptions: "",
-                                  reference: advance.advance_vr,
+                                  reference: advance?.advance_vr ?? "",
                                   amountText: "",
                                   coa_id: "1609",
                                   coa_name: "Advance Payment",
@@ -588,7 +665,9 @@ export function AdvanceReceiptDrawer({ request, onClose, onSaved }: Props) {
         {draft ? (
           <div className="flex items-center justify-between border-t border-border/80 px-5 py-4">
             <p className="text-xs text-muted-foreground">
-              Lines post as Receipts to {advance.book_type}
+              {advance
+                ? `Lines post as Receipts to ${advance.book_type}`
+                : "Select an Advance Payment Vr to settle"}
             </p>
             <div className="flex items-center gap-2">
               <Button type="button" variant="outline" onClick={() => setVisible(false)}>
@@ -596,7 +675,7 @@ export function AdvanceReceiptDrawer({ request, onClose, onSaved }: Props) {
               </Button>
               <Button
                 type="button"
-                disabled={saving || grandTotal <= 0 || overBalance}
+                disabled={saving || !advance || grandTotal <= 0 || overBalance}
                 onClick={save}
               >
                 {saving ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : null}

@@ -82,6 +82,7 @@ import type {
   FaSrAdvancePayment,
   FaSrAdvancePaymentInput,
   FaSrAdvanceReceiptInput,
+  FaSrAdvanceReceiptRow,
 } from "@/modules/fa-sr/types";
 import { toast } from "sonner";
 
@@ -1977,7 +1978,10 @@ export interface AdvancePaymentFilters {
   dateTo?: string;
 }
 
-export function useFaSrAdvancePayments(filters: AdvancePaymentFilters = {}) {
+export function useFaSrAdvancePayments(
+  filters: AdvancePaymentFilters = {},
+  enabled = true,
+) {
   const qs = new URLSearchParams();
   if (filters.search) qs.set("search", filters.search);
   if (filters.bookTarget && filters.bookTarget !== "all") qs.set("book_target", filters.bookTarget);
@@ -1987,7 +1991,7 @@ export function useFaSrAdvancePayments(filters: AdvancePaymentFilters = {}) {
   if (filters.dateTo) qs.set("date_to", filters.dateTo);
   const query = qs.toString();
   return useApi<FaSrAdvancePayment[]>(
-    `/fa-sr/advance-payments${query ? `?${query}` : ""}`,
+    enabled ? `/fa-sr/advance-payments${query ? `?${query}` : ""}` : null,
   );
 }
 
@@ -2091,4 +2095,28 @@ export function useFaSrAdvancePaymentMutations() {
 /** Template download + import + filtered export for the Advance Payment workbench header. */
 export function useFaSrAdvancePaymentFileIo() {
   return useMasterFileIo("advance-payments", "advance-payment");
+}
+
+/** Flat Advance Receipt Vr list for the stacked "Advance Receipt" section. */
+export interface AdvanceReceiptFilters {
+  search?: string;
+  bookTarget?: string;
+  branchId?: string;
+  paidType?: string;
+  dateFrom?: string;
+  dateTo?: string;
+}
+
+export function useFaSrAdvanceReceiptVouchers(filters: AdvanceReceiptFilters = {}) {
+  const qs = new URLSearchParams();
+  if (filters.search) qs.set("search", filters.search);
+  if (filters.bookTarget && filters.bookTarget !== "all") qs.set("book_target", filters.bookTarget);
+  if (filters.branchId) qs.set("branch_id", filters.branchId);
+  if (filters.paidType && filters.paidType !== "all") qs.set("paid_type", filters.paidType);
+  if (filters.dateFrom) qs.set("date_from", filters.dateFrom);
+  if (filters.dateTo) qs.set("date_to", filters.dateTo);
+  const query = qs.toString();
+  return useApi<FaSrAdvanceReceiptRow[]>(
+    `/fa-sr/advance-payments/receipt-vouchers${query ? `?${query}` : ""}`,
+  );
 }
