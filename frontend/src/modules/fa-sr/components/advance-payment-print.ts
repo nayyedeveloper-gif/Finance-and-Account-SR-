@@ -43,8 +43,7 @@ type BankLine = {
 const bankBlock = (lines: BankLine[]) => {
   const banks = lines.filter((i) => i.paid_type === "Bank");
   if (!banks.length) return "";
-  return `<p class="bank-note">Bank ဖြင့်ပေးထားပါက ယခုနေရာတွင် Bank Information များပေါ်ပေးရန်</p>
-    <table class="items bank"><tr><th>Bank Code</th><th>Bank Name</th><th>Holder Name</th><th>Bank Account</th></tr>
+  return `<table class="items bank"><tr><th>Bank Code</th><th>Bank Name</th><th>Holder Name</th><th>Bank Account</th></tr>
     ${banks
       .map(
         (it) => `<tr><td>${esc(it.bank_code)}</td><td>${esc(it.bank_name)}</td>
