@@ -32,8 +32,8 @@ class FaSrServiceProvider extends ModuleServiceProvider
             'display' => 'Sales Invoices',
             'actions' => ['view', 'create', 'update', 'delete'],
         ],
-        'purchase_invoices' => [
-            'display' => 'Purchase Invoices',
+        'purchase_vouchers' => [
+            'display' => 'Purchase Vouchers',
             'actions' => ['view', 'create', 'update', 'delete'],
         ],
         'accounting_books' => [

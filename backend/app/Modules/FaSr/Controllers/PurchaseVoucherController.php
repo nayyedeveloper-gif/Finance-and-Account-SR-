@@ -1,0 +1,650 @@
+<?php
+
+namespace App\Modules\FaSr\Controllers;
+
+use App\Modules\FaSr\Models\LedgerEntry;
+use App\Modules\FaSr\Models\PurchaseVoucher;
+use App\Modules\FaSr\Models\PurchaseVoucherPayment;
+use App\Modules\FaSr\Models\SalesInvoice;
+use App\Modules\FaSr\Support\Nrc;
+use App\Modules\FaSr\Support\PurchaseVoucherService;
+use App\Support\OrganizationContext;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Http\Request;
+use Illuminate\Routing\Controller;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
+use PhpOffice\PhpSpreadsheet\IOFactory;
+use PhpOffice\PhpSpreadsheet\Writer\Csv as CsvWriter;
+use PhpOffice\PhpSpreadsheet\Writer\Xlsx as XlsxWriter;
+use Symfony\Component\HttpFoundation\StreamedResponse;
+
+class PurchaseVoucherController extends Controller
+{
+    private const PAYMENT_FIELDS = [
+        'coa_id', 'coa_name', 'paid_type', 'bank_code', 'bank_name',
+        'holder_name', 'bank_account', 'receipt_amount', 'payment_amount',
+        'remark', 'book_type',
+    ];
+
+    private const EXPORT_FIELDS = [
+        'voucher_no' => 'ပြေစာအမှတ်',
+        'voucher_date' => 'ရက်စွဲ',
+        'branch_name' => 'ဆိုင်ခွဲအမှတ်',
+        'purchase_mode' => 'Purchase Mode',
+        'purchase_type' => 'Purchase Type',
+        'customer_name' => 'ဝယ်ယူသူအမည်',
+        'phone_no' => 'ဖုန်းနံမှတ်',
+        'item_code' => 'Item Code',
+        'total_due_voucher' => 'စုစုပေါင်းကျသင့်ငွေ',
+        'net_payable_voucher' => 'အသားတင်ပေးရသည့်ငွေပမာဏ',
+        'net_paid_amount' => 'Net Paid Amount',
+    ];
+
+    public function __construct(
+        private OrganizationContext $context,
+        private PurchaseVoucherService $service,
+    ) {}
+
+    private function orgQuery(): Builder
+    {
+        return PurchaseVoucher::query()
+            ->where('organization_id', $this->context->organizationId());
+    }
+
+    public function index(Request $request)
+    {
+        $rows = $this->filtered($request)->with('branch:id,name,code,mtl_shop_no')
+            ->orderByDesc('voucher_date')->orderByDesc('created_at')->get();
+
+        return response()->json([
+            'success' => true,
+            'data' => $rows->map(fn (PurchaseVoucher $row) => [
+                ...$row->toArray(),
+                'branch_name' => $row->branch?->name,
+                'branch_label' => $row->branch?->mtl_shop_no ?: $row->branch?->name,
+            ])->values(),
+            'summary' => [
+                'total_vouchers' => $rows->count(),
+                'total_due_voucher' => (float) $rows->sum('total_due_voucher'),
+                'net_payable_voucher' => (float) $rows->sum('net_payable_voucher'),
+                'net_paid_amount' => (float) $rows->sum('net_paid_amount'),
+            ],
+        ]);
+    }
+
+    public function show(string $id)
+    {
+        $row = $this->orgQuery()
+            ->with(['payments', 'branch:id,name,code,mtl_shop_no'])
+            ->findOrFail($id);
+
+        return response()->json([
+            'success' => true,
+            'data' => [
+                ...$row->toArray(),
+                'branch_name' => $row->branch?->name,
+                'branch_label' => $row->branch?->mtl_shop_no ?: $row->branch?->name,
+            ],
+        ]);
+    }
+
+    /** Preview of the next ပြေစာအမှတ် for the drawer's read-only field. */
+    public function nextNo(Request $request)
+    {
+        $orgId = $this->context->organizationId();
+        $branchId = $request->query('branch_id') ?: null;
+        $date = $request->query('voucher_date') ?: now()->toDateString();
+
+        return response()->json([
+            'success' => true,
+            'data' => ['voucher_no' => $this->service->nextVoucherNo($orgId, $branchId, $date)],
+        ]);
+    }
+
+    /**
+     * Sale invoice auto-fill for Return mode — find a sales invoice by its
+     * number (matching the active metal) and return customer + item + sale
+     * information the sheet pre-fills from.
+     */
+    public function lookupInvoice(Request $request, string $invoiceNo)
+    {
+        $no = trim(urldecode($invoiceNo));
+        if ($no === '') {
+            return response()->json(['success' => true, 'data' => null]);
+        }
+        $metal = strtolower((string) $request->query('metal', 'diamond'));
+
+        $row = SalesInvoice::query()
+            ->where('organization_id', $this->context->organizationId())
+            ->where('invoice_no', $no)
+            ->where('metal_type', $metal)
+            ->whereNull('deleted_at')
+            ->orderByDesc('invoice_date')
+            ->first();
+
+        if (! $row) {
+            return response()->json([
+                'success' => true,
+                'data' => null,
+                'message' => "Sale invoice {$no} not found",
+            ]);
+        }
+
+        return response()->json([
+            'success' => true,
+            'data' => [
+                'invoice_no' => $row->invoice_no,
+                'invoice_date' => $row->invoice_date?->format('Y-m-d'),
+                'branch_id' => $row->branch_id,
+                'customer_name' => $row->customer_name,
+                'customer_phone' => $row->customer_phone,
+                'nrc_no' => $row->nrc_no,
+                'township' => $row->township,
+                'state_region' => $row->state_region,
+                'address' => $row->address,
+                'item_code' => $row->item_code,
+                'item_category' => $row->item_category,
+                'item_name' => $row->item_name,
+                'density' => $row->density,
+                // Diamond sale info
+                'diamond_qty' => $row->diamond_qty,
+                'gem_qty' => $row->gem_qty,
+                'diamond_carat' => $row->diamond_carat,
+                'gem_carat' => $row->gem_carat,
+                'item_total_gram' => $row->item_total_gram,
+                // Platinum sale info
+                'ready_to_sale_gram' => $row->ready_to_sale_gram,
+                'pe1_gram_price' => $row->pe1_gram_price,
+                // Gold sale info
+                'item_kyat' => $row->item_kyat,
+                'item_pe' => $row->item_pe,
+                'item_ywe' => $row->item_ywe,
+                'wastage_kyat' => $row->wastage_kyat,
+                'wastage_pe' => $row->wastage_pe,
+                'wastage_ywe' => $row->wastage_ywe,
+                'let_khar_fee' => $row->let_khar_fee,
+                'fee_other_amount' => $row->fee_other_amount,
+                'gold_rate' => $row->gold_rate,
+                'sale_amount' => $row->sale_amount ?? $row->total_due_voucher,
+            ],
+        ]);
+    }
+
+    public function store(Request $request)
+    {
+        $orgId = $this->context->organizationId();
+        $validated = $this->validatePayload($request, $orgId);
+        $payments = $this->validatedPayments($request);
+        $this->validateFinancials($validated, $payments);
+
+        if (empty($validated['voucher_no'])) {
+            $validated['voucher_no'] = $this->service->nextVoucherNo(
+                $orgId, $validated['branch_id'] ?? null, $validated['voucher_date'],
+            );
+        }
+
+        $row = DB::transaction(function () use ($orgId, $validated, $payments, $request) {
+            $voucher = PurchaseVoucher::create([
+                ...$validated,
+                'organization_id' => $orgId,
+                'sort_order' => ((int) $this->orgQuery()->max('sort_order')) + 10,
+                'created_by' => $request->user()?->id,
+                'status' => 'issued',
+            ]);
+            $this->replacePayments($voucher, $payments);
+            $this->service->restock($voucher);
+            $this->service->syncLedger($voucher);
+
+            return $voucher;
+        });
+
+        return response()->json([
+            'success' => true,
+            'data' => $this->orgQuery()->with('payments')->findOrFail($row->id),
+            'message' => 'Purchase voucher created',
+        ], 201);
+    }
+
+    public function update(Request $request, string $id)
+    {
+        $orgId = $this->context->organizationId();
+        $row = $this->orgQuery()->findOrFail($id);
+        $validated = $this->validatePayload($request, $orgId, $row->id);
+        $payments = $this->validatedPayments($request);
+        $this->validateFinancials($validated, $payments);
+        if (empty($validated['voucher_no'])) {
+            $validated['voucher_no'] = $row->voucher_no;
+        }
+
+        DB::transaction(function () use ($row, $validated, $payments) {
+            $this->service->unrestock($row);
+            $row->update($validated);
+            $this->replacePayments($row, $payments);
+            $this->service->restock($row);
+            $this->service->syncLedger($row->refresh());
+        });
+
+        return response()->json([
+            'success' => true,
+            'data' => $this->orgQuery()->with('payments')->findOrFail($row->id),
+            'message' => 'Purchase voucher updated',
+        ]);
+    }
+
+    public function destroy(string $id)
+    {
+        $row = $this->orgQuery()->findOrFail($id);
+
+        DB::transaction(function () use ($row) {
+            $this->service->unrestock($row);
+            $this->service->unsyncLedger($row);
+            $row->payments()->delete();
+            $row->delete();
+        });
+
+        return response()->json(['success' => true, 'message' => 'Purchase voucher deleted']);
+    }
+
+    public function bulkDestroy(Request $request)
+    {
+        $validated = $request->validate([
+            'ids' => ['required', 'array', 'min:1', 'max:500'],
+            'ids.*' => ['required', 'string', 'uuid'],
+        ]);
+
+        $deleted = 0;
+        DB::transaction(function () use ($validated, &$deleted) {
+            $this->orgQuery()->whereIn('id', $validated['ids'])->get()
+                ->each(function (PurchaseVoucher $row) use (&$deleted) {
+                    $this->service->unrestock($row);
+                    $this->service->unsyncLedger($row);
+                    $row->payments()->delete();
+                    $row->delete();
+                    $deleted++;
+                });
+        });
+
+        return response()->json([
+            'success' => true,
+            'message' => "Deleted {$deleted} purchase voucher(s)",
+            'data' => ['deleted' => $deleted],
+        ]);
+    }
+
+    /** The original 9-sheet Purchase Voucher workbook as the import template. */
+    public function template(): StreamedResponse
+    {
+        $path = base_path('resources/templates/Purchase Voucher.xlsx');
+        abort_unless(is_file($path), 404, 'Template file not found');
+
+        return response()->streamDownload(function () use ($path) {
+            echo file_get_contents($path);
+        }, 'Purchase Voucher.xlsx', [
+            'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        ]);
+    }
+
+    public function export(Request $request): StreamedResponse
+    {
+        $format = strtolower((string) $request->query('format', 'xlsx'));
+        abort_unless(in_array($format, ['xlsx', 'csv'], true), 422, 'format must be xlsx or csv');
+
+        $rows = [array_values(self::EXPORT_FIELDS)];
+        $query = $this->filtered($request);
+        $ids = array_filter(
+            array_map('trim', explode(',', (string) $request->query('ids', ''))),
+            fn ($id) => Str::isUuid($id),
+        );
+        if ($ids) {
+            $query->whereIn('id', $ids);
+        }
+        $query->with('branch:id,name,code,mtl_shop_no')
+            ->orderByDesc('voucher_date')->orderByDesc('created_at')->get()
+            ->each(function (PurchaseVoucher $row) use (&$rows) {
+                $record = [
+                    ...$row->toArray(),
+                    'branch_name' => $row->branch?->mtl_shop_no ?: $row->branch?->name,
+                ];
+                $rows[] = array_map(fn ($f) => $record[$f] ?? '', array_keys(self::EXPORT_FIELDS));
+            });
+
+        $name = 'Purchase Vouchers';
+        $headers = [
+            'Content-Type' => $format === 'csv' ? 'text/csv' : 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        ];
+
+        return response()->streamDownload(function () use ($rows, $format) {
+            $spreadsheet = new \PhpOffice\PhpSpreadsheet\Spreadsheet();
+            $sheet = $spreadsheet->getActiveSheet();
+            $sheet->fromArray($rows, null, 'A1');
+            $writer = $format === 'csv' ? new CsvWriter($spreadsheet) : new XlsxWriter($spreadsheet);
+            $writer->save('php://output');
+        }, "{$name}.{$format}", $headers);
+    }
+
+    public function import(Request $request)
+    {
+        $request->validate(['file' => ['required', 'file', 'mimes:xlsx,xls,csv,txt', 'max:10240']]);
+        $rows = IOFactory::load($request->file('file')->getRealPath())
+            ->getActiveSheet()->toArray(null, true, true, false);
+
+        $orgId = $this->context->organizationId();
+        $imported = 0;
+        foreach ($rows as $i => $row) {
+            $voucherNo = trim((string) ($row[0] ?? ''));
+            if ($voucherNo === '' || ($i === 0 && strcasecmp($voucherNo, 'ပြေစာအမှတ်') === 0)) {
+                continue;
+            }
+            if (PurchaseVoucher::where('organization_id', $orgId)->where('voucher_no', $voucherNo)->exists()) {
+                continue;
+            }
+
+            [$date, $branchName, $mode, $type, $customer, $phone, $itemCode,
+                $totalDue, $netPayable, $netPaid] = array_pad(array_slice($row, 1, 10), 10, null);
+
+            $branchId = null;
+            $name = trim((string) $branchName);
+            if ($name !== '') {
+                $branchId = \App\Modules\Core\Models\Branch::query()
+                    ->where('organization_id', $orgId)
+                    ->where(fn ($q) => $q->where('name', $name)->orWhere('mtl_shop_no', $name)->orWhere('code', $name))
+                    ->value('id');
+            }
+
+            $voucher = PurchaseVoucher::create([
+                'organization_id' => $orgId,
+                'sort_order' => ((int) $this->orgQuery()->max('sort_order')) + 10,
+                'jewellery_type' => in_array($request->query('metal'), PurchaseVoucher::JEWELLERY_TYPES, true)
+                    ? $request->query('metal') : 'Diamond',
+                'purchase_mode' => in_array($mode, PurchaseVoucher::MODES, true) ? $mode : 'Return',
+                'purchase_type' => $this->nullableStr($type, 60),
+                'voucher_no' => $voucherNo,
+                'voucher_date' => $this->nullableDate($date) ?? now()->toDateString(),
+                'branch_id' => $branchId,
+                'customer_name' => $this->nullableStr($customer, 160),
+                'phone_no' => $this->nullableStr($phone, 40),
+                'item_code' => $this->nullableStr($itemCode, 120),
+                'total_due_voucher' => (float) ($this->nullableNum($totalDue) ?? 0),
+                'net_payable_voucher' => (float) ($this->nullableNum($netPayable) ?? 0),
+                'net_payment_amount' => (float) ($this->nullableNum($netPayable) ?? 0),
+                'net_paid_amount' => (float) ($this->nullableNum($netPaid) ?? 0),
+                'status' => 'issued',
+                'created_by' => $request->user()?->id,
+            ]);
+            $this->service->syncLedger($voucher);
+            $imported++;
+        }
+
+        return response()->json([
+            'success' => true,
+            'data' => ['imported' => $imported],
+            'message' => "Imported {$imported} purchase voucher(s)",
+        ]);
+    }
+
+    private function filtered(Request $request): Builder
+    {
+        $query = $this->orgQuery();
+
+        if ($request->filled('metal')) {
+            $query->where('jewellery_type', $request->query('metal'));
+        }
+        if ($request->filled('purchase_mode') && $request->query('purchase_mode') !== 'all') {
+            $query->where('purchase_mode', $request->query('purchase_mode'));
+        }
+        if ($request->filled('search')) {
+            $search = trim((string) $request->query('search'));
+            $query->where(function (Builder $q) use ($search) {
+                $q->where('voucher_no', 'like', "%{$search}%")
+                    ->orWhere('item_code', 'like', "%{$search}%")
+                    ->orWhere('customer_name', 'like', "%{$search}%")
+                    ->orWhere('phone_no', 'like', "%{$search}%");
+            });
+        }
+        if ($request->filled('branch_id')) {
+            $query->where('branch_id', $request->query('branch_id'));
+        }
+        if ($request->filled('online_offline') && $request->query('online_offline') !== 'all') {
+            $query->where('online_offline', $request->query('online_offline'));
+        }
+        if ($request->filled('date_from')) {
+            $query->whereDate('voucher_date', '>=', $request->query('date_from'));
+        }
+        if ($request->filled('date_to')) {
+            $query->whereDate('voucher_date', '<=', $request->query('date_to'));
+        }
+
+        return $query;
+    }
+
+    /** @param  array<int, array<string, mixed>>  $payments */
+    private function replacePayments(PurchaseVoucher $voucher, array $payments): void
+    {
+        $voucher->payments()->delete();
+
+        $receipt = 0.0;
+        $payment = 0.0;
+        $sort = 0;
+        foreach ($payments as $line) {
+            $sort += 10;
+            PurchaseVoucherPayment::create([
+                ...$line,
+                'purchase_voucher_id' => $voucher->id,
+                'sort_order' => $sort,
+            ]);
+            $receipt += (float) ($line['receipt_amount'] ?? 0);
+            $payment += (float) ($line['payment_amount'] ?? 0);
+        }
+
+        $voucher->update([
+            'grand_total_receipt' => $receipt,
+            'grand_total_payment' => $payment,
+            'net_paid_amount' => $payment - $receipt,
+        ]);
+    }
+
+    /** @return array<int, array<string, mixed>> */
+    private function validatedPayments(Request $request): array
+    {
+        $lines = $request->input('payments', []);
+        if (! is_array($lines)) {
+            return [];
+        }
+
+        return collect($lines)->map(function ($line) {
+            $out = [];
+            foreach (self::PAYMENT_FIELDS as $field) {
+                $out[$field] = $line[$field] ?? null;
+            }
+            $out['receipt_amount'] = $this->nullableNum($out['receipt_amount']) ?? 0;
+            $out['payment_amount'] = $this->nullableNum($out['payment_amount']) ?? 0;
+            $out['coa_id'] = $this->nullableStr($out['coa_id'], 40);
+            $out['bank_code'] = $this->nullableStr($out['bank_code'], 40);
+            foreach (['coa_name', 'bank_name', 'holder_name'] as $key) {
+                $out[$key] = $this->nullableStr($out[$key], 255);
+            }
+            $out['bank_account'] = $this->nullableStr($out['bank_account'], 120);
+            $out['paid_type'] = $this->nullableStr($out['paid_type'], 20);
+            $out['remark'] = $this->nullableStr($out['remark'], 500);
+            $out['book_type'] = LedgerEntry::bookTargetOf($out['book_type']);
+
+            return $out;
+        })->filter(fn ($line) => $line['coa_id'] !== null
+            || $line['receipt_amount'] != 0
+            || $line['payment_amount'] != 0)->values()->all();
+    }
+
+    /**
+     * Financial rules from the sheets:
+     *  - every Bank line needs all four bank fields
+     *  - Check Amount === 0 → Net Payment Amount === အသားတင်ပေးရသည့်ငွေပမာဏ
+     *  - Net Paid Amount (Payment − Receipt) === Net Payment Amount
+     */
+    private function validateFinancials(array $validated, array $payments): void
+    {
+        $errors = [];
+
+        foreach ($payments as $i => $p) {
+            $type = $p['paid_type'] ?? 'Cash';
+            if ($type === 'Bank') {
+                foreach (['bank_code', 'bank_name', 'holder_name', 'bank_account'] as $f) {
+                    $v = trim((string) ($p[$f] ?? ''));
+                    if ($v === '' || $v === '—') {
+                        $errors["payments.{$i}.{$f}"] =
+                            'Bank Code, Bank Name, Holder Name, and Bank Account are required when Paid Type is Bank.';
+                    }
+                }
+            }
+            if (empty($p['coa_id'])) {
+                $errors["payments.{$i}.coa_id"] = 'Account ID is required.';
+            }
+            if ((float) $p['receipt_amount'] <= 0 && (float) $p['payment_amount'] <= 0) {
+                $errors["payments.{$i}.receipt_amount"] = 'Receipt or Payment must be greater than zero.';
+            }
+        }
+
+        $netPayable = (float) ($validated['net_payable_voucher'] ?? 0);
+        $netPayment = (float) ($validated['net_payment_amount'] ?? 0);
+        if (abs(round($netPayment) - round($netPayable)) > 0.5) {
+            $errors['check_amount'] = sprintf(
+                'Check Amount must be 0: Net Payment Amount (%s) must equal အသားတင်ပေးရသည့်ငွေပမာဏ (%s).',
+                number_format($netPayment), number_format($netPayable));
+        }
+
+        if ($netPayable > 0 && count($payments) === 0) {
+            $errors['payments'] = ['At least one payment row is required.'];
+        }
+
+        $receiptTotal = collect($payments)->sum('receipt_amount');
+        $paymentTotal = collect($payments)->sum('payment_amount');
+        $netPaid = $paymentTotal - $receiptTotal;
+        if ($netPayable > 0 && abs(round($netPaid) - round($netPayment)) > 0.5) {
+            $errors['net_paid_amount'] = sprintf(
+                'Net Paid Amount (%s) must equal Net Payment Amount (%s).',
+                number_format($netPaid), number_format($netPayment));
+        }
+
+        if ($errors) {
+            throw ValidationException::withMessages($errors);
+        }
+    }
+
+    private function validatePayload(Request $request, string $orgId, ?string $ignoreId = null): array
+    {
+        $validated = $request->validate([
+            'jewellery_type' => ['required', 'string', Rule::in(PurchaseVoucher::JEWELLERY_TYPES)],
+            'purchase_mode' => ['required', 'string', Rule::in(PurchaseVoucher::MODES)],
+            'purchase_type' => ['nullable', 'string', 'max:60'],
+            'exchange_action' => ['nullable', 'string', Rule::in(['ပြန်လဲ', 'ပြန်ရောင်း'])],
+            'branch_id' => [
+                'required', 'uuid',
+                Rule::exists('branches', 'id')->where('organization_id', $orgId),
+            ],
+            'voucher_no' => [
+                'nullable', 'string', 'max:60',
+                Rule::unique('fa_sr_purchase_vouchers', 'voucher_no')
+                    ->where('organization_id', $orgId)
+                    ->whereNull('deleted_at')
+                    ->ignore($ignoreId),
+            ],
+            'voucher_date' => ['required', 'date'],
+            'online_offline' => ['nullable', 'string', Rule::in(['Online', 'Offline', 'online', 'offline'])],
+            'sale_invoice_number' => ['nullable', 'string', 'max:60'],
+            'sale_invoice_date' => ['nullable', 'date'],
+            'customer_name' => ['required', 'string', 'max:160'],
+            'nrc_no' => ['nullable', 'string', 'max:120'],
+            'phone_no' => ['nullable', 'string', 'max:40'],
+            'township' => ['nullable', 'string', 'max:120'],
+            'state_region' => ['nullable', 'string', 'max:120'],
+            'address' => ['nullable', 'string', 'max:1000'],
+            'item_code' => ['required', 'string', 'max:120'],
+            'item_category' => ['nullable', 'string', 'max:120'],
+            'density' => ['nullable', 'string', 'max:120'],
+            'payload' => ['nullable', 'array'],
+            'total_due_voucher' => ['nullable', 'numeric'],
+            'difference_amount' => ['nullable', 'numeric'],
+            'net_payable_voucher' => ['nullable', 'numeric', 'gt:0'],
+            'pay_amount' => ['nullable', 'numeric'],
+            'adjustment_amount' => ['nullable', 'numeric'],
+            'net_payment_amount' => ['nullable', 'numeric'],
+            'check_amount' => ['nullable', 'numeric'],
+            'cashier_name' => ['nullable', 'string', 'max:160'],
+            'branch_manager_name' => ['nullable', 'string', 'max:160'],
+            'sale_name' => ['nullable', 'string', 'max:160'],
+            'operation_group' => ['nullable', 'string', 'max:160'],
+            'restock_to_inventory' => ['nullable', 'boolean'],
+            'notes' => ['nullable', 'string', 'max:2000'],
+        ]);
+
+        $mode = $validated['purchase_mode'];
+        if (in_array($mode, ['Return', 'Return Old'], true)
+            && trim((string) ($validated['sale_invoice_number'] ?? '')) === '') {
+            throw ValidationException::withMessages([
+                'sale_invoice_number' => ['Sale Invoice Number is required for '.$mode.'.'],
+            ]);
+        }
+        if ($mode === 'Repurchase') {
+            $validated['sale_invoice_number'] = null;
+            $validated['sale_invoice_date'] = null;
+            $validated['exchange_action'] = null;
+        }
+
+        foreach (['purchase_type', 'exchange_action', 'online_offline', 'sale_invoice_number',
+            'customer_name', 'nrc_no', 'phone_no', 'township', 'state_region',
+            'item_code', 'item_category', 'density', 'cashier_name',
+            'branch_manager_name', 'sale_name', 'operation_group', 'notes'] as $key) {
+            if (array_key_exists($key, $validated)) {
+                $v = trim((string) ($validated[$key] ?? ''));
+                $validated[$key] = $v === '' ? null : $v;
+            }
+        }
+        if ($validated['online_offline']) {
+            $validated['online_offline'] = ucfirst(strtolower($validated['online_offline']));
+        }
+        if (array_key_exists('nrc_no', $validated)) {
+            $validated['nrc_no'] = Nrc::normalizeBurmese($validated['nrc_no']);
+        }
+
+        $validated['total_due_voucher'] = (float) ($validated['total_due_voucher'] ?? 0);
+        $validated['difference_amount'] = (float) ($validated['difference_amount'] ?? 0);
+        $validated['net_payable_voucher'] = (float) ($validated['net_payable_voucher'] ?? 0);
+        $validated['pay_amount'] = (float) ($validated['pay_amount'] ?? 0);
+        $validated['adjustment_amount'] = (float) ($validated['adjustment_amount'] ?? 0);
+        $validated['net_payment_amount'] = (float) ($validated['net_payment_amount'] ?? 0);
+        $validated['check_amount'] = round(
+            $validated['net_payment_amount'] - $validated['net_payable_voucher'], 2,
+        );
+
+        return $validated;
+    }
+
+    private function nullableStr(mixed $v, int $max): ?string
+    {
+        $s = trim((string) ($v ?? ''));
+        return $s === '' ? null : mb_substr($s, 0, $max);
+    }
+
+    private function nullableNum(mixed $v): ?float
+    {
+        if ($v === null || $v === '') {
+            return null;
+        }
+        return is_numeric($v) ? (float) $v : null;
+    }
+
+    private function nullableDate(mixed $v): ?string
+    {
+        $s = trim((string) ($v ?? ''));
+        if ($s === '') {
+            return null;
+        }
+        try {
+            return \Carbon\Carbon::parse($s)->format('Y-m-d');
+        } catch (\Throwable) {
+            return null;
+        }
+    }
+}

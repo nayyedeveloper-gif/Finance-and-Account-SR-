@@ -1071,142 +1071,109 @@ export interface FaSrSaleItemLookup {
   pe1_gram_price?: number | null;
 }
 
-export interface FaSrPurchaseInvoicePayment {
+export type FaSrPurchaseMode = "Return" | "Return Old" | "Repurchase";
+export type FaSrPurchaseJewelleryType = "Diamond" | "Platinum" | "Gold";
+
+export interface FaSrPurchaseVoucherPayment {
   id?: string;
-  account_id: string | null;
-  account_name: string | null;
+  coa_id: string | null;
+  coa_name: string | null;
   paid_type: string | null;
   bank_code: string | null;
   bank_name: string | null;
   holder_name: string | null;
   bank_account: string | null;
-  receipt: number | null;
-  payment: number | null;
+  receipt_amount: number | null;
+  payment_amount: number | null;
   remark: string | null;
+  book_type: string | null;
 }
 
-export interface FaSrPurchaseInvoice {
+export interface FaSrPurchaseVoucher {
   id: string;
   organization_id: string;
-  invoice_no: string;
+  jewellery_type: FaSrPurchaseJewelleryType;
+  purchase_mode: FaSrPurchaseMode;
+  purchase_type: string | null;
+  exchange_action: string | null;
   branch_id: string | null;
   branch_name?: string | null;
-  invoice_date: string;
-  channel: FaSrInvoiceChannel;
-  book_type: string | null;
+  branch_label?: string | null;
+  voucher_no: string;
+  voucher_date: string;
+  online_offline: string | null;
+  sale_invoice_number: string | null;
+  sale_invoice_date: string | null;
+  customer_name: string | null;
+  nrc_no: string | null;
+  phone_no: string | null;
+  township: string | null;
+  state_region: string | null;
+  address: string | null;
+  item_code: string | null;
+  item_category: string | null;
+  density: string | null;
+  payload: Record<string, unknown> | null;
+  total_due_voucher: number;
+  difference_amount: number;
+  net_payable_voucher: number;
+  pay_amount: number | null;
+  adjustment_amount: number;
+  net_payment_amount: number;
+  check_amount: number;
+  grand_total_receipt: number;
+  grand_total_payment: number;
+  net_paid_amount: number;
+  cashier_name: string | null;
+  branch_manager_name: string | null;
+  sale_name: string | null;
+  operation_group: string | null;
+  restock_to_inventory: boolean;
+  status: string;
+  notes: string | null;
+  created_by: string | null;
+  payments?: FaSrPurchaseVoucherPayment[];
+  created_at: string;
+  updated_at: string;
+  deleted_at?: string | null;
+}
+
+export type FaSrPurchaseVoucherInput = Omit<
+  FaSrPurchaseVoucher,
+  "id" | "organization_id" | "created_at" | "updated_at" | "deleted_at" | "created_by" | "status" | "voucher_no"
+> & { voucher_no?: string | null; status?: string };
+
+export interface FaSrPurchaseInvoiceLookup {
+  invoice_no: string;
+  invoice_date: string | null;
+  branch_id: string | null;
   customer_name: string | null;
   customer_phone: string | null;
   nrc_no: string | null;
   township: string | null;
   state_region: string | null;
   address: string | null;
-  inventory_id: string | null;
   item_code: string | null;
   item_category: string | null;
   item_name: string | null;
   density: string | null;
-  production_type: string | null;
-  goldsmith_date: string | null;
-  one_gram_price: number | null;
+  diamond_qty: number | null;
+  gem_qty: number | null;
+  diamond_carat: number | null;
+  gem_carat: number | null;
+  item_total_gram: number | null;
   ready_to_sale_gram: number | null;
-  ready_to_sale_amount: number | null;
-  w_diamond_gold_gram: number | null;
-  w_diamond_gram: number | null;
-  w_gold_gram: number | null;
-  w_deduction_gram: number | null;
-  w_total_gram: number | null;
+  pe1_gram_price: number | null;
+  item_kyat: number | null;
+  item_pe: number | null;
+  item_ywe: number | null;
+  wastage_kyat: number | null;
+  wastage_pe: number | null;
+  wastage_ywe: number | null;
+  let_khar_fee: number | null;
+  fee_other_amount: number | null;
   gold_rate: number | null;
-  diamond_cost_calc: number | null;
-  service_cost_calc: number | null;
-  tax_percent: number | null;
-  gold_cost_voucher: number | null;
-  diamond_cost_voucher: number | null;
-  item_value_voucher: number | null;
-  deduction_cost_voucher: number | null;
-  service_cost_voucher: number | null;
-  tax_voucher: number | null;
-  total_due_voucher: number | null;
   sale_amount: number | null;
-  discount_amount: number | null;
-  cashier_name: string | null;
-  branch_manager_name: string | null;
-  sale_name: string | null;
-  operation_group: string | null;
-  grand_receipt: number;
-  grand_payment: number;
-  net_receipt_amount: number;
-  total_amount: number;
-  status: FaSrSalesInvoiceStatus;
-  notes: string | null;
-  created_by: string | null;
-  payments?: FaSrPurchaseInvoicePayment[];
-  created_at: string;
-  updated_at: string;
-  deleted_at?: string | null;
-}
-
-export interface FaSrPurchaseInvoiceInput {
-  invoice_no: string;
-  branch_id?: string | null;
-  invoice_date: string;
-  channel?: FaSrInvoiceChannel;
-  book_type?: string | null;
-  customer_name?: string | null;
-  customer_phone?: string | null;
-  nrc_no?: string | null;
-  township?: string | null;
-  state_region?: string | null;
-  address?: string | null;
-  inventory_id?: string | null;
-  item_code?: string | null;
-  item_category?: string | null;
-  item_name?: string | null;
-  density?: string | null;
-  production_type?: string | null;
-  goldsmith_date?: string | null;
-  one_gram_price?: number | null;
-  ready_to_sale_gram?: number | null;
-  ready_to_sale_amount?: number | null;
-  w_diamond_gold_gram?: number | null;
-  w_diamond_gram?: number | null;
-  w_gold_gram?: number | null;
-  w_deduction_gram?: number | null;
-  w_total_gram?: number | null;
-  gold_rate?: number | null;
-  diamond_cost_calc?: number | null;
-  service_cost_calc?: number | null;
-  tax_percent?: number | null;
-  gold_cost_voucher?: number | null;
-  diamond_cost_voucher?: number | null;
-  item_value_voucher?: number | null;
-  deduction_cost_voucher?: number | null;
-  service_cost_voucher?: number | null;
-  tax_voucher?: number | null;
-  total_due_voucher?: number | null;
-  sale_amount?: number | null;
-  discount_amount?: number | null;
-  cashier_name?: string | null;
-  branch_manager_name?: string | null;
-  sale_name?: string | null;
-  operation_group?: string | null;
-  status?: FaSrSalesInvoiceStatus;
-  notes?: string | null;
-  payments?: FaSrPurchaseInvoicePayment[];
-}
-
-export interface FaSrPurchaseItemLookup {
-  inventory_id: string;
-  item_code: string | null;
-  item_category: string | null;
-  item_name: string | null;
-  density: string | null;
-  production_type: string | null;
-  goldsmith_date: string | null;
-  one_gram_price: number | null;
-  ready_to_sale_gram: number | null;
-  ready_to_sale_amount: number | null;
-  branch_id: string | null;
-  stock_branch: string | null;
 }
 
 /* ---------- Accounting Management (ledger books) ---------- */

@@ -260,12 +260,12 @@ export const navItems: NavItem[] = [
             i18nKey: "nav.salesInvoices",
           },
           {
-            label: "Purchase Invoices",
-            href: "/dashboard/fa-sr/vouchers/purchase-invoices",
+            label: "Purchase Vouchers",
+            href: "/dashboard/fa-sr/vouchers/purchase-vouchers",
             icon: ReceiptText,
             module: "fa_sr",
-            section: "purchase_invoices",
-            i18nKey: "nav.purchaseInvoices",
+            section: "purchase_vouchers",
+            i18nKey: "nav.purchaseVouchers",
           },
           {
             label: "Receipt Voucher",

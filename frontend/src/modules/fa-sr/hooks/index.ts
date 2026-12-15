@@ -60,12 +60,14 @@ import type {
   FaSrGoldInventoryInput,
   FaSrGoldInventoryLookup,
   FaSrGoldStockTransfer,
-  FaSrPurchaseInvoice,
-  FaSrPurchaseInvoiceInput,
+  FaSrJewelleryType,
+  FaSrPurchaseJewelleryType,
+  FaSrPurchaseInvoiceLookup,
+  FaSrPurchaseVoucher,
+  FaSrPurchaseVoucherInput,
   FaSrLedgerBookType,
   FaSrLedgerEntryInput,
   FaSrLedgerRegister,
-  FaSrPurchaseItemLookup,
   FaSrInvoiceMetal,
   FaSrSaleItemLookup,
   FaSrSalesInvoice,
@@ -1452,41 +1454,59 @@ export function useFaSrSalesInvoiceFileIo() {
   return useMasterFileIo("/fa-sr/sales-invoices", "sales-invoices");
 }
 
-export interface PurchaseInvoiceFilters {
+export interface PurchaseVoucherFilters {
   search?: string;
   branchId?: string;
-  channel?: string;
+  metal?: FaSrPurchaseJewelleryType;
+  purchaseMode?: string;
+  onlineOffline?: string;
   dateFrom?: string;
   dateTo?: string;
 }
 
-export function useFaSrPurchaseInvoices(filters: PurchaseInvoiceFilters = {}) {
+export function useFaSrPurchaseVouchers(filters: PurchaseVoucherFilters = {}) {
   const qs = new URLSearchParams();
+  if (filters.metal) qs.set("metal", filters.metal);
   if (filters.search) qs.set("search", filters.search);
   if (filters.branchId) qs.set("branch_id", filters.branchId);
-  if (filters.channel && filters.channel !== "all") qs.set("channel", filters.channel);
+  if (filters.purchaseMode && filters.purchaseMode !== "all")
+    qs.set("purchase_mode", filters.purchaseMode);
+  if (filters.onlineOffline && filters.onlineOffline !== "all")
+    qs.set("online_offline", filters.onlineOffline);
   if (filters.dateFrom) qs.set("date_from", filters.dateFrom);
   if (filters.dateTo) qs.set("date_to", filters.dateTo);
   const query = qs.toString();
-  return useApi<FaSrPurchaseInvoice[]>(`/fa-sr/purchase-invoices${query ? `?${query}` : ""}`);
+  return useApi<FaSrPurchaseVoucher[]>(`/fa-sr/purchase-vouchers${query ? `?${query}` : ""}`);
 }
 
-export function useFaSrPurchaseInvoice(id: string | null) {
-  return useApi<FaSrPurchaseInvoice>(id ? `/fa-sr/purchase-invoices/${id}` : null);
+export function useFaSrPurchaseVoucher(id: string | null) {
+  return useApi<FaSrPurchaseVoucher>(id ? `/fa-sr/purchase-vouchers/${id}` : null);
 }
 
-export function useFaSrPurchaseInvoiceBookTypes() {
-  return useApi<string[]>("/fa-sr/purchase-invoices/book-types");
+/** Preview of the next ပြေစာအမှတ် for the drawer's read-only field. */
+export function useFaSrPurchaseVoucherNextNo(
+  branchId: string | null,
+  voucherDate: string | null,
+  enabled = true,
+) {
+  const qs = new URLSearchParams();
+  if (branchId) qs.set("branch_id", branchId);
+  if (voucherDate) qs.set("voucher_date", voucherDate);
+  return useApi<{ voucher_no: string }>(
+    enabled && voucherDate ? `/fa-sr/purchase-vouchers/next-no?${qs.toString()}` : null,
+  );
 }
 
-export async function lookupPurchaseInvoiceItem(
-  itemCode: string,
-): Promise<FaSrPurchaseItemLookup | null> {
-  const code = itemCode.trim();
-  if (!code) return null;
+/** Sale invoice auto-fill for Return mode. */
+export async function lookupSaleInvoiceForReturn(
+  invoiceNo: string,
+  metal: string,
+): Promise<FaSrPurchaseInvoiceLookup | null> {
+  const no = invoiceNo.trim();
+  if (!no) return null;
   try {
-    const res = await api.get<FaSrPurchaseItemLookup | null>(
-      `/fa-sr/purchase-invoices/lookup-item/${encodeURIComponent(code)}`,
+    const res = await api.get<FaSrPurchaseInvoiceLookup | null>(
+      `/fa-sr/purchase-vouchers/lookup-invoice/${encodeURIComponent(no)}?metal=${metal.toLowerCase()}`,
     );
     return res.data ?? null;
   } catch {
@@ -1494,26 +1514,26 @@ export async function lookupPurchaseInvoiceItem(
   }
 }
 
-export function useFaSrPurchaseInvoiceMutations() {
+export function useFaSrPurchaseVoucherMutations() {
   const { mutate, loading } = useApiMutation();
 
-  const createInvoice = (input: FaSrPurchaseInvoiceInput) =>
-    mutate<FaSrPurchaseInvoice>("/fa-sr/purchase-invoices", "POST", input, "Invoice created");
+  const createVoucher = (input: FaSrPurchaseVoucherInput) =>
+    mutate<FaSrPurchaseVoucher>("/fa-sr/purchase-vouchers", "POST", input, "Purchase voucher created");
 
-  const updateInvoice = (id: string, input: FaSrPurchaseInvoiceInput) =>
-    mutate<FaSrPurchaseInvoice>(`/fa-sr/purchase-invoices/${id}`, "PUT", input, "Invoice updated");
+  const updateVoucher = (id: string, input: FaSrPurchaseVoucherInput) =>
+    mutate<FaSrPurchaseVoucher>(`/fa-sr/purchase-vouchers/${id}`, "PUT", input, "Purchase voucher updated");
 
-  const deleteInvoice = (id: string) =>
-    mutate(`/fa-sr/purchase-invoices/${id}`, "DELETE", undefined, "Invoice deleted");
+  const deleteVoucher = (id: string) =>
+    mutate(`/fa-sr/purchase-vouchers/${id}`, "DELETE", undefined, "Purchase voucher deleted");
 
-  const bulkDeleteInvoices = (ids: string[]) =>
-    mutate(`/fa-sr/purchase-invoices/bulk-delete`, "POST", { ids }, "Invoices deleted");
+  const bulkDeleteVouchers = (ids: string[]) =>
+    mutate(`/fa-sr/purchase-vouchers/bulk-delete`, "POST", { ids }, "Purchase vouchers deleted");
 
-  return { createInvoice, updateInvoice, deleteInvoice, bulkDeleteInvoices, loading };
+  return { createVoucher, updateVoucher, deleteVoucher, bulkDeleteVouchers, loading };
 }
 
-export function useFaSrPurchaseInvoiceFileIo() {
-  return useMasterFileIo("/fa-sr/purchase-invoices", "purchase-invoices");
+export function useFaSrPurchaseVoucherFileIo() {
+  return useMasterFileIo("/fa-sr/purchase-vouchers", "purchase-vouchers");
 }
 
 export interface LedgerFilters {
