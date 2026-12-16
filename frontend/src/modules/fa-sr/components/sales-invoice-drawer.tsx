@@ -988,7 +988,7 @@ export function SalesInvoiceDrawer({ request, onClose, onSaved }: Props) {
         <div className="flex items-start justify-between gap-3 border-b border-border/80 px-5 py-4">
           <div>
             <p className="text-xs uppercase tracking-wide text-muted-foreground">
-              Diamond Sale Invoice
+              {`${metal} Sale Invoice`}
             </p>
             <h2 className="text-lg font-semibold text-foreground">
               {isNew
