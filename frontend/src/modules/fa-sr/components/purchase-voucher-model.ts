@@ -53,6 +53,8 @@ export interface PVDraft {
   /** Valuation voucher amounts (Calculation column is derived). */
   gold_rate: number | null;
   gold_due_voucher: number | null;
+  /** User-typed Calculation value for စိန်/ကျောတ်တန်ဖိုး (no auto formula). */
+  dia_due_calc: number | null;
   dia_due_voucher: number | null;
   deduct_due_voucher: number | null;
   let_khar_voucher: number | null;
@@ -189,6 +191,7 @@ export function emptyDraft(metal: FaSrPurchaseJewelleryType, mode: FaSrPurchaseM
     w_qty: null,
     gold_rate: null,
     gold_due_voucher: null,
+    dia_due_calc: null,
     dia_due_voucher: null,
     deduct_due_voucher: null,
     let_khar_voucher: null,
@@ -216,7 +219,7 @@ export interface Derived {
   w_dia_gold: number | null;
   w_total: number | null;
   gold_due_calc: number | null;
-  dia_due_calc: null;
+  dia_due_calc: number | null;
   item_value_calc: number | null;
   item_value_voucher: number;
   deduct_due_calc: number | null;
@@ -255,7 +258,9 @@ export function derive(d: PVDraft): Derived {
   const goldDueV = d.gold_due_voucher ?? 0;
   const diaDueV = d.dia_due_voucher ?? 0;
   const itemValueCalc =
-    goldDueCalc == null ? null : goldDueCalc + (d.dia_due_voucher ?? 0);
+    goldDueCalc == null
+      ? null
+      : goldDueCalc + (d.dia_due_calc ?? d.dia_due_voucher ?? 0);
   const itemValueVoucher = goldDueV + diaDueV;
   const deductDueCalc =
     rate == null || d.w_deduct == null ? null : kyatOf(d.w_deduct) * rate;
@@ -366,7 +371,7 @@ export function derive(d: PVDraft): Derived {
     w_dia_gold: diaGold,
     w_total: wTotal,
     gold_due_calc: goldDueCalc,
-    dia_due_calc: null,
+    dia_due_calc: d.dia_due_calc,
     item_value_calc: itemValueCalc,
     item_value_voucher: itemValueVoucher,
     deduct_due_calc: deductDueCalc,
@@ -437,6 +442,7 @@ export function fromApi(v: FaSrPurchaseVoucher): PVDraft {
       gold_rate?: number | null;
       gold_due?: number | null;
       dia_due?: number | null;
+      dia_due_calc?: number | null;
       deduct_due?: number | null;
       let_khar?: number | null;
     };
@@ -463,6 +469,7 @@ export function fromApi(v: FaSrPurchaseVoucher): PVDraft {
     w_qty: payload.weights?.qty ?? null,
     gold_rate: payload.valuation?.gold_rate ?? null,
     gold_due_voucher: payload.valuation?.gold_due ?? null,
+    dia_due_calc: payload.valuation?.dia_due_calc ?? null,
     dia_due_voucher: payload.valuation?.dia_due ?? null,
     deduct_due_voucher: payload.valuation?.deduct_due ?? null,
     let_khar_voucher: payload.valuation?.let_khar ?? null,
@@ -528,6 +535,7 @@ export function payloadOf(d: PVDraft, dv: Derived): FaSrPurchaseVoucherInput {
         gold_rate: d.gold_rate,
         gold_due: d.gold_due_voucher,
         dia_due: d.dia_due_voucher,
+        dia_due_calc: d.dia_due_calc,
         deduct_due: d.deduct_due_voucher,
         let_khar: d.let_khar_voucher,
         gold_due_calc: dv.gold_due_calc,

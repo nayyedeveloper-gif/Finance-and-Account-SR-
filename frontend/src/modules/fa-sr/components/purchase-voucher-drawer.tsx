@@ -903,21 +903,29 @@ export function PurchaseVoucherDrawer({ request, onClose, onSaved }: Props) {
                 </td>
                 <td className="px-2 py-1.5 text-right text-sm tabular-nums bg-muted/30">—</td>
               </tr>
-              {([
-                ["ရွှေဖိုးကျသင့်ငွေ", dv.gold_due_calc, "gold_due_voucher", draft.gold_due_voucher],
-                ["စိန်/ကျောတ်တန်ဖိုး ကျသင့်ငွေ", null, "dia_due_voucher", draft.dia_due_voucher],
-              ] as const).map(([label, calc, key, voucherVal]) => (
-                <tr key={key} className="border-b border-border/50">
-                  <td className="px-2 py-1.5 text-sm">{label}</td>
-                  <td className="px-2 py-1.5 text-right text-sm tabular-nums bg-muted/30">{calc == null ? "—" : fmtMoney(calc)}</td>
-                  <td className="w-28 px-1 py-1">
-                    {editable ? <DecimalInput className="h-9 text-sm text-right tabular-nums" value={voucherVal} onValue={(v) => patch({ [key]: v } as Partial<PVDraft>)} /> : <span className="block px-2 text-right tabular-nums">{fmtMoney(voucherVal)}</span>}
-                  </td>
-                  <td className="px-2 py-1.5 text-right text-sm tabular-nums bg-muted/30">
-                    {calc == null && voucherVal == null ? "—" : fmtMoney((calc ?? 0) - (voucherVal ?? 0))}
-                  </td>
-                </tr>
-              ))}
+              <tr className="border-b border-border/50">
+                <td className="px-2 py-1.5 text-sm">ရွှေဖိုးကျသင့်ငွေ</td>
+                <td className="px-2 py-1.5 text-right text-sm tabular-nums bg-muted/30">{dv.gold_due_calc == null ? "—" : fmtMoney(dv.gold_due_calc)}</td>
+                <td className="w-28 px-1 py-1">
+                  {editable ? <DecimalInput className="h-9 text-sm text-right tabular-nums" value={draft.gold_due_voucher} onValue={(v) => patch({ gold_due_voucher: v })} /> : <span className="block px-2 text-right tabular-nums">{fmtMoney(draft.gold_due_voucher)}</span>}
+                </td>
+                <td className="px-2 py-1.5 text-right text-sm tabular-nums bg-muted/30">
+                  {dv.gold_due_calc == null && draft.gold_due_voucher == null ? "—" : fmtMoney((dv.gold_due_calc ?? 0) - (draft.gold_due_voucher ?? 0))}
+                </td>
+              </tr>
+              {/* စိန်/ကျောတ်တန်ဖိုး — Calculation is user-typed (no auto formula). */}
+              <tr className="border-b border-border/50">
+                <td className="px-2 py-1.5 text-sm">စိန်/ကျောတ်တန်ဖိုး ကျသင့်ငွေ</td>
+                <td className="w-28 px-1 py-1 bg-muted/30">
+                  {editable ? <DecimalInput className="h-9 text-sm text-right tabular-nums" value={draft.dia_due_calc} onValue={(v) => patch({ dia_due_calc: v })} /> : <span className="block px-2 text-right tabular-nums">{draft.dia_due_calc == null ? "—" : fmtMoney(draft.dia_due_calc)}</span>}
+                </td>
+                <td className="w-28 px-1 py-1">
+                  {editable ? <DecimalInput className="h-9 text-sm text-right tabular-nums" value={draft.dia_due_voucher} onValue={(v) => patch({ dia_due_voucher: v })} /> : <span className="block px-2 text-right tabular-nums">{fmtMoney(draft.dia_due_voucher)}</span>}
+                </td>
+                <td className="px-2 py-1.5 text-right text-sm tabular-nums bg-muted/30">
+                  {draft.dia_due_calc == null && draft.dia_due_voucher == null ? "—" : fmtMoney((draft.dia_due_calc ?? 0) - (draft.dia_due_voucher ?? 0))}
+                </td>
+              </tr>
               <tr className="border-b border-border/50 bg-muted/20">
                 <td className="px-2 py-1.5 text-sm font-medium">ပစ္စည်းတန်ဖိုးကျသင့်ငွေ</td>
                 <td className="px-2 py-1.5 text-right text-sm tabular-nums bg-muted/30 font-medium">{fmtMoney(dv.item_value_calc)}</td>
