@@ -28,7 +28,6 @@ import {
   TableBody,
   TableCell,
   TableHead,
-  TableHeader,
   TableRow,
 } from "@/components/ui/table";
 import { BarChart3, Download, Loader2, Printer } from "lucide-react";
@@ -74,6 +73,22 @@ const fmtQty = (n: number) =>
 const fmtAmt = (n: number) => formatMoney(Number(n || 0));
 const cell = (n: number, amount = false) =>
   Number(n || 0) === 0 ? "" : amount ? fmtAmt(n) : fmtQty(n);
+
+/* Sticky header/column classes — Row 1 is h-9 (36px), Row 2 is h-8 (32px),
+   so rowSpan=2 cells are h-[68px]. Plain <thead> is used because the shared
+   TableHeader forces [&_th]:top-0 which breaks Row-2 pinning. */
+const THEAD = "[&_tr]:border-b [&_tr]:hover:bg-transparent";
+const TH_BASE =
+  "bg-slate-100 dark:bg-slate-800 border-b border-r border-slate-200 dark:border-slate-700";
+const TH1 = `${TH_BASE} sticky top-0 z-20`;
+const TH1_SPAN = `${TH1} h-[68px] align-middle`;
+const TH1_CORNER = `${TH1_SPAN} left-0 z-30`;
+const TH2 = `${TH_BASE} sticky top-9 z-20 h-8`;
+const TD_FIRST = "sticky left-0 z-10 bg-white dark:bg-slate-900";
+const TD_FIRST_GT = "sticky left-0 z-10 bg-slate-50 dark:bg-slate-800/95";
+const GT_ROW =
+  "bg-slate-50 font-semibold hover:bg-slate-50 dark:bg-slate-800/95 dark:hover:bg-slate-800/95";
+const TABLE_CONTAINER = "max-h-none border-border/70";
 
 /* ---------------------------------------------------------------- */
 
@@ -129,59 +144,57 @@ function PillTabs<T extends string | number>({
 
 function PriceRangeTable({ d }: { d: FaSrReportPriceRangeData }) {
   return (
-    <div className="overflow-x-auto rounded-lg border border-border/70">
-      <Table>
-        <TableHeader>
-          <TableRow className="hover:bg-transparent">
-            <TableHead rowSpan={2} className="sticky left-0 z-10 bg-muted/60 align-middle text-xs font-medium uppercase tracking-wide">
-              Item Category
+    <Table containerClassName={TABLE_CONTAINER}>
+      <thead className={THEAD}>
+        <TableRow className="h-9 hover:bg-transparent">
+          <TableHead rowSpan={2} className={cn(TH1_CORNER, "text-xs font-medium uppercase tracking-wide")}>
+            Item Category
+          </TableHead>
+          {d.tiers.map((t) => (
+            <TableHead key={t} colSpan={2} className={cn(TH1, "text-center text-xs font-medium uppercase tracking-wide")}>
+              {t}
             </TableHead>
-            {d.tiers.map((t) => (
-              <TableHead key={t} colSpan={2} className="border-l border-border/60 text-center text-xs font-medium uppercase tracking-wide">
-                {t}
-              </TableHead>
-            ))}
-            <TableHead colSpan={2} className="border-l border-border/60 text-center text-xs font-medium uppercase tracking-wide">
-              Total
-            </TableHead>
-          </TableRow>
-          <TableRow className="hover:bg-transparent">
-            {d.tiers.map((t) => (
-              <SubTh key={t} first />
-            ))}
-            <SubTh last />
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {d.rows.map((r) => (
-            <TableRow key={r.category}>
-              <TableCell className="sticky left-0 z-10 bg-background text-sm font-medium">{r.category}</TableCell>
-              {r.buckets.map((b, i) => (
-                <GroupCells key={i} qty={b.qty} amount={b.amount} />
-              ))}
-              <TableCell className="border-l border-border/60 text-right text-sm font-semibold">{cell(r.total_qty)}</TableCell>
-              <TableCell className="text-right text-sm font-semibold">{cell(r.total_amount, true)}</TableCell>
-            </TableRow>
           ))}
-          <TableRow className="bg-muted/40 font-semibold hover:bg-muted/40">
-            <TableCell className="sticky left-0 z-10 bg-muted/40 text-sm">Grand Total</TableCell>
-            {d.grand_total.buckets.map((b, i) => (
-              <GroupCells key={i} qty={b.qty} amount={b.amount} bold />
+          <TableHead colSpan={2} className={cn(TH1, "text-center text-xs font-medium uppercase tracking-wide")}>
+            Total
+          </TableHead>
+        </TableRow>
+        <TableRow className="h-8 hover:bg-transparent">
+          {d.tiers.map((t) => (
+            <SubTh key={t} />
+          ))}
+          <SubTh />
+        </TableRow>
+      </thead>
+      <TableBody>
+        {d.rows.map((r) => (
+          <TableRow key={r.category}>
+            <TableCell className={cn(TD_FIRST, "text-sm font-medium")}>{r.category}</TableCell>
+            {r.buckets.map((b, i) => (
+              <GroupCells key={i} qty={b.qty} amount={b.amount} />
             ))}
-            <TableCell className="border-l border-border/60 text-right text-sm">{cell(d.grand_total.total_qty)}</TableCell>
-            <TableCell className="text-right text-sm">{cell(d.grand_total.total_amount, true)}</TableCell>
+            <TableCell className="border-l border-border/60 text-right text-sm font-semibold">{cell(r.total_qty)}</TableCell>
+            <TableCell className="text-right text-sm font-semibold">{cell(r.total_amount, true)}</TableCell>
           </TableRow>
-        </TableBody>
-      </Table>
-    </div>
+        ))}
+        <TableRow className={GT_ROW}>
+          <TableCell className={cn(TD_FIRST_GT, "text-sm")}>Grand Total</TableCell>
+          {d.grand_total.buckets.map((b, i) => (
+            <GroupCells key={i} qty={b.qty} amount={b.amount} bold />
+          ))}
+          <TableCell className="border-l border-border/60 text-right text-sm">{cell(d.grand_total.total_qty)}</TableCell>
+          <TableCell className="text-right text-sm">{cell(d.grand_total.total_amount, true)}</TableCell>
+        </TableRow>
+      </TableBody>
+    </Table>
   );
 }
 
-function SubTh({ first, last }: { first?: boolean; last?: boolean }) {
+function SubTh() {
   return (
     <>
-      <TableHead className={cn("w-[60px] text-center text-[11px]", (first || last) && "border-l border-border/60")}>Qty</TableHead>
-      <TableHead className="w-[90px] text-center text-[11px]">Amount</TableHead>
+      <TableHead className={cn(TH2, "w-[60px] text-center text-[11px]")}>Qty</TableHead>
+      <TableHead className={cn(TH2, "w-[90px] text-center text-[11px]")}>Amount</TableHead>
     </>
   );
 }
@@ -214,8 +227,8 @@ function MovementTable({
 }) {
   const p = d.purchase_columns;
   const s = d.sale_columns;
-  const th = (label: string, extra?: string) => (
-    <TableHead className={cn("whitespace-nowrap text-center text-xs font-medium uppercase tracking-wide", extra)}>
+  const th = (label: string) => (
+    <TableHead className={cn(TH2, "whitespace-nowrap text-center text-xs font-medium uppercase tracking-wide")}>
       {label}
     </TableHead>
   );
@@ -241,46 +254,44 @@ function MovementTable({
   const isAmount = openLabel.includes("Amount");
 
   return (
-    <div className="overflow-x-auto rounded-lg border border-border/70">
-      <Table>
-        <TableHeader>
-          <TableRow className="hover:bg-transparent">
-            <TableHead rowSpan={2} className="sticky left-0 z-10 bg-muted/60 align-middle text-xs font-medium uppercase tracking-wide">
-              Item Category
-            </TableHead>
-            <TableHead rowSpan={2} className="align-middle text-center text-xs font-medium uppercase tracking-wide">{openLabel}</TableHead>
-            <TableHead colSpan={p.length + 1} className="border-l border-border/60 text-center text-xs font-medium uppercase tracking-wide">
-              Internal Purchase
-            </TableHead>
-            <TableHead colSpan={s.length + 1} className="border-l border-border/60 text-center text-xs font-medium uppercase tracking-wide">
-              Internal Sale
-            </TableHead>
-            <TableHead rowSpan={2} className="border-l border-border/60 align-middle text-center text-xs font-medium uppercase tracking-wide">Melting</TableHead>
-            <TableHead rowSpan={2} className="align-middle text-center text-xs font-medium uppercase tracking-wide">Recreation</TableHead>
-            <TableHead rowSpan={2} className="align-middle text-center text-xs font-medium uppercase tracking-wide">Sold</TableHead>
-            <TableHead rowSpan={2} className="border-l border-border/60 align-middle text-center text-xs font-medium uppercase tracking-wide">{closeLabel}</TableHead>
+    <Table containerClassName={TABLE_CONTAINER}>
+      <thead className={THEAD}>
+        <TableRow className="h-9 hover:bg-transparent">
+          <TableHead rowSpan={2} className={cn(TH1_CORNER, "text-xs font-medium uppercase tracking-wide")}>
+            Item Category
+          </TableHead>
+          <TableHead rowSpan={2} className={cn(TH1_SPAN, "text-center text-xs font-medium uppercase tracking-wide")}>{openLabel}</TableHead>
+          <TableHead colSpan={p.length + 1} className={cn(TH1, "text-center text-xs font-medium uppercase tracking-wide")}>
+            Internal Purchase
+          </TableHead>
+          <TableHead colSpan={s.length + 1} className={cn(TH1, "text-center text-xs font-medium uppercase tracking-wide")}>
+            Internal Sale
+          </TableHead>
+          <TableHead rowSpan={2} className={cn(TH1_SPAN, "text-center text-xs font-medium uppercase tracking-wide")}>Melting</TableHead>
+          <TableHead rowSpan={2} className={cn(TH1_SPAN, "text-center text-xs font-medium uppercase tracking-wide")}>Recreation</TableHead>
+          <TableHead rowSpan={2} className={cn(TH1_SPAN, "text-center text-xs font-medium uppercase tracking-wide")}>Sold</TableHead>
+          <TableHead rowSpan={2} className={cn(TH1_SPAN, "text-center text-xs font-medium uppercase tracking-wide")}>{closeLabel}</TableHead>
+        </TableRow>
+        <TableRow className="h-8 hover:bg-transparent">
+          {p.map((c) => th(c))}
+          {th("Total Inter Purchase")}
+          {s.map((c) => th(c))}
+          {th("Total Inter Sale")}
+        </TableRow>
+      </thead>
+      <TableBody>
+        {rows.map((r) => (
+          <TableRow key={r.category}>
+            <TableCell className={cn(TD_FIRST, "text-sm font-medium")}>{r.category}</TableCell>
+            {renderCells(r, isAmount)}
           </TableRow>
-          <TableRow className="hover:bg-transparent">
-            {p.map((c) => th(c, "border-l border-border/40"))}
-            {th("Total Inter Purchase", "border-l border-border/50")}
-            {s.map((c, i) => th(c, i === 0 ? "border-l border-border/60" : "border-l border-border/40"))}
-            {th("Total Inter Sale", "border-l border-border/50")}
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {rows.map((r) => (
-            <TableRow key={r.category}>
-              <TableCell className="sticky left-0 z-10 bg-background text-sm font-medium">{r.category}</TableCell>
-              {renderCells(r, isAmount)}
-            </TableRow>
-          ))}
-          <TableRow className="bg-muted/40 font-semibold hover:bg-muted/40">
-            <TableCell className="sticky left-0 z-10 bg-muted/40 text-sm">Grand Total</TableCell>
-            {renderCells(grand, isAmount, true)}
-          </TableRow>
-        </TableBody>
-      </Table>
-    </div>
+        ))}
+        <TableRow className={GT_ROW}>
+          <TableCell className={cn(TD_FIRST_GT, "text-sm")}>Grand Total</TableCell>
+          {renderCells(grand, isAmount, true)}
+        </TableRow>
+      </TableBody>
+    </Table>
   );
 }
 
@@ -296,45 +307,43 @@ function BalanceTable({ d }: { d: FaSrReportBalanceData }) {
     </>
   );
   return (
-    <div className="overflow-x-auto rounded-lg border border-border/70">
-      <Table>
-        <TableHeader>
-          <TableRow className="hover:bg-transparent">
-            <TableHead rowSpan={2} className="sticky left-0 z-10 bg-muted/60 align-middle text-xs font-medium uppercase tracking-wide">
-              Item Category
+    <Table containerClassName={TABLE_CONTAINER}>
+      <thead className={THEAD}>
+        <TableRow className="h-9 hover:bg-transparent">
+          <TableHead rowSpan={2} className={cn(TH1_CORNER, "text-xs font-medium uppercase tracking-wide")}>
+            Item Category
+          </TableHead>
+          {["Diamond", "Diamond (GIA)", "Gem", "Total"].map((g) => (
+            <TableHead key={g} colSpan={2} className={cn(TH1, "text-center text-xs font-medium uppercase tracking-wide")}>
+              {g}
             </TableHead>
-            {["Diamond", "Diamond (GIA)", "Gem", "Total"].map((g) => (
-              <TableHead key={g} colSpan={2} className="border-l border-border/60 text-center text-xs font-medium uppercase tracking-wide">
-                {g}
-              </TableHead>
-            ))}
-          </TableRow>
-          <TableRow className="hover:bg-transparent">
-            {[0, 1, 2, 3].map((i) => (
-              <SubTh key={i} first />
-            ))}
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {d.rows.map((r) => (
-            <TableRow key={r.category}>
-              <TableCell className="sticky left-0 z-10 bg-background text-sm font-medium">{r.category}</TableCell>
-              {cells(r.diamond)}
-              {cells(r.gia)}
-              {cells(r.gem)}
-              {cells(r.total)}
-            </TableRow>
           ))}
-          <TableRow className="bg-muted/40 font-semibold hover:bg-muted/40">
-            <TableCell className="sticky left-0 z-10 bg-muted/40 text-sm">Grand Total</TableCell>
-            {cells(d.grand_total.diamond, true)}
-            {cells(d.grand_total.gia, true)}
-            {cells(d.grand_total.gem, true)}
-            {cells(d.grand_total.total, true)}
+        </TableRow>
+        <TableRow className="h-8 hover:bg-transparent">
+          {[0, 1, 2, 3].map((i) => (
+            <SubTh key={i} />
+          ))}
+        </TableRow>
+      </thead>
+      <TableBody>
+        {d.rows.map((r) => (
+          <TableRow key={r.category}>
+            <TableCell className={cn(TD_FIRST, "text-sm font-medium")}>{r.category}</TableCell>
+            {cells(r.diamond)}
+            {cells(r.gia)}
+            {cells(r.gem)}
+            {cells(r.total)}
           </TableRow>
-        </TableBody>
-      </Table>
-    </div>
+        ))}
+        <TableRow className={GT_ROW}>
+          <TableCell className={cn(TD_FIRST_GT, "text-sm")}>Grand Total</TableCell>
+          {cells(d.grand_total.diamond, true)}
+          {cells(d.grand_total.gia, true)}
+          {cells(d.grand_total.gem, true)}
+          {cells(d.grand_total.total, true)}
+        </TableRow>
+      </TableBody>
+    </Table>
   );
 }
 
