@@ -527,6 +527,18 @@ export function composeNrc(parts: NrcParts): string | null {
   return `${state.en}/${township.en}(${citizen.en})${digits}`;
 }
 
+/**
+ * Best-effort text for a partially filled registered NRC — keeps whatever
+ * parts the user picked as free text instead of silently saving null.
+ * On re-open it fails parseNrc and surfaces in "မရှိ / အခြား" mode intact.
+ */
+export function partialNrcText(parts: NrcParts): string | null {
+  const v =
+    `${parts.state}${parts.township ? `/${parts.township}` : ""}` +
+    `${parts.citizenship ? `(${parts.citizenship})` : ""}${parts.digits}`;
+  return v.trim() || null;
+}
+
 /** Parse a stored "12/TAMANA(N)123456" (or mm-labelled variant) back into parts. */
 export function parseNrc(raw: string | null | undefined): NrcParts | null {
   const v = (raw ?? "").trim();

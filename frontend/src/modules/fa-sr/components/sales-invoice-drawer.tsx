@@ -23,6 +23,7 @@ import {
   composeNrc,
   normalizeBurmeseNrc,
   parseNrc,
+  partialNrcText,
   toMmDigits,
 } from "@/modules/fa-sr/nrc-data";
 import {
@@ -311,7 +312,9 @@ export function SalesInvoiceDrawer({ request, onClose, onSaved }: Props) {
         const st = NRC_STATES.find((s) => s.mm === next.state || s.en === next.state);
         if (tw && st && tw.state !== st.value) next.township = "";
       }
-      setRow((r) => (r ? { ...r, nrc_no: composeNrc(next) } : r));
+      setRow((r) =>
+        r ? { ...r, nrc_no: composeNrc(next) ?? partialNrcText(next) } : r,
+      );
       return next;
     });
   };
