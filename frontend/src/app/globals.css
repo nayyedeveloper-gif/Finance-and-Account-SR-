@@ -250,3 +250,25 @@
     @apply bg-popover text-popover-foreground;
   }
 }
+
+/* ------------------------------------------------------------------ */
+/* Report table header tints (F&A SR Reports)                          */
+/* Opaque base surface + translucent tint via layered background-image, */
+/* so sticky <th> cells never bleed scrolled rows through.             */
+/* ------------------------------------------------------------------ */
+.rpt-hd-blue    { background-color: #fff; background-image: linear-gradient(rgb(219 234 254 / 0.70), rgb(219 234 254 / 0.70)); }
+.dark .rpt-hd-blue    { background-color: #0f172a; background-image: linear-gradient(rgb(30 58 138 / 0.40), rgb(30 58 138 / 0.40)); }
+.rpt-hd-emerald { background-color: #fff; background-image: linear-gradient(rgb(209 250 229 / 0.60), rgb(209 250 229 / 0.60)); }
+.dark .rpt-hd-emerald { background-color: #0f172a; background-image: linear-gradient(rgb(6 78 59 / 0.35), rgb(6 78 59 / 0.35)); }
+.rpt-hd-amber   { background-color: #fff; background-image: linear-gradient(rgb(254 243 199 / 0.60), rgb(254 243 199 / 0.60)); }
+.dark .rpt-hd-amber   { background-color: #0f172a; background-image: linear-gradient(rgb(120 53 15 / 0.35), rgb(120 53 15 / 0.35)); }
+.rpt-hd-purple  { background-color: #fff; background-image: linear-gradient(rgb(243 232 255 / 0.60), rgb(243 232 255 / 0.60)); }
+.dark .rpt-hd-purple  { background-color: #0f172a; background-image: linear-gradient(rgb(88 28 135 / 0.35), rgb(88 28 135 / 0.35)); }
+.rpt-hd-rose    { background-color: #fff; background-image: linear-gradient(rgb(255 228 230 / 0.60), rgb(255 228 230 / 0.60)); }
+.dark .rpt-hd-rose    { background-color: #0f172a; background-image: linear-gradient(rgb(136 19 55 / 0.35), rgb(136 19 55 / 0.35)); }
+.rpt-hd-sky     { background-color: #fff; background-image: linear-gradient(rgb(224 242 254 / 0.60), rgb(224 242 254 / 0.60)); }
+.dark .rpt-hd-sky     { background-color: #0f172a; background-image: linear-gradient(rgb(12 74 110 / 0.35), rgb(12 74 110 / 0.35)); }
+.rpt-hd-indigo  { background-color: #fff; background-image: linear-gradient(rgb(224 231 255 / 0.60), rgb(224 231 255 / 0.60)); }
+.dark .rpt-hd-indigo  { background-color: #0f172a; background-image: linear-gradient(rgb(49 46 129 / 0.35), rgb(49 46 129 / 0.35)); }
+.rpt-hd-teal    { background-color: #fff; background-image: linear-gradient(rgb(204 251 241 / 0.60), rgb(204 251 241 / 0.60)); }
+.dark .rpt-hd-teal    { background-color: #0f172a; background-image: linear-gradient(rgb(19 78 74 / 0.35), rgb(19 78 74 / 0.35)); }

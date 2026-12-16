@@ -76,19 +76,51 @@ const cell = (n: number, amount = false) =>
 
 /* Sticky header/column classes — Row 1 is h-9 (36px), Row 2 is h-8 (32px),
    so rowSpan=2 cells are h-[68px]. Plain <thead> is used because the shared
-   TableHeader forces [&_th]:top-0 which breaks Row-2 pinning. */
+   TableHeader forces [&_th]:top-0 which breaks Row-2 pinning. Tinted sticky
+   headers use the rpt-hd-* classes from globals.css (opaque base + layered
+   tint) so scrolling rows never bleed through. */
 const THEAD = "[&_tr]:border-b [&_tr]:hover:bg-transparent";
-const TH_BASE =
-  "bg-slate-100 dark:bg-slate-800 border-b border-r border-slate-200 dark:border-slate-700";
-const TH1 = `${TH_BASE} sticky top-0 z-20`;
-const TH1_SPAN = `${TH1} h-[68px] align-middle`;
+const TH_BORDER = "border-b border-r border-slate-200 dark:border-slate-700";
+const TH_NEUTRAL = "bg-slate-100 dark:bg-slate-800";
+const TH_POS1 = `sticky top-0 z-20 ${TH_BORDER}`;
+const TH_POS1_SPAN = `${TH_POS1} h-[68px] align-middle`;
+const TH_POS2 = `sticky top-9 z-20 h-8 ${TH_BORDER}`;
+const TH1 = `${TH_NEUTRAL} ${TH_POS1}`;
+const TH1_SPAN = `${TH_NEUTRAL} ${TH_POS1_SPAN}`;
 const TH1_CORNER = `${TH1_SPAN} left-0 z-30`;
-const TH2 = `${TH_BASE} sticky top-9 z-20 h-8`;
+const TH2 = `${TH_NEUTRAL} ${TH_POS2}`;
 const TD_FIRST = "sticky left-0 z-10 bg-white dark:bg-slate-900";
 const TD_FIRST_GT = "sticky left-0 z-10 bg-slate-50 dark:bg-slate-800/95";
 const GT_ROW =
   "bg-slate-50 font-semibold hover:bg-slate-50 dark:bg-slate-800/95 dark:hover:bg-slate-800/95";
 const TABLE_CONTAINER = "max-h-none border-border/70";
+
+/* Semantic column accents */
+const HD_BLUE = "rpt-hd-blue text-blue-700 dark:text-blue-300";
+const HD_EMERALD = "rpt-hd-emerald text-emerald-700 dark:text-emerald-300";
+const HD_AMBER = "rpt-hd-amber text-amber-700 dark:text-amber-300";
+const HD_PURPLE = "rpt-hd-purple text-purple-700 dark:text-purple-300";
+const HD_ROSE = "rpt-hd-rose text-rose-700 dark:text-rose-300";
+const HD_SKY = "rpt-hd-sky text-sky-700 dark:text-sky-300";
+const HD_INDIGO = "rpt-hd-indigo text-indigo-700 dark:text-indigo-300";
+const HD_TEAL = "rpt-hd-teal text-teal-700 dark:text-teal-300";
+
+const C_OPEN = "bg-slate-50/80 dark:bg-slate-800/40";
+const C_PURCHASE = "bg-emerald-50/60 dark:bg-emerald-950/25";
+const C_SALE = "bg-amber-50/60 dark:bg-amber-950/25";
+const C_ADJUST = "bg-purple-50/50 dark:bg-purple-950/20";
+const C_SOLD = "bg-rose-50/60 dark:bg-rose-950/25";
+const C_CLOSE = "bg-blue-50/80 dark:bg-blue-950/35";
+const C_TOTAL1 = "bg-blue-50/70 dark:bg-blue-950/30";
+const C_SKY = "bg-sky-50/50 dark:bg-sky-950/20";
+const C_INDIGO = "bg-indigo-50/50 dark:bg-indigo-950/20";
+const C_TEAL = "bg-teal-50/50 dark:bg-teal-950/20";
+
+const V_EMERALD = "text-emerald-700 dark:text-emerald-400";
+const V_AMBER = "text-amber-700 dark:text-amber-400";
+const V_PURPLE = "text-purple-700 dark:text-purple-300";
+const V_ROSE = "text-rose-700 dark:text-rose-400";
+const V_BLUE = "text-blue-700 dark:text-blue-300";
 
 /* ---------------------------------------------------------------- */
 
@@ -155,7 +187,7 @@ function PriceRangeTable({ d }: { d: FaSrReportPriceRangeData }) {
               {t}
             </TableHead>
           ))}
-          <TableHead colSpan={2} className={cn(TH1, "text-center text-xs font-medium uppercase tracking-wide")}>
+          <TableHead colSpan={2} className={cn(TH_POS1, HD_BLUE, "text-center text-xs font-medium uppercase tracking-wide")}>
             Total
           </TableHead>
         </TableRow>
@@ -163,7 +195,7 @@ function PriceRangeTable({ d }: { d: FaSrReportPriceRangeData }) {
           {d.tiers.map((t) => (
             <SubTh key={t} />
           ))}
-          <SubTh />
+          <SubTh hd={HD_BLUE} />
         </TableRow>
       </thead>
       <TableBody>
@@ -173,8 +205,8 @@ function PriceRangeTable({ d }: { d: FaSrReportPriceRangeData }) {
             {r.buckets.map((b, i) => (
               <GroupCells key={i} qty={b.qty} amount={b.amount} />
             ))}
-            <TableCell className="border-l border-border/60 text-right text-sm font-semibold">{cell(r.total_qty)}</TableCell>
-            <TableCell className="text-right text-sm font-semibold">{cell(r.total_amount, true)}</TableCell>
+            <TableCell className={cn(C_TOTAL1, V_BLUE, "text-right text-sm font-semibold")}>{cell(r.total_qty)}</TableCell>
+            <TableCell className={cn(C_TOTAL1, V_BLUE, "text-right text-sm font-semibold")}>{cell(r.total_amount, true)}</TableCell>
           </TableRow>
         ))}
         <TableRow className={GT_ROW}>
@@ -182,19 +214,20 @@ function PriceRangeTable({ d }: { d: FaSrReportPriceRangeData }) {
           {d.grand_total.buckets.map((b, i) => (
             <GroupCells key={i} qty={b.qty} amount={b.amount} bold />
           ))}
-          <TableCell className="border-l border-border/60 text-right text-sm">{cell(d.grand_total.total_qty)}</TableCell>
-          <TableCell className="text-right text-sm">{cell(d.grand_total.total_amount, true)}</TableCell>
+          <TableCell className={cn(C_TOTAL1, V_BLUE, "text-right text-sm")}>{cell(d.grand_total.total_qty)}</TableCell>
+          <TableCell className={cn(C_TOTAL1, V_BLUE, "text-right text-sm")}>{cell(d.grand_total.total_amount, true)}</TableCell>
         </TableRow>
       </TableBody>
     </Table>
   );
 }
 
-function SubTh() {
+function SubTh({ hd }: { hd?: string }) {
+  const cls = hd ? `${TH_POS2} ${hd}` : TH2;
   return (
     <>
-      <TableHead className={cn(TH2, "w-[60px] text-center text-[11px]")}>Qty</TableHead>
-      <TableHead className={cn(TH2, "w-[90px] text-center text-[11px]")}>Amount</TableHead>
+      <TableHead className={cn(cls, "w-[60px] text-center text-[11px]")}>Qty</TableHead>
+      <TableHead className={cn(cls, "w-[90px] text-center text-[11px]")}>Amount</TableHead>
     </>
   );
 }
@@ -202,8 +235,8 @@ function SubTh() {
 function GroupCells({ qty, amount, bold }: { qty: number; amount: number; bold?: boolean }) {
   return (
     <>
-      <TableCell className={cn("border-l border-border/40 text-right text-sm", bold && "font-semibold")}>{cell(qty)}</TableCell>
-      <TableCell className={cn("text-right text-sm", bold && "font-semibold")}>{cell(amount, true)}</TableCell>
+      <TableCell className={cn("text-right text-sm", bold && "font-semibold")}>{cell(qty)}</TableCell>
+      <TableCell className={cn("border-r border-slate-200/80 text-right text-sm dark:border-slate-700/80", bold && "font-semibold")}>{cell(amount, true)}</TableCell>
     </>
   );
 }
@@ -227,27 +260,27 @@ function MovementTable({
 }) {
   const p = d.purchase_columns;
   const s = d.sale_columns;
-  const th = (label: string) => (
-    <TableHead className={cn(TH2, "whitespace-nowrap text-center text-xs font-medium uppercase tracking-wide")}>
+  const th = (label: string, hd?: string) => (
+    <TableHead className={cn(hd ? `${TH_POS2} ${hd}` : TH2, "whitespace-nowrap text-center text-xs font-medium uppercase tracking-wide")}>
       {label}
     </TableHead>
   );
 
   const renderCells = (r: Omit<FaSrReportMovementRow, "category">, amount: boolean, bold = false) => (
     <>
-      <TableCell className={cn("text-right text-sm", bold && "font-semibold")}>{cell(r.opening, amount)}</TableCell>
+      <TableCell className={cn(C_OPEN, "text-right text-sm", bold && "font-semibold")}>{cell(r.opening, amount)}</TableCell>
       {p.map((c) => (
-        <TableCell key={`p-${c}`} className={cn("text-right text-sm", bold && "font-semibold")}>{cell(r.purchase[c] ?? 0, amount)}</TableCell>
+        <TableCell key={`p-${c}`} className={cn(C_PURCHASE, V_EMERALD, "text-right text-sm", bold && "font-semibold")}>{cell(r.purchase[c] ?? 0, amount)}</TableCell>
       ))}
-      <TableCell className={cn("border-l border-border/50 text-right text-sm", bold && "font-semibold")}>{cell(r.total_purchase, amount)}</TableCell>
+      <TableCell className={cn(C_PURCHASE, V_EMERALD, "border-l border-border/50 text-right text-sm", bold && "font-semibold")}>{cell(r.total_purchase, amount)}</TableCell>
       {s.map((c) => (
-        <TableCell key={`s-${c}`} className={cn("text-right text-sm", bold && "font-semibold")}>{cell(r.sale[c] ?? 0, amount)}</TableCell>
+        <TableCell key={`s-${c}`} className={cn(C_SALE, V_AMBER, "text-right text-sm", bold && "font-semibold")}>{cell(r.sale[c] ?? 0, amount)}</TableCell>
       ))}
-      <TableCell className={cn("border-l border-border/50 text-right text-sm", bold && "font-semibold")}>{cell(r.total_sale, amount)}</TableCell>
-      <TableCell className={cn("border-l border-border/50 text-right text-sm", bold && "font-semibold")}>{cell(r.melting, amount)}</TableCell>
-      <TableCell className={cn("text-right text-sm", bold && "font-semibold")}>{cell(r.recreation, amount)}</TableCell>
-      <TableCell className={cn("text-right text-sm", bold && "font-semibold")}>{cell(r.sold, amount)}</TableCell>
-      <TableCell className={cn("border-l border-border/50 text-right text-sm", bold && "font-semibold")}>{cell(r.closing, amount)}</TableCell>
+      <TableCell className={cn(C_SALE, V_AMBER, "border-l border-border/50 text-right text-sm", bold && "font-semibold")}>{cell(r.total_sale, amount)}</TableCell>
+      <TableCell className={cn(C_ADJUST, V_PURPLE, "border-l border-border/50 text-right text-sm", bold && "font-semibold")}>{cell(r.melting, amount)}</TableCell>
+      <TableCell className={cn(C_ADJUST, V_PURPLE, "text-right text-sm", bold && "font-semibold")}>{cell(r.recreation, amount)}</TableCell>
+      <TableCell className={cn(C_SOLD, V_ROSE, "text-right text-sm", bold && "font-semibold")}>{cell(r.sold, amount)}</TableCell>
+      <TableCell className={cn(C_CLOSE, V_BLUE, "border-l border-border/50 text-right text-sm", bold && "font-semibold")}>{cell(r.closing, amount)}</TableCell>
     </>
   );
 
@@ -261,22 +294,22 @@ function MovementTable({
             Item Category
           </TableHead>
           <TableHead rowSpan={2} className={cn(TH1_SPAN, "text-center text-xs font-medium uppercase tracking-wide")}>{openLabel}</TableHead>
-          <TableHead colSpan={p.length + 1} className={cn(TH1, "text-center text-xs font-medium uppercase tracking-wide")}>
+          <TableHead colSpan={p.length + 1} className={cn(TH_POS1, HD_EMERALD, "text-center text-xs font-medium uppercase tracking-wide")}>
             Internal Purchase
           </TableHead>
-          <TableHead colSpan={s.length + 1} className={cn(TH1, "text-center text-xs font-medium uppercase tracking-wide")}>
+          <TableHead colSpan={s.length + 1} className={cn(TH_POS1, HD_AMBER, "text-center text-xs font-medium uppercase tracking-wide")}>
             Internal Sale
           </TableHead>
-          <TableHead rowSpan={2} className={cn(TH1_SPAN, "text-center text-xs font-medium uppercase tracking-wide")}>Melting</TableHead>
-          <TableHead rowSpan={2} className={cn(TH1_SPAN, "text-center text-xs font-medium uppercase tracking-wide")}>Recreation</TableHead>
-          <TableHead rowSpan={2} className={cn(TH1_SPAN, "text-center text-xs font-medium uppercase tracking-wide")}>Sold</TableHead>
-          <TableHead rowSpan={2} className={cn(TH1_SPAN, "text-center text-xs font-medium uppercase tracking-wide")}>{closeLabel}</TableHead>
+          <TableHead rowSpan={2} className={cn(TH_POS1_SPAN, HD_PURPLE, "text-center text-xs font-medium uppercase tracking-wide")}>Melting</TableHead>
+          <TableHead rowSpan={2} className={cn(TH_POS1_SPAN, HD_PURPLE, "text-center text-xs font-medium uppercase tracking-wide")}>Recreation</TableHead>
+          <TableHead rowSpan={2} className={cn(TH_POS1_SPAN, HD_ROSE, "text-center text-xs font-medium uppercase tracking-wide")}>Sold</TableHead>
+          <TableHead rowSpan={2} className={cn(TH_POS1_SPAN, HD_BLUE, "text-center text-xs font-medium uppercase tracking-wide")}>{closeLabel}</TableHead>
         </TableRow>
         <TableRow className="h-8 hover:bg-transparent">
-          {p.map((c) => th(c))}
-          {th("Total Inter Purchase")}
-          {s.map((c) => th(c))}
-          {th("Total Inter Sale")}
+          {p.map((c) => th(c, HD_EMERALD))}
+          {th("Total Inter Purchase", HD_EMERALD)}
+          {s.map((c) => th(c, HD_AMBER))}
+          {th("Total Inter Sale", HD_AMBER)}
         </TableRow>
       </thead>
       <TableBody>
@@ -300,10 +333,16 @@ function MovementTable({
 /* ---------------------------------------------------------------- */
 
 function BalanceTable({ d }: { d: FaSrReportBalanceData }) {
-  const cells = (v: { qty: number; amount: number }, bold = false) => (
+  const groups = [
+    { label: "Diamond", hd: HD_SKY, bg: C_SKY, val: "" },
+    { label: "Diamond (GIA)", hd: HD_INDIGO, bg: C_INDIGO, val: "" },
+    { label: "Gem", hd: HD_TEAL, bg: C_TEAL, val: "" },
+    { label: "Total", hd: HD_BLUE, bg: C_CLOSE, val: V_BLUE },
+  ];
+  const cells = (v: { qty: number; amount: number }, bg: string, val: string, bold = false) => (
     <>
-      <TableCell className={cn("text-right text-sm", bold && "font-semibold")}>{cell(v.qty)}</TableCell>
-      <TableCell className={cn("text-right text-sm", bold && "font-semibold")}>{cell(v.amount, true)}</TableCell>
+      <TableCell className={cn(bg, val, "text-right text-sm", bold && "font-semibold")}>{cell(v.qty)}</TableCell>
+      <TableCell className={cn(bg, val, "text-right text-sm", bold && "font-semibold")}>{cell(v.amount, true)}</TableCell>
     </>
   );
   return (
@@ -313,15 +352,15 @@ function BalanceTable({ d }: { d: FaSrReportBalanceData }) {
           <TableHead rowSpan={2} className={cn(TH1_CORNER, "text-xs font-medium uppercase tracking-wide")}>
             Item Category
           </TableHead>
-          {["Diamond", "Diamond (GIA)", "Gem", "Total"].map((g) => (
-            <TableHead key={g} colSpan={2} className={cn(TH1, "text-center text-xs font-medium uppercase tracking-wide")}>
-              {g}
+          {groups.map((g) => (
+            <TableHead key={g.label} colSpan={2} className={cn(TH_POS1, g.hd, "text-center text-xs font-medium uppercase tracking-wide")}>
+              {g.label}
             </TableHead>
           ))}
         </TableRow>
         <TableRow className="h-8 hover:bg-transparent">
-          {[0, 1, 2, 3].map((i) => (
-            <SubTh key={i} />
+          {groups.map((g) => (
+            <SubTh key={g.label} hd={g.hd} />
           ))}
         </TableRow>
       </thead>
@@ -329,18 +368,18 @@ function BalanceTable({ d }: { d: FaSrReportBalanceData }) {
         {d.rows.map((r) => (
           <TableRow key={r.category}>
             <TableCell className={cn(TD_FIRST, "text-sm font-medium")}>{r.category}</TableCell>
-            {cells(r.diamond)}
-            {cells(r.gia)}
-            {cells(r.gem)}
-            {cells(r.total)}
+            {cells(r.diamond, C_SKY, "")}
+            {cells(r.gia, C_INDIGO, "")}
+            {cells(r.gem, C_TEAL, "")}
+            {cells(r.total, C_CLOSE, V_BLUE, true)}
           </TableRow>
         ))}
         <TableRow className={GT_ROW}>
           <TableCell className={cn(TD_FIRST_GT, "text-sm")}>Grand Total</TableCell>
-          {cells(d.grand_total.diamond, true)}
-          {cells(d.grand_total.gia, true)}
-          {cells(d.grand_total.gem, true)}
-          {cells(d.grand_total.total, true)}
+          {cells(d.grand_total.diamond, C_SKY, "", true)}
+          {cells(d.grand_total.gia, C_INDIGO, "", true)}
+          {cells(d.grand_total.gem, C_TEAL, "", true)}
+          {cells(d.grand_total.total, C_CLOSE, V_BLUE, true)}
         </TableRow>
       </TableBody>
     </Table>
