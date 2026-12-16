@@ -453,18 +453,27 @@ export function ReportsWorkbench() {
       />
 
       <PageHeader
+        className="py-2"
         title={
-          <>
-            <BarChart3 className="h-6 w-6 shrink-0 text-primary" />
-            <span className="flex flex-col">
-              <span className="text-sm font-semibold">
+          <span className="flex items-start gap-2">
+            <BarChart3 className="mt-0.5 h-6 w-6 shrink-0 text-primary" />
+            <span className="flex flex-col space-y-1.5">
+              <span className="text-sm font-semibold leading-relaxed">
                 {meta ? `${meta.company} ၊ ${meta.branch_label}` : "29 စိန်ရွှေ ရတနာဆိုင်"}
               </span>
-              <span className="text-xs font-normal text-muted-foreground">{REPORT_TITLES[report]}</span>
             </span>
-          </>
+          </span>
         }
-        subtitle={meta?.date_label}
+        subtitle={
+          <span className="flex flex-col">
+            <span>{REPORT_TITLES[report]}</span>
+            {meta ? (
+              <span className="mt-2 inline-flex w-fit items-center gap-1.5 rounded-md border border-slate-200 bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-700 dark:border-slate-700 dark:bg-slate-800/80 dark:text-slate-300">
+                {meta.date_label}
+              </span>
+            ) : null}
+          </span>
+        }
         actions={
           <div className="flex flex-wrap items-center justify-end gap-2">
             <Button type="button" variant="outline" size="sm" disabled={exportBusy || loading || !payload} onClick={onExport}>
