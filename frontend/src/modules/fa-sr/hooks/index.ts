@@ -83,6 +83,7 @@ import type {
   FaSrAdvancePaymentInput,
   FaSrAdvanceReceiptInput,
   FaSrAdvanceReceiptRow,
+  FaSrDiamondReportPayload,
 } from "@/modules/fa-sr/types";
 import { toast } from "sonner";
 
@@ -2118,5 +2119,21 @@ export function useFaSrAdvanceReceiptVouchers(filters: AdvanceReceiptFilters = {
   const query = qs.toString();
   return useApi<FaSrAdvanceReceiptRow[]>(
     `/fa-sr/advance-payments/receipt-vouchers${query ? `?${query}` : ""}`,
+  );
+}
+
+/** Diamond stock reports — Report-1/2/3 (branch + as-of date). */
+export interface FaSrReportFilters {
+  branchId?: string;
+  date?: string;
+}
+
+export function useFaSrDiamondReport(report: 1 | 2 | 3, filters: FaSrReportFilters = {}) {
+  const qs = new URLSearchParams();
+  if (filters.branchId) qs.set("branch_id", filters.branchId);
+  if (filters.date) qs.set("date", filters.date);
+  const query = qs.toString();
+  return useApi<FaSrDiamondReportPayload>(
+    `/fa-sr/reports/diamond/${report}${query ? `?${query}` : ""}`,
   );
 }

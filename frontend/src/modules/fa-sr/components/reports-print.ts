@@ -1,0 +1,151 @@
+import type {
+  FaSrDiamondReportPayload,
+  FaSrReportBalanceData,
+  FaSrReportMovementData,
+  FaSrReportMovementRow,
+  FaSrReportPriceRangeData,
+} from "@/modules/fa-sr/types";
+
+const esc = (v: unknown) =>
+  String(v ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+
+const fmt = (n: number | null | undefined) =>
+  n === null || n === undefined || Number(n) === 0
+    ? ""
+    : Number(n).toLocaleString("en-US", { maximumFractionDigits: 2 });
+
+const CSS = `
+  * { box-sizing: border-box; }
+  body { font-family: "Pyidaungsu", "Myanmar3", "Padauk", Arial, sans-serif; color: #111; margin: 24px; }
+  h1 { font-size: 15px; margin: 0; text-align: center; }
+  h2 { font-size: 13px; margin: 4px 0 12px; text-align: center; font-weight: 600; }
+  .date { text-align: right; font-size: 11px; margin-bottom: 2px; }
+  table { border-collapse: collapse; width: 100%; font-size: 10px; }
+  th, td { border: 1px solid #999; padding: 3px 5px; text-align: center; }
+  th { background: #f2f2f2; font-weight: 600; white-space: nowrap; }
+  td.cat, th.cat { text-align: left; white-space: nowrap; }
+  td.num { text-align: right; white-space: nowrap; }
+  tr.total td { font-weight: 700; background: #fafafa; }
+  .sigs { display: flex; justify-content: space-between; margin-top: 48px; font-size: 11px; }
+  .sigs div { width: 22%; text-align: center; border-top: 1px dashed #999; padding-top: 6px; }
+  .section-title { font-size: 13px; font-weight: 600; margin: 28px 0 6px; text-align: center; }
+  .note { font-size: 11px; margin: 24px 0 4px; }
+  @media print { body { margin: 8mm; } }
+`;
+
+function signatures(labels: string[]): string {
+  return `<div class="sigs">${labels.map((s) => `<div>${esc(s)}</div>`).join("")}</div>`;
+}
+
+function head(meta: FaSrDiamondReportPayload["meta"], title: string): string {
+  return `
+    <h1>${esc(meta.company)} ၊ ${esc(meta.branch_label)}</h1>
+    <div class="date">${esc(meta.date_label)}</div>
+    <h2>${esc(title)}</h2>`;
+}
+
+function priceRangeTable(d: FaSrReportPriceRangeData): string {
+  const tierHead = d.tiers.map((t) => `<th colspan="2">${esc(t)}</th>`).join("");
+  const sub = d.tiers.map(() => "<th>Qty</th><th>Amount</th>").join("");
+  const body = d.rows
+    .map(
+      (r) => `<tr><td class="cat">${esc(r.category)}</td>${r.buckets
+        .map((b) => `<td class="num">${fmt(b.qty)}</td><td class="num">${fmt(b.amount)}</td>`)
+        .join("")}<td class="num">${fmt(r.total_qty)}</td><td class="num">${fmt(r.total_amount)}</td></tr>`,
+    )
+    .join("");
+  const g = d.grand_total;
+  return `<table>
+    <thead><tr><th class="cat">Item Category</th>${tierHead}<th colspan="2">Total</th></tr>
+    <tr><th></th>${sub}<th>Qty</th><th>Amount</th></tr></thead>
+    <tbody>${body}
+      <tr class="total"><td class="cat">Grand Total</td>${g.buckets
+        .map((b) => `<td class="num">${fmt(b.qty)}</td><td class="num">${fmt(b.amount)}</td>`)
+        .join("")}<td class="num">${fmt(g.total_qty)}</td><td class="num">${fmt(g.total_amount)}</td></tr>
+    </tbody></table>`;
+}
+
+function movementTable(
+  d: FaSrReportMovementData,
+  rows: FaSrReportMovementRow[],
+  grand: Omit<FaSrReportMovementRow, "category">,
+  openLabel: string,
+  closeLabel: string,
+): string {
+  const p = d.purchase_columns;
+  const s = d.sale_columns;
+  const top = `<tr>
+      <th class="cat" rowspan="2">Item Category</th><th rowspan="2">${esc(openLabel)}</th>
+      <th colspan="${p.length + 1}">Internal Purchase</th>
+      <th colspan="${s.length + 1}">Internal Sale</th>
+      <th rowspan="2">Melting</th><th rowspan="2">Recreation</th>
+      <th rowspan="2">Sold</th><th rowspan="2">${esc(closeLabel)}</th></tr>
+    <tr>${p.map((c) => `<th>${esc(c)}</th>`).join("")}<th>Total Inter Purchase</th>
+      ${s.map((c) => `<th>${esc(c)}</th>`).join("")}<th>Total Inter Sale</th></tr>`;
+  const row = (cat: string, r: Omit<FaSrReportMovementRow, "category">) => `<tr>
+      <td class="cat">${esc(cat)}</td><td class="num">${fmt(r.opening)}</td>
+      ${p.map((c) => `<td class="num">${fmt(r.purchase[c])}</td>`).join("")}<td class="num">${fmt(r.total_purchase)}</td>
+      ${s.map((c) => `<td class="num">${fmt(r.sale[c])}</td>`).join("")}<td class="num">${fmt(r.total_sale)}</td>
+      <td class="num">${fmt(r.melting)}</td><td class="num">${fmt(r.recreation)}</td>
+      <td class="num">${fmt(r.sold)}</td><td class="num">${fmt(r.closing)}</td></tr>`;
+  return `<table><thead>${top}</thead><tbody>
+      ${rows.map((r) => row(r.category, r)).join("")}
+      <tr class="total">${row("Grand Total", grand).slice(4)}
+    </tbody></table>`;
+}
+
+function balanceTable(d: FaSrReportBalanceData): string {
+  const cell = (v: { qty: number; amount: number }) =>
+    `<td class="num">${fmt(v.qty)}</td><td class="num">${fmt(v.amount)}</td>`;
+  const body = d.rows
+    .map(
+      (r) => `<tr><td class="cat">${esc(r.category)}</td>${cell(r.diamond)}${cell(r.gia)}${cell(r.gem)}${cell(r.total)}</tr>`,
+    )
+    .join("");
+  const g = d.grand_total;
+  return `<table>
+    <thead><tr><th class="cat">Item Category</th><th colspan="2">Diamond</th><th colspan="2">Diamond (GIA)</th><th colspan="2">Gem</th><th colspan="2">Total</th></tr>
+    <tr><th></th><th>Qty</th><th>Amount</th><th>Qty</th><th>Amount</th><th>Qty</th><th>Amount</th><th>Qty</th><th>Amount</th></tr></thead>
+    <tbody>${body}
+      <tr class="total"><td class="cat">Grand Total</td>${cell(g.diamond)}${cell(g.gia)}${cell(g.gem)}${cell(g.total)}</tr>
+    </tbody></table>`;
+}
+
+/** Opens a print window for the active Diamond report (Report-1/2/3). */
+export function printDiamondReport(
+  report: 1 | 2 | 3,
+  payload: FaSrDiamondReportPayload,
+): void {
+  const { meta, data } = payload;
+  let content = "";
+
+  if (report === 1) {
+    const d = data as FaSrReportPriceRangeData;
+    content = head(meta, "Stock Quantity & Value Range Analysis Report")
+      + priceRangeTable(d)
+      + signatures(["Prepared By", "Checked By", "Reviewed By", "Approved By"]);
+  } else if (report === 2) {
+    const d = data as FaSrReportMovementData;
+    content = head(meta, d.qty_title)
+      + movementTable(d, d.qty_rows, d.qty_grand_total, "Opening Qty", "Closing Qty")
+      + signatures(["Prepared By", "Checked By", "Reviewed By"])
+      + `<div class="note">အထက်ဖော်ပြပါ Report အတိုင်း Amount (Value) Report ပါလုပ်ဆောင်ရန်</div>`
+      + `<div class="section-title">${esc(d.amount_title)}</div>`
+      + movementTable(d, d.amount_rows, d.amount_grand_total, "Opening Amount", "Closing Amount")
+      + signatures(["Prepared By", "Checked By", "Reviewed By"]);
+  } else {
+    const d = data as FaSrReportBalanceData;
+    content = head(meta, "Daily Stock Balance Report")
+      + balanceTable(d)
+      + signatures(["Prepared By", "Checked By", "Reviewed By"]);
+  }
+
+  const w = window.open("", "_blank");
+  if (!w) {
+    return;
+  }
+  w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>${esc(meta.branch_label)}</title><style>${CSS}</style></head><body>${content}</body></html>`);
+  w.document.close();
+  w.focus();
+  w.print();
+}

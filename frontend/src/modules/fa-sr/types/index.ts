@@ -1832,3 +1832,83 @@ export interface FaSrAdvanceReceiptRow {
     approving_authority: string | null;
   } | null;
 }
+
+/* ------------------------------------------------------------------ */
+/*  Reports — Diamond sheets                                            */
+/* ------------------------------------------------------------------ */
+
+export interface FaSrReportMeta {
+  company: string;
+  branch_label: string;
+  branch_name: string;
+  date: string;
+  date_label: string;
+}
+
+export interface FaSrReportKpis {
+  closing_qty: number;
+  closing_amount: number;
+  gia_amount: number;
+  daily_sold_qty: number;
+}
+
+/** Report-1: per-category qty/amount buckets across the 10 price tiers. */
+export interface FaSrReportPriceRangeData {
+  tiers: string[];
+  rows: Array<{
+    category: string;
+    buckets: Array<{ qty: number; amount: number }>;
+    total_qty: number;
+    total_amount: number;
+  }>;
+  grand_total: {
+    buckets: Array<{ qty: number; amount: number }>;
+    total_qty: number;
+    total_amount: number;
+  };
+}
+
+/** Report-2: grouped movement columns (qty table + amount table). */
+export interface FaSrReportMovementRow {
+  category: string;
+  opening: number;
+  purchase: Record<string, number>;
+  total_purchase: number;
+  sale: Record<string, number>;
+  total_sale: number;
+  melting: number;
+  recreation: number;
+  sold: number;
+  closing: number;
+}
+
+export interface FaSrReportMovementData {
+  qty_title: string;
+  amount_title: string;
+  purchase_columns: string[];
+  sale_columns: string[];
+  qty_rows: FaSrReportMovementRow[];
+  qty_grand_total: Omit<FaSrReportMovementRow, "category">;
+  amount_rows: FaSrReportMovementRow[];
+  amount_grand_total: Omit<FaSrReportMovementRow, "category">;
+}
+
+/** Report-3: closing stock grouped by Item Group. */
+export interface FaSrReportBalanceRow {
+  category: string;
+  diamond: { qty: number; amount: number };
+  gia: { qty: number; amount: number };
+  gem: { qty: number; amount: number };
+  total: { qty: number; amount: number };
+}
+
+export interface FaSrReportBalanceData {
+  rows: FaSrReportBalanceRow[];
+  grand_total: Omit<FaSrReportBalanceRow, "category">;
+}
+
+export interface FaSrDiamondReportPayload {
+  meta: FaSrReportMeta;
+  kpis: FaSrReportKpis;
+  data: FaSrReportPriceRangeData | FaSrReportMovementData | FaSrReportBalanceData;
+}

@@ -8,6 +8,7 @@ use App\Modules\FaSr\Controllers\ColorTypeController;
 use App\Modules\FaSr\Controllers\DensityController;
 use App\Modules\FaSr\Controllers\DiamondAdjustmentController;
 use App\Modules\FaSr\Controllers\DiamondInventoryController;
+use App\Modules\FaSr\Controllers\DiamondReportController;
 use App\Modules\FaSr\Controllers\DiamondStockTransferController;
 use App\Modules\FaSr\Controllers\GiaPriceController;
 use App\Modules\FaSr\Controllers\GoldAdjustmentController;
@@ -560,6 +561,15 @@ Route::middleware(['auth:sanctum', 'org.context'])->prefix('fa-sr')->group(funct
             ->middleware('permission:fa_sr.advance_payment.update|fa_sr.advance_receipt.create');
         Route::delete('/{id}/receipt-vouchers/{voucherId}', [AdvancePaymentController::class, 'deleteReceiptVoucher'])
             ->middleware('permission:fa_sr.advance_payment.update|fa_sr.advance_receipt.delete');
+    });
+
+    Route::prefix('reports')->group(function () {
+        Route::get('/diamond/{report}', [DiamondReportController::class, 'show'])
+            ->whereNumber('report')
+            ->middleware('permission:fa_sr.reports.view');
+        Route::get('/diamond/{report}/export', [DiamondReportController::class, 'export'])
+            ->whereNumber('report')
+            ->middleware('permission:fa_sr.reports.view');
     });
 
     foreach ([
