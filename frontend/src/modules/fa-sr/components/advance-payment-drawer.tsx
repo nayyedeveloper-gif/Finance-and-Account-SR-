@@ -133,8 +133,8 @@ const draftFromRow = (a: FaSrAdvancePayment): Draft => ({
   lines: (a.lines ?? []).map((l) => ({
     descriptions: l.descriptions ?? "",
     amountText: l.amount > 0 ? String(l.amount) : "",
-    coa_id: l.coa_id ?? "1609",
-    coa_name: l.coa_name ?? "Advance Payment",
+    coa_id: "1609",
+    coa_name: "Advance Payment",
     paid_type: l.paid_type,
     bank_code: l.bank_code ?? "",
     bank_name: l.bank_name ?? "",
@@ -193,7 +193,6 @@ export function AdvancePaymentDrawer({ request, onClose, onSaved }: Props) {
     useFaSrAdvancePaymentMutations();
   const { data: branches } = useFaSrBranches();
   const { data: bankRows } = useFaSrAccountingMasters("bank-accounts");
-  const { data: coaRows } = useFaSrAccountingMasters("chart-of-accounts");
 
   const isNew = advanceId === null;
   const editable = mode === "edit";
@@ -264,18 +263,6 @@ export function AdvancePaymentDrawer({ request, onClose, onSaved }: Props) {
     [bankRows],
   );
 
-  const coaOptions = useMemo(
-    () =>
-      (coaRows ?? [])
-        .filter((r) => r.account_id)
-        .map((r) => ({
-          value: r.account_id!,
-          label: `${r.account_id} — ${r.account_name ?? ""}`,
-          searchKeywords: `${r.account_id} ${r.account_name ?? ""}`,
-        })),
-    [coaRows],
-  );
-
   const grandTotal = useMemo(
     () =>
       (draft?.lines ?? []).reduce(
@@ -320,7 +307,7 @@ export function AdvancePaymentDrawer({ request, onClose, onSaved }: Props) {
     draft.lines.forEach((l, i) => {
       if ((parseAmountInput(l.amountText) ?? 0) <= 0)
         errors[`l${i}.amount`] = "Advance Payment Amount must be greater than zero.";
-      if (!l.coa_id?.trim()) errors[`l${i}.coa`] = "Account ID is required.";
+      // Account is fixed to 1609 — Advance Payment (per the Excel sheet).
       if (l.paid_type === "Bank") {
         const bankErr =
           "Bank Code, Bank Name, Holder Name, and Bank Account are required when Paid Type is Bank.";
@@ -353,8 +340,8 @@ export function AdvancePaymentDrawer({ request, onClose, onSaved }: Props) {
       lines: draft.lines.map((l) => ({
         descriptions: l.descriptions || null,
         amount: parseAmountInput(l.amountText) ?? 0,
-        coa_id: l.coa_id || null,
-        coa_name: l.coa_name || null,
+        coa_id: "1609",
+        coa_name: "Advance Payment",
         paid_type: l.paid_type,
         bank_code: l.paid_type === "Bank" ? l.bank_code || null : null,
         bank_name: l.paid_type === "Bank" ? l.bank_name || null : null,
@@ -771,22 +758,13 @@ export function AdvancePaymentDrawer({ request, onClose, onSaved }: Props) {
                           onChange={(v) => updateLine(i, { paid_type: v as "Cash" | "Bank" })}
                         />
                       </Field>
-                      <Field label="Account" error={ferr(`l${i}.coa`)} className="col-span-6 sm:col-span-4">
-                        <div data-ferr={`l${i}.coa`}>
-                          <SearchableSelect
-                            value={l.coa_id ?? ""}
-                            onChange={(v) => {
-                              const acc = (coaRows ?? []).find((r) => r.account_id === v);
-                              updateLine(i, {
-                                coa_id: v,
-                                coa_name: acc?.account_name ?? l.coa_name,
-                              });
-                            }}
-                            options={coaOptions}
-                            placeholder="1609 — Advance Payment"
-                            searchThreshold={6}
-                          />
-                        </div>
+                      <Field label="Account" className="col-span-6 sm:col-span-4">
+                        <Input
+                          className={cn(inputCls, "bg-muted/40")}
+                          value="1609 — Advance Payment"
+                          readOnly
+                          disabled
+                        />
                       </Field>
                       <Field label="Remark" className="col-span-6 sm:col-span-4">
                         <Input

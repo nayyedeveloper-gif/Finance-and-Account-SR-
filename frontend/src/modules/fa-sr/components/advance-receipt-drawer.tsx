@@ -117,7 +117,6 @@ export function AdvanceReceiptDrawer({ request, onClose, onSaved }: Props) {
 
   const { settleAdvance, loading: saving } = useFaSrAdvancePaymentMutations();
   const { data: bankRows } = useFaSrAccountingMasters("bank-accounts");
-  const { data: coaRows } = useFaSrAccountingMasters("chart-of-accounts");
   // Unsettled advances for the "+ New Advance Receipt" picker.
   const { data: openAdvances } = useFaSrAdvancePayments(
     { status: "unsettled" },
@@ -221,17 +220,6 @@ export function AdvanceReceiptDrawer({ request, onClose, onSaved }: Props) {
     [bankRows],
   );
 
-  const coaOptions = useMemo(
-    () =>
-      (coaRows ?? [])
-        .filter((r) => r.account_id)
-        .map((r) => ({
-          value: r.account_id!,
-          label: `${r.account_id} — ${r.account_name ?? ""}`,
-          searchKeywords: `${r.account_id} ${r.account_name ?? ""}`,
-        })),
-    [coaRows],
-  );
 
   const balance = advance?.balance ?? 0;
   const grandTotal = useMemo(
@@ -298,8 +286,8 @@ export function AdvanceReceiptDrawer({ request, onClose, onSaved }: Props) {
         descriptions: l.descriptions || null,
         reference: l.reference || advance.advance_vr,
         amount: parseAmountInput(l.amountText) ?? 0,
-        coa_id: l.coa_id || null,
-        coa_name: l.coa_name || null,
+        coa_id: "1609",
+        coa_name: "Advance Payment",
         paid_type: l.paid_type,
         bank_code: l.paid_type === "Bank" ? l.bank_code || null : null,
         bank_name: l.paid_type === "Bank" ? l.bank_name || null : null,
@@ -532,18 +520,11 @@ export function AdvanceReceiptDrawer({ request, onClose, onSaved }: Props) {
                         />
                       </Field>
                       <Field label="Account" className="col-span-6 sm:col-span-4">
-                        <SearchableSelect
-                          value={l.coa_id ?? ""}
-                          onChange={(v) => {
-                            const acc = (coaRows ?? []).find((r) => r.account_id === v);
-                            updateLine(i, {
-                              coa_id: v,
-                              coa_name: acc?.account_name ?? l.coa_name,
-                            });
-                          }}
-                          options={coaOptions}
-                          placeholder="1609 — Advance Payment"
-                          searchThreshold={6}
+                        <Input
+                          className={cn(inputCls, "bg-muted/40")}
+                          value="1609 — Advance Payment"
+                          readOnly
+                          disabled
                         />
                       </Field>
                       <Field label="Remark" className="col-span-6 sm:col-span-4">
