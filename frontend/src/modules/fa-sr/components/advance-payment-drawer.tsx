@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { createPortal } from "react-dom";
 import {
   fetchFaSrPaymentVrPreview,
   useFaSrAccountingMasters,
@@ -371,8 +372,8 @@ export function AdvancePaymentDrawer({ request, onClose, onSaved }: Props) {
 
   if (!rendered) return null;
 
-  return (
-    <div className="fixed inset-0 z-50">
+  return createPortal(
+    <div className="fixed inset-0 z-[80]">
       <div
         className={cn(
           "absolute inset-0 bg-black/40 transition-opacity duration-200",
@@ -382,12 +383,12 @@ export function AdvancePaymentDrawer({ request, onClose, onSaved }: Props) {
       />
       <aside
         className={cn(
-          "absolute inset-y-0 right-0 flex w-full max-w-5xl flex-col border-l border-border bg-background shadow-2xl transition-transform duration-200",
+          "fixed inset-y-0 right-0 flex h-dvh max-h-dvh w-full max-w-5xl flex-col overflow-hidden border-l border-border bg-background shadow-2xl transition-transform duration-200",
           visible ? "translate-x-0" : "translate-x-full",
         )}
       >
         {/* Header */}
-        <div className="flex items-center justify-between border-b border-border/80 px-5 py-4">
+        <div className="shrink-0 flex items-center justify-between border-b border-border/80 px-5 py-4">
           <div>
             <p className="text-xs uppercase tracking-wide text-muted-foreground">
               Advance Payment Vr
@@ -442,7 +443,7 @@ export function AdvancePaymentDrawer({ request, onClose, onSaved }: Props) {
         </div>
 
         {/* Body */}
-        <div className="min-h-0 flex-1 space-y-5 overflow-y-auto px-5 py-5">
+        <div className="min-h-0 flex-1 space-y-5 overflow-y-auto overscroll-contain px-5 py-5">
           {loadingRow ? (
             <div className="flex h-40 items-center justify-center text-muted-foreground">
               <Loader2 className="h-5 w-5 animate-spin" />
@@ -862,7 +863,7 @@ export function AdvancePaymentDrawer({ request, onClose, onSaved }: Props) {
 
         {/* Footer */}
         {editable && draft ? (
-          <div className="shrink-0 flex items-center justify-between border-t border-border/80 px-5 py-4">
+          <div className="shrink-0 flex items-center justify-between border-t border-border/80 bg-white px-5 py-4 dark:bg-slate-900">
             <p className="text-xs text-muted-foreground">
               Lines post as Payments to the selected book
             </p>
@@ -891,6 +892,7 @@ export function AdvancePaymentDrawer({ request, onClose, onSaved }: Props) {
         }}
         onCancel={() => setConfirmDiscard(false)}
       />
-    </div>
+    </div>,
+    document.body,
   );
 }
