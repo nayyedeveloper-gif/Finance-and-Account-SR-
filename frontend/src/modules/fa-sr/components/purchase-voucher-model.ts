@@ -7,6 +7,8 @@ import type {
   FaSrPurchaseVoucherPayment,
 } from "@/modules/fa-sr/types";
 import { decompose } from "@/modules/fa-sr/components/gold-adjustment-model";
+import { normalizeBurmeseNrc } from "@/modules/fa-sr/nrc-data";
+import { normalizePhone } from "@/modules/fa-sr/components/sales-invoice-model";
 
 export const GRAM_PER_KYAT = 16.329;
 
@@ -274,7 +276,7 @@ export function derive(d: PVDraft): Derived {
   const netPayable = totalDueVoucher + (d.difference_amount ?? 0);
 
   // ---- item section per mode × metal ----
-  const pct = n(it.exchange_pct) ?? 0;
+  const pct = (n(it.exchange_pct) ?? 0) / 100;
   let totalAmount: number | null = null;
   let densityGoldPrice: number | null = null;
   let payAmount: number | null = null;
@@ -513,8 +515,8 @@ export function payloadOf(d: PVDraft, dv: Derived): FaSrPurchaseVoucherInput {
     sale_invoice_number: d.sale_invoice_number || null,
     sale_invoice_date: d.sale_invoice_date || null,
     customer_name: d.customer_name!,
-    nrc_no: d.nrc_no || null,
-    phone_no: d.phone_no || null,
+    nrc_no: normalizeBurmeseNrc(d.nrc_no) || null,
+    phone_no: normalizePhone(d.phone_no) || null,
     township: d.township || null,
     state_region: d.state_region || null,
     address: d.address || null,

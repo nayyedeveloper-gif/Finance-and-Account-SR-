@@ -17,6 +17,7 @@ use App\Modules\FaSr\Support\Nrc;
 use App\Modules\FaSr\Support\SaleInvoiceLedgerService;
 use App\Support\OrganizationContext;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
 use Illuminate\Support\Facades\DB;
@@ -54,6 +55,13 @@ class SalesInvoiceController extends Controller
         'account_id', 'account_name', 'paid_type', 'bank_code', 'bank_name',
         'holder_name', 'bank_account', 'receipt', 'payment', 'remark',
         'sale_advance_voucher_id',
+    ];
+
+    /** Inventory table behind each sale-invoice metal type. */
+    private const INVENTORY_MODEL = [
+        'diamond' => DiamondInventory::class,
+        'gold' => GoldInventory::class,
+        'platinum' => PlatinumInventory::class,
     ];
 
     public function __construct(
@@ -560,15 +568,18 @@ class SalesInvoiceController extends Controller
     }
 
     /**
-     * Keep the linked diamond stock row in sync with this invoice:
+     * Keep the linked metal stock row in sync with this invoice:
      * mark it sold/out on save, restore it when the item is detached or
      * the invoice is deleted, and keep the sale movement's date/reference
-     * aligned with the invoice.
+     * aligned with the invoice. The invoice's metal_type picks the
+     * inventory table — diamond, gold, or platinum.
      */
     private function syncItemSale(SalesInvoice $invoice): void
     {
         $orgId = $invoice->organization_id;
         $inventoryId = $invoice->inventory_id;
+        $metal = (string) ($invoice->metal_type ?: 'diamond');
+        $model = self::INVENTORY_MODEL[$metal] ?? DiamondInventory::class;
 
         $movement = StockMovement::query()
             ->where('organization_id', $orgId)
@@ -593,7 +604,7 @@ class SalesInvoiceController extends Controller
                 'movement_date' => $date,
                 'reference_no' => $invoice->invoice_no,
             ]);
-            DiamondInventory::query()
+            $model::query()
                 ->where('organization_id', $orgId)
                 ->whereKey($inventoryId)
                 ->update(['out_of_date' => $date]);
@@ -601,7 +612,7 @@ class SalesInvoiceController extends Controller
             return;
         }
 
-        $row = DiamondInventory::query()
+        $row = $model::query()
             ->where('organization_id', $orgId)
             ->whereKey($inventoryId)
             ->lockForUpdate()
@@ -632,7 +643,11 @@ class SalesInvoiceController extends Controller
             'movement_date' => $date,
             'reference_no' => $invoice->invoice_no,
             'notes' => 'Sale invoice '.$invoice->invoice_no,
-            'meta' => ['out_type' => 'Sale', 'sale_invoice_id' => $invoice->id],
+            'meta' => [
+                'out_type' => 'Sale',
+                'sale_invoice_id' => $invoice->id,
+                'metal' => $metal,
+            ],
         ]);
     }
 
@@ -649,11 +664,7 @@ class SalesInvoiceController extends Controller
 
     private function restoreSaleMovement(StockMovement $movement): void
     {
-        $row = DiamondInventory::query()
-            ->where('organization_id', $movement->organization_id)
-            ->whereKey($movement->inventory_id)
-            ->lockForUpdate()
-            ->first();
+        $row = $this->lockedInventoryRow($movement);
         if ($row) {
             $row->out_qty = max(0, (float) ($row->out_qty ?? 0) - 1);
             if ((float) $row->out_qty <= 0) {
@@ -663,6 +674,32 @@ class SalesInvoiceController extends Controller
             $row->save();
         }
         $movement->delete();
+    }
+
+    /**
+     * Resolve the movement's inventory row across the metal tables: the
+     * metal recorded in the movement's meta wins, while legacy (meta-less)
+     * movements probe diamond → gold → platinum.
+     */
+    private function lockedInventoryRow(StockMovement $movement): ?Model
+    {
+        $metal = $movement->meta['metal'] ?? null;
+        $models = isset(self::INVENTORY_MODEL[$metal])
+            ? [self::INVENTORY_MODEL[$metal]]
+            : array_values(self::INVENTORY_MODEL);
+
+        foreach ($models as $model) {
+            $row = $model::query()
+                ->where('organization_id', $movement->organization_id)
+                ->whereKey($movement->inventory_id)
+                ->lockForUpdate()
+                ->first();
+            if ($row) {
+                return $row;
+            }
+        }
+
+        return null;
     }
 
     /** New invoices start with blank payment lines (no pre-seeded COA rows). */

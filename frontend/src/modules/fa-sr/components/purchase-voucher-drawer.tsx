@@ -5,11 +5,34 @@ import {
   lookupSaleInvoiceForReturn,
   useFaSrAccountingMasters,
   useFaSrBranches,
+  useFaSrDensities,
+  useFaSrDensityMutations,
+  useFaSrItemCategories,
+  useFaSrItemCategoryMutations,
   useFaSrPurchaseVoucher,
   useFaSrPurchaseVoucherMutations,
   useFaSrPurchaseVoucherNextNo,
   useFaSrSalesInvoices,
 } from "@/modules/fa-sr/hooks";
+import {
+  NRC_CITIZENSHIPS,
+  NRC_STATES,
+  NRC_TOWNSHIPS,
+  type NrcParts,
+  composeNrc,
+  normalizeBurmeseNrc,
+  parseNrc,
+  partialNrcText,
+  toMmDigits,
+} from "@/modules/fa-sr/nrc-data";
+import {
+  getTownshipsForRegion,
+  MYANMAR_REGIONS,
+} from "@/modules/fa-sr/myanmar-locations";
+import {
+  normalizePhone,
+  PHONE_CHARS,
+} from "@/modules/fa-sr/components/sales-invoice-model";
 import type {
   FaSrBranch,
   FaSrPurchaseJewelleryType,
@@ -267,6 +290,61 @@ function groupCard(title: React.ReactNode, children: React.ReactNode, actions?: 
   );
 }
 
+type SpecMasterField = "item_category" | "density";
+
+/** Master-name options with a "—" clear row and a legacy fallback for stored values. */
+function masterNameOptions(
+  rows: Array<{ name: string }> | null | undefined,
+  current: string,
+) {
+  const names = (rows ?? []).map((row) => row.name).filter(Boolean);
+  const options = [
+    { value: "", label: "—", searchKeywords: "clear none blank" },
+    ...names.map((name) => ({ value: name, label: name, searchKeywords: name })),
+  ];
+  if (current && !names.includes(current)) {
+    options.splice(1, 0, {
+      value: current,
+      label: `${current} (current)`,
+      searchKeywords: current,
+    });
+  }
+  return options;
+}
+
+/**
+ * Gold density options keyed by numeric prefix (the sheet formula needs a
+ * number); other metals use the density name itself.
+ */
+function densityNameOptions(
+  rows: Array<{ name: string; prefix: string }> | null | undefined,
+  current: string,
+  gold: boolean,
+) {
+  const options: { value: string; label: string; searchKeywords: string }[] = [
+    { value: "", label: "—", searchKeywords: "clear none blank" },
+  ];
+  const seen = new Set<string>();
+  for (const row of rows ?? []) {
+    const value = gold ? row.prefix || row.name : row.name;
+    if (!value || seen.has(value)) continue;
+    seen.add(value);
+    options.push({
+      value,
+      label: gold && row.prefix ? `${row.name} (${row.prefix})` : row.name,
+      searchKeywords: `${row.name} ${row.prefix}`,
+    });
+  }
+  if (current && !seen.has(current)) {
+    options.splice(1, 0, {
+      value: current,
+      label: `${current} (current)`,
+      searchKeywords: current,
+    });
+  }
+  return options;
+}
+
 /* ------------------------------- drawer ------------------------------- */
 
 export function PurchaseVoucherDrawer({ request, onClose, onSaved }: Props) {
@@ -280,6 +358,11 @@ export function PurchaseVoucherDrawer({ request, onClose, onSaved }: Props) {
   const [ferrs, setFerrs] = useState<Record<string, string>>({});
   const ferr = (k: string) => ferrs[k];
   const lastLookupRef = useRef<string>("");
+  const [nrc, setNrc] = useState<NrcParts>({ state: "", township: "", citizenship: "", digits: "" });
+  const [nrcMode, setNrcMode] = useState<"registered" | "other">("registered");
+  const [inlineMasterKey, setInlineMasterKey] = useState<SpecMasterField | null>(null);
+  const [inlineMasterForm, setInlineMasterForm] = useState({ name: "", prefix: "" });
+  const [inlineMasterSaving, setInlineMasterSaving] = useState(false);
 
   const voucherId = request?.id ?? null;
   const { data: row, loading: initialLoading } = useFaSrPurchaseVoucher(
@@ -290,6 +373,10 @@ export function PurchaseVoucherDrawer({ request, onClose, onSaved }: Props) {
   const { data: branches } = useFaSrBranches();
   const { data: coaRows } = useFaSrAccountingMasters("chart-of-accounts");
   const { data: bankRows } = useFaSrAccountingMasters("bank-accounts");
+  const { data: itemCategoryRows, refetch: refetchItemCategories } = useFaSrItemCategories();
+  const { data: densityRows, refetch: refetchDensities } = useFaSrDensities();
+  const { createCategory } = useFaSrItemCategoryMutations();
+  const { createDensity } = useFaSrDensityMutations();
 
   const editable = mode === "edit";
   const metal = draft?.jewellery_type ?? request?.metal ?? "Diamond";
@@ -337,6 +424,81 @@ export function PurchaseVoucherDrawer({ request, onClose, onSaved }: Props) {
     [saleInvoices],
   );
 
+  /* ---------- customer-info option lists (same as Sales Invoice) ---------- */
+
+  const nrcStateOptions = useMemo(
+    () =>
+      NRC_STATES.map((s) => ({
+        value: s.mm,
+        label: `${s.mm} — ${s.stateMm}`,
+        searchKeywords: `${s.en} ${s.stateEn}`,
+      })),
+    [],
+  );
+
+  const nrcTownshipOptions = useMemo(() => {
+    const st = NRC_STATES.find((s) => s.mm === nrc.state || s.en === nrc.state);
+    if (!st) return [];
+    return NRC_TOWNSHIPS.filter((t) => t.state === st.value).map((t) => ({
+      value: t.mm,
+      label: `(${t.en}) ${t.mm}`,
+      searchKeywords: `${t.en} ${t.mm}`,
+    }));
+  }, [nrc.state]);
+
+  const nrcCitizenOptions = useMemo(
+    () =>
+      NRC_CITIZENSHIPS.map((c) => ({
+        value: c.mm,
+        label: `(${c.en}) ${c.mm}`,
+        searchKeywords: c.en,
+      })),
+    [],
+  );
+
+  const regionOptions = useMemo(() => {
+    const opts = MYANMAR_REGIONS.map((r) => ({
+      value: r.value,
+      label: r.label,
+      searchKeywords: r.label,
+    }));
+    if (
+      draft?.state_region &&
+      !MYANMAR_REGIONS.some((r) => r.value === draft.state_region)
+    ) {
+      opts.unshift({
+        value: draft.state_region,
+        label: draft.state_region,
+        searchKeywords: draft.state_region,
+      });
+    }
+    return opts;
+  }, [draft?.state_region]);
+
+  const townshipOptions = useMemo(() => {
+    const townships = getTownshipsForRegion(draft?.state_region ?? "");
+    const opts = townships.map((t) => ({
+      value: t.value,
+      label: t.label,
+      searchKeywords: t.label,
+    }));
+    if (draft?.township && !townships.some((t) => t.value === draft.township)) {
+      opts.unshift({
+        value: draft.township,
+        label: draft.township,
+        searchKeywords: draft.township,
+      });
+    }
+    return opts;
+  }, [draft?.state_region, draft?.township]);
+
+  /** Split a stored nrc_no into the structured pickers (same rule as Sales Invoice). */
+  const syncNrc = (nrcNo: string | null | undefined) => {
+    const parsed = parseNrc(nrcNo);
+    setNrc(parsed ?? { state: "", township: "", citizenship: "", digits: "" });
+    setNrcMode(parsed || !nrcNo?.trim() ? "registered" : "other");
+  };
+
   // mount / request transitions
   useEffect(() => {
     if (!rendered) return;
@@ -347,11 +509,19 @@ export function PurchaseVoucherDrawer({ request, onClose, onSaved }: Props) {
     lastLookupRef.current = "";
     if (request.id === null) {
       setDraft(emptyDraft(request.metal ?? "Diamond"));
+      setNrc({ state: "", township: "", citizenship: "", digits: "" });
+      setNrcMode("registered");
+    } else {
+      setDraft(null);
     }
   }, [rendered, request?.id, request?.mode, request?.metal]);
 
   useEffect(() => {
-    if (rendered && !isNew && row && !draft) setDraft(fromApi(row));
+    if (rendered && !isNew && row && !draft) {
+      const next = fromApi(row);
+      setDraft(next);
+      syncNrc(next.nrc_no);
+    }
   }, [rendered, isNew, row, draft]);
 
   // auto-fill the read-only voucher no (new vouchers)
@@ -375,6 +545,23 @@ export function PurchaseVoucherDrawer({ request, onClose, onSaved }: Props) {
   const patchItem = (key: string, v: ItemField) => {
     setDirty(true);
     setDraft((d) => (d ? { ...d, item: { ...d.item, [key]: v } } : d));
+  };
+  /** NRC sub-field change — recomposes the stored normalized code (same as Sales Invoice). */
+  const patchNrc = (partial: Partial<NrcParts>) => {
+    setDirty(true);
+    setNrc((prev) => {
+      const next = { ...prev, ...partial };
+      // changing state clears an incompatible township
+      if (partial.state !== undefined && partial.state !== prev.state) {
+        const tw = NRC_TOWNSHIPS.find((t) => t.mm === next.township || t.en === next.township);
+        const st = NRC_STATES.find((s) => s.mm === next.state || s.en === next.state);
+        if (tw && st && tw.state !== st.value) next.township = "";
+      }
+      setDraft((d) =>
+        d ? { ...d, nrc_no: composeNrc(next) ?? partialNrcText(next) } : d,
+      );
+      return next;
+    });
   };
   const patchPayment = (key: string, p: Partial<PaymentDraft>) => {
     setDirty(true);
@@ -408,7 +595,9 @@ export function PurchaseVoucherDrawer({ request, onClose, onSaved }: Props) {
       return;
     }
     setDirty(true);
-    setDraft((d) => (d ? applyInvoiceLookup(d, inv) : d));
+    const next = applyInvoiceLookup(draft, inv);
+    setDraft(next);
+    syncNrc(next.nrc_no);
   };
 
   const requestClose = () => {
@@ -708,20 +897,8 @@ export function PurchaseVoucherDrawer({ request, onClose, onSaved }: Props) {
           <Field label="Item Code" required errKey="item_code" error={ferr("item_code")}>
             {editable ? <Input className={cn(inputCls, ferr("item_code") && errCls)} value={(item.item_code as string) ?? ""} onChange={(e) => patchItem("item_code", e.target.value)} /> : <ReadOnly value={item.item_code as string} />}
           </Field>
-          <Field label="Item Category">
-            {editable ? <Input className={inputCls} value={(item.item_category as string) ?? ""} onChange={(e) => patchItem("item_category", e.target.value)} /> : <ReadOnly value={item.item_category as string} />}
-          </Field>
-          <Field label="Density">
-            {editable ? (
-              metal === "Gold" ? (
-                <DecimalInput className={inputCls} value={iNum("density")} onValue={(v) => patchItem("density", v)} />
-              ) : (
-                <Input className={inputCls} value={(item.density as string) ?? ""} onChange={(e) => patchItem("density", e.target.value)} />
-              )
-            ) : (
-              <ReadOnly value={item.density as string} />
-            )}
-          </Field>
+          {renderSpecMaster("item_category", "Item Category")}
+          {renderSpecMaster("density", "Density")}
           {metal === "Platinum" ? (
             <>
               <Field label="Gram">
@@ -834,6 +1011,141 @@ export function PurchaseVoucherDrawer({ request, onClose, onSaved }: Props) {
           </Field>
         </div>
       </div>
+    );
+  };
+
+  /* ---------- item spec masters (Item Category / Density) ---------- */
+
+  const saveInlineMaster = async () => {
+    const field = inlineMasterKey;
+    if (!field || inlineMasterSaving) return;
+    const name = inlineMasterForm.name.trim();
+    const prefix = inlineMasterForm.prefix.trim();
+    if (!name) {
+      toast.error("Enter a name");
+      return;
+    }
+    if (field === "density" && !prefix) {
+      toast.error("Enter a prefix");
+      return;
+    }
+    setInlineMasterSaving(true);
+    try {
+      if (field === "item_category") {
+        const created = await createCategory({ name });
+        if (!created) return;
+        await refetchItemCategories();
+        patchItem("item_category", created.name);
+      } else {
+        const created = await createDensity({ name, prefix });
+        if (!created) return;
+        await refetchDensities();
+        // Gold stores the numeric prefix — the sheet formula needs a number.
+        patchItem("density", metal === "Gold" ? created.prefix || prefix : created.name);
+      }
+      setInlineMasterKey(null);
+      setInlineMasterForm({ name: "", prefix: "" });
+    } finally {
+      setInlineMasterSaving(false);
+    }
+  };
+
+  /** Master select + "+" inline-add — same pattern as the inventory spec fields. */
+  const renderSpecMaster = (field: SpecMasterField, label: string) => {
+    const value = item[field] == null ? "" : String(item[field]);
+    const open = inlineMasterKey === field;
+    const options =
+      field === "item_category"
+        ? masterNameOptions(itemCategoryRows, value)
+        : densityNameOptions(densityRows, value, metal === "Gold");
+    return (
+      <Field label={label}>
+        {editable ? (
+          <>
+            <div className="flex items-center gap-1.5">
+              <div className="min-w-0 flex-1">
+                <SearchableSelect
+                  value={value}
+                  disabled={inlineMasterSaving}
+                  placeholder={`Select ${label.toLowerCase()}…`}
+                  options={options}
+                  searchThreshold={4}
+                  onChange={(v) => patchItem(field, v || null)}
+                />
+              </div>
+              <Button
+                type="button"
+                variant="outline"
+                size="icon"
+                className="h-9 w-9 shrink-0"
+                disabled={inlineMasterSaving}
+                title={`Add new ${label}`}
+                onClick={() => {
+                  setInlineMasterKey(open ? null : field);
+                  setInlineMasterForm({ name: "", prefix: "" });
+                }}
+              >
+                <Plus className="h-3.5 w-3.5" />
+              </Button>
+            </div>
+            {open ? (
+              <div className="mt-1.5 space-y-2 rounded-lg border border-border/70 bg-background p-3">
+                <div className={cn("grid gap-2", field === "density" ? "sm:grid-cols-2" : "")}>
+                  <Input
+                    autoFocus
+                    value={inlineMasterForm.name}
+                    disabled={inlineMasterSaving}
+                    placeholder={`Add new ${label.toLowerCase()}…`}
+                    onChange={(e) => setInlineMasterForm((f) => ({ ...f, name: e.target.value }))}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") {
+                        e.preventDefault();
+                        void saveInlineMaster();
+                      }
+                    }}
+                  />
+                  {field === "density" ? (
+                    <Input
+                      value={inlineMasterForm.prefix}
+                      disabled={inlineMasterSaving}
+                      placeholder="Prefix (e.g. 15)"
+                      onChange={(e) => setInlineMasterForm((f) => ({ ...f, prefix: e.target.value }))}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter") {
+                          e.preventDefault();
+                          void saveInlineMaster();
+                        }
+                      }}
+                    />
+                  ) : null}
+                </div>
+                <div className="flex justify-end gap-2">
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    disabled={inlineMasterSaving}
+                    onClick={() => setInlineMasterKey(null)}
+                  >
+                    Cancel
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    disabled={inlineMasterSaving}
+                    onClick={() => void saveInlineMaster()}
+                  >
+                    {inlineMasterSaving ? <Loader2 className="mr-1.5 h-4 w-4 animate-spin" /> : null}
+                    Add
+                  </Button>
+                </div>
+              </div>
+            ) : null}
+          </>
+        ) : (
+          <ReadOnly value={value} />
+        )}
+      </Field>
     );
   };
 
@@ -1421,20 +1733,193 @@ export function PurchaseVoucherDrawer({ request, onClose, onSaved }: Props) {
                     <Field label="ဝယ်ယူသူအမည်" required errKey="customer_name" error={ferr("customer_name")}>
                       {editable ? <Input className={cn(inputCls, ferr("customer_name") && errCls)} value={draft.customer_name ?? ""} onChange={(e) => patch({ customer_name: e.target.value })} /> : <ReadOnly value={draft.customer_name} />}
                     </Field>
-                    <Field label="နိုင်ငံသားစိစစ်ရေးကဒ်အမှတ်">
-                      {editable ? <Input className={inputCls} value={draft.nrc_no ?? ""} onChange={(e) => patch({ nrc_no: e.target.value })} /> : <ReadOnly value={draft.nrc_no} />}
-                    </Field>
+                    <div className="col-span-2 space-y-1">
+                      <div className="flex items-center justify-between gap-2">
+                        <Label className="text-xs text-muted-foreground">နိုင်ငံသားစိစစ်ရေးကဒ်အမှတ်</Label>
+                        {editable ? (
+                          <SegmentedPillToggle
+                            value={nrcMode}
+                            onChange={(key) => {
+                              setNrcMode(key as "registered" | "other");
+                              if (key === "other") {
+                                patch({
+                                  nrc_no: normalizeBurmeseNrc(draft.nrc_no) ?? "",
+                                });
+                              }
+                            }}
+                            options={[
+                              { value: "registered", label: "မှတ်ပုံတင်ရှိ" },
+                              { value: "other", label: "မရှိ / အခြား" },
+                            ]}
+                          />
+                        ) : null}
+                      </div>
+                      {editable ? (
+                        nrcMode === "registered" ? (
+                          <div className="grid grid-cols-[5.5rem_6rem_5.5rem_1fr] gap-1.5">
+                            <SearchableSelect
+                              value={nrc.state}
+                              onChange={(v) => patchNrc({ state: v })}
+                              options={nrcStateOptions}
+                              placeholder="တိုင်း"
+                              searchThreshold={3}
+                            />
+                            <SearchableSelect
+                              value={nrc.township}
+                              onChange={(v) => patchNrc({ township: v })}
+                              options={nrcTownshipOptions}
+                              placeholder="မြို့နယ်"
+                              searchThreshold={4}
+                            />
+                            <SearchableSelect
+                              value={nrc.citizenship}
+                              onChange={(v) => patchNrc({ citizenship: v })}
+                              options={nrcCitizenOptions}
+                              placeholder="(နိုင်)"
+                              searchThreshold={99}
+                            />
+                            <Input
+                              className={cn(inputCls, "tabular-nums")}
+                              inputMode="numeric"
+                              placeholder="၁၂၃၄၅၆"
+                              value={nrc.digits}
+                              onChange={(e) =>
+                                patchNrc({
+                                  digits: toMmDigits(
+                                    e.target.value.replace(/[^0-9၀-၉]/g, ""),
+                                  ).slice(0, 6),
+                                })
+                              }
+                            />
+                          </div>
+                        ) : (
+                          <div className="space-y-1.5">
+                            <Input
+                              className={inputCls}
+                              value={draft.nrc_no ?? ""}
+                              onChange={(e) =>
+                                patch({ nrc_no: e.target.value || null })
+                              }
+                              placeholder="ဥပမာ - မှတ်ပုံတင်မရှိသေးပါ / Passport / မွေးစာရင်းအမှတ်"
+                            />
+                            <div className="flex flex-wrap gap-1">
+                              {["မှတ်ပုံတင်မရှိသေးပါ", "Passport", "မွေးစာရင်း"].map(
+                                (label) => (
+                                  <button
+                                    key={label}
+                                    type="button"
+                                    onClick={() => patch({ nrc_no: label })}
+                                    className="rounded-full border border-border/70 px-2 py-0.5 text-[11px] text-muted-foreground transition-colors hover:bg-muted/50 hover:text-foreground"
+                                  >
+                                    {label}
+                                  </button>
+                                ),
+                              )}
+                            </div>
+                          </div>
+                        )
+                      ) : (
+                        <ReadOnly
+                          value={
+                            nrcMode === "registered" &&
+                            (nrc.state || nrc.township)
+                              ? `${nrc.state}/${nrc.township}(${nrc.citizenship})${nrc.digits}`
+                              : draft.nrc_no
+                          }
+                        />
+                      )}
+                      {(() => {
+                        const preview =
+                          nrcMode === "registered"
+                            ? nrc.state || nrc.township || nrc.citizenship || nrc.digits
+                              ? `${nrc.state}${nrc.township ? `/${nrc.township}` : ""}${nrc.citizenship ? `(${nrc.citizenship})` : ""}${nrc.digits}`
+                              : null
+                            : normalizeBurmeseNrc(draft.nrc_no);
+                        if (!preview) return null;
+                        return (
+                          <div className="mt-1.5 flex items-center gap-2 rounded-lg border border-slate-200 bg-slate-100/90 px-3 py-1.5 text-xs dark:border-slate-800 dark:bg-slate-900/80">
+                            <span className="text-slate-600 dark:text-slate-400">
+                              သိမ်းဆည်းမည့်ပုံစံ (Saved NRC):{" "}
+                            </span>
+                            <span className="font-mono font-semibold text-slate-900 dark:text-slate-100">{preview}</span>
+                          </div>
+                        );
+                      })()}
+                    </div>
                     <Field label="ဖုန်းနံမှတ်">
-                      {editable ? <Input className={inputCls} value={draft.phone_no ?? ""} onChange={(e) => patch({ phone_no: e.target.value })} /> : <ReadOnly value={draft.phone_no} />}
-                    </Field>
-                    <Field label="မြို့နယ်">
-                      {editable ? <Input className={inputCls} value={draft.township ?? ""} onChange={(e) => patch({ township: e.target.value })} /> : <ReadOnly value={draft.township} />}
+                      {editable ? (
+                        <Input
+                          className={inputCls}
+                          value={draft.phone_no ?? ""}
+                          onChange={(e) =>
+                            patch({
+                              phone_no:
+                                e.target.value.replace(PHONE_CHARS, "") || null,
+                            })
+                          }
+                          onBlur={(e) =>
+                            patch({ phone_no: normalizePhone(e.target.value) })
+                          }
+                        />
+                      ) : (
+                        <ReadOnly value={draft.phone_no} />
+                      )}
                     </Field>
                     <Field label="တိုင်း/ပြည်နယ်">
-                      {editable ? <Input className={inputCls} value={draft.state_region ?? ""} onChange={(e) => patch({ state_region: e.target.value })} /> : <ReadOnly value={draft.state_region} />}
+                      {editable ? (
+                        <SearchableSelect
+                          value={draft.state_region ?? ""}
+                          onChange={(v) => {
+                            const townshipValid =
+                              !!draft.township &&
+                              getTownshipsForRegion(v).some(
+                                (t) => t.value === draft.township,
+                              );
+                            patch({
+                              state_region: v || null,
+                              township: townshipValid ? draft.township : null,
+                            });
+                          }}
+                          options={regionOptions}
+                          placeholder="တိုင်း/ပြည်နယ် ရွေးပါ"
+                          searchPlaceholder="တိုင်း/ပြည်နယ် ရှာပါ (မြန်မာ / English)…"
+                          searchThreshold={6}
+                        />
+                      ) : (
+                        <ReadOnly value={draft.state_region} />
+                      )}
+                    </Field>
+                    <Field label="မြို့နယ်">
+                      {editable ? (
+                        <SearchableSelect
+                          value={draft.township ?? ""}
+                          onChange={(v) => patch({ township: v || null })}
+                          options={townshipOptions}
+                          placeholder={
+                            draft.state_region
+                              ? "မြို့နယ် ရွေးပါ"
+                              : "တိုင်း/ပြည်နယ် အရင်ရွေးပါ"
+                          }
+                          searchPlaceholder="မြို့နယ် ရှာပါ (မြန်မာ / English)…"
+                          disabled={!draft.state_region}
+                          searchThreshold={6}
+                        />
+                      ) : (
+                        <ReadOnly value={draft.township} />
+                      )}
                     </Field>
                     <Field label="လိပ်စာ">
-                      {editable ? <Input className={inputCls} value={draft.address ?? ""} onChange={(e) => patch({ address: e.target.value })} /> : <ReadOnly value={draft.address} />}
+                      {editable ? (
+                        <Textarea
+                          className={inputCls}
+                          rows={2}
+                          value={draft.address ?? ""}
+                          onChange={(e) => patch({ address: e.target.value || null })}
+                          placeholder="ဥပမာ - အမှတ် (၁၂)၊ ဗညားဒလလမ်း၊ ကျောက်မြောင်းရပ်ကွက်"
+                        />
+                      ) : (
+                        <ReadOnly value={draft.address} />
+                      )}
                     </Field>
                   </div>,
                 )}
