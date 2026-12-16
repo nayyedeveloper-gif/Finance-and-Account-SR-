@@ -86,7 +86,7 @@ export function AdvanceReceiptViewDrawer({ receipt, onClose }: Props) {
         </div>
 
         {/* Body */}
-        <div className="flex-1 space-y-5 overflow-y-auto px-5 py-5">
+        <div className="min-h-0 flex-1 space-y-5 overflow-y-auto px-5 py-5">
           <div className="grid grid-cols-2 gap-x-6 gap-y-3 rounded-lg border border-border/70 p-4 text-sm sm:grid-cols-4">
             <div>
               <p className="text-[11px] uppercase tracking-wide text-muted-foreground">ဆိုင်အမှတ်</p>

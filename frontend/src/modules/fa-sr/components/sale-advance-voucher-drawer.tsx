@@ -641,7 +641,7 @@ export function SaleAdvanceVoucherDrawer({ request, onClose, onSaved }: Props) {
         </div>
 
         {/* Body */}
-        <div className="flex-1 space-y-4 overflow-y-auto px-5 py-4">
+        <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-5 py-4">
           {loadingRow ? (
             <div className="flex h-40 items-center justify-center text-muted-foreground">
               <Loader2 className="h-5 w-5 animate-spin" />
@@ -1348,7 +1348,7 @@ export function SaleAdvanceVoucherDrawer({ request, onClose, onSaved }: Props) {
         </div>
 
         {/* Footer */}
-        <div className="border-t border-border/80 bg-card/60 px-5 py-3.5">
+        <div className="shrink-0 border-t border-border/80 bg-card/60 px-5 py-3.5">
           <div className="flex items-center justify-between gap-3">
             <div className="text-sm">
               <span className="text-xs text-muted-foreground">{trField("Total Receipt Amount")}</span>

@@ -342,7 +342,7 @@ export function AdvanceReceiptDrawer({ request, onClose, onSaved }: Props) {
         </div>
 
         {/* Body */}
-        <div className="flex-1 space-y-5 overflow-y-auto px-5 py-5">
+        <div className="min-h-0 flex-1 space-y-5 overflow-y-auto px-5 py-5">
           {!draft ? null : (
             <>
               {/* Advance Payment Vr picker (opened via "+ New Advance Receipt") */}
@@ -644,7 +644,7 @@ export function AdvanceReceiptDrawer({ request, onClose, onSaved }: Props) {
 
         {/* Footer */}
         {draft ? (
-          <div className="flex items-center justify-between border-t border-border/80 px-5 py-4">
+          <div className="shrink-0 flex items-center justify-between border-t border-border/80 px-5 py-4">
             <p className="text-xs text-muted-foreground">
               {advance
                 ? `Lines post as Receipts to ${advance.book_type}`

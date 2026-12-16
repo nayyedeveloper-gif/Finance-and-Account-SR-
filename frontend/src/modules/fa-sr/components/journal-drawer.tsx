@@ -381,7 +381,7 @@ export function JournalDrawer({ request, onClose, onSaved }: Props) {
         </div>
 
         {/* Body */}
-        <div className="flex-1 space-y-5 overflow-y-auto px-5 py-5">
+        <div className="min-h-0 flex-1 space-y-5 overflow-y-auto px-5 py-5">
           {loadingRow ? (
             <div className="flex h-40 items-center justify-center text-muted-foreground">
               <Loader2 className="h-5 w-5 animate-spin" />
@@ -694,7 +694,7 @@ export function JournalDrawer({ request, onClose, onSaved }: Props) {
 
         {/* Footer */}
         {editable && draft ? (
-          <div className="flex items-center justify-between border-t border-border/80 px-5 py-4">
+          <div className="shrink-0 flex items-center justify-between border-t border-border/80 px-5 py-4">
             <p className="text-xs text-muted-foreground">
               SUM(Debit) must equal SUM(Credit) · at least 2 lines
             </p>

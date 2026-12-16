@@ -205,7 +205,7 @@ export function SaleAdvanceRefundDrawer({ voucher, onClose, onSaved }: Props) {
           </Button>
         </div>
 
-        <div className="flex-1 space-y-4 overflow-y-auto px-5 py-4">
+        <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-5 py-4">
           <div className="grid grid-cols-3 gap-2 rounded-lg border border-border/70 bg-muted/30 p-3 text-sm">
             <div>
               <div className="text-[10px] text-muted-foreground">{trField("Receipt")}</div>
@@ -405,7 +405,7 @@ export function SaleAdvanceRefundDrawer({ voucher, onClose, onSaved }: Props) {
           </div>
         </div>
 
-        <div className="flex items-center justify-end gap-2 border-t border-border/80 bg-card/60 px-5 py-3.5">
+        <div className="flex items-center justify-end gap-2 shrink-0 border-t border-border/80 bg-card/60 px-5 py-3.5">
           <Button type="button" variant="outline" onClick={requestClose}>
             {trField("Cancel")}
           </Button>
