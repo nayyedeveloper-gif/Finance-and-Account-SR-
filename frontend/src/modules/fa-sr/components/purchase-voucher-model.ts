@@ -422,6 +422,22 @@ export function applyInvoiceLookup(d: PVDraft, inv: FaSrPurchaseInvoiceLookup): 
     item.sale_gold_price = inv.gold_rate;
     item.sale_total_amount = inv.sale_amount;
   }
+  // Carry the invoice's အကြောင်းအရာ percentages into Return/Change so the
+  // clerk doesn't re-type them — they drive the derived purchase amounts.
+  const reason = inv.sale_reason;
+  const row = reason?.normal?.on ? reason.normal
+    : reason?.promotion?.on ? reason.promotion
+    : (reason?.normal ?? reason?.promotion ?? null);
+  const returnPct = row?.sale_pct ?? null;
+  const changePct = row?.exchange_pct ?? null;
+  const isChange = (d.item.exchange_action === "ပြန်လဲ" && changePct != null)
+    || (returnPct == null && changePct != null);
+  const pct = isChange ? changePct : returnPct;
+  if (pct != null) {
+    item.exchange_action = isChange ? "ပြန်လဲ" : "ပြန်ရောင်း";
+    item.exchange_pct = pct;
+    item.purchase_type = `${metal} ${isChange ? "Change" : "Return"}`;
+  }
   return {
     ...d,
     sale_invoice_number: inv.invoice_no,

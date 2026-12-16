@@ -169,6 +169,8 @@ class PurchaseVoucherController extends Controller
                 'fee_other_amount' => $row->fee_other_amount,
                 'gold_rate' => $row->gold_rate,
                 'sale_amount' => $row->sale_amount ?? $row->total_due_voucher,
+                // အကြောင်းအရာ — promised return/change percentages from the sale
+                'sale_reason' => $row->sale_reason,
             ],
         ]);
     }

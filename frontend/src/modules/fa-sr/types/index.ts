@@ -1174,6 +1174,7 @@ export interface FaSrPurchaseInvoiceLookup {
   fee_other_amount: number | null;
   gold_rate: number | null;
   sale_amount: number | null;
+  sale_reason: FaSrSaleReason | null;
 }
 
 /* ---------- Accounting Management (ledger books) ---------- */
