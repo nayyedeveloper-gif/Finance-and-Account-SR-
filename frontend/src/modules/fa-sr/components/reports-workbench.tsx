@@ -5,16 +5,19 @@ import {
   useFaSrBranches,
   useFaSrDiamondReport,
   useFaSrExport,
+  useFaSrPlatinumReport,
 } from "@/modules/fa-sr/hooks";
 import type {
   FaSrBranch,
   FaSrDiamondReportPayload,
+  FaSrPlatinumBalanceData,
+  FaSrPlatinumReportPayload,
   FaSrReportBalanceData,
   FaSrReportMovementData,
   FaSrReportMovementRow,
   FaSrReportPriceRangeData,
 } from "@/modules/fa-sr/types";
-import { printDiamondReport } from "@/modules/fa-sr/components/reports-print";
+import { printDiamondReport, printPlatinumReport } from "@/modules/fa-sr/components/reports-print";
 import { formatMoney } from "@/modules/fa-sr/components/sales-invoice-model";
 import { useAuthStore } from "@/lib/auth-store";
 import { Button } from "@/components/ui/button";
@@ -46,10 +49,16 @@ const REPORT_TABS: Array<{ no: 1 | 2 | 3; label: string }> = [
   { no: 3, label: "Report-3" },
 ];
 
-const REPORT_TITLES: Record<1 | 2 | 3, string> = {
+const DIAMOND_TITLES: Record<1 | 2 | 3, string> = {
   1: "Stock Quantity & Value Range Analysis Report",
   2: "Daily Diamond Stock Quantity Movement & Balance Report",
   3: "Daily Stock Balance Report",
+};
+
+const PLATINUM_TITLES: Record<1 | 2 | 3, string> = {
+  1: "Platinum Stock Quantity & Weight (Gram) Range Analysis Report",
+  2: "Daily Platinum Stock Quantity Movement & Balance Report",
+  3: "Daily Platinum Stock Balance Report",
 };
 
 const SIGS: Record<1 | 2 | 3, string[]> = {
@@ -175,6 +184,8 @@ function PillTabs<T extends string | number>({
 /* ---------------------------------------------------------------- */
 
 function PriceRangeTable({ d }: { d: FaSrReportPriceRangeData }) {
+  const valueLabel = d.value_label ?? "Amount";
+  const asMoney = valueLabel === "Amount";
   return (
     <Table containerClassName={TABLE_CONTAINER}>
       <thead className={THEAD}>
@@ -193,9 +204,9 @@ function PriceRangeTable({ d }: { d: FaSrReportPriceRangeData }) {
         </TableRow>
         <TableRow className="h-8 hover:bg-transparent">
           {d.tiers.map((t) => (
-            <SubTh key={t} />
+            <SubTh key={t} valueLabel={valueLabel} />
           ))}
-          <SubTh hd={HD_BLUE} />
+          <SubTh hd={HD_BLUE} valueLabel={valueLabel} />
         </TableRow>
       </thead>
       <TableBody>
@@ -203,40 +214,50 @@ function PriceRangeTable({ d }: { d: FaSrReportPriceRangeData }) {
           <TableRow key={r.category}>
             <TableCell className={cn(TD_FIRST, "text-sm font-medium")}>{r.category}</TableCell>
             {r.buckets.map((b, i) => (
-              <GroupCells key={i} qty={b.qty} amount={b.amount} />
+              <GroupCells key={i} qty={b.qty} amount={b.amount} asMoney={asMoney} />
             ))}
             <TableCell className={cn(C_TOTAL1, V_BLUE, "text-right text-sm font-semibold")}>{cell(r.total_qty)}</TableCell>
-            <TableCell className={cn(C_TOTAL1, V_BLUE, "text-right text-sm font-semibold")}>{cell(r.total_amount, true)}</TableCell>
+            <TableCell className={cn(C_TOTAL1, V_BLUE, "text-right text-sm font-semibold")}>{cell(r.total_amount, asMoney)}</TableCell>
           </TableRow>
         ))}
         <TableRow className={GT_ROW}>
           <TableCell className={cn(TD_FIRST_GT, "text-sm")}>Grand Total</TableCell>
           {d.grand_total.buckets.map((b, i) => (
-            <GroupCells key={i} qty={b.qty} amount={b.amount} bold />
+            <GroupCells key={i} qty={b.qty} amount={b.amount} asMoney={asMoney} bold />
           ))}
           <TableCell className={cn(C_TOTAL1, V_BLUE, "text-right text-sm")}>{cell(d.grand_total.total_qty)}</TableCell>
-          <TableCell className={cn(C_TOTAL1, V_BLUE, "text-right text-sm")}>{cell(d.grand_total.total_amount, true)}</TableCell>
+          <TableCell className={cn(C_TOTAL1, V_BLUE, "text-right text-sm")}>{cell(d.grand_total.total_amount, asMoney)}</TableCell>
         </TableRow>
       </TableBody>
     </Table>
   );
 }
 
-function SubTh({ hd }: { hd?: string }) {
+function SubTh({ hd, valueLabel = "Amount" }: { hd?: string; valueLabel?: string }) {
   const cls = hd ? `${TH_POS2} ${hd}` : TH2;
   return (
     <>
       <TableHead className={cn(cls, "w-[60px] text-center text-[11px]")}>Qty</TableHead>
-      <TableHead className={cn(cls, "w-[90px] text-center text-[11px]")}>Amount</TableHead>
+      <TableHead className={cn(cls, "w-[90px] text-center text-[11px]")}>{valueLabel}</TableHead>
     </>
   );
 }
 
-function GroupCells({ qty, amount, bold }: { qty: number; amount: number; bold?: boolean }) {
+function GroupCells({
+  qty,
+  amount,
+  asMoney = true,
+  bold,
+}: {
+  qty: number;
+  amount: number;
+  asMoney?: boolean;
+  bold?: boolean;
+}) {
   return (
     <>
       <TableCell className={cn("text-right text-sm", bold && "font-semibold")}>{cell(qty)}</TableCell>
-      <TableCell className={cn("border-r border-slate-200/80 text-right text-sm dark:border-slate-700/80", bold && "font-semibold")}>{cell(amount, true)}</TableCell>
+      <TableCell className={cn("border-r border-slate-200/80 text-right text-sm dark:border-slate-700/80", bold && "font-semibold")}>{cell(amount, asMoney)}</TableCell>
     </>
   );
 }
@@ -284,7 +305,7 @@ function MovementTable({
     </>
   );
 
-  const isAmount = openLabel.includes("Amount");
+  const isAmount = openLabel.includes("Amount") || openLabel.includes("Gram");
 
   return (
     <Table containerClassName={TABLE_CONTAINER}>
@@ -386,6 +407,56 @@ function BalanceTable({ d }: { d: FaSrReportBalanceData }) {
   );
 }
 
+function PlatinumBalanceTable({ d }: { d: FaSrPlatinumBalanceData }) {
+  const ptCells = (v: { qty: number; gram: number }, bold = false) => (
+    <>
+      <TableCell className={cn(C_SKY, "text-right text-sm", bold && "font-semibold")}>{cell(v.qty)}</TableCell>
+      <TableCell className={cn(C_SKY, "text-right text-sm", bold && "font-semibold")}>{cell(v.gram, true)}</TableCell>
+    </>
+  );
+  const totalCells = (v: { qty: number; amount: number }, bold = false) => (
+    <>
+      <TableCell className={cn(C_CLOSE, V_BLUE, "text-right text-sm", bold && "font-semibold")}>{cell(v.qty)}</TableCell>
+      <TableCell className={cn(C_CLOSE, V_BLUE, "text-right text-sm", bold && "font-semibold")}>{cell(v.amount, true)}</TableCell>
+    </>
+  );
+  return (
+    <Table containerClassName={TABLE_CONTAINER}>
+      <thead className={THEAD}>
+        <TableRow className="h-9 hover:bg-transparent">
+          <TableHead rowSpan={2} className={cn(TH1_CORNER, "text-xs font-medium uppercase tracking-wide")}>
+            Item Category
+          </TableHead>
+          <TableHead colSpan={2} className={cn(TH_POS1, HD_SKY, "text-center text-xs font-medium uppercase tracking-wide")}>
+            Platinum
+          </TableHead>
+          <TableHead colSpan={2} className={cn(TH_POS1, HD_BLUE, "text-center text-xs font-medium uppercase tracking-wide")}>
+            Total
+          </TableHead>
+        </TableRow>
+        <TableRow className="h-8 hover:bg-transparent">
+          <SubTh hd={HD_SKY} valueLabel="Gram" />
+          <SubTh hd={HD_BLUE} valueLabel="Amount" />
+        </TableRow>
+      </thead>
+      <TableBody>
+        {d.rows.map((r) => (
+          <TableRow key={r.category}>
+            <TableCell className={cn(TD_FIRST, "text-sm font-medium")}>{r.category}</TableCell>
+            {ptCells(r.platinum)}
+            {totalCells(r.total, true)}
+          </TableRow>
+        ))}
+        <TableRow className={GT_ROW}>
+          <TableCell className={cn(TD_FIRST_GT, "text-sm")}>Grand Total</TableCell>
+          {ptCells(d.grand_total.platinum, true)}
+          {totalCells(d.grand_total.total, true)}
+        </TableRow>
+      </TableBody>
+    </Table>
+  );
+}
+
 /* ---------------------------------------------------------------- */
 /*  Workbench                                                         */
 /* ---------------------------------------------------------------- */
@@ -398,17 +469,53 @@ export function ReportsWorkbench() {
   const [report, setReport] = useState<1 | 2 | 3>(1);
   const [branchId, setBranchId] = useState<string>(lockedBranchId ?? "");
   const [date, setDate] = useState(today());
+  const [gramPriceInput, setGramPriceInput] = useState<string>("");
+  const [gramPriceTouched, setGramPriceTouched] = useState(false);
 
   useEffect(() => {
     if (lockedBranchId) setBranchId(lockedBranchId);
   }, [lockedBranchId]);
 
+  const isDiamond = metal === "Diamond";
+  const isPlatinum = metal === "Platinum";
+  const isLiveMetal = isDiamond || isPlatinum;
+
   const { data: branches } = useFaSrBranches();
-  const { data: payload, loading } = useFaSrDiamondReport(report, {
+  const diamond = useFaSrDiamondReport(report, {
     branchId: branchId || "all",
     date,
+    enabled: isDiamond,
+  });
+  const platinum = useFaSrPlatinumReport(report, {
+    branchId: branchId || "all",
+    date,
+    gramPrice:
+      isPlatinum && report === 3 && gramPriceTouched && gramPriceInput !== ""
+        ? gramPriceInput
+        : undefined,
+    enabled: isPlatinum,
   });
   const { exportFile, busy: exportBusy } = useFaSrExport();
+
+  const payload = (isDiamond ? diamond.data : isPlatinum ? platinum.data : null) as
+    | FaSrDiamondReportPayload
+    | FaSrPlatinumReportPayload
+    | null;
+  const loading = isDiamond ? diamond.loading : isPlatinum ? platinum.loading : false;
+
+  useEffect(() => {
+    if (!isPlatinum || gramPriceTouched) return;
+    const gp = platinum.data?.kpis?.gram_price ?? platinum.data?.meta?.gram_price;
+    if (gp !== undefined && gp !== null) {
+      setGramPriceInput(String(gp));
+    }
+  }, [isPlatinum, gramPriceTouched, platinum.data]);
+
+  useEffect(() => {
+    if (!isPlatinum) {
+      setGramPriceTouched(false);
+    }
+  }, [isPlatinum]);
 
   const branchOptions = useMemo(
     () => [
@@ -422,17 +529,27 @@ export function ReportsWorkbench() {
 
   const meta = payload?.meta;
   const data = payload?.data;
-  const kpis = payload?.kpis;
+  const titles = isPlatinum ? PLATINUM_TITLES : DIAMOND_TITLES;
 
-  const onExport = () =>
-    void exportFile(
-      `/fa-sr/reports/diamond/${report}/export`,
-      `Diamond_Report-${report}_${date}`,
-      { branch_id: branchId || "all", date },
-    );
+  const onExport = () => {
+    if (isPlatinum) {
+      void exportFile(`/fa-sr/reports/platinum/${report}/export`, `Platinum_Report-${report}_${date}`, {
+        branch_id: branchId || "all",
+        date,
+        ...(report === 3 && gramPriceInput !== "" ? { gram_price: gramPriceInput } : {}),
+      });
+      return;
+    }
+    void exportFile(`/fa-sr/reports/diamond/${report}/export`, `Diamond_Report-${report}_${date}`, {
+      branch_id: branchId || "all",
+      date,
+    });
+  };
 
   const onPrint = () => {
-    if (payload) printDiamondReport(report, payload);
+    if (!payload) return;
+    if (isPlatinum) printPlatinumReport(report, payload as FaSrPlatinumReportPayload);
+    else printDiamondReport(report, payload as FaSrDiamondReportPayload);
   };
 
   return (
@@ -449,7 +566,7 @@ export function ReportsWorkbench() {
         tabs={REPORT_TABS.map((t) => ({ key: t.no as 1 | 2 | 3, label: t.label }))}
         active={report}
         onChange={setReport}
-        disabled={() => metal !== "Diamond"}
+        disabled={() => !isLiveMetal}
       />
 
       <PageHeader
@@ -466,10 +583,15 @@ export function ReportsWorkbench() {
         }
         subtitle={
           <span className="flex flex-col">
-            <span>{REPORT_TITLES[report]}</span>
+            <span>{titles[report]}</span>
             {meta ? (
               <span className="mt-2 inline-flex w-fit items-center gap-1.5 rounded-md border border-slate-200 bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-700 dark:border-slate-700 dark:bg-slate-800/80 dark:text-slate-300">
                 {meta.date_label}
+              </span>
+            ) : null}
+            {isPlatinum && report === 3 && meta ? (
+              <span className="mt-1.5 text-xs text-muted-foreground">
+                1 Gram Price: {fmtAmt(Number(gramPriceInput || meta.gram_price || 0))} Ks
               </span>
             ) : null}
           </span>
@@ -502,16 +624,68 @@ export function ReportsWorkbench() {
         <FilterField label="Date" className="lg:col-span-2">
           <Input type="date" className={inputCls} value={date} onChange={(e) => setDate(e.target.value || today())} />
         </FilterField>
+        {isPlatinum && report === 3 ? (
+          <FilterField label="1 Gram Price" className="lg:col-span-2">
+            <Input
+              type="number"
+              min={0}
+              step="0.01"
+              className={inputCls}
+              value={gramPriceInput}
+              onChange={(e) => {
+                setGramPriceTouched(true);
+                setGramPriceInput(e.target.value);
+              }}
+              placeholder="0"
+            />
+          </FilterField>
+        ) : null}
       </FilterBar>
 
-      <KpiGrid columns={4}>
-        <KpiCard label="TOTAL CLOSING QTY" value={fmtQty(kpis?.closing_qty ?? 0)} />
-        <KpiCard label="TOTAL CLOSING AMOUNT" value={fmtAmt(kpis?.closing_amount ?? 0)} unit="Ks" tone="emerald" />
-        <KpiCard label="DIAMOND (GIA) AMOUNT" value={fmtAmt(kpis?.gia_amount ?? 0)} unit="Ks" tone="blue" />
-        <KpiCard label="DAILY SOLD QTY" value={fmtQty(kpis?.daily_sold_qty ?? 0)} tone="amber" />
-      </KpiGrid>
+      {isPlatinum ? (
+        <KpiGrid columns={4}>
+          <KpiCard label="TOTAL CLOSING QTY" value={fmtQty((payload as FaSrPlatinumReportPayload | null)?.kpis?.closing_qty ?? 0)} />
+          <KpiCard
+            label="TOTAL CLOSING GRAM"
+            value={fmtAmt((payload as FaSrPlatinumReportPayload | null)?.kpis?.closing_gram ?? 0)}
+            tone="emerald"
+          />
+          <KpiCard
+            label="1 GRAM PRICE"
+            value={fmtAmt((payload as FaSrPlatinumReportPayload | null)?.kpis?.gram_price ?? Number(gramPriceInput || 0))}
+            unit="Ks"
+            tone="blue"
+          />
+          <KpiCard
+            label="DAILY SOLD QTY"
+            value={fmtQty((payload as FaSrPlatinumReportPayload | null)?.kpis?.daily_sold_qty ?? 0)}
+            tone="amber"
+          />
+        </KpiGrid>
+      ) : (
+        <KpiGrid columns={4}>
+          <KpiCard label="TOTAL CLOSING QTY" value={fmtQty((payload as FaSrDiamondReportPayload | null)?.kpis?.closing_qty ?? 0)} />
+          <KpiCard
+            label="TOTAL CLOSING AMOUNT"
+            value={fmtAmt((payload as FaSrDiamondReportPayload | null)?.kpis?.closing_amount ?? 0)}
+            unit="Ks"
+            tone="emerald"
+          />
+          <KpiCard
+            label="DIAMOND (GIA) AMOUNT"
+            value={fmtAmt((payload as FaSrDiamondReportPayload | null)?.kpis?.gia_amount ?? 0)}
+            unit="Ks"
+            tone="blue"
+          />
+          <KpiCard
+            label="DAILY SOLD QTY"
+            value={fmtQty((payload as FaSrDiamondReportPayload | null)?.kpis?.daily_sold_qty ?? 0)}
+            tone="amber"
+          />
+        </KpiGrid>
+      )}
 
-      {metal !== "Diamond" ? (
+      {!isLiveMetal ? (
         <div className="flex h-40 items-center justify-center rounded-lg border border-dashed border-border/70 text-sm text-muted-foreground">
           {metal} reports — coming soon
         </div>
@@ -522,10 +696,9 @@ export function ReportsWorkbench() {
       ) : !data ? null : (
         <>
           {report === 1 ? <PriceRangeTable d={data as FaSrReportPriceRangeData} /> : null}
-          {report === 2 ? (
-            <MovementView d={data as FaSrReportMovementData} />
-          ) : null}
-          {report === 3 ? <BalanceTable d={data as FaSrReportBalanceData} /> : null}
+          {report === 2 ? <MovementView d={data as FaSrReportMovementData} /> : null}
+          {report === 3 && isDiamond ? <BalanceTable d={data as FaSrReportBalanceData} /> : null}
+          {report === 3 && isPlatinum ? <PlatinumBalanceTable d={data as FaSrPlatinumBalanceData} /> : null}
           <SignatureFooter labels={SIGS[report]} />
         </>
       )}
@@ -534,6 +707,7 @@ export function ReportsWorkbench() {
 }
 
 function MovementView({ d }: { d: FaSrReportMovementData }) {
+  const isGram = d.value_label === "Gram";
   return (
     <div className="space-y-6">
       <div>
@@ -542,10 +716,18 @@ function MovementView({ d }: { d: FaSrReportMovementData }) {
       </div>
       <div>
         <p className="mb-1 text-xs italic text-muted-foreground">
-          အထက်ဖော်ပြပါ Report အတိုင်း Amount (Value) Report ပါလုပ်ဆောင်ရန်
+          {isGram
+            ? "အထက်ဖော်ပြပါ Report အတိုင်း Weight (Gram) Report ပါလုပ်ဆောင်ရန်"
+            : "အထက်ဖော်ပြပါ Report အတိုင်း Amount (Value) Report ပါလုပ်ဆောင်ရန်"}
         </p>
         <h3 className="mb-2 text-sm font-semibold">{d.amount_title}</h3>
-        <MovementTable d={d} rows={d.amount_rows} grand={d.amount_grand_total} openLabel="Opening Amount" closeLabel="Closing Amount" />
+        <MovementTable
+          d={d}
+          rows={d.amount_rows}
+          grand={d.amount_grand_total}
+          openLabel={isGram ? "Opening Gram" : "Opening Amount"}
+          closeLabel={isGram ? "Closing Gram" : "Closing Amount"}
+        />
       </div>
     </div>
   );

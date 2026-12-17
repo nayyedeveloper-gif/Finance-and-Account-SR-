@@ -1896,6 +1896,8 @@ export interface FaSrReportMovementRow {
 export interface FaSrReportMovementData {
   qty_title: string;
   amount_title: string;
+  /** Platinum uses "Gram" for the second (weight) table; Diamond uses Amount. */
+  value_label?: "Amount" | "Gram";
   purchase_columns: string[];
   sale_columns: string[];
   qty_rows: FaSrReportMovementRow[];
