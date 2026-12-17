@@ -403,10 +403,16 @@ class DiamondReportController extends Controller
         $dayMovements = $ctx['day_movements'];
         $labels = $this->branchDisplayMap((string) $ctx['org']);
 
-        // Shop columns = shops that actually moved stock today (Excel: show shops with data).
-        // Internal Purchase ← purchase shop + transfer-in source; Internal Sale ← transfer-out destination.
-        $purchaseCols = [];
-        $saleCols = [];
+        // Shop headers come from inventory INTERNAL PURCHASE / STOCK BRANCH context
+        // (same labels as the stock table), then any extra shops from today's movements.
+        // Excel keeps those shop columns visible even when the day's qty is 0.
+        $purchaseCols = $this->inventoryShopColumns($ctx['rows'], $labels);
+        if ($purchaseCols === []) {
+            foreach ($labels['by_id'] as $label) {
+                $purchaseCols[$label] = true;
+            }
+        }
+        $saleCols = $purchaseCols;
         foreach ($dayMovements as $m) {
             $shop = $this->movementShopLabel($m, $rowsById, $dayMovements, $labels);
             if ($shop === null) {
@@ -558,6 +564,34 @@ class DiamondReportController extends Controller
         }
 
         return ['by_id' => $byId, 'by_name' => $byName];
+    }
+
+    /**
+     * Shops that appear on inventory rows (INTERNAL PURCHASE / STOCK BRANCH).
+     *
+     * @return array<string, true>
+     */
+    private function inventoryShopColumns(Collection $rows, array $labels): array
+    {
+        $set = [];
+        foreach ($rows as $row) {
+            foreach ([
+                trim((string) ($row->internal_purchase ?? '')),
+                trim((string) ($row->stock_branch ?? '')),
+            ] as $raw) {
+                $label = $this->displayShopLabel($raw, $labels);
+                if ($label !== '') {
+                    $set[$label] = true;
+                }
+            }
+            foreach ([(string) ($row->branch_id ?? ''), (string) ($row->stock_branch_id ?? '')] as $id) {
+                if ($id !== '' && isset($labels['by_id'][$id])) {
+                    $set[$labels['by_id'][$id]] = true;
+                }
+            }
+        }
+
+        return $set;
     }
 
     private function displayShopLabel(string $raw, array $labels): string
