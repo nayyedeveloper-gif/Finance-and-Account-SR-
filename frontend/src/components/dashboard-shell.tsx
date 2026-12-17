@@ -39,6 +39,7 @@ import { TruncatedText } from "@/components/ui/truncated-text";
 import { useIntegrationSidebarSections } from "@/modules/integration/hooks";
 import { getSectionIcon } from "@/lib/sections-config";
 import { getAuthToken } from "@/lib/auth-token";
+import { FaSrPreviewBanner } from "@/modules/fa-sr/components/fa-sr-preview-banner";
 
 export function DashboardShell({ children }: { children: React.ReactNode }) {
   const router = useRouter();
@@ -380,6 +381,7 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
           </div>
         </header>
         <main className="flex-1 min-w-0 min-h-0 overflow-y-auto overflow-x-hidden bg-background">
+          <FaSrPreviewBanner />
           <div className="mx-auto w-full max-w-screen-2xl p-4 md:p-6 lg:p-8">{children}</div>
         </main>
       </div>

@@ -18,6 +18,7 @@ import {
   ReceiptText,
   Shield,
   Tags,
+  Users,
   Workflow,
   type LucideIcon,
 } from "lucide-react";
@@ -358,6 +359,14 @@ export const navItems: NavItem[] = [
         module: "fa_sr",
         section: "reports",
         i18nKey: "nav.reports",
+      },
+      {
+        label: "User Management",
+        href: "/dashboard/fa-sr/users",
+        icon: Users,
+        module: "fa_sr",
+        section: "users",
+        i18nKey: "nav.faSrUsers",
       },
     ],
   },

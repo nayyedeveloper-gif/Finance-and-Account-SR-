@@ -317,7 +317,7 @@ export function AdvanceReceiptDrawer({ request, onClose, onSaved }: Props) {
       />
       <aside
         className={cn(
-          "fixed inset-y-0 right-0 flex h-dvh max-h-dvh w-full max-w-4xl flex-col overflow-hidden border-l border-border bg-background shadow-2xl transition-transform duration-200",
+          "absolute right-0 top-0 flex h-full w-full max-w-4xl flex-col border-l border-border bg-background shadow-2xl transition-transform duration-200 ease-out",
           visible ? "translate-x-0" : "translate-x-full",
         )}
       >
@@ -643,9 +643,9 @@ export function AdvanceReceiptDrawer({ request, onClose, onSaved }: Props) {
           )}
         </div>
 
-        {/* Footer */}
-        {draft ? (
-          <div className="shrink-0 flex items-center justify-between border-t border-border/80 bg-white px-5 py-4 dark:bg-slate-900">
+        {/* Sticky footer — pinned outside the scroll body (same shell as Sales Invoice) */}
+        <div className="shrink-0 border-t border-border/80 bg-card/60 px-5 py-3.5">
+          <div className="flex flex-wrap items-center justify-between gap-3">
             <p className="text-xs text-muted-foreground">
               {advance
                 ? `Lines post as Receipts to ${advance.book_type}`
@@ -665,7 +665,7 @@ export function AdvanceReceiptDrawer({ request, onClose, onSaved }: Props) {
               </Button>
             </div>
           </div>
-        ) : null}
+        </div>
       </aside>
     </div>,
     document.body,

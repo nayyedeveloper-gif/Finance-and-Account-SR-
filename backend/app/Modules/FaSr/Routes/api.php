@@ -9,7 +9,9 @@ use App\Modules\FaSr\Controllers\DensityController;
 use App\Modules\FaSr\Controllers\DiamondAdjustmentController;
 use App\Modules\FaSr\Controllers\DiamondInventoryController;
 use App\Modules\FaSr\Controllers\DiamondReportController;
+use App\Modules\FaSr\Controllers\PlatinumReportController;
 use App\Modules\FaSr\Controllers\DiamondStockTransferController;
+use App\Modules\FaSr\Controllers\FaSrUserController;
 use App\Modules\FaSr\Controllers\GiaPriceController;
 use App\Modules\FaSr\Controllers\GoldAdjustmentController;
 use App\Modules\FaSr\Controllers\GoldInventoryController;
@@ -570,6 +572,12 @@ Route::middleware(['auth:sanctum', 'org.context'])->prefix('fa-sr')->group(funct
         Route::get('/diamond/{report}/export', [DiamondReportController::class, 'export'])
             ->whereNumber('report')
             ->middleware('permission:fa_sr.reports.view');
+        Route::get('/platinum/{report}', [PlatinumReportController::class, 'show'])
+            ->whereNumber('report')
+            ->middleware('permission:fa_sr.reports.view');
+        Route::get('/platinum/{report}/export', [PlatinumReportController::class, 'export'])
+            ->whereNumber('report')
+            ->middleware('permission:fa_sr.reports.view');
     });
 
     foreach ([
@@ -605,5 +613,19 @@ Route::middleware(['auth:sanctum', 'org.context'])->prefix('fa-sr')->group(funct
             ->middleware('permission:fa_sr.accounting_books.create');
         Route::post('/export', [LedgerEntryController::class, 'export'])
             ->middleware('permission:fa_sr.accounting_books.view');
+    });
+
+    // F&A (SR) User Management — isolated from global Auth users
+    Route::prefix('users')->group(function () {
+        Route::get('/', [FaSrUserController::class, 'index'])
+            ->middleware('permission:fa_sr.users.view');
+        Route::post('/', [FaSrUserController::class, 'store'])
+            ->middleware('permission:fa_sr.users.create');
+        Route::get('/{id}', [FaSrUserController::class, 'show'])
+            ->middleware('permission:fa_sr.users.view');
+        Route::put('/{id}', [FaSrUserController::class, 'update'])
+            ->middleware('permission:fa_sr.users.update');
+        Route::delete('/{id}', [FaSrUserController::class, 'destroy'])
+            ->middleware('permission:fa_sr.users.delete');
     });
 });

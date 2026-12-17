@@ -1,5 +1,7 @@
 import type {
   FaSrDiamondReportPayload,
+  FaSrPlatinumBalanceData,
+  FaSrPlatinumReportPayload,
   FaSrReportBalanceData,
   FaSrReportMovementData,
   FaSrReportMovementRow,
@@ -45,8 +47,9 @@ function head(meta: FaSrDiamondReportPayload["meta"], title: string): string {
 }
 
 function priceRangeTable(d: FaSrReportPriceRangeData): string {
+  const valueLabel = d.value_label ?? "Amount";
   const tierHead = d.tiers.map((t) => `<th colspan="2">${esc(t)}</th>`).join("");
-  const sub = d.tiers.map(() => "<th>Qty</th><th>Amount</th>").join("");
+  const sub = d.tiers.map(() => `<th>Qty</th><th>${esc(valueLabel)}</th>`).join("");
   const body = d.rows
     .map(
       (r) => `<tr><td class="cat">${esc(r.category)}</td>${r.buckets
@@ -57,7 +60,7 @@ function priceRangeTable(d: FaSrReportPriceRangeData): string {
   const g = d.grand_total;
   return `<table>
     <thead><tr><th class="cat">Item Category</th>${tierHead}<th colspan="2">Total</th></tr>
-    <tr><th></th>${sub}<th>Qty</th><th>Amount</th></tr></thead>
+    <tr><th></th>${sub}<th>Qty</th><th>${esc(valueLabel)}</th></tr></thead>
     <tbody>${body}
       <tr class="total"><td class="cat">Grand Total</td>${g.buckets
         .map((b) => `<td class="num">${fmt(b.qty)}</td><td class="num">${fmt(b.amount)}</td>`)
@@ -111,6 +114,32 @@ function balanceTable(d: FaSrReportBalanceData): string {
     </tbody></table>`;
 }
 
+function platinumBalanceTable(d: FaSrPlatinumBalanceData): string {
+  const cellPt = (v: { qty: number; gram: number }) =>
+    `<td class="num">${fmt(v.qty)}</td><td class="num">${fmt(v.gram)}</td>`;
+  const cellTot = (v: { qty: number; amount: number }) =>
+    `<td class="num">${fmt(v.qty)}</td><td class="num">${fmt(v.amount)}</td>`;
+  const body = d.rows
+    .map((r) => `<tr><td class="cat">${esc(r.category)}</td>${cellPt(r.platinum)}${cellTot(r.total)}</tr>`)
+    .join("");
+  const g = d.grand_total;
+  return `<table>
+    <thead><tr><th class="cat">Item Category</th><th colspan="2">Platinum</th><th colspan="2">Total</th></tr>
+    <tr><th></th><th>Qty</th><th>Gram</th><th>Qty</th><th>Amount</th></tr></thead>
+    <tbody>${body}
+      <tr class="total"><td class="cat">Grand Total</td>${cellPt(g.platinum)}${cellTot(g.total)}</tr>
+    </tbody></table>`;
+}
+
+function openPrint(meta: FaSrDiamondReportPayload["meta"], content: string): void {
+  const w = window.open("", "_blank");
+  if (!w) return;
+  w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>${esc(meta.branch_label)}</title><style>${CSS}</style></head><body>${content}</body></html>`);
+  w.document.close();
+  w.focus();
+  w.print();
+}
+
 /** Opens a print window for the active Diamond report (Report-1/2/3). */
 export function printDiamondReport(
   report: 1 | 2 | 3,
@@ -140,12 +169,39 @@ export function printDiamondReport(
       + signatures(["Prepared By", "Checked By", "Reviewed By"]);
   }
 
-  const w = window.open("", "_blank");
-  if (!w) {
-    return;
+  openPrint(meta, content);
+}
+
+/** Opens a print window for the active Platinum report (Report-1/2/3). */
+export function printPlatinumReport(
+  report: 1 | 2 | 3,
+  payload: FaSrPlatinumReportPayload,
+): void {
+  const { meta, data } = payload;
+  let content = "";
+
+  if (report === 1) {
+    const d = data as FaSrReportPriceRangeData;
+    content = head(meta, "Platinum Stock Quantity & Weight (Gram) Range Analysis Report")
+      + priceRangeTable(d)
+      + signatures(["Prepared By", "Checked By", "Reviewed By", "Approved By"]);
+  } else if (report === 2) {
+    const d = data as FaSrReportMovementData;
+    content = head(meta, d.qty_title)
+      + movementTable(d, d.qty_rows, d.qty_grand_total, "Opening Qty", "Closing Qty")
+      + signatures(["Prepared By", "Checked By", "Reviewed By"])
+      + `<div class="note">အထက်ဖော်ပြပါ Report အတိုင်း Weight (Gram) Report ပါလုပ်ဆောင်ရန်</div>`
+      + `<div class="section-title">${esc(d.amount_title)}</div>`
+      + movementTable(d, d.amount_rows, d.amount_grand_total, "Opening Gram", "Closing Gram")
+      + signatures(["Prepared By", "Checked By", "Reviewed By"]);
+  } else {
+    const d = data as FaSrPlatinumBalanceData;
+    const price = d.gram_price ?? meta.gram_price ?? 0;
+    content = head(meta, "Daily Platinum Stock Balance Report")
+      + `<div class="date">1 Gram Price ${fmt(price)}</div>`
+      + platinumBalanceTable(d)
+      + signatures(["Prepared By", "Checked By", "Reviewed By"]);
   }
-  w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>${esc(meta.branch_label)}</title><style>${CSS}</style></head><body>${content}</body></html>`);
-  w.document.close();
-  w.focus();
-  w.print();
+
+  openPrint(meta, content);
 }

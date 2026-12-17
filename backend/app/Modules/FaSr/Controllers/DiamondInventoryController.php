@@ -1349,40 +1349,37 @@ class DiamondInventoryController extends Controller
             });
         }
 
-        // Branch filter is by current stock location (where the item sits now).
+        // Branch filter = current physical location only (exact stock_branch).
+        // Never alias via internal_purchase / purchase branch_id — Distribution and
+        // ဆိုင်အမှတ်-၁ must stay strictly separate even when they share an address.
         if ($request->filled('branch')) {
             $branch = trim((string) $request->query('branch'));
-            $query->where(function ($q) use ($branch) {
-                $q->where('stock_branch', $branch)
-                    ->orWhere(function ($legacy) use ($branch) {
-                        $legacy->whereNull('stock_branch')->where('internal_purchase', $branch);
-                    });
-            });
+            $query->where('stock_branch', $branch);
         }
 
-        // UUID filter: stock_branch_id first; fall back to purchase branch for pre-migration rows.
         if ($request->filled('branch_id')) {
             $branchId = trim((string) $request->query('branch_id'));
-            $name = Branch::query()
+            $branchRow = Branch::query()
                 ->where('organization_id', $this->context->organizationId())
                 ->where('id', $branchId)
-                ->value('name');
-            $query->where(function ($q) use ($branchId, $name) {
-                $q->where('stock_branch_id', $branchId)
-                    ->orWhere(function ($legacy) use ($branchId, $name) {
-                        $legacy->whereNull('stock_branch_id')->where(function ($inner) use ($branchId, $name) {
-                            $inner->where('branch_id', $branchId);
-                            if ($name) {
-                                $inner->orWhere(function ($byName) use ($name) {
-                                    $byName->whereNull('branch_id')
-                                        ->where(function ($n) use ($name) {
-                                            $n->where('stock_branch', $name)
-                                                ->orWhere('internal_purchase', $name);
-                                        });
-                                });
-                            }
-                        });
+                ->first(['id', 'name', 'mtl_shop_no']);
+            $exactNames = [];
+            if ($branchRow) {
+                foreach ([$branchRow->name, $branchRow->mtl_shop_no] as $label) {
+                    $label = trim((string) ($label ?? ''));
+                    if ($label !== '' && ! in_array($label, $exactNames, true)) {
+                        $exactNames[] = $label;
+                    }
+                }
+            }
+            $query->where(function ($q) use ($branchId, $exactNames) {
+                $q->where('stock_branch_id', $branchId);
+                if ($exactNames !== []) {
+                    $q->orWhere(function ($legacy) use ($exactNames) {
+                        $legacy->whereNull('stock_branch_id')
+                            ->whereIn('stock_branch', $exactNames);
                     });
+                }
             });
         }
 

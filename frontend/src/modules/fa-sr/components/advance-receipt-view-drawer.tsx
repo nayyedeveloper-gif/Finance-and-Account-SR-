@@ -48,7 +48,7 @@ export function AdvanceReceiptViewDrawer({ receipt, onClose }: Props) {
       />
       <aside
         className={cn(
-          "fixed inset-y-0 right-0 flex h-dvh max-h-dvh w-full max-w-3xl flex-col overflow-hidden border-l border-border bg-background shadow-2xl transition-transform duration-200",
+          "absolute right-0 top-0 flex h-full w-full max-w-3xl flex-col border-l border-border bg-background shadow-2xl transition-transform duration-200 ease-out",
           visible ? "translate-x-0" : "translate-x-full",
         )}
       >
@@ -186,6 +186,15 @@ export function AdvanceReceiptViewDrawer({ receipt, onClose }: Props) {
               <p className="text-[11px] uppercase tracking-wide text-muted-foreground">Approving / Authority</p>
               <p className="font-medium">{a?.approving_authority ?? "—"}</p>
             </div>
+          </div>
+        </div>
+
+        {/* Sticky footer — pinned outside the scroll body */}
+        <div className="shrink-0 border-t border-border/80 bg-card/60 px-5 py-3.5">
+          <div className="flex items-center justify-end">
+            <Button type="button" variant="outline" onClick={() => setVisible(false)}>
+              Close
+            </Button>
           </div>
         </div>
       </aside>

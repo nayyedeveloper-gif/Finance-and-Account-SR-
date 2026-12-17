@@ -84,6 +84,9 @@ import type {
   FaSrAdvanceReceiptInput,
   FaSrAdvanceReceiptRow,
   FaSrDiamondReportPayload,
+  FaSrPlatinumReportPayload,
+  FaSrUser,
+  FaSrUserInput,
 } from "@/modules/fa-sr/types";
 import { toast } from "sonner";
 
@@ -2122,10 +2125,12 @@ export function useFaSrAdvanceReceiptVouchers(filters: AdvanceReceiptFilters = {
   );
 }
 
-/** Diamond stock reports — Report-1/2/3 (branch + as-of date). */
+/** Diamond / Platinum stock reports — Report-1/2/3 (branch + as-of date). */
 export interface FaSrReportFilters {
   branchId?: string;
   date?: string;
+  gramPrice?: number | string;
+  enabled?: boolean;
 }
 
 export function useFaSrDiamondReport(report: 1 | 2 | 3, filters: FaSrReportFilters = {}) {
@@ -2133,7 +2138,59 @@ export function useFaSrDiamondReport(report: 1 | 2 | 3, filters: FaSrReportFilte
   if (filters.branchId) qs.set("branch_id", filters.branchId);
   if (filters.date) qs.set("date", filters.date);
   const query = qs.toString();
+  const enabled = filters.enabled !== false;
   return useApi<FaSrDiamondReportPayload>(
-    `/fa-sr/reports/diamond/${report}${query ? `?${query}` : ""}`,
+    enabled ? `/fa-sr/reports/diamond/${report}${query ? `?${query}` : ""}` : null,
   );
+}
+
+export function useFaSrPlatinumReport(report: 1 | 2 | 3, filters: FaSrReportFilters = {}) {
+  const qs = new URLSearchParams();
+  if (filters.branchId) qs.set("branch_id", filters.branchId);
+  if (filters.date) qs.set("date", filters.date);
+  if (filters.gramPrice !== undefined && filters.gramPrice !== "" && filters.gramPrice !== null) {
+    qs.set("gram_price", String(filters.gramPrice));
+  }
+  const query = qs.toString();
+  const enabled = filters.enabled !== false;
+  return useApi<FaSrPlatinumReportPayload>(
+    enabled ? `/fa-sr/reports/platinum/${report}${query ? `?${query}` : ""}` : null,
+  );
+}
+
+/** F&A (SR) User Management — isolated from global Auth /users */
+export interface FaSrUserFilters {
+  search?: string;
+  role?: string;
+  branchId?: string;
+  status?: string;
+}
+
+export function useFaSrUsers(filters: FaSrUserFilters = {}) {
+  const qs = new URLSearchParams();
+  if (filters.search) qs.set("search", filters.search);
+  if (filters.role && filters.role !== "all") qs.set("role", filters.role);
+  if (filters.branchId && filters.branchId !== "all") qs.set("branch_id", filters.branchId);
+  if (filters.status && filters.status !== "all") qs.set("status", filters.status);
+  const query = qs.toString();
+  return useApi<FaSrUser[]>(`/fa-sr/users${query ? `?${query}` : ""}`);
+}
+
+export function useFaSrUser(id: string | null | undefined) {
+  return useApi<FaSrUser>(id ? `/fa-sr/users/${id}` : null);
+}
+
+export function useFaSrUserMutations() {
+  const { mutate, loading } = useApiMutation();
+
+  const createUser = (input: FaSrUserInput) =>
+    mutate("/fa-sr/users", "POST", input, "User created");
+
+  const updateUser = (id: string, input: FaSrUserInput) =>
+    mutate(`/fa-sr/users/${id}`, "PUT", input, "User updated");
+
+  const deleteUser = (id: string) =>
+    mutate(`/fa-sr/users/${id}`, "DELETE", undefined, "User deleted");
+
+  return { createUser, updateUser, deleteUser, loading };
 }

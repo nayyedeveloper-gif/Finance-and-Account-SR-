@@ -72,6 +72,10 @@ class FaSrServiceProvider extends ModuleServiceProvider
             'display' => 'Payment Voucher',
             'actions' => ['view', 'create', 'update', 'delete'],
         ],
+        'users' => [
+            'display' => 'User Management',
+            'actions' => ['view', 'create', 'update', 'delete'],
+        ],
     ];
 
     public function boot(): void

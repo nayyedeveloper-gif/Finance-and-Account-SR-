@@ -1844,6 +1844,7 @@ export interface FaSrReportMeta {
   branch_name: string;
   date: string;
   date_label: string;
+  gram_price?: number;
 }
 
 export interface FaSrReportKpis {
@@ -1853,9 +1854,18 @@ export interface FaSrReportKpis {
   daily_sold_qty: number;
 }
 
+export interface FaSrPlatinumReportKpis {
+  closing_qty: number;
+  closing_gram: number;
+  gram_price: number;
+  daily_sold_qty: number;
+}
+
 /** Report-1: per-category qty/amount buckets across the 10 price tiers. */
 export interface FaSrReportPriceRangeData {
   tiers: string[];
+  /** Platinum uses "Gram"; Diamond uses "Amount" (default). */
+  value_label?: "Amount" | "Gram";
   rows: Array<{
     category: string;
     buckets: Array<{ qty: number; amount: number }>;
@@ -1912,4 +1922,48 @@ export interface FaSrDiamondReportPayload {
   meta: FaSrReportMeta;
   kpis: FaSrReportKpis;
   data: FaSrReportPriceRangeData | FaSrReportMovementData | FaSrReportBalanceData;
+}
+
+/** F&A (SR) User Management — isolated from global Auth users */
+export type FaSrUserRole = "administrator" | "staff";
+/** Report-3 Platinum: Platinum (Qty/Gram) + Total (Qty/Amount = Gram × 1G price). */
+export interface FaSrPlatinumBalanceRow {
+  category: string;
+  platinum: { qty: number; gram: number };
+  total: { qty: number; amount: number };
+}
+
+export interface FaSrPlatinumBalanceData {
+  gram_price: number;
+  rows: FaSrPlatinumBalanceRow[];
+  grand_total: Omit<FaSrPlatinumBalanceRow, "category">;
+}
+
+export interface FaSrPlatinumReportPayload {
+  meta: FaSrReportMeta;
+  kpis: FaSrPlatinumReportKpis;
+  data: FaSrReportPriceRangeData | FaSrReportMovementData | FaSrPlatinumBalanceData;
+}
+
+
+export interface FaSrUser {
+  id: string;
+  organization_id: string;
+  name: string;
+  email: string;
+  role: FaSrUserRole;
+  branch_id: string | null;
+  branch_name: string | null;
+  is_active: boolean;
+  created_at?: string;
+  updated_at?: string;
+}
+
+export interface FaSrUserInput {
+  name: string;
+  email: string;
+  password?: string;
+  role: FaSrUserRole;
+  branch_id?: string | null;
+  is_active?: boolean;
 }

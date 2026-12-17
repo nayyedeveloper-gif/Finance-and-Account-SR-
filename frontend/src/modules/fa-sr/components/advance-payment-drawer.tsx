@@ -383,7 +383,7 @@ export function AdvancePaymentDrawer({ request, onClose, onSaved }: Props) {
       />
       <aside
         className={cn(
-          "fixed inset-y-0 right-0 flex h-dvh max-h-dvh w-full max-w-5xl flex-col overflow-hidden border-l border-border bg-background shadow-2xl transition-transform duration-200",
+          "absolute right-0 top-0 flex h-full w-full max-w-5xl flex-col border-l border-border bg-background shadow-2xl transition-transform duration-200 ease-out",
           visible ? "translate-x-0" : "translate-x-full",
         )}
       >
@@ -861,23 +861,25 @@ export function AdvancePaymentDrawer({ request, onClose, onSaved }: Props) {
           )}
         </div>
 
-        {/* Footer */}
-        {editable && draft ? (
-          <div className="shrink-0 flex items-center justify-between border-t border-border/80 bg-white px-5 py-4 dark:bg-slate-900">
+        {/* Sticky footer — pinned outside the scroll body (same shell as Sales Invoice) */}
+        <div className="shrink-0 border-t border-border/80 bg-card/60 px-5 py-3.5">
+          <div className="flex flex-wrap items-center justify-between gap-3">
             <p className="text-xs text-muted-foreground">
-              Lines post as Payments to the selected book
+              {editable ? "Lines post as Payments to the selected book" : null}
             </p>
             <div className="flex items-center gap-2">
               <Button type="button" variant="outline" onClick={requestClose}>
-                Cancel
+                {editable ? "Cancel" : "Close"}
               </Button>
-              <Button type="button" disabled={saving || grandTotal <= 0} onClick={save}>
-                {saving ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : null}
-                {isNew ? "Issue Advance Payment" : "Save Changes"}
-              </Button>
+              {editable && draft ? (
+                <Button type="button" disabled={saving || grandTotal <= 0} onClick={save}>
+                  {saving ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : null}
+                  {isNew ? "Issue Advance Payment" : "Save Changes"}
+                </Button>
+              ) : null}
             </div>
           </div>
-        ) : null}
+        </div>
       </aside>
 
       <ConfirmDialog

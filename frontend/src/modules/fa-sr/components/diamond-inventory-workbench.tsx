@@ -38,7 +38,15 @@ import type {
 import { ImportExportButtons } from "@/modules/fa-sr/components/import-export-buttons";
 import { InventoryDeleteDialog } from "@/modules/fa-sr/components/inventory-delete-dialog";
 import { InventoryBulkActionBar, InventoryBulkDeleteDialog, InventoryPermanentDeleteDialog } from "@/modules/fa-sr/components/inventory-bulk-delete-dialog";
+import {
+  buildHistoryEvents,
+  deriveHistorySummary,
+  formatHistoryDateTime,
+  HISTORY_KIND_STYLES,
+  type HistoryEvent,
+} from "@/modules/fa-sr/components/movement-history";
 import { useAuthStore } from "@/lib/auth-store";
+import { useInventoryBranchScope } from "@/modules/fa-sr/use-inventory-branch-scope";
 import { FilterBar, FilterField } from "@/components/layout/filter-bar";
 import { PageHeader } from "@/components/layout/page-header";
 import { Button } from "@/components/ui/button";
@@ -470,69 +478,6 @@ function displayText(value: string | null | undefined): string {
   return v ? v : "—";
 }
 
-function movementTypeLabel(movement: FaSrStockMovement): string {
-  const label = movement.movement_type.replaceAll("_", " ");
-  const outType = movement.meta?.out_type;
-  if (movement.movement_type === "sale" && typeof outType === "string" && outType.trim()) {
-    return `${label} — ${outType}`;
-  }
-  const destination = movement.meta?.destination_branch;
-  if (movement.movement_type === "transfer_out" && typeof destination === "string" && destination.trim()) {
-    return `${label} → ${destination}`;
-  }
-  const source = movement.meta?.source_branch;
-  if (movement.movement_type === "transfer_in" && typeof source === "string" && source.trim()) {
-    return `${label} ← ${source}`;
-  }
-  return label;
-}
-
-type HistoryEventKind = "purchase" | "sale" | "transfer" | "adjustment" | "other";
-
-interface HistoryEvent {
-  key: string;
-  kind: HistoryEventKind;
-  label: string;
-  branch?: string | null;
-  fromBranch?: string | null;
-  toBranch?: string | null;
-  date?: string | null;
-  createdAt?: string | null;
-  qty?: number | null;
-  reference?: string | null;
-  notes?: string | null;
-}
-
-/** Lifecycle priority used as the final tiebreak when dates & timestamps match. */
-const HISTORY_KIND_ORDER: Record<HistoryEventKind, number> = {
-  purchase: 0,
-  transfer: 1,
-  sale: 2,
-  adjustment: 3,
-  other: 4,
-};
-
-function metaString(meta: Record<string, unknown> | null | undefined, key: string): string | null {
-  const value = meta?.[key];
-  return typeof value === "string" && value.trim() ? value : null;
-}
-
-function historyKind(movementType: string): HistoryEventKind {
-  if (movementType === "purchase" || movementType === "opening_balance") return "purchase";
-  if (movementType === "sale") return "sale";
-  if (movementType === "transfer_out" || movementType === "transfer_in") return "transfer";
-  if (movementType === "adjustment") return "adjustment";
-  return "other";
-}
-
-const HISTORY_KIND_STYLES: Record<HistoryEventKind, { badge: string; dot: string }> = {
-  purchase: { badge: "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300", dot: "bg-emerald-500" },
-  sale: { badge: "bg-red-500/15 text-red-700 dark:text-red-300", dot: "bg-red-500" },
-  transfer: { badge: "bg-blue-600/15 text-blue-700 dark:text-blue-300", dot: "bg-blue-500" },
-  adjustment: { badge: "bg-violet-500/15 text-violet-700 dark:text-violet-300", dot: "bg-violet-500" },
-  other: { badge: "bg-muted text-muted-foreground", dot: "bg-muted-foreground" },
-};
-
 function ReadonlyText({ value }: { value: string | null | undefined }) {
   const text = value?.trim();
   return (
@@ -611,10 +556,13 @@ const COL_COUNT = 32;
 
 export function DiamondInventoryWorkbench() {
   const t = tStatic;
+  const { lockedBranchId, lockedBranchLabel, isBranchLocked } = useInventoryBranchScope();
   const [draftSearch, setDraftSearch] = useState("");
   const [search, setSearch] = useState("");
-  const [branchKey, setBranchKey] = useState(ALL_BRANCHES);
-  const [stockView, setStockView] = useState<"all" | "in_stock" | "sold_out" | "transferred" | "transferred_out" | "deleted">("all");
+  const [branchKey, setBranchKey] = useState(() => lockedBranchId ?? ALL_BRANCHES);
+  const [stockView, setStockView] = useState<"all" | "in_stock" | "sold_out" | "transferred" | "transferred_out" | "deleted">(
+    () => (lockedBranchId ? "in_stock" : "all"),
+  );
   const [lookingUp, setLookingUp] = useState<string | null>(null);
   const [viewRow, setViewRow] = useState<DraftRow | null>(null);
   const [editRow, setEditRow] = useState<DraftRow | null>(null);
@@ -642,7 +590,8 @@ export function DiamondInventoryWorkbench() {
   const [inlineMasterForm, setInlineMasterForm] = useState({ name: "", prefix: "" });
   const [inlineMasterSaving, setInlineMasterSaving] = useState(false);
 
-  const activeBranch = branchKey === ALL_BRANCHES ? "" : branchKey;
+  const effectiveBranchKey = lockedBranchId ?? branchKey;
+  const activeBranch = effectiveBranchKey === ALL_BRANCHES ? "" : effectiveBranchKey;
   const { data, loading, initialLoading, refetch } = useFaSrDiamondInventories({
     search,
     branchId: activeBranch,
@@ -682,10 +631,52 @@ export function DiamondInventoryWorkbench() {
     busy: ioBusy,
   } = useFaSrDiamondInventoryImportExport();
 
+  // Lock BRANCH to the staff/preview assignment and default STOCK VIEW to In Stock.
+  useEffect(() => {
+    if (lockedBranchId) {
+      setBranchKey(lockedBranchId);
+      setStockView("in_stock");
+      return;
+    }
+    setBranchKey((prev) => (prev === ALL_BRANCHES ? prev : ALL_BRANCHES));
+  }, [lockedBranchId]);
+
+  const handleBranchChange = (value: string) => {
+    if (isBranchLocked) return;
+    setBranchKey(value);
+    if (value !== ALL_BRANCHES) {
+      setStockView("in_stock");
+    }
+  };
+
   const rows = useMemo(
     () => (data ?? []).map((row) => fromApi(row, giaPrices ?? undefined)),
     [data, giaPrices],
   );
+
+  // Branch identity is the UUID. Names may repeat (ဆိုင်အမှတ်-၇ × 2), so
+  // duplicates get a township suffix everywhere they are displayed.
+  const branchById = useMemo(
+    () => new Map((masterBranches ?? []).map((b) => [b.id, b])),
+    [masterBranches],
+  );
+  const branchLabel = (b: FaSrBranch): string => b.mtl_shop_no?.trim() || b.name;
+
+  // Strict current STOCK BRANCH only — never fall back to internal_purchase.
+  const branchScopedRows = useMemo(() => {
+    if (!activeBranch) return rows;
+    const branch = branchById.get(activeBranch);
+    const exactNames = new Set(
+      [branch?.name, branch?.mtl_shop_no]
+        .map((s) => (s ?? "").trim())
+        .filter(Boolean),
+    );
+    return rows.filter((r) => {
+      if (r.stock_branch_id) return r.stock_branch_id === activeBranch;
+      const stock = (r.stock_branch ?? "").trim();
+      return stock !== "" && exactNames.has(stock);
+    });
+  }, [rows, activeBranch, branchById]);
 
   // Client-side stock classification mirrors the backend visibleInStockView rules.
   const isZeroClosing = (r: DraftRow) =>
@@ -705,24 +696,24 @@ export function DiamondInventoryWorkbench() {
 
   const stockViewCounts = useMemo(
     () => ({
-      in_stock: rows.filter((r) => !isZeroClosing(r)).length,
-      sold_out: rows.filter(isSoldOut).length,
-      transferred: rows.filter(isMoved).length,
-      transferred_out: rows.filter(isTransferredOut).length,
+      in_stock: branchScopedRows.filter((r) => !isZeroClosing(r)).length,
+      sold_out: branchScopedRows.filter(isSoldOut).length,
+      transferred: branchScopedRows.filter(isMoved).length,
+      transferred_out: branchScopedRows.filter(isTransferredOut).length,
     }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [rows],
+    [branchScopedRows],
   );
 
   const visibleRows = useMemo(() => {
-    if (stockView === "deleted") return rows;
-    if (stockView === "in_stock") return rows.filter((r) => !isZeroClosing(r));
-    if (stockView === "sold_out") return rows.filter(isSoldOut);
-    if (stockView === "transferred") return rows.filter(isMoved);
-    if (stockView === "transferred_out") return rows.filter(isTransferredOut);
-    return rows;
+    if (stockView === "deleted") return branchScopedRows;
+    if (stockView === "in_stock") return branchScopedRows.filter((r) => !isZeroClosing(r));
+    if (stockView === "sold_out") return branchScopedRows.filter(isSoldOut);
+    if (stockView === "transferred") return branchScopedRows.filter(isMoved);
+    if (stockView === "transferred_out") return branchScopedRows.filter(isTransferredOut);
+    return branchScopedRows;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [rows, stockView]);
+  }, [branchScopedRows, stockView]);
 
   const isDeletedView = stockView === "deleted";
 
@@ -779,13 +770,16 @@ export function DiamondInventoryWorkbench() {
     });
   };
 
+  const defaultStockView = activeBranch || isBranchLocked ? "in_stock" : "all";
   const filtersActive =
-    draftSearch.trim() !== "" || branchKey !== ALL_BRANCHES || stockView !== "all";
+    draftSearch.trim() !== "" ||
+    (!isBranchLocked && branchKey !== ALL_BRANCHES) ||
+    stockView !== defaultStockView;
   const resetFilters = () => {
     setDraftSearch("");
     setSearch("");
-    setBranchKey(ALL_BRANCHES);
-    setStockView("all");
+    setBranchKey(lockedBranchId ?? ALL_BRANCHES);
+    setStockView(lockedBranchId ? "in_stock" : "all");
   };
 
   // Debounced instant search.
@@ -831,14 +825,6 @@ export function DiamondInventoryWorkbench() {
       ? withFormulas(next, giaPrices ?? undefined)
       : current);
   };
-
-  // Branch identity is the UUID. Names may repeat (ဆိုင်အမှတ်-၇ × 2), so
-  // duplicates get a township suffix everywhere they are displayed.
-  const branchById = useMemo(
-    () => new Map((masterBranches ?? []).map((b) => [b.id, b])),
-    [masterBranches],
-  );
-  const branchLabel = (b: FaSrBranch): string => b.mtl_shop_no?.trim() || b.name;
 
   const displayPurchaseBranch = (row: DraftRow): string | null => {
     const linked = row.branch_id ? branchById.get(row.branch_id) : undefined;
@@ -1139,70 +1125,21 @@ export function DiamondInventoryWorkbench() {
     }
   };
 
-  // Collapse paired transfer_out/transfer_in movements into single journey events.
-  const historyEvents = useMemo<HistoryEvent[]>(() => {
-    const pairs = new Map<string, { out?: FaSrStockMovement; in?: FaSrStockMovement }>();
-    const singles: FaSrStockMovement[] = [];
-    for (const m of movements) {
-      const isTransfer = m.movement_type === "transfer_out" || m.movement_type === "transfer_in";
-      if (isTransfer && m.transfer_group) {
-        const pair = pairs.get(m.transfer_group) ?? {};
-        if (m.movement_type === "transfer_out") pair.out = m;
-        else pair.in = m;
-        pairs.set(m.transfer_group, pair);
-      } else {
-        singles.push(m);
-      }
-    }
+  const historyEvents = useMemo<HistoryEvent[]>(
+    () =>
+      buildHistoryEvents(movements, {
+        purchase: t("faSr.kindPurchase"),
+        out: (type) => t("faSr.kindOut", { type }),
+        adjustment: t("faSr.kindAdjustment"),
+        transfer: t("faSr.kindTransfer"),
+      }),
+    [movements, t],
+  );
 
-    const events: HistoryEvent[] = singles.map((m) => {
-      const kind = historyKind(m.movement_type);
-      const label =
-        kind === "purchase"
-          ? t("faSr.kindPurchase")
-          : kind === "sale"
-            ? t("faSr.kindOut", { type: metaString(m.meta, "out_type") ?? "Sale" })
-            : kind === "adjustment"
-              ? t("faSr.kindAdjustment")
-              : movementTypeLabel(m);
-      return {
-        key: m.id,
-        kind,
-        label,
-        branch: m.branch ?? null,
-        date: m.movement_date ?? null,
-        createdAt: m.created_at ?? null,
-        qty: m.quantity ?? null,
-        reference: m.reference_no ?? null,
-        notes: m.notes ?? null,
-      };
-    });
-
-    for (const { out, in: inn } of pairs.values()) {
-      const from = out?.branch ?? metaString(inn?.meta, "source_branch");
-      const to = inn?.branch ?? metaString(out?.meta, "destination_branch");
-      const primary = out ?? inn;
-      events.push({
-        key: `transfer-${out?.id ?? inn?.id}`,
-        kind: "transfer",
-        label: t("faSr.kindTransfer"),
-        fromBranch: from ?? null,
-        toBranch: to ?? null,
-        date: primary?.movement_date ?? null,
-        createdAt: primary?.created_at ?? null,
-        qty: primary?.quantity ?? null,
-        reference: primary?.reference_no ?? null,
-        notes: primary?.notes ?? null,
-      });
-    }
-
-    return events.sort(
-      (a, b) =>
-        String(a.date ?? "").localeCompare(String(b.date ?? "")) ||
-        String(a.createdAt ?? "").localeCompare(String(b.createdAt ?? "")) ||
-        HISTORY_KIND_ORDER[a.kind] - HISTORY_KIND_ORDER[b.kind],
-    );
-  }, [movements]);
+  const historySummary = useMemo(
+    () => deriveHistorySummary(historyEvents),
+    [historyEvents],
+  );
 
   const head = (label: string, className?: string) => (
     <TableHead
@@ -1432,17 +1369,32 @@ export function DiamondInventoryWorkbench() {
             />
           </FilterField>
           <FilterField label={t("faSr.branch")}>
-            <Select value={branchKey} onValueChange={setBranchKey} disabled={busy}>
+            <Select
+              value={effectiveBranchKey}
+              onValueChange={handleBranchChange}
+              disabled={busy || isBranchLocked}
+            >
               <SelectTrigger id="di-branch" className="w-full bg-background">
                 <SelectValue placeholder={t("faSr.allBranches")} />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value={ALL_BRANCHES}>{t("faSr.allBranches")}</SelectItem>
-                {(masterBranches ?? []).map((branch) => (
-                  <SelectItem key={branch.id} value={branch.id}>
-                    {branchLabel(branch)}
+                {!isBranchLocked ? (
+                  <SelectItem value={ALL_BRANCHES}>{t("faSr.allBranches")}</SelectItem>
+                ) : null}
+                {(masterBranches ?? [])
+                  .filter((branch) => !isBranchLocked || branch.id === lockedBranchId)
+                  .map((branch) => (
+                    <SelectItem key={branch.id} value={branch.id}>
+                      {branchLabel(branch)}
+                    </SelectItem>
+                  ))}
+                {isBranchLocked &&
+                lockedBranchId &&
+                !(masterBranches ?? []).some((b) => b.id === lockedBranchId) ? (
+                  <SelectItem value={lockedBranchId}>
+                    {lockedBranchLabel?.trim() || lockedBranchId}
                   </SelectItem>
-                ))}
+                ) : null}
               </SelectContent>
             </Select>
           </FilterField>
@@ -1458,14 +1410,14 @@ export function DiamondInventoryWorkbench() {
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="all">{t("faSr.optAll")} ({rows.length})</SelectItem>
+                <SelectItem value="all">{t("faSr.optAll")} ({branchScopedRows.length})</SelectItem>
                 <SelectItem value="in_stock">{t("faSr.optInStock")} ({stockViewCounts.in_stock})</SelectItem>
                 <SelectItem value="sold_out">{t("faSr.optSoldOut")} ({stockViewCounts.sold_out})</SelectItem>
                 <SelectItem value="transferred">{t("faSr.optTransferred")} ({stockViewCounts.transferred})</SelectItem>
                 <SelectItem value="transferred_out">{t("faSr.optTransferredOut")} ({stockViewCounts.transferred_out})</SelectItem>
                 {canManageDeleted ? (
                   <SelectItem value="deleted">
-                    {t("faSr.stockViewDeleted")}{stockView === "deleted" ? ` (${rows.length})` : ""}
+                    {t("faSr.stockViewDeleted")}{stockView === "deleted" ? ` (${branchScopedRows.length})` : ""}
                   </SelectItem>
                 ) : null}
               </SelectContent>
@@ -2300,42 +2252,37 @@ export function DiamondInventoryWorkbench() {
             <DialogDescription>{t("faSr.histDesc")}</DialogDescription>
           </DialogHeader>
           {historyRow ? (
-            (() => {
-              const zeroClosing =
-                historyRow.closing_qty != null && Number(historyRow.closing_qty) <= 0;
-              const moved = zeroClosing && historyRow.out_type === "Transferred";
-              const soldOut =
-                zeroClosing && !moved && Number(historyRow.out_qty ?? 0) > 0;
-              return (
-                <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5 rounded-lg border border-border/70 bg-muted/40 px-4 py-2.5">
-                  <span className="flex items-center gap-2 text-sm">
-                    <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                      {t("faSr.currentStatus")}:
-                    </span>
-                    <span
-                      className={cn(
-                        "rounded-full px-2 py-0.5 text-[11px] font-semibold",
-                        soldOut
-                          ? "bg-red-500/15 text-red-700 dark:text-red-300"
-                          : moved
-                            ? "bg-blue-500/15 text-blue-700 dark:text-blue-300"
-                            : "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300",
-                      )}
-                    >
-                      {soldOut ? t("faSr.statusSoldOut") : moved ? t("faSr.statusTransferred") : t("faSr.statusInStock")}
-                    </span>
-                  </span>
-                  <span className="text-sm">
-                    <span className="text-xs text-muted-foreground">{t("faSr.lastBranch")}: </span>
-                    <span className="font-medium">{displayStockBranch(historyRow) ?? "—"}</span>
-                  </span>
-                  <span className="text-sm">
-                    <span className="text-xs text-muted-foreground">{t("faSr.purchaseBranch")}: </span>
-                    <span className="font-medium">{displayPurchaseBranch(historyRow) ?? "—"}</span>
-                  </span>
-                </div>
-              );
-            })()
+            <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5 rounded-lg border border-border/70 bg-muted/40 px-4 py-2.5">
+              <span className="flex items-center gap-2 text-sm">
+                <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                  {t("faSr.currentStatus")}:
+                </span>
+                <span
+                  className={cn(
+                    "rounded-full px-2 py-0.5 text-[11px] font-semibold",
+                    historySummary.status === "sold"
+                      ? "bg-red-500/15 text-red-700 dark:text-red-300"
+                      : historySummary.status === "transferred"
+                        ? "bg-blue-500/15 text-blue-700 dark:text-blue-300"
+                        : "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300",
+                  )}
+                >
+                  {historySummary.status === "sold"
+                    ? t("faSr.statusSoldOut")
+                    : historySummary.status === "transferred"
+                      ? t("faSr.statusTransferred")
+                      : t("faSr.statusInStock")}
+                </span>
+              </span>
+              <span className="text-sm">
+                <span className="text-xs text-muted-foreground">{t("faSr.lastBranch")}: </span>
+                <span className="font-medium">{historySummary.lastBranch || "—"}</span>
+              </span>
+              <span className="text-sm">
+                <span className="text-xs text-muted-foreground">{t("faSr.purchaseBranch")}: </span>
+                <span className="font-medium">{displayPurchaseBranch(historyRow) ?? "—"}</span>
+              </span>
+            </div>
           ) : null}
           {historyLoading ? (
             <div className="py-10 text-center text-muted-foreground"><Loader2 className="mx-auto mb-2 h-5 w-5 animate-spin" />{t("common.loading")}</div>
@@ -2384,7 +2331,20 @@ export function DiamondInventoryWorkbench() {
                           ) : null}
                         </div>
                         <div className="shrink-0 text-right text-xs text-muted-foreground">
-                          <div className="tabular-nums">{event.date || "—"}</div>
+                          {(() => {
+                            const { dateLabel, timeLabel } = formatHistoryDateTime(
+                              event.date,
+                              event.createdAt,
+                            );
+                            return (
+                              <div className="tabular-nums">
+                                <span>{dateLabel}</span>
+                                {timeLabel ? (
+                                  <span className="text-muted-foreground/70"> · {timeLabel}</span>
+                                ) : null}
+                              </div>
+                            );
+                          })()}
                           {event.qty != null ? (
                             <div className="mt-0.5 font-medium tabular-nums text-foreground">
                               {t("faSr.qtyShort")}: {event.qty}
