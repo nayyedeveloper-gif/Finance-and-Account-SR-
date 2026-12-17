@@ -48,7 +48,7 @@ export function AdvanceReceiptViewDrawer({ receipt, onClose }: Props) {
       />
       <aside
         className={cn(
-          "absolute right-0 top-0 flex h-full w-full max-w-3xl flex-col border-l border-border bg-background shadow-2xl transition-transform duration-200 ease-out",
+          "fixed inset-y-0 right-0 flex h-dvh max-h-dvh w-full max-w-3xl flex-col overflow-hidden border-l border-border bg-background shadow-2xl transition-transform duration-200 ease-out",
           visible ? "translate-x-0" : "translate-x-full",
         )}
       >
