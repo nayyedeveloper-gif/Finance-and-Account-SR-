@@ -7,7 +7,7 @@ import {
   lookupGoldAdjustmentOriginal,
   useFaSrGoldAdjustment,
   useFaSrGoldAdjustmentMutations,
-  useFaSrGoldInventories,
+  useInStockItemCodes,
 } from "@/modules/fa-sr/hooks";
 import {
   type DraftRow,
@@ -32,6 +32,7 @@ import {
 } from "@/components/ui/table";
 import { ArrowLeft, Loader2, Pencil } from "lucide-react";
 import { trField, tStatic } from "@/lib/i18n/i18n-store";
+import { useInventoryBranchScope } from "@/modules/fa-sr/use-inventory-branch-scope";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 
@@ -134,7 +135,8 @@ export function GoldAdjustmentSheet({
   const editable = mode === "edit" || isNew;
 
   const { data, initialLoading, error } = useFaSrGoldAdjustment(id);
-  const { data: inventories } = useFaSrGoldInventories({ stockView: "all" });
+  const inStockCodes = useInStockItemCodes("gold");
+  const { isBranchLocked } = useInventoryBranchScope();
   const {
     createAdjustment,
     updateAdjustment,
@@ -173,21 +175,17 @@ export function GoldAdjustmentSheet({
 
   const itemCodeOptions = useMemo(() => {
     const selected = row?.item_code?.trim() || "";
-    const codes = new Set<string>();
-    for (const inv of inventories ?? []) {
-      const code = inv.item_code?.trim();
-      if (code) codes.add(code);
-    }
-    if (selected) codes.add(selected);
+    const codes = [...inStockCodes].sort((a, b) => a.localeCompare(b));
+    if (selected && !inStockCodes.has(selected)) codes.unshift(selected);
     return [
       { value: "", label: t("faSr.selectItemCodePh"), searchKeywords: "clear none blank" },
-      ...[...codes].sort((a, b) => a.localeCompare(b)).map((code) => ({
+      ...codes.map((code) => ({
         value: code,
         label: code,
         searchKeywords: code,
       })),
     ];
-  }, [inventories, row?.item_code]);
+  }, [inStockCodes, row?.item_code]);
 
   const stockRowOptions = useMemo(() => {
     const opts = stockRows.map((r) => ({
@@ -444,7 +442,11 @@ export function GoldAdjustmentSheet({
               {editable ? (
                 <SearchableSelect
                   value={row.inventory_id ?? ""}
-                  disabled={busy || !row.item_code}
+                  disabled={
+                    busy ||
+                    !row.item_code ||
+                    (isBranchLocked && stockRowOptions.length <= 1)
+                  }
                   placeholder={trField("Select branch")}
                   searchPlaceholder="Search branch…"
                   options={stockRowOptions}

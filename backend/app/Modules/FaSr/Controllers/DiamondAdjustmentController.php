@@ -6,6 +6,7 @@ use App\Modules\FaSr\Models\DiamondAdjustment;
 use App\Modules\FaSr\Models\DiamondInventory;
 use App\Modules\FaSr\Models\GiaPrice;
 use App\Modules\FaSr\Models\ItemMaster;
+use App\Modules\FaSr\Support\StaffStockBranch;
 use App\Support\OrganizationContext;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
@@ -51,7 +52,7 @@ class DiamondAdjustmentController extends Controller
 
     public function index(Request $request)
     {
-        $query = $this->orgQuery()->with('inventory:id,internal_purchase,stock_branch');
+        $query = $this->orgQuery()->with('inventory:id,internal_purchase,stock_branch,stock_branch_id,branch_id');
 
         if ($request->filled('search')) {
             $search = trim((string) $request->query('search'));
@@ -60,6 +61,14 @@ class DiamondAdjustmentController extends Controller
                     ->orWhere('repair_invoice', 'like', "%{$search}%")
                     ->orWhere('item_category', 'like', "%{$search}%")
                     ->orWhere('remark', 'like', "%{$search}%");
+            });
+        }
+
+        $locked = StaffStockBranch::lockedId($request);
+        if ($locked) {
+            $orgId = $this->context->organizationId();
+            $query->whereHas('inventory', function ($q) use ($locked, $orgId) {
+                StaffStockBranch::scopeInventoryQuery($q, $locked, $orgId);
             });
         }
 
@@ -106,11 +115,18 @@ class DiamondAdjustmentController extends Controller
         // Item Master's raw original price.
         $giaSum = $this->giaPriceSum($this->context->organizationId(), $code);
 
-        $stockRows = DiamondInventory::query()
-            ->where('organization_id', $this->context->organizationId())
-            ->where('item_code', $code)
+        $orgId = $this->context->organizationId();
+        $stockQuery = DiamondInventory::query()
+            ->where('organization_id', $orgId)
+            ->where('item_code', $code);
+        $locked = StaffStockBranch::lockedId($request);
+        if ($locked) {
+            StaffStockBranch::scopeInventoryQuery($stockQuery, $locked, $orgId);
+        }
+
+        $stockRows = $stockQuery
             ->orderBy('created_at')
-            ->get(['id', 'internal_purchase', 'stock_branch', 'original_price', 'adjustment'])
+            ->get(['id', 'internal_purchase', 'stock_branch', 'stock_branch_id', 'branch_id', 'original_price', 'adjustment'])
             ->map(function (DiamondInventory $inv) use ($giaSum) {
                 $rts = $inv->original_price === null && $inv->adjustment === null && $giaSum === null
                     ? null
@@ -142,9 +158,14 @@ class DiamondAdjustmentController extends Controller
         ]);
     }
 
-    public function show(string $id)
+    public function show(Request $request, string $id)
     {
-        $row = $this->orgQuery()->with('inventory:id,internal_purchase,stock_branch')->findOrFail($id);
+        $row = $this->orgQuery()->with('inventory:id,internal_purchase,stock_branch,stock_branch_id,branch_id')->findOrFail($id);
+        StaffStockBranch::abortUnlessInventoryAllowed(
+            $row->inventory,
+            StaffStockBranch::lockedId($request),
+            $this->context->organizationId(),
+        );
 
         return response()->json([
             'success' => true,
@@ -156,6 +177,7 @@ class DiamondAdjustmentController extends Controller
     {
         $orgId = $this->context->organizationId();
         $validated = $this->validatePayload($request);
+        $this->assertStaffInventory($request, $validated['inventory_id'] ?? null);
         $maxSort = (int) $this->orgQuery()->max('sort_order');
 
         $row = DiamondAdjustment::create([
@@ -174,9 +196,16 @@ class DiamondAdjustmentController extends Controller
 
     public function update(Request $request, string $id)
     {
-        $row = $this->orgQuery()->with('inventory:id,internal_purchase,stock_branch')->findOrFail($id);
+        $row = $this->orgQuery()->with('inventory:id,internal_purchase,stock_branch,stock_branch_id,branch_id')->findOrFail($id);
+        StaffStockBranch::abortUnlessInventoryAllowed(
+            $row->inventory,
+            StaffStockBranch::lockedId($request),
+            $this->context->organizationId(),
+        );
         $oldCode = $row->item_code;
-        $row->update($this->validatePayload($request));
+        $validated = $this->validatePayload($request);
+        $this->assertStaffInventory($request, $validated['inventory_id'] ?? null);
+        $row->update($validated);
         $orgId = $this->context->organizationId();
         $this->resyncInventoryAdjustment($orgId, $oldCode);
         if (trim((string) $row->item_code) !== trim((string) $oldCode)) {
@@ -190,9 +219,14 @@ class DiamondAdjustmentController extends Controller
         ]);
     }
 
-    public function destroy(string $id)
+    public function destroy(Request $request, string $id)
     {
-        $row = $this->orgQuery()->with('inventory:id,internal_purchase,stock_branch')->findOrFail($id);
+        $row = $this->orgQuery()->with('inventory:id,internal_purchase,stock_branch,stock_branch_id,branch_id')->findOrFail($id);
+        StaffStockBranch::abortUnlessInventoryAllowed(
+            $row->inventory,
+            StaffStockBranch::lockedId($request),
+            $this->context->organizationId(),
+        );
         $code = $row->item_code;
         $row->delete();
         $this->resyncInventoryAdjustment($this->context->organizationId(), $code);
@@ -201,6 +235,20 @@ class DiamondAdjustmentController extends Controller
             'success' => true,
             'message' => 'Adjustment row deleted',
         ]);
+    }
+
+    private function assertStaffInventory(Request $request, ?string $inventoryId): void
+    {
+        $locked = StaffStockBranch::lockedId($request);
+        if (! $locked || ! $inventoryId) {
+            return;
+        }
+        $orgId = $this->context->organizationId();
+        $inv = DiamondInventory::query()
+            ->where('organization_id', $orgId)
+            ->where('id', $inventoryId)
+            ->first(['id', 'stock_branch_id', 'stock_branch', 'branch_id', 'internal_purchase']);
+        StaffStockBranch::assertInventoryAllowed($inv, $locked, $orgId);
     }
 
     public function template(): StreamedResponse

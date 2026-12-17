@@ -2,12 +2,15 @@
 
 namespace App\Modules\FaSr\Controllers;
 
+use App\Modules\FaSr\Models\DiamondInventory;
 use App\Modules\FaSr\Models\GiaPrice;
 use App\Modules\FaSr\Models\ItemMaster;
+use App\Modules\FaSr\Support\StaffStockBranch;
 use App\Support\OrganizationContext;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 class GiaPriceController extends Controller
 {
@@ -29,6 +32,12 @@ class GiaPriceController extends Controller
                             ->orWhere('cut_grade', 'like', "%{$search}%");
                     });
             });
+        }
+
+        $locked = StaffStockBranch::lockedId($request);
+        if ($locked) {
+            $codes = $this->staffBranchItemCodes($locked);
+            $query->whereIn('item_code', $codes === [] ? ['__none__'] : $codes);
         }
 
         $rows = $query->get()->each(fn (GiaPrice $row) => $this->hydrateCardParents($row));
@@ -69,6 +78,15 @@ class GiaPriceController extends Controller
             ]);
         }
 
+        $locked = StaffStockBranch::lockedId($request);
+        if ($locked && ! $this->itemCodeAtStaffBranch($code, $locked)) {
+            return response()->json([
+                'success' => true,
+                'data' => null,
+                'message' => 'Item code is not in stock at your assigned branch',
+            ]);
+        }
+
         return response()->json([
             'success' => true,
             'data' => [
@@ -80,9 +98,13 @@ class GiaPriceController extends Controller
         ]);
     }
 
-    public function show(string $id)
+    public function show(Request $request, string $id)
     {
         $row = $this->orgQuery()->findOrFail($id);
+        $locked = StaffStockBranch::lockedId($request);
+        if ($locked && ! $this->itemCodeAtStaffBranch((string) ($row->item_code ?? ''), $locked)) {
+            abort(403, 'You can only work with GIA prices for items in stock at your assigned branch.');
+        }
         $this->hydrateCardParents($row);
 
         return response()->json([
@@ -95,6 +117,7 @@ class GiaPriceController extends Controller
     {
         $orgId = $this->context->organizationId();
         $validated = $this->validatePayload($request);
+        $this->assertStaffItemCode($request, $validated['item_code'] ?? null);
         $maxSort = (int) $this->orgQuery()->max('sort_order');
 
         $row = DB::transaction(function () use ($orgId, $validated, $maxSort) {
@@ -132,7 +155,9 @@ class GiaPriceController extends Controller
     public function update(Request $request, string $id)
     {
         $row = $this->orgQuery()->findOrFail($id);
+        $this->assertStaffItemCode($request, $row->item_code);
         $validated = $this->validatePayload($request);
+        $this->assertStaffItemCode($request, $validated['item_code'] ?? null);
 
         DB::transaction(function () use ($row, $validated) {
             $row->update([
@@ -178,9 +203,11 @@ class GiaPriceController extends Controller
         ]);
     }
 
-    public function destroy(string $id)
+    public function destroy(Request $request, string $id)
     {
-        $this->orgQuery()->findOrFail($id)->delete();
+        $row = $this->orgQuery()->findOrFail($id);
+        $this->assertStaffItemCode($request, $row->item_code);
+        $row->delete();
 
         return response()->json([
             'success' => true,
@@ -194,6 +221,50 @@ class GiaPriceController extends Controller
             ->where('organization_id', $this->context->organizationId())
             ->orderBy('sort_order')
             ->orderBy('created_at');
+    }
+
+    /** @return list<string> */
+    private function staffBranchItemCodes(string $branchId): array
+    {
+        $orgId = $this->context->organizationId();
+        $q = DiamondInventory::query()->where('organization_id', $orgId);
+        StaffStockBranch::scopeInventoryQuery($q, $branchId, $orgId);
+
+        return $q->pluck('item_code')
+            ->map(fn ($c) => trim((string) $c))
+            ->filter()
+            ->unique()
+            ->values()
+            ->all();
+    }
+
+    private function itemCodeAtStaffBranch(string $code, string $branchId): bool
+    {
+        $code = trim($code);
+        if ($code === '') {
+            return false;
+        }
+        $orgId = $this->context->organizationId();
+        $q = DiamondInventory::query()
+            ->where('organization_id', $orgId)
+            ->where('item_code', $code);
+        StaffStockBranch::scopeInventoryQuery($q, $branchId, $orgId);
+
+        return $q->exists();
+    }
+
+    private function assertStaffItemCode(Request $request, ?string $itemCode): void
+    {
+        $locked = StaffStockBranch::lockedId($request);
+        if (! $locked) {
+            return;
+        }
+        $code = trim((string) ($itemCode ?? ''));
+        if ($code === '' || ! $this->itemCodeAtStaffBranch($code, $locked)) {
+            throw ValidationException::withMessages([
+                'item_code' => ['You can only work with GIA prices for items in stock at your assigned branch.'],
+            ]);
+        }
     }
 
     private function hydrateCardParents(GiaPrice $row): void

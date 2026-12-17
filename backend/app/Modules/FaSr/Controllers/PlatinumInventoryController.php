@@ -183,6 +183,11 @@ class PlatinumInventoryController extends Controller
     public function update(Request $request, string $id)
     {
         $row = $this->orgQuery()->findOrFail($id);
+        \App\Modules\FaSr\Support\StaffStockBranch::abortUnlessInventoryAllowed(
+            $row,
+            \App\Modules\FaSr\Support\StaffStockBranch::lockedId($request),
+            $this->context->organizationId(),
+        );
         $validated = $this->validatePayload($request);
         unset($validated['transfer_in_qty'], $validated['transfer_out_qty']);
         $orgId = $this->context->organizationId();
@@ -679,6 +684,11 @@ class PlatinumInventoryController extends Controller
         ]);
         $orgId = $this->context->organizationId();
         $source = $this->orgQuery()->findOrFail($id);
+        \App\Modules\FaSr\Support\StaffStockBranch::abortUnlessInventoryAllowed(
+            $source,
+            \App\Modules\FaSr\Support\StaffStockBranch::lockedId($request),
+            $orgId,
+        );
 
         $destBranch = $this->resolveBranch($orgId, $data['destination_branch_id'] ?? null, $data['destination_branch'] ?? null);
         if (! $destBranch) {
@@ -794,7 +804,13 @@ class PlatinumInventoryController extends Controller
             'notes' => ['nullable', 'string', 'max:2000'],
         ]);
         $orgId = $this->context->organizationId();
-        $rowId = $this->orgQuery()->findOrFail($id)->id;
+        $row = $this->orgQuery()->findOrFail($id);
+        \App\Modules\FaSr\Support\StaffStockBranch::abortUnlessInventoryAllowed(
+            $row,
+            \App\Modules\FaSr\Support\StaffStockBranch::lockedId($request),
+            $orgId,
+        );
+        $rowId = $row->id;
 
         return DB::transaction(function () use ($rowId, $data, $orgId) {
             $row = $this->orgQuery()->whereKey($rowId)->lockForUpdate()->firstOrFail();
@@ -1163,14 +1179,18 @@ class PlatinumInventoryController extends Controller
         }
 
         // Branch filter = current physical location only (exact stock_branch).
-        // Never alias via internal_purchase / purchase branch_id — Distribution and
-        // ဆိုင်အမှတ်-၁ must stay strictly separate even when they share an address.
-        if ($request->filled('branch')) {
+        // Staff accounts are always locked to their assigned stock branch.
+        $locked = \App\Modules\FaSr\Support\StaffStockBranch::lockedId($request);
+        if ($locked) {
+            \App\Modules\FaSr\Support\StaffStockBranch::scopeInventoryQuery(
+                $query,
+                $locked,
+                $this->context->organizationId(),
+            );
+        } elseif ($request->filled('branch')) {
             $branch = trim((string) $request->query('branch'));
             $query->where('stock_branch', $branch);
-        }
-
-        if ($request->filled('branch_id')) {
+        } elseif ($request->filled('branch_id')) {
             $branchId = trim((string) $request->query('branch_id'));
             $branchRow = Branch::query()
                 ->where('organization_id', $this->context->organizationId())

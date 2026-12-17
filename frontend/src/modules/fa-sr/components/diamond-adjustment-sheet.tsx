@@ -35,6 +35,7 @@ import {
 } from "@/components/ui/table";
 import { ArrowLeft, Loader2, Pencil } from "lucide-react";
 import { trField, tStatic } from "@/lib/i18n/i18n-store";
+import { useInventoryBranchScope } from "@/modules/fa-sr/use-inventory-branch-scope";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 
@@ -138,6 +139,7 @@ export function DiamondAdjustmentSheet({
   const { data, initialLoading, error } = useFaSrDiamondAdjustment(id);
   const { data: itemMasters } = useFaSrItemMasters();
   const inStockCodes = useInStockItemCodes();
+  const { isBranchLocked } = useInventoryBranchScope();
   const {
     createAdjustment,
     updateAdjustment,
@@ -511,7 +513,11 @@ export function DiamondAdjustmentSheet({
               {editable ? (
                 <SearchableSelect
                   value={row.inventory_id ?? ""}
-                  disabled={busy || !row.item_code}
+                  disabled={
+                    busy ||
+                    !row.item_code ||
+                    (isBranchLocked && stockRowOptions.length <= 1)
+                  }
                   placeholder={trField("Select branch")}
                   searchPlaceholder="Search branch…"
                   options={stockRowOptions}

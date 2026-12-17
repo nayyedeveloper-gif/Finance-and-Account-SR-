@@ -26,6 +26,7 @@ import { Label } from "@/components/ui/label";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { Loader2, Pencil, X } from "lucide-react";
 import { trField, tStatic } from "@/lib/i18n/i18n-store";
+import { useInventoryBranchScope } from "@/modules/fa-sr/use-inventory-branch-scope";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 
@@ -135,6 +136,7 @@ export function GoldAdjustmentDrawer({
   const { data, initialLoading } = useFaSrGoldAdjustment(visible && req?.id ? req.id : null);
   const { data: itemMasters } = useFaSrItemMasters();
   const inStockCodes = useInStockItemCodes("gold");
+  const { isBranchLocked } = useInventoryBranchScope();
   const { createAdjustment, updateAdjustment, loading: mutating } =
     useFaSrGoldAdjustmentMutations();
 
@@ -462,7 +464,11 @@ export function GoldAdjustmentDrawer({
                   {editable ? (
                     <SearchableSelect
                       value={row.inventory_id ?? ""}
-                      disabled={busy || !row.item_code}
+                      disabled={
+                        busy ||
+                        !row.item_code ||
+                        (isBranchLocked && stockRowOptions.length <= 1)
+                      }
                       placeholder={trField("Select branch")}
                       searchPlaceholder="Search branch…"
                       options={stockRowOptions}

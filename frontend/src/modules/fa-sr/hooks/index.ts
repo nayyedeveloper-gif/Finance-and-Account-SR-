@@ -2,6 +2,7 @@ import { useCallback, useMemo, useState } from "react";
 import { api, ApiError } from "@/lib/api";
 import { getAuthToken } from "@/lib/auth-token";
 import { useApi, useApiMutation } from "@/lib/use-api";
+import { useInventoryBranchScope } from "@/modules/fa-sr/use-inventory-branch-scope";
 import type {
   FaSrAccountReceivable,
   FaSrAccountReceivableInput,
@@ -806,9 +807,14 @@ export function useFaSrMetalInventories(
   );
 }
 
-/** Item codes currently present in Stock Inventory with closing qty > 0. */
+/** Item codes currently present in Stock Inventory with closing qty > 0.
+ *  Branch-scoped staff automatically get only their assigned STOCK BRANCH. */
 export function useInStockItemCodes(metal: FaSrInvoiceMetal = "diamond") {
-  const { data: inventories } = useFaSrMetalInventories(metal, { stockView: "in_stock" });
+  const { lockedBranchId } = useInventoryBranchScope();
+  const { data: inventories } = useFaSrMetalInventories(metal, {
+    stockView: "in_stock",
+    ...(lockedBranchId ? { branchId: lockedBranchId } : {}),
+  });
 
   return useMemo(() => {
     const codes = new Set<string>();
