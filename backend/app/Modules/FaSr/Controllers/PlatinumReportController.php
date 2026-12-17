@@ -368,16 +368,21 @@ class PlatinumReportController extends Controller
     {
         $cats = $this->categoryOrder($ctx['rows']);
         $rowsById = $ctx['rows']->keyBy(fn ($r) => (string) $r->id);
+        $dayMovements = $ctx['day_movements'];
+        $labels = $this->branchDisplayMap((string) $ctx['org']);
 
+        // Shop columns = shops that moved stock today (Excel: show shops with data).
         $purchaseCols = [];
         $saleCols = [];
-        foreach ($ctx['day_movements'] as $m) {
-            if ($m->movement_type === 'transfer_in') {
-                $src = trim((string) data_get($m->meta, 'source_branch', '')) ?: 'Unknown';
-                $purchaseCols[$src] = true;
+        foreach ($dayMovements as $m) {
+            $shop = $this->movementShopLabel($m, $rowsById, $dayMovements, $labels);
+            if ($shop === null) {
+                continue;
+            }
+            if (in_array($m->movement_type, ['purchase', 'transfer_in'], true)) {
+                $purchaseCols[$shop] = true;
             } elseif ($m->movement_type === 'transfer_out') {
-                $dst = trim((string) data_get($m->meta, 'destination_branch', '')) ?: 'Unknown';
-                $saleCols[$dst] = true;
+                $saleCols[$shop] = true;
             }
         }
         $purchaseCols = $this->sortBranchNames(array_keys($purchaseCols));
@@ -418,7 +423,7 @@ class PlatinumReportController extends Controller
             $gramRows[$cat]['closing'] += $close * $g;
         }
 
-        foreach ($ctx['day_movements'] as $m) {
+        foreach ($dayMovements as $m) {
             $inv = $rowsById->get((string) $m->inventory_id);
             if (! $inv) {
                 continue;
@@ -429,33 +434,17 @@ class PlatinumReportController extends Controller
             }
             $qty = (float) $m->quantity;
             $gram = $qty * $this->rtsGram($inv);
+            $shop = $this->movementShopLabel($m, $rowsById, $dayMovements, $labels);
 
-            if ($m->movement_type === 'purchase' || $m->movement_type === 'transfer_in') {
-                $src = $m->movement_type === 'transfer_in'
-                    ? (trim((string) data_get($m->meta, 'source_branch', '')) ?: 'Unknown')
-                    : 'Purchase';
-                if ($m->movement_type === 'purchase') {
-                    $src = 'Purchase';
-                    if (! isset($qtyRows[$cat]['purchase'][$src])) {
-                        foreach ($qtyRows as &$r) {
-                            $r['purchase'][$src] ??= 0.0;
-                        }
-                        foreach ($gramRows as &$r) {
-                            $r['purchase'][$src] ??= 0.0;
-                        }
-                        unset($r);
-                        $purchaseCols[] = 'Purchase';
-                    }
-                }
-                $qtyRows[$cat]['purchase'][$src] = ($qtyRows[$cat]['purchase'][$src] ?? 0) + $qty;
+            if (in_array($m->movement_type, ['purchase', 'transfer_in'], true) && $shop !== null) {
+                $qtyRows[$cat]['purchase'][$shop] = ($qtyRows[$cat]['purchase'][$shop] ?? 0) + $qty;
                 $qtyRows[$cat]['total_purchase'] += $qty;
-                $gramRows[$cat]['purchase'][$src] = ($gramRows[$cat]['purchase'][$src] ?? 0) + $gram;
+                $gramRows[$cat]['purchase'][$shop] = ($gramRows[$cat]['purchase'][$shop] ?? 0) + $gram;
                 $gramRows[$cat]['total_purchase'] += $gram;
-            } elseif ($m->movement_type === 'transfer_out') {
-                $dst = trim((string) data_get($m->meta, 'destination_branch', '')) ?: 'Unknown';
-                $qtyRows[$cat]['sale'][$dst] = ($qtyRows[$cat]['sale'][$dst] ?? 0) + $qty;
+            } elseif ($m->movement_type === 'transfer_out' && $shop !== null) {
+                $qtyRows[$cat]['sale'][$shop] = ($qtyRows[$cat]['sale'][$shop] ?? 0) + $qty;
                 $qtyRows[$cat]['total_sale'] += $qty;
-                $gramRows[$cat]['sale'][$dst] = ($gramRows[$cat]['sale'][$dst] ?? 0) + $gram;
+                $gramRows[$cat]['sale'][$shop] = ($gramRows[$cat]['sale'][$shop] ?? 0) + $gram;
                 $gramRows[$cat]['total_sale'] += $gram;
             } elseif ($m->movement_type === 'sale') {
                 if ($this->isMelting($m)) {
@@ -505,6 +494,106 @@ class PlatinumReportController extends Controller
             'amount_rows' => array_values($gramRows),
             'amount_grand_total' => $grand($gramRows),
         ];
+    }
+
+    /**
+     * @return array{by_id: array<string, string>, by_name: array<string, string>}
+     */
+    private function branchDisplayMap(string $orgId): array
+    {
+        $byId = [];
+        $byName = [];
+        $branches = Branch::query()
+            ->where('organization_id', $orgId)
+            ->get(['id', 'name', 'mtl_shop_no']);
+        foreach ($branches as $b) {
+            $label = trim((string) ($b->mtl_shop_no ?: $b->name));
+            if ($label === '') {
+                continue;
+            }
+            $byId[(string) $b->id] = $label;
+            $name = trim((string) $b->name);
+            $shop = trim((string) ($b->mtl_shop_no ?? ''));
+            if ($name !== '') {
+                $byName[mb_strtolower($name)] = $label;
+            }
+            if ($shop !== '') {
+                $byName[mb_strtolower($shop)] = $label;
+            }
+        }
+
+        return ['by_id' => $byId, 'by_name' => $byName];
+    }
+
+    private function displayShopLabel(string $raw, array $labels): string
+    {
+        $raw = trim($raw);
+        if ($raw === '') {
+            return '';
+        }
+        if (isset($labels['by_id'][$raw])) {
+            return $labels['by_id'][$raw];
+        }
+        $key = mb_strtolower($raw);
+
+        return $labels['by_name'][$key] ?? $raw;
+    }
+
+    private function movementShopLabel(
+        StockMovement $m,
+        Collection $rowsById,
+        Collection $dayMovements,
+        array $labels,
+    ): ?string {
+        $type = (string) $m->movement_type;
+        $raw = '';
+
+        if ($type === 'transfer_in') {
+            $raw = trim((string) data_get($m->meta, 'source_branch', ''));
+            if ($raw === '') {
+                $inv = $rowsById->get((string) $m->inventory_id);
+                $raw = trim((string) ($inv->internal_purchase ?? ''));
+            }
+        } elseif ($type === 'transfer_out') {
+            $raw = trim((string) data_get($m->meta, 'destination_branch', ''));
+            if ($raw === '' && trim((string) ($m->transfer_group ?? '')) !== '') {
+                $pair = $dayMovements->first(
+                    fn (StockMovement $x) => (string) $x->transfer_group === (string) $m->transfer_group
+                        && $x->movement_type === 'transfer_in'
+                );
+                if ($pair) {
+                    $raw = trim((string) ($pair->branch ?? ''));
+                    if ($raw === '' && ! empty($pair->branch_id)) {
+                        $raw = $labels['by_id'][(string) $pair->branch_id] ?? '';
+                    }
+                }
+            }
+        } elseif ($type === 'purchase') {
+            if (! empty($m->branch_id) && isset($labels['by_id'][(string) $m->branch_id])) {
+                return $labels['by_id'][(string) $m->branch_id];
+            }
+            $raw = trim((string) ($m->branch ?? ''));
+            if ($raw === '') {
+                $inv = $rowsById->get((string) $m->inventory_id);
+                if ($inv) {
+                    $raw = trim((string) ($inv->stock_branch ?: $inv->internal_purchase ?? ''));
+                    if ($raw === '' && ! empty($inv->stock_branch_id)) {
+                        return $labels['by_id'][(string) $inv->stock_branch_id]
+                            ?? $labels['by_id'][(string) ($inv->branch_id ?? '')]
+                            ?? null;
+                    }
+                    if ($raw === '' && ! empty($inv->branch_id)) {
+                        return $labels['by_id'][(string) $inv->branch_id] ?? null;
+                    }
+                }
+            }
+        } else {
+            return null;
+        }
+
+        $label = $this->displayShopLabel($raw, $labels);
+
+        return $label !== '' ? $label : null;
     }
 
     private function buildBalance(array $ctx): array
@@ -713,7 +802,12 @@ class PlatinumReportController extends Controller
         $map = ['၁' => 1, '၂' => 2, '၃' => 3, '၄' => 4, '၅' => 5, '၆' => 6, '၇' => 7, '၈' => 8, '၉' => 9, '၁၀' => 10];
         $rank = function (string $n) use ($map) {
             foreach ($map as $mm => $i) {
-                if (str_contains($n, '-'.$mm) || str_contains($n, 'အမှတ် '.$mm) || str_contains($n, 'အမှတ်('.$mm.')')) {
+                if (
+                    str_contains($n, '-'.$mm)
+                    || str_contains($n, 'အမှတ် '.$mm)
+                    || str_contains($n, 'အမှတ်('.$mm.')')
+                    || preg_match('/အမှတ်\s*\(\s*'.$mm.'\s*\)/u', $n)
+                ) {
                     return $i;
                 }
             }
