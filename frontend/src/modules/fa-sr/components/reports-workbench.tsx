@@ -1,6 +1,13 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import {
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type CSSProperties,
+} from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
   useFaSrBranches,
@@ -253,27 +260,66 @@ function PillTabs<T extends string | number>({
 /*  Report-1 — Stock Quantity & Value Range Analysis                  */
 /* ---------------------------------------------------------------- */
 
+/** Longest formatted Amount/Gram string across the Report-1 grid (+ padding). */
+function priceRangeAmountColCh(d: FaSrReportPriceRangeData, asMoney: boolean, valueLabel: string): number {
+  let maxLen = Math.max(valueLabel.length, 8);
+  const consider = (n: number) => {
+    const s = cell(n, asMoney);
+    if (s.length > maxLen) maxLen = s.length;
+  };
+  for (const r of [...d.rows, { ...d.grand_total, category: "" }]) {
+    consider(r.total_amount);
+    for (const b of r.buckets) consider(b.amount);
+  }
+  // Extra ch for px-3 cell padding + comma/decimal width under tabular-nums
+  return maxLen + 4;
+}
+
+const TOTAL_QTY_PX = 64; // 4rem — fits "Qty" with px-3 + tracking
+
 function PriceRangeTable({ d }: { d: FaSrReportPriceRangeData }) {
   const valueLabel = d.value_label ?? "Amount";
   const asMoney = valueLabel === "Amount";
   const rows = filterPriceRangeRows(d.rows);
   const emptyColSpan = 1 + d.tiers.length * 2 + 2;
-  /* Fixed layout keeps Total Qty/Amount widths exact so sticky right offsets match. */
-  const tableMinWidth = `calc(9rem + ${d.tiers.length} * 10.25rem + 11.5rem)`;
+  const amtCh = priceRangeAmountColCh(d, asMoney, valueLabel);
+  const amtWEstimate = `${amtCh}ch`;
+  const totalAmtHeadRef = useRef<HTMLTableCellElement>(null);
+  const [amtPx, setAmtPx] = useState(0);
+
+  // Pixel-measure the sticky Amount/Gram column so Qty's `right` offset matches exactly
+  // (colspan sticky headers misalign in Chromium — Platinum Gram made this obvious).
+  useLayoutEffect(() => {
+    const el = totalAmtHeadRef.current;
+    if (!el) return;
+    const sync = () => setAmtPx(Math.ceil(el.getBoundingClientRect().width));
+    sync();
+    const ro = new ResizeObserver(sync);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [d, amtCh, valueLabel]);
+
+  const amtW = amtPx > 0 ? `${amtPx}px` : amtWEstimate;
+  const qtyW = `${TOTAL_QTY_PX}px`;
+
   return (
     <Table
       containerClassName={TABLE_CONTAINER}
-      className="table-fixed"
-      style={{ width: tableMinWidth, minWidth: tableMinWidth }}
+      style={
+        {
+          ["--rpt-total-amt-w"]: amtW,
+          ["--rpt-total-qty-w"]: qtyW,
+        } as CSSProperties
+      }
     >
       <colgroup>
-        <col style={{ width: "9rem" }} />
+        <col style={{ minWidth: "9rem" }} />
         {d.tiers.flatMap((t) => [
-          <col key={`${t}-qty`} style={{ width: "3.75rem" }} />,
-          <col key={`${t}-amt`} style={{ width: "6.5rem" }} />,
+          <col key={`${t}-qty`} style={{ minWidth: qtyW }} />,
+          <col key={`${t}-amt`} style={{ minWidth: amtWEstimate }} />,
         ])}
-        <col style={{ width: "3.5rem" }} />
-        <col style={{ width: "8rem" }} />
+        <col style={{ width: qtyW, minWidth: qtyW }} />
+        <col style={{ width: amtWEstimate, minWidth: amtWEstimate }} />
       </colgroup>
       <thead className={THEAD}>
         <TableRow className="h-9 hover:bg-transparent">
@@ -285,16 +331,26 @@ function PriceRangeTable({ d }: { d: FaSrReportPriceRangeData }) {
               {t}
             </TableHead>
           ))}
+          {/* Split Total into two sticky cells — colspan + sticky right is unreliable.
+              Label lives on the rightmost (top paint) cell so it isn't covered. */}
           <TableHead
-            colSpan={2}
-            className={cn(TH_POS1, HD_BLUE, "rpt-total-group border-l border-slate-200 text-center text-xs font-medium uppercase tracking-wide dark:border-slate-700")}
+            className={cn(
+              TH_POS1,
+              HD_BLUE,
+              "rpt-total-qty rpt-total-head border-l border-slate-200 dark:border-slate-700",
+            )}
+            aria-hidden
+          />
+          <TableHead
+            ref={totalAmtHeadRef}
+            className={cn(TH_POS1, HD_BLUE, "rpt-total-amt rpt-total-head")}
           >
-            Total
+            <span className="rpt-total-label">Total</span>
           </TableHead>
         </TableRow>
         <TableRow className="h-8 hover:bg-transparent">
           {d.tiers.map((t) => (
-            <SubTh key={t} valueLabel={valueLabel} />
+            <SubTh key={t} valueLabel={valueLabel} amountMinWidth={amtWEstimate} />
           ))}
           <TableHead className={cn(TH_POS2, HD_BLUE, "rpt-total-qty border-l border-slate-200 text-center text-[11px] dark:border-slate-700")}>
             Qty
@@ -305,21 +361,27 @@ function PriceRangeTable({ d }: { d: FaSrReportPriceRangeData }) {
       <TableBody>
         {rows.length === 0 ? (
           <TableRow>
-            <TableCell colSpan={emptyColSpan} className="py-6 text-center text-sm text-muted-foreground">
+            {/* Leave the sticky Total pair as empty cells so the message isn't clipped. */}
+            <TableCell
+              colSpan={Math.max(1, emptyColSpan - 2)}
+              className="py-6 text-center text-sm text-muted-foreground"
+            >
               {REPORT_EMPTY_MESSAGE}
             </TableCell>
+            <TableCell className="rpt-total-qty border-l border-slate-200 dark:border-slate-700" />
+            <TableCell className="rpt-total-amt" />
           </TableRow>
         ) : (
           rows.map((r) => (
             <TableRow key={r.category}>
               <TableCell className={cn(TD_FIRST, "text-sm font-medium")}>{r.category}</TableCell>
               {r.buckets.map((b, i) => (
-                <GroupCells key={i} qty={b.qty} amount={b.amount} asMoney={asMoney} />
+                <GroupCells key={i} qty={b.qty} amount={b.amount} asMoney={asMoney} amountMinWidth={amtWEstimate} />
               ))}
-              <TableCell className={cn("rpt-total-qty border-l border-slate-200 dark:border-slate-700", V_BLUE, "text-right text-sm font-semibold")}>
+              <TableCell className={cn("rpt-total-qty border-l border-slate-200 dark:border-slate-700", V_BLUE, "text-right text-sm font-semibold tabular-nums")}>
                 {cell(r.total_qty)}
               </TableCell>
-              <TableCell className={cn("rpt-total-amt", V_BLUE, "text-right text-sm font-semibold")}>
+              <TableCell className={cn("rpt-total-amt", V_BLUE, "text-right text-sm font-semibold tabular-nums")}>
                 {cell(r.total_amount, asMoney)}
               </TableCell>
             </TableRow>
@@ -328,12 +390,12 @@ function PriceRangeTable({ d }: { d: FaSrReportPriceRangeData }) {
         <TableRow className={GT_ROW}>
           <TableCell className={cn(TD_FIRST_GT, "text-sm")}>Grand Total</TableCell>
           {d.grand_total.buckets.map((b, i) => (
-            <GroupCells key={i} qty={b.qty} amount={b.amount} asMoney={asMoney} bold />
+            <GroupCells key={i} qty={b.qty} amount={b.amount} asMoney={asMoney} bold amountMinWidth={amtWEstimate} />
           ))}
-          <TableCell className={cn("rpt-total-qty border-l border-slate-200 dark:border-slate-700", V_BLUE, "text-right text-sm")}>
+          <TableCell className={cn("rpt-total-qty border-l border-slate-200 dark:border-slate-700", V_BLUE, "text-right text-sm tabular-nums")}>
             {cell(d.grand_total.total_qty)}
           </TableCell>
-          <TableCell className={cn("rpt-total-amt", V_BLUE, "text-right text-sm")}>
+          <TableCell className={cn("rpt-total-amt", V_BLUE, "text-right text-sm tabular-nums")}>
             {cell(d.grand_total.total_amount, asMoney)}
           </TableCell>
         </TableRow>
@@ -342,12 +404,22 @@ function PriceRangeTable({ d }: { d: FaSrReportPriceRangeData }) {
   );
 }
 
-function SubTh({ hd, valueLabel = "Amount" }: { hd?: string; valueLabel?: string }) {
+function SubTh({
+  hd,
+  valueLabel = "Amount",
+  amountMinWidth = "9ch",
+}: {
+  hd?: string;
+  valueLabel?: string;
+  amountMinWidth?: string;
+}) {
   const cls = hd ? `${TH_POS2} ${hd}` : TH2;
   return (
     <>
-      <TableHead className={cn(cls, "w-[60px] text-center text-[11px]")}>Qty</TableHead>
-      <TableHead className={cn(cls, "w-[90px] text-center text-[11px]")}>{valueLabel}</TableHead>
+      <TableHead className={cn(cls, "min-w-[3.5rem] text-center text-[11px]")}>Qty</TableHead>
+      <TableHead className={cn(cls, "text-center text-[11px]")} style={{ minWidth: amountMinWidth }}>
+        {valueLabel}
+      </TableHead>
     </>
   );
 }
@@ -357,16 +429,28 @@ function GroupCells({
   amount,
   asMoney = true,
   bold,
+  amountMinWidth = "9ch",
 }: {
   qty: number;
   amount: number;
   asMoney?: boolean;
   bold?: boolean;
+  amountMinWidth?: string;
 }) {
   return (
     <>
-      <TableCell className={cn("text-right text-sm", bold && "font-semibold")}>{cell(qty)}</TableCell>
-      <TableCell className={cn("border-r border-slate-200/80 text-right text-sm dark:border-slate-700/80", bold && "font-semibold")}>{cell(amount, asMoney)}</TableCell>
+      <TableCell className={cn("min-w-[3.5rem] text-right text-sm tabular-nums", bold && "font-semibold")}>
+        {cell(qty)}
+      </TableCell>
+      <TableCell
+        className={cn(
+          "border-r border-slate-200/80 text-right text-sm tabular-nums dark:border-slate-700/80",
+          bold && "font-semibold",
+        )}
+        style={{ minWidth: amountMinWidth }}
+      >
+        {cell(amount, asMoney)}
+      </TableCell>
     </>
   );
 }

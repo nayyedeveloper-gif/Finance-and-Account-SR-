@@ -273,30 +273,67 @@
 .rpt-hd-teal    { background-color: #fff; background-image: linear-gradient(rgb(204 251 241 / 0.60), rgb(204 251 241 / 0.60)); }
 .dark .rpt-hd-teal    { background-color: #0f172a; background-image: linear-gradient(rgb(19 78 74 / 0.35), rgb(19 78 74 / 0.35)); }
 
-/* Report-1 sticky Total pair — fixed widths so right offsets stay aligned.
-   Qty = 3.5rem, Amount/Gram = 8rem → group = 11.5rem.
-   Requires table-layout:fixed on the Report-1 table. */
-.rpt-total-group {
-  position: sticky;
-  right: 0;
-  z-index: 30;
-  box-shadow: -6px 0 8px -6px rgb(15 23 42 / 0.35);
-}
+/* Report-1 sticky Total pair (Qty + Amount/Gram).
+   No colspan sticky — Chromium misaligns colspan + position:sticky.
+   Row-1 uses two sticky cells; .rpt-total-label spans both. Widths from
+   --rpt-total-amt-w / --rpt-total-qty-w (px after measure, ch before). */
 .rpt-total-qty {
   position: sticky;
-  right: 8rem;
+  right: var(--rpt-total-amt-w, 10ch);
   z-index: 20;
+  width: var(--rpt-total-qty-w, 4rem);
+  min-width: var(--rpt-total-qty-w, 4rem);
+  max-width: var(--rpt-total-qty-w, 4rem);
   box-shadow: -6px 0 8px -6px rgb(15 23 42 / 0.35);
 }
 .rpt-total-amt {
   position: sticky;
   right: 0;
   z-index: 20;
+  width: var(--rpt-total-amt-w, 10ch);
+  min-width: var(--rpt-total-amt-w, 10ch);
+  max-width: var(--rpt-total-amt-w, 10ch);
 }
 thead .rpt-total-qty,
-thead .rpt-total-amt,
-thead .rpt-total-group {
+thead .rpt-total-amt {
   z-index: 30;
+}
+/* Row-1 Total strip: hide the seam between the two sticky cells.
+   Label is anchored on .rpt-total-amt (paints above qty) and extends left. */
+thead tr:first-child .rpt-total-head.rpt-total-qty {
+  border-right-color: transparent;
+  /* Let the spanning label (on amt) own the strip — avoid covering "Total". */
+  background-color: transparent !important;
+  background-image: none !important;
+}
+thead tr:first-child .rpt-total-head.rpt-total-amt {
+  border-left-color: transparent;
+  overflow: visible;
+}
+.rpt-total-label {
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: auto;
+  z-index: 1;
+  display: flex;
+  height: 2.25rem; /* h-9 */
+  width: calc(var(--rpt-total-qty-w, 4rem) + var(--rpt-total-amt-w, 10ch));
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  white-space: nowrap;
+  font-size: 0.75rem;
+  font-weight: 500;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  background-color: #fff;
+  background-image: linear-gradient(rgb(219 234 254 / 0.70), rgb(219 234 254 / 0.70));
+  color: inherit;
+}
+.dark .rpt-total-label {
+  background-color: #0f172a;
+  background-image: linear-gradient(rgb(30 58 138 / 0.40), rgb(30 58 138 / 0.40));
 }
 tbody .rpt-total-qty,
 tbody .rpt-total-amt {

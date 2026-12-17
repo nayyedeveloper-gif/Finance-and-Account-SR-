@@ -277,6 +277,8 @@ class DiamondReportController extends Controller
 
         $in = 0.0;
         $out = 0.0;
+        $hasPurchaseMovement = false;
+        $hasOutMovement = false;
         foreach ($byRow[(string) $row->id] ?? [] as $m) {
             if ($m->movement_date === null || $m->movement_date->toDateString() > $date) {
                 continue;
@@ -284,12 +286,26 @@ class DiamondReportController extends Controller
             $qty = (float) $m->quantity;
             if (in_array($m->movement_type, ['purchase', 'transfer_in'], true)) {
                 $in += $qty;
+                if ($m->movement_type === 'purchase') {
+                    $hasPurchaseMovement = true;
+                }
             } elseif (in_array($m->movement_type, ['sale', 'transfer_out'], true)) {
                 $out += $qty;
+                $hasOutMovement = true;
             }
         }
 
-        return (float) ($row->opening_qty ?? 0) + $in - $out;
+        // Excel/import rows often store purchase_qty / out_qty without ledger movements.
+        // Fall back to those denormalized fields so reports match the stock workbench.
+        $base = (float) ($row->opening_qty ?? 0);
+        if (! $hasPurchaseMovement) {
+            $base += (float) ($row->purchase_qty ?? 0);
+        }
+        if (! $hasOutMovement) {
+            $out += (float) ($row->out_qty ?? 0);
+        }
+
+        return $base + $in - $out;
     }
 
     /** Ready-to-sale price = original_price + gia + adjustment (Excel U). */
