@@ -16,8 +16,8 @@ export function FaSrPreviewBanner() {
       : previewUser.branch_name || "—";
 
   return (
-    <div className="sticky top-0 z-[60] flex flex-wrap items-center justify-between gap-2 border-b border-indigo-500/30 bg-indigo-500/15 px-4 py-2 text-sm text-indigo-950 dark:bg-indigo-500/20 dark:text-indigo-100">
-      <p className="min-w-0">
+    <div className="sticky top-0 z-[60] flex flex-wrap items-center justify-between gap-2 border-b border-indigo-700/40 bg-indigo-100 px-4 py-2 text-sm text-indigo-950 dark:border-indigo-300/40 dark:bg-indigo-600 dark:text-white">
+      <p className="min-w-0 text-indigo-950 dark:text-white">
         <span className="font-semibold">Preview mode</span>
         {" — viewing as "}
         <span className="font-medium">{previewUser.name}</span>
@@ -32,7 +32,7 @@ export function FaSrPreviewBanner() {
         size="sm"
         variant="outline"
         onClick={exitPreview}
-        className="shrink-0 border-indigo-500/40 bg-background/80 text-indigo-700 hover:bg-indigo-500/10 dark:text-indigo-200"
+        className="shrink-0 border-indigo-700/50 bg-white text-indigo-900 hover:bg-indigo-50 dark:border-white/50 dark:bg-white/15 dark:text-white dark:hover:bg-white/25 dark:hover:text-white"
       >
         <EyeOff className="mr-1.5 h-3.5 w-3.5" />
         Exit Preview

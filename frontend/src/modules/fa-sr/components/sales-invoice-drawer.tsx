@@ -66,7 +66,9 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 import { Loader2, Pencil, Plus, Trash2, X } from "lucide-react";
 import { useAuthStore } from "@/lib/auth-store";
 import { trField } from "@/lib/i18n/i18n-store";
+import { useInventoryBranchScope } from "@/modules/fa-sr/use-inventory-branch-scope";
 import { cn } from "@/lib/utils";
+import { toast } from "sonner";
 
 export type SalesInvoiceDrawerRequest = {
   /** null id = create */
@@ -228,10 +230,12 @@ export function SalesInvoiceDrawer({ request, onClose, onSaved }: Props) {
   const { data: invoice, loading: initialLoading } = useFaSrSalesInvoice(rendered ? invoiceId : null);
   const { createInvoice, updateInvoice, loading: saving } = useFaSrSalesInvoiceMutations();
   const { data: branches } = useFaSrBranches();
+  const { lockedBranchId, lockedBranchLabel, isBranchLocked } = useInventoryBranchScope();
   const metal: FaSrInvoiceMetal = row?.metal_type ?? request?.metal ?? "diamond";
+  const stockBranchId = lockedBranchId ?? row?.branch_id ?? undefined;
   const { data: inventories } = useFaSrMetalInventories(metal, {
     stockView: "in_stock",
-    branchId: row?.branch_id ?? undefined,
+    branchId: stockBranchId,
   });
   const { data: coaRows } = useFaSrAccountingMasters("chart-of-accounts");
   const { data: bankRows } = useFaSrAccountingMasters("bank-accounts");
@@ -256,7 +260,11 @@ export function SalesInvoiceDrawer({ request, onClose, onSaved }: Props) {
     setMode(request.mode);
     setRow(
       request.id === null
-        ? { ...emptyDraft(), metal_type: request.metal ?? "diamond" }
+        ? {
+            ...emptyDraft(),
+            metal_type: request.metal ?? "diamond",
+            ...(lockedBranchId ? { branch_id: lockedBranchId } : {}),
+          }
         : null,
     );
     setNrc({ state: "", township: "", citizenship: "", digits: "" });
@@ -265,7 +273,15 @@ export function SalesInvoiceDrawer({ request, onClose, onSaved }: Props) {
     dirtyRef.current = false;
     const t = requestAnimationFrame(() => setVisible(true));
     return () => cancelAnimationFrame(t);
-  }, [request]);
+  }, [request, lockedBranchId]);
+
+  // Staff: keep invoice branch locked to their assigned shop.
+  useEffect(() => {
+    if (!isBranchLocked || !lockedBranchId || !row) return;
+    if (row.branch_id === lockedBranchId) return;
+    if (!isNew) return;
+    setRow((prev) => (prev ? { ...prev, branch_id: lockedBranchId } : prev));
+  }, [isBranchLocked, lockedBranchId, isNew, row?.branch_id]);
 
   useEffect(() => {
     if (!visible) {
@@ -343,14 +359,25 @@ export function SalesInvoiceDrawer({ request, onClose, onSaved }: Props) {
     };
   }, [row?.payments]);
 
-  const branchOptions = useMemo(
-    () =>
-      (branches ?? []).map((b) => ({
-        value: b.id,
-        label: b.mtl_shop_no?.trim() || b.name,
-      })),
-    [branches],
-  );
+  const branchOptions = useMemo(() => {
+    const opts = (branches ?? []).map((b) => ({
+      value: b.id,
+      label: b.mtl_shop_no?.trim() || b.name,
+    }));
+    if (isBranchLocked && lockedBranchId) {
+      const filtered = opts.filter((b) => b.value === lockedBranchId);
+      if (filtered.length === 0) {
+        return [
+          {
+            value: lockedBranchId,
+            label: lockedBranchLabel?.trim() || lockedBranchId,
+          },
+        ];
+      }
+      return filtered;
+    }
+    return opts;
+  }, [branches, isBranchLocked, lockedBranchId, lockedBranchLabel]);
 
   const itemCodeOptions = useMemo(() => {
     const seen = new Set<string>();
@@ -461,7 +488,27 @@ export function SalesInvoiceDrawer({ request, onClose, onSaved }: Props) {
     patch({ item_code: code || null });
     if (!code) return;
     const info = await lookupSaleInvoiceItem(code, metal);
-    if (!info) return;
+    if (!info) {
+      toast.error(
+        isBranchLocked
+          ? "Item code is not in stock at your assigned branch"
+          : "Item code not found in stock inventory",
+      );
+      return;
+    }
+    if (
+      isBranchLocked &&
+      lockedBranchId &&
+      info.branch_id &&
+      info.branch_id !== lockedBranchId
+    ) {
+      toast.error("You can only sell items in stock at your assigned branch");
+      patch({
+        item_code: null,
+        inventory_id: null,
+      });
+      return;
+    }
     itemBranchRef.current = info.branch_id ?? null;
     setRow((prev) =>
       prev
@@ -490,7 +537,8 @@ export function SalesInvoiceDrawer({ request, onClose, onSaved }: Props) {
               let_lee_fee: info.let_lee_fee ?? null,
               ready_to_sale_gram: info.ready_to_sale_gram ?? null,
               pe1_gram_price: info.pe1_gram_price ?? null,
-              branch_id: prev.branch_id ?? info.branch_id ?? null,
+              branch_id:
+                lockedBranchId ?? prev.branch_id ?? info.branch_id ?? null,
             }),
           )
         : prev,
@@ -1023,7 +1071,7 @@ export function SalesInvoiceDrawer({ request, onClose, onSaved }: Props) {
                   trField("ပြေစာ အချက်အလက်များ"),
                   <div className="grid grid-cols-2 gap-3">
                     <Field label={trField("ဆိုင်ခွဲအမှတ်")} required errKey="branch_id" error={verr("branch_id")}>
-                      {editable ? (
+                      {editable && !isBranchLocked ? (
                         <SearchableSelect
                           triggerClassName={verr("branch_id") ? "border-rose-500" : undefined}
                           value={row.branch_id ?? ""}
@@ -1058,7 +1106,11 @@ export function SalesInvoiceDrawer({ request, onClose, onSaved }: Props) {
                         />
                       ) : (
                         <ReadOnly
-                          value={branchOptions.find((b) => b.value === row.branch_id)?.label as string}
+                          value={
+                            (branchOptions.find((b) => b.value === row.branch_id)?.label as string) ||
+                            lockedBranchLabel ||
+                            row.branch_id
+                          }
                         />
                       )}
                     </Field>

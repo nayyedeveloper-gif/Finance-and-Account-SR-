@@ -8,6 +8,7 @@ use App\Modules\FaSr\Models\PurchaseVoucherPayment;
 use App\Modules\FaSr\Models\SalesInvoice;
 use App\Modules\FaSr\Support\Nrc;
 use App\Modules\FaSr\Support\PurchaseVoucherService;
+use App\Modules\FaSr\Support\StaffStockBranch;
 use App\Support\OrganizationContext;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
@@ -214,6 +215,10 @@ class PurchaseVoucherController extends Controller
     {
         $orgId = $this->context->organizationId();
         $row = $this->orgQuery()->findOrFail($id);
+        $locked = StaffStockBranch::lockedId($request);
+        if ($locked && (string) ($row->branch_id ?? '') !== $locked) {
+            abort(403, 'You can only edit purchase vouchers for your assigned branch.');
+        }
         $validated = $this->validatePayload($request, $orgId, $row->id);
         $payments = $this->validatedPayments($request);
         $this->validateFinancials($validated, $payments);
@@ -619,6 +624,13 @@ class PurchaseVoucherController extends Controller
         $validated['check_amount'] = round(
             $validated['net_payment_amount'] - $validated['net_payable_voucher'], 2,
         );
+
+        // Staff always process Return / Return Old / Repurchase at their shop —
+        // original sale may be from any branch, but restock/ledger posts here.
+        $locked = StaffStockBranch::lockedId($request);
+        if ($locked) {
+            $validated['branch_id'] = $locked;
+        }
 
         return $validated;
     }

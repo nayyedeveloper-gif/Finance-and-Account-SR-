@@ -68,6 +68,7 @@ import { SearchableSelect } from "@/components/ui/searchable-select";
 import { TruncatedText } from "@/components/ui/truncated-text";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Loader2, Pencil, Plus, Printer, Trash2, X } from "lucide-react";
+import { useInventoryBranchScope } from "@/modules/fa-sr/use-inventory-branch-scope";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 
@@ -371,6 +372,7 @@ export function PurchaseVoucherDrawer({ request, onClose, onSaved }: Props) {
   const { createVoucher, updateVoucher, loading: saving } =
     useFaSrPurchaseVoucherMutations();
   const { data: branches } = useFaSrBranches();
+  const { lockedBranchId, lockedBranchLabel, isBranchLocked } = useInventoryBranchScope();
   const { data: coaRows } = useFaSrAccountingMasters("chart-of-accounts");
   const { data: bankRows } = useFaSrAccountingMasters("bank-accounts");
   const { data: itemCategoryRows, refetch: refetchItemCategories } = useFaSrItemCategories();
@@ -381,6 +383,7 @@ export function PurchaseVoucherDrawer({ request, onClose, onSaved }: Props) {
   const editable = mode === "edit";
   const metal = draft?.jewellery_type ?? request?.metal ?? "Diamond";
   const metalApi = metal.toLowerCase() as "diamond" | "platinum" | "gold";
+  // Org-wide sale invoices — customers may return items sold at any branch.
   const { data: saleInvoices } = useFaSrSalesInvoices({ metal: metalApi });
   const { data: nextNo } = useFaSrPurchaseVoucherNextNo(
     draft?.branch_id ?? null,
@@ -390,14 +393,25 @@ export function PurchaseVoucherDrawer({ request, onClose, onSaved }: Props) {
 
   const dv = useMemo(() => (draft ? derive(draft) : null), [draft]);
 
-  const branchOptions = useMemo(
-    () =>
-      (branches ?? []).map((b: FaSrBranch) => ({
-        value: b.id,
-        label: b.mtl_shop_no?.trim() || b.name,
-      })),
-    [branches],
-  );
+  const branchOptions = useMemo(() => {
+    const opts = (branches ?? []).map((b: FaSrBranch) => ({
+      value: b.id,
+      label: b.mtl_shop_no?.trim() || b.name,
+    }));
+    if (isBranchLocked && lockedBranchId) {
+      const filtered = opts.filter((b) => b.value === lockedBranchId);
+      if (filtered.length === 0) {
+        return [
+          {
+            value: lockedBranchId,
+            label: lockedBranchLabel?.trim() || lockedBranchId,
+          },
+        ];
+      }
+      return filtered;
+    }
+    return opts;
+  }, [branches, isBranchLocked, lockedBranchId, lockedBranchLabel]);
   const coaOptions = useMemo(
     () =>
       (coaRows ?? [])
@@ -508,13 +522,22 @@ export function PurchaseVoucherDrawer({ request, onClose, onSaved }: Props) {
     setFerrs({});
     lastLookupRef.current = "";
     if (request.id === null) {
-      setDraft(emptyDraft(request.metal ?? "Diamond"));
+      const fresh = emptyDraft(request.metal ?? "Diamond");
+      if (lockedBranchId) fresh.branch_id = lockedBranchId;
+      setDraft(fresh);
       setNrc({ state: "", township: "", citizenship: "", digits: "" });
       setNrcMode("registered");
     } else {
       setDraft(null);
     }
-  }, [rendered, request?.id, request?.mode, request?.metal]);
+  }, [rendered, request?.id, request?.mode, request?.metal, lockedBranchId]);
+
+  // Staff: Return / Return Old / Repurchase always post at their shop.
+  useEffect(() => {
+    if (!isBranchLocked || !lockedBranchId || !draft || !isNew) return;
+    if (draft.branch_id === lockedBranchId) return;
+    setDraft((d) => (d ? { ...d, branch_id: lockedBranchId } : d));
+  }, [isBranchLocked, lockedBranchId, isNew, draft?.branch_id]);
 
   useEffect(() => {
     if (rendered && !isNew && row && !draft) {
@@ -1647,7 +1670,7 @@ export function PurchaseVoucherDrawer({ request, onClose, onSaved }: Props) {
                   "ပြေစာ အချက်အလက်များ",
                   <div className="grid grid-cols-2 gap-3">
                     <Field label="ဆိုင်ခွဲအမှတ်" required errKey="branch_id" error={ferr("branch_id")}>
-                      {editable ? (
+                      {editable && !isBranchLocked ? (
                         <SearchableSelect
                           triggerClassName={ferr("branch_id") ? "border-rose-500" : undefined}
                           value={draft.branch_id ?? ""}
@@ -1657,7 +1680,13 @@ export function PurchaseVoucherDrawer({ request, onClose, onSaved }: Props) {
                           searchThreshold={6}
                         />
                       ) : (
-                        <ReadOnly value={branchOptions.find((b) => b.value === draft.branch_id)?.label as string} />
+                        <ReadOnly
+                          value={
+                            (branchOptions.find((b) => b.value === draft.branch_id)?.label as string) ||
+                            lockedBranchLabel ||
+                            draft.branch_id
+                          }
+                        />
                       )}
                     </Field>
                     <Field label="ပြေစာအမှတ်" required errKey="voucher_no" error={ferr("voucher_no")}>

@@ -15,6 +15,7 @@ use App\Modules\FaSr\Models\StockMovement;
 use App\Modules\FaSr\Models\LedgerEntry;
 use App\Modules\FaSr\Support\Nrc;
 use App\Modules\FaSr\Support\SaleInvoiceLedgerService;
+use App\Modules\FaSr\Support\StaffStockBranch;
 use App\Support\OrganizationContext;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -107,6 +108,7 @@ class SalesInvoiceController extends Controller
     {
         $orgId = $this->context->organizationId();
         $validated = $this->validatePayload($request, $orgId);
+        $this->assertStaffSaleScope($request, $orgId, $validated);
         $payments = $this->validatedPayments($request) ?? $this->defaultPayments();
         if (count($payments) === 0) {
             throw ValidationException::withMessages([
@@ -155,7 +157,12 @@ class SalesInvoiceController extends Controller
     {
         $orgId = $this->context->organizationId();
         $row = $this->orgQuery()->findOrFail($id);
+        $locked = StaffStockBranch::lockedId($request);
+        if ($locked && (string) ($row->branch_id ?? '') !== $locked) {
+            abort(403, 'You can only edit sale invoices for your assigned branch.');
+        }
         $validated = $this->validatePayload($request, $orgId, $row->id);
+        $this->assertStaffSaleScope($request, $orgId, $validated);
         $payments = $this->validatedPayments($request);
         if ($payments !== null && count($payments) === 0) {
             throw ValidationException::withMessages([
@@ -277,8 +284,9 @@ class SalesInvoiceController extends Controller
 
         $orgId = $this->context->organizationId();
         $metal = (string) $request->query('metal', 'diamond');
+        $locked = StaffStockBranch::lockedId($request);
         if ($metal === 'gold') {
-            return $this->lookupMetalItem($orgId, GoldInventory::class, GoldAdjustment::class, $code, 'Gold', fn ($row) => [
+            return $this->lookupMetalItem($orgId, GoldInventory::class, GoldAdjustment::class, $code, 'Gold', $locked, fn ($row) => [
                 'item_kyat' => $row->original_kyat,
                 'item_pe' => $row->original_pe,
                 'item_ywe' => $row->original_ywe,
@@ -289,23 +297,28 @@ class SalesInvoiceController extends Controller
             ]);
         }
         if ($metal === 'platinum') {
-            return $this->lookupMetalItem($orgId, PlatinumInventory::class, PlatinumAdjustment::class, $code, 'Platinum', fn ($row) => [
+            return $this->lookupMetalItem($orgId, PlatinumInventory::class, PlatinumAdjustment::class, $code, 'Platinum', $locked, fn ($row) => [
                 'ready_to_sale_gram' => $row->original_gram,
                 'pe1_gram_price' => $row->gram_price,
             ]);
         }
 
-        $row = DiamondInventory::query()
+        $query = DiamondInventory::query()
             ->where('organization_id', $orgId)
-            ->where('item_code', $code)
-            ->orderByDesc('created_at')
-            ->first();
+            ->where('item_code', $code);
+        if ($locked) {
+            StaffStockBranch::scopeInventoryQuery($query, $locked, $orgId);
+            $query->where('closing_qty', '>=', 1);
+        }
+        $row = $query->orderByDesc('created_at')->first();
 
         if (! $row) {
             return response()->json([
                 'success' => true,
                 'data' => null,
-                'message' => 'Item code not found in Diamond Inventory',
+                'message' => $locked
+                    ? 'Item code is not in stock at your assigned branch'
+                    : 'Item code not found in Diamond Inventory',
             ]);
         }
 
@@ -360,19 +373,25 @@ class SalesInvoiceController extends Controller
         string $adjustmentModel,
         string $code,
         string $label,
+        ?string $lockedBranchId,
         callable $metalFields,
     ) {
-        $row = $inventoryModel::query()
+        $query = $inventoryModel::query()
             ->where('organization_id', $orgId)
-            ->where('item_code', $code)
-            ->orderByDesc('created_at')
-            ->first();
+            ->where('item_code', $code);
+        if ($lockedBranchId) {
+            StaffStockBranch::scopeInventoryQuery($query, $lockedBranchId, $orgId);
+            $query->where('closing_qty', '>=', 1);
+        }
+        $row = $query->orderByDesc('created_at')->first();
 
         if (! $row) {
             return response()->json([
                 'success' => true,
                 'data' => null,
-                'message' => "Item code not found in {$label} Inventory",
+                'message' => $lockedBranchId
+                    ? 'Item code is not in stock at your assigned branch'
+                    : "Item code not found in {$label} Inventory",
             ]);
         }
 
@@ -971,6 +990,31 @@ class SalesInvoiceController extends Controller
         $validated['metal_type'] = $validated['metal_type'] ?? 'diamond';
 
         return $validated;
+    }
+
+    /** Staff may only sell stock currently at their assigned branch. */
+    private function assertStaffSaleScope(Request $request, string $orgId, array $validated): void
+    {
+        $locked = StaffStockBranch::lockedId($request);
+        if (! $locked) {
+            return;
+        }
+        if ((string) ($validated['branch_id'] ?? '') !== $locked) {
+            throw ValidationException::withMessages([
+                'branch_id' => ['You can only create sale invoices for your assigned branch.'],
+            ]);
+        }
+        $inventoryId = $validated['inventory_id'] ?? null;
+        if (! $inventoryId) {
+            return;
+        }
+        $metal = (string) ($validated['metal_type'] ?? 'diamond');
+        $model = self::INVENTORY_MODEL[$metal] ?? DiamondInventory::class;
+        $inv = $model::query()
+            ->where('organization_id', $orgId)
+            ->whereKey($inventoryId)
+            ->first();
+        StaffStockBranch::assertInventoryAllowed($inv, $locked, $orgId);
     }
 
     /**
