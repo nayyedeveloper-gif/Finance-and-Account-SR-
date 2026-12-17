@@ -7,6 +7,12 @@ import type {
   FaSrReportMovementRow,
   FaSrReportPriceRangeData,
 } from "@/modules/fa-sr/types";
+import {
+  filterMovementRows,
+  filterPriceRangeRows,
+  REPORT_EMPTY_MESSAGE,
+  visibleMovementBranches,
+} from "@/modules/fa-sr/components/reports-filters";
 
 const esc = (v: unknown) =>
   String(v ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
@@ -48,15 +54,20 @@ function head(meta: FaSrDiamondReportPayload["meta"], title: string): string {
 
 function priceRangeTable(d: FaSrReportPriceRangeData): string {
   const valueLabel = d.value_label ?? "Amount";
+  const rows = filterPriceRangeRows(d.rows);
+  const emptyColSpan = 1 + d.tiers.length * 2 + 2;
   const tierHead = d.tiers.map((t) => `<th colspan="2">${esc(t)}</th>`).join("");
   const sub = d.tiers.map(() => `<th>Qty</th><th>${esc(valueLabel)}</th>`).join("");
-  const body = d.rows
-    .map(
-      (r) => `<tr><td class="cat">${esc(r.category)}</td>${r.buckets
-        .map((b) => `<td class="num">${fmt(b.qty)}</td><td class="num">${fmt(b.amount)}</td>`)
-        .join("")}<td class="num">${fmt(r.total_qty)}</td><td class="num">${fmt(r.total_amount)}</td></tr>`,
-    )
-    .join("");
+  const body =
+    rows.length === 0
+      ? `<tr><td colspan="${emptyColSpan}" style="text-align:center;padding:12px">${esc(REPORT_EMPTY_MESSAGE)}</td></tr>`
+      : rows
+          .map(
+            (r) => `<tr><td class="cat">${esc(r.category)}</td>${r.buckets
+              .map((b) => `<td class="num">${fmt(b.qty)}</td><td class="num">${fmt(b.amount)}</td>`)
+              .join("")}<td class="num">${fmt(r.total_qty)}</td><td class="num">${fmt(r.total_amount)}</td></tr>`,
+          )
+          .join("");
   const g = d.grand_total;
   return `<table>
     <thead><tr><th class="cat">Item Category</th>${tierHead}<th colspan="2">Total</th></tr>
@@ -75,8 +86,10 @@ function movementTable(
   openLabel: string,
   closeLabel: string,
 ): string {
-  const p = d.purchase_columns;
-  const s = d.sale_columns;
+  const visibleRows = filterMovementRows(rows);
+  const p = visibleMovementBranches(d.purchase_columns, grand, "purchase");
+  const s = visibleMovementBranches(d.sale_columns, grand, "sale");
+  const emptyColSpan = 1 + 1 + (p.length + 1) + (s.length + 1) + 4;
   const top = `<tr>
       <th class="cat" rowspan="2">Item Category</th><th rowspan="2">${esc(openLabel)}</th>
       <th colspan="${p.length + 1}">Internal Purchase</th>
@@ -91,8 +104,12 @@ function movementTable(
       ${s.map((c) => `<td class="num">${fmt(r.sale[c])}</td>`).join("")}<td class="num">${fmt(r.total_sale)}</td>
       <td class="num">${fmt(r.melting)}</td><td class="num">${fmt(r.recreation)}</td>
       <td class="num">${fmt(r.sold)}</td><td class="num">${fmt(r.closing)}</td></tr>`;
+  const body =
+    visibleRows.length === 0
+      ? `<tr><td colspan="${emptyColSpan}" style="text-align:center;padding:12px">${esc(REPORT_EMPTY_MESSAGE)}</td></tr>`
+      : visibleRows.map((r) => row(r.category, r)).join("");
   return `<table><thead>${top}</thead><tbody>
-      ${rows.map((r) => row(r.category, r)).join("")}
+      ${body}
       <tr class="total">${row("Grand Total", grand).slice(4)}
     </tbody></table>`;
 }

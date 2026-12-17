@@ -272,3 +272,45 @@
 .dark .rpt-hd-indigo  { background-color: #0f172a; background-image: linear-gradient(rgb(49 46 129 / 0.35), rgb(49 46 129 / 0.35)); }
 .rpt-hd-teal    { background-color: #fff; background-image: linear-gradient(rgb(204 251 241 / 0.60), rgb(204 251 241 / 0.60)); }
 .dark .rpt-hd-teal    { background-color: #0f172a; background-image: linear-gradient(rgb(19 78 74 / 0.35), rgb(19 78 74 / 0.35)); }
+
+/* Report-1 sticky Total pair — fixed widths so right offsets stay aligned.
+   Qty = 3.5rem, Amount/Gram = 8rem → group = 11.5rem.
+   Requires table-layout:fixed on the Report-1 table. */
+.rpt-total-group {
+  position: sticky;
+  right: 0;
+  z-index: 30;
+  box-shadow: -6px 0 8px -6px rgb(15 23 42 / 0.35);
+}
+.rpt-total-qty {
+  position: sticky;
+  right: 8rem;
+  z-index: 20;
+  box-shadow: -6px 0 8px -6px rgb(15 23 42 / 0.35);
+}
+.rpt-total-amt {
+  position: sticky;
+  right: 0;
+  z-index: 20;
+}
+thead .rpt-total-qty,
+thead .rpt-total-amt,
+thead .rpt-total-group {
+  z-index: 30;
+}
+tbody .rpt-total-qty,
+tbody .rpt-total-amt {
+  background-color: #eff6ff; /* blue-50 */
+}
+.dark tbody .rpt-total-qty,
+.dark tbody .rpt-total-amt {
+  background-color: #172554; /* blue-950 */
+}
+tbody tr.rpt-gt .rpt-total-qty,
+tbody tr.rpt-gt .rpt-total-amt {
+  background-color: #f8fafc; /* slate-50 */
+}
+.dark tbody tr.rpt-gt .rpt-total-qty,
+.dark tbody tr.rpt-gt .rpt-total-amt {
+  background-color: #1e293b; /* slate-800 */
+}

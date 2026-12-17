@@ -43,7 +43,7 @@ import {
   TableHead,
   TableRow,
 } from "@/components/ui/table";
-import { BarChart3, Download, Loader2, Printer } from "lucide-react";
+import { BarChart3, Download, Loader2, Printer, RotateCcw } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 /* ---------------------------------------------------------------- */
@@ -172,7 +172,7 @@ const TH2 = `${TH_NEUTRAL} ${TH_POS2}`;
 const TD_FIRST = "sticky left-0 z-10 bg-white dark:bg-slate-900";
 const TD_FIRST_GT = "sticky left-0 z-10 bg-slate-50 dark:bg-slate-800/95";
 const GT_ROW =
-  "bg-slate-50 font-semibold hover:bg-slate-50 dark:bg-slate-800/95 dark:hover:bg-slate-800/95";
+  "rpt-gt bg-slate-50 font-semibold hover:bg-slate-50 dark:bg-slate-800/95 dark:hover:bg-slate-800/95";
 const TABLE_CONTAINER = "max-h-none border-border/70";
 
 /* Semantic column accents */
@@ -191,7 +191,6 @@ const C_SALE = "bg-amber-50/60 dark:bg-amber-950/25";
 const C_ADJUST = "bg-purple-50/50 dark:bg-purple-950/20";
 const C_SOLD = "bg-rose-50/60 dark:bg-rose-950/25";
 const C_CLOSE = "bg-blue-50/80 dark:bg-blue-950/35";
-const C_TOTAL1 = "bg-blue-50/70 dark:bg-blue-950/30";
 const C_SKY = "bg-sky-50/50 dark:bg-sky-950/20";
 const C_INDIGO = "bg-indigo-50/50 dark:bg-indigo-950/20";
 const C_TEAL = "bg-teal-50/50 dark:bg-teal-950/20";
@@ -259,8 +258,23 @@ function PriceRangeTable({ d }: { d: FaSrReportPriceRangeData }) {
   const asMoney = valueLabel === "Amount";
   const rows = filterPriceRangeRows(d.rows);
   const emptyColSpan = 1 + d.tiers.length * 2 + 2;
+  /* Fixed layout keeps Total Qty/Amount widths exact so sticky right offsets match. */
+  const tableMinWidth = `calc(9rem + ${d.tiers.length} * 10.25rem + 11.5rem)`;
   return (
-    <Table containerClassName={TABLE_CONTAINER}>
+    <Table
+      containerClassName={TABLE_CONTAINER}
+      className="table-fixed"
+      style={{ width: tableMinWidth, minWidth: tableMinWidth }}
+    >
+      <colgroup>
+        <col style={{ width: "9rem" }} />
+        {d.tiers.flatMap((t) => [
+          <col key={`${t}-qty`} style={{ width: "3.75rem" }} />,
+          <col key={`${t}-amt`} style={{ width: "6.5rem" }} />,
+        ])}
+        <col style={{ width: "3.5rem" }} />
+        <col style={{ width: "8rem" }} />
+      </colgroup>
       <thead className={THEAD}>
         <TableRow className="h-9 hover:bg-transparent">
           <TableHead rowSpan={2} className={cn(TH1_CORNER, "text-xs font-medium uppercase tracking-wide")}>
@@ -271,7 +285,10 @@ function PriceRangeTable({ d }: { d: FaSrReportPriceRangeData }) {
               {t}
             </TableHead>
           ))}
-          <TableHead colSpan={2} className={cn(TH_POS1, HD_BLUE, "text-center text-xs font-medium uppercase tracking-wide")}>
+          <TableHead
+            colSpan={2}
+            className={cn(TH_POS1, HD_BLUE, "rpt-total-group border-l border-slate-200 text-center text-xs font-medium uppercase tracking-wide dark:border-slate-700")}
+          >
             Total
           </TableHead>
         </TableRow>
@@ -279,7 +296,10 @@ function PriceRangeTable({ d }: { d: FaSrReportPriceRangeData }) {
           {d.tiers.map((t) => (
             <SubTh key={t} valueLabel={valueLabel} />
           ))}
-          <SubTh hd={HD_BLUE} valueLabel={valueLabel} />
+          <TableHead className={cn(TH_POS2, HD_BLUE, "rpt-total-qty border-l border-slate-200 text-center text-[11px] dark:border-slate-700")}>
+            Qty
+          </TableHead>
+          <TableHead className={cn(TH_POS2, HD_BLUE, "rpt-total-amt text-center text-[11px]")}>{valueLabel}</TableHead>
         </TableRow>
       </thead>
       <TableBody>
@@ -296,8 +316,12 @@ function PriceRangeTable({ d }: { d: FaSrReportPriceRangeData }) {
               {r.buckets.map((b, i) => (
                 <GroupCells key={i} qty={b.qty} amount={b.amount} asMoney={asMoney} />
               ))}
-              <TableCell className={cn(C_TOTAL1, V_BLUE, "text-right text-sm font-semibold")}>{cell(r.total_qty)}</TableCell>
-              <TableCell className={cn(C_TOTAL1, V_BLUE, "text-right text-sm font-semibold")}>{cell(r.total_amount, asMoney)}</TableCell>
+              <TableCell className={cn("rpt-total-qty border-l border-slate-200 dark:border-slate-700", V_BLUE, "text-right text-sm font-semibold")}>
+                {cell(r.total_qty)}
+              </TableCell>
+              <TableCell className={cn("rpt-total-amt", V_BLUE, "text-right text-sm font-semibold")}>
+                {cell(r.total_amount, asMoney)}
+              </TableCell>
             </TableRow>
           ))
         )}
@@ -306,8 +330,12 @@ function PriceRangeTable({ d }: { d: FaSrReportPriceRangeData }) {
           {d.grand_total.buckets.map((b, i) => (
             <GroupCells key={i} qty={b.qty} amount={b.amount} asMoney={asMoney} bold />
           ))}
-          <TableCell className={cn(C_TOTAL1, V_BLUE, "text-right text-sm")}>{cell(d.grand_total.total_qty)}</TableCell>
-          <TableCell className={cn(C_TOTAL1, V_BLUE, "text-right text-sm")}>{cell(d.grand_total.total_amount, asMoney)}</TableCell>
+          <TableCell className={cn("rpt-total-qty border-l border-slate-200 dark:border-slate-700", V_BLUE, "text-right text-sm")}>
+            {cell(d.grand_total.total_qty)}
+          </TableCell>
+          <TableCell className={cn("rpt-total-amt", V_BLUE, "text-right text-sm")}>
+            {cell(d.grand_total.total_amount, asMoney)}
+          </TableCell>
         </TableRow>
       </TableBody>
     </Table>
@@ -616,6 +644,23 @@ export function ReportsWorkbench() {
     setToDate(range.to);
   };
 
+  const resetFilters = () => {
+    const today = yangonIsoDate();
+    if (!isBranchLocked) setBranchId("");
+    setDatePreset("today");
+    setFromDate(today);
+    setToDate(today);
+    setGramPriceTouched(false);
+    setGramPriceInput("");
+  };
+
+  const filtersActive =
+    (!isBranchLocked && !!branchId) ||
+    datePreset !== "today" ||
+    fromDate !== yangonIsoDate() ||
+    toDate !== yangonIsoDate() ||
+    gramPriceTouched;
+
   const onFromChange = (value: string) => {
     const next = value || yangonIsoDate();
     setDatePreset(null);
@@ -833,7 +878,7 @@ export function ReportsWorkbench() {
             />
           </FilterField>
         ) : null}
-        <div className="flex flex-wrap items-center gap-2 pt-1">
+        <div className="flex flex-wrap items-center gap-2 pt-1 lg:col-span-12">
           {DATE_PRESETS.map((preset) => (
             <button
               key={preset.key}
@@ -849,6 +894,18 @@ export function ReportsWorkbench() {
               {preset.label}
             </button>
           ))}
+          {filtersActive ? (
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              className="h-8 shrink-0"
+              onClick={resetFilters}
+            >
+              <RotateCcw className="mr-1.5 h-3.5 w-3.5" />
+              Reset
+            </Button>
+          ) : null}
         </div>
       </FilterBar>
 

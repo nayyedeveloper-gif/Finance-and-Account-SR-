@@ -55,6 +55,8 @@ class DiamondReportController extends Controller
 
     private const AMOUNT_TITLE = 'Daily Diamond Stock Amount (Value) Movement & Balance Report';
 
+    private const EMPTY_MESSAGE = 'No data found for the selected branch and date range.';
+
     public function __construct(private OrganizationContext $context) {}
 
     public function show(Request $request, int|string $report)
@@ -417,7 +419,7 @@ class DiamondReportController extends Controller
 
         return [
             'tiers' => array_column(self::TIERS, 'label'),
-            'rows' => $rows,
+            'rows' => array_values(array_filter($rows, fn ($r) => $this->priceRangeRowHasData($r))),
             'grand_total' => $grand,
         ];
     }
@@ -435,7 +437,7 @@ class DiamondReportController extends Controller
 
         // Shop headers come from inventory INTERNAL PURCHASE / STOCK BRANCH context
         // (same labels as the stock table), then any extra shops from today's movements.
-        // Excel keeps those shop columns visible even when the day's qty is 0.
+        // Empty shop sub-columns are pruned later per table (Qty vs Amount) when SUM is 0.
         $purchaseCols = $this->inventoryShopColumns($ctx['rows'], $labels);
         if ($purchaseCols === []) {
             foreach ($labels['by_id'] as $label) {
@@ -553,15 +555,18 @@ class DiamondReportController extends Controller
             return $g;
         };
 
+        $qtyGrand = $grand($qtyRows);
+        $amtGrand = $grand($amtRows);
+
         return [
             'qty_title' => 'Daily Diamond Stock Quantity Movement & Balance Report',
             'amount_title' => self::AMOUNT_TITLE,
             'purchase_columns' => $purchaseCols,
             'sale_columns' => $saleCols,
-            'qty_rows' => array_values($qtyRows),
-            'qty_grand_total' => $grand($qtyRows),
-            'amount_rows' => array_values($amtRows),
-            'amount_grand_total' => $grand($amtRows),
+            'qty_rows' => array_values(array_filter($qtyRows, fn ($r) => $this->movementRowHasData($r))),
+            'qty_grand_total' => $qtyGrand,
+            'amount_rows' => array_values(array_filter($amtRows, fn ($r) => $this->movementRowHasData($r))),
+            'amount_grand_total' => $amtGrand,
         ];
     }
 
@@ -776,8 +781,12 @@ class DiamondReportController extends Controller
         $rows[] = [self::TITLES[1]];
         $rows[] = ['Item Category', ...collect($d['tiers'])->flatMap(fn ($t) => [$t, ''])->all(), 'Total', ''];
         $rows[] = ['', ...collect($d['tiers'])->flatMap(fn () => ['Qty', 'Amount'])->all(), 'Qty', 'Amount'];
-        foreach ($d['rows'] as $r) {
-            $rows[] = [$r['category'], ...collect($r['buckets'])->flatMap(fn ($b) => [$this->num($b['qty']), $this->num($b['amount'])])->all(), $this->num($r['total_qty']), $this->num($r['total_amount'])];
+        if ($d['rows'] === []) {
+            $rows[] = [self::EMPTY_MESSAGE];
+        } else {
+            foreach ($d['rows'] as $r) {
+                $rows[] = [$r['category'], ...collect($r['buckets'])->flatMap(fn ($b) => [$this->num($b['qty']), $this->num($b['amount'])])->all(), $this->num($r['total_qty']), $this->num($r['total_amount'])];
+            }
         }
         $g = $d['grand_total'];
         $rows[] = ['Grand Total', ...collect($g['buckets'])->flatMap(fn ($b) => [$this->num($b['qty']), $this->num($b['amount'])])->all(), $this->num($g['total_qty']), $this->num($g['total_amount'])];
@@ -791,19 +800,23 @@ class DiamondReportController extends Controller
     {
         $build = function (string $title, array $rowsData, array $grand) use ($header, $meta, $d) {
             $rows = [];
-            $pCols = $d['purchase_columns'];
-            $sCols = $d['sale_columns'];
+            $pCols = $this->visibleMovementBranches($d['purchase_columns'], $grand, 'purchase');
+            $sCols = $this->visibleMovementBranches($d['sale_columns'], $grand, 'sale');
             $rows[] = [$header, $meta['date_label']];
             $rows[] = [$title];
             $rows[] = ['Item Category', 'Opening Qty', 'Internal Purchase', ...array_fill(0, count($pCols), ''), 'Internal Sale', ...array_fill(0, count($sCols), ''), 'Melting', 'Recreation', 'Sold', 'Closing'];
             $rows[] = ['', '', ...$pCols, 'Total Inter Purchase', ...$sCols, 'Total Inter Sale', '', '', '', ''];
-            foreach ($rowsData as $r) {
-                $rows[] = [
-                    $r['category'], $this->num($r['opening']),
-                    ...array_map(fn ($c) => $this->num($r['purchase'][$c] ?? 0), $pCols), $this->num($r['total_purchase']),
-                    ...array_map(fn ($c) => $this->num($r['sale'][$c] ?? 0), $sCols), $this->num($r['total_sale']),
-                    $this->num($r['melting']), $this->num($r['recreation']), $this->num($r['sold']), $this->num($r['closing']),
-                ];
+            if ($rowsData === []) {
+                $rows[] = [self::EMPTY_MESSAGE];
+            } else {
+                foreach ($rowsData as $r) {
+                    $rows[] = [
+                        $r['category'], $this->num($r['opening']),
+                        ...array_map(fn ($c) => $this->num($r['purchase'][$c] ?? 0), $pCols), $this->num($r['total_purchase']),
+                        ...array_map(fn ($c) => $this->num($r['sale'][$c] ?? 0), $sCols), $this->num($r['total_sale']),
+                        $this->num($r['melting']), $this->num($r['recreation']), $this->num($r['sold']), $this->num($r['closing']),
+                    ];
+                }
             }
             $rows[] = [
                 'Grand Total', $this->num($grand['opening']),
@@ -858,6 +871,65 @@ class DiamondReportController extends Controller
         }
 
         return (string) round($v, 2);
+    }
+
+    private function isNonZero(float|int|null $v): bool
+    {
+        return abs((float) ($v ?? 0)) > 0;
+    }
+
+    /** Report-1: keep categories with any non-zero Qty / Amount. */
+    private function priceRangeRowHasData(array $r): bool
+    {
+        if ($this->isNonZero($r['total_qty'] ?? 0) || $this->isNonZero($r['total_amount'] ?? 0)) {
+            return true;
+        }
+        foreach ($r['buckets'] ?? [] as $b) {
+            if ($this->isNonZero($b['qty'] ?? 0) || $this->isNonZero($b['amount'] ?? 0)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /** Report-2: keep categories with any non-zero movement / balance cell. */
+    private function movementRowHasData(array $r): bool
+    {
+        foreach (['opening', 'total_purchase', 'total_sale', 'melting', 'recreation', 'sold', 'closing'] as $k) {
+            if ($this->isNonZero($r[$k] ?? 0)) {
+                return true;
+            }
+        }
+        foreach ($r['purchase'] ?? [] as $v) {
+            if ($this->isNonZero($v)) {
+                return true;
+            }
+        }
+        foreach ($r['sale'] ?? [] as $v) {
+            if ($this->isNonZero($v)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Keep Internal Purchase / Internal Sale shop sub-columns whose column
+     * total (grand) is non-zero. Total Inter columns stay separate.
+     *
+     * @param  list<string>  $columns
+     * @return list<string>
+     */
+    private function visibleMovementBranches(array $columns, array $grand, string $side): array
+    {
+        $map = $grand[$side] ?? [];
+
+        return array_values(array_filter(
+            $columns,
+            fn ($c) => $this->isNonZero($map[$c] ?? 0)
+        ));
     }
 
     /* ------------------------------------------------------------------ */
