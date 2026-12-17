@@ -5,6 +5,7 @@ namespace App\Modules\FaSr\Controllers;
 use App\Modules\FaSr\Models\DiamondInventory;
 use App\Modules\FaSr\Models\GiaPrice;
 use App\Modules\FaSr\Models\ItemMaster;
+use App\Modules\FaSr\Support\StaffEditWindow;
 use App\Modules\FaSr\Support\StaffStockBranch;
 use App\Support\OrganizationContext;
 use Illuminate\Http\Request;
@@ -156,6 +157,7 @@ class GiaPriceController extends Controller
     {
         $row = $this->orgQuery()->findOrFail($id);
         $this->assertStaffItemCode($request, $row->item_code);
+        StaffEditWindow::assertEditable($request, $row->created_at);
         $validated = $this->validatePayload($request);
         $this->assertStaffItemCode($request, $validated['item_code'] ?? null);
 

@@ -70,6 +70,8 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Loader2, Pencil, Plus, Printer, Trash2, X } from "lucide-react";
 import { useInventoryBranchScope } from "@/modules/fa-sr/use-inventory-branch-scope";
 import { toast } from "sonner";
+import { useStaffEditWindow } from "@/modules/fa-sr/use-staff-edit-window";
+import { StaffEditWindowNotice } from "@/modules/fa-sr/components/staff-edit-window-notice";
 import { cn } from "@/lib/utils";
 
 export type PurchaseVoucherDrawerRequest = {
@@ -381,6 +383,9 @@ export function PurchaseVoucherDrawer({ request, onClose, onSaved }: Props) {
   const { createDensity } = useFaSrDensityMutations();
 
   const editable = mode === "edit";
+  const { canEdit: staffCanEdit } = useStaffEditWindow(
+    isNew ? null : row?.created_at,
+  );
   const metal = draft?.jewellery_type ?? request?.metal ?? "Diamond";
   const metalApi = metal.toLowerCase() as "diamond" | "platinum" | "gold";
   // Org-wide sale invoices — customers may return items sold at any branch.
@@ -1624,10 +1629,12 @@ export function PurchaseVoucherDrawer({ request, onClose, onSaved }: Props) {
                   <Printer className="mr-1.5 h-3.5 w-3.5" />
                   Print Voucher
                 </Button>
-                <Button type="button" variant="outline" size="sm" onClick={() => setMode("edit")}>
-                  <Pencil className="mr-1.5 h-3.5 w-3.5" />
-                  Edit
-                </Button>
+                {staffCanEdit ? (
+                  <Button type="button" variant="outline" size="sm" onClick={() => setMode("edit")}>
+                    <Pencil className="mr-1.5 h-3.5 w-3.5" />
+                    Edit
+                  </Button>
+                ) : null}
               </>
             ) : null}
             <Button type="button" variant="ghost" size="icon" className="h-8 w-8" onClick={requestClose}>
@@ -1644,6 +1651,9 @@ export function PurchaseVoucherDrawer({ request, onClose, onSaved }: Props) {
             </div>
           ) : draft ? (
             <>
+              {!isNew ? (
+                <StaffEditWindowNotice createdAt={row?.created_at} />
+              ) : null}
               {/* Mode switcher */}
               <div className="flex flex-wrap items-center gap-2">
                 {MODE_TABS.map((m) => (
@@ -1999,7 +2009,11 @@ export function PurchaseVoucherDrawer({ request, onClose, onSaved }: Props) {
                   <Button type="button" variant="outline" onClick={requestClose}>
                     Cancel
                   </Button>
-                  <Button type="button" disabled={saving} onClick={() => void save()}>
+                  <Button
+                    type="button"
+                    disabled={saving || !staffCanEdit}
+                    onClick={() => void save()}
+                  >
                     {saving ? <Loader2 className="mr-1.5 h-4 w-4 animate-spin" /> : null}
                     {isNew ? "Create Purchase Voucher" : "Save Changes"}
                   </Button>

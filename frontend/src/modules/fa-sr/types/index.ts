@@ -1843,6 +1843,8 @@ export interface FaSrReportMeta {
   branch_label: string;
   branch_name: string;
   date: string;
+  from_date?: string;
+  to_date?: string;
   date_label: string;
   gram_price?: number;
 }

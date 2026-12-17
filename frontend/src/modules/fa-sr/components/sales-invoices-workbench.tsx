@@ -49,6 +49,10 @@ import { Loader2, Plus, ReceiptText } from "lucide-react";
 import { trField, tStatic } from "@/lib/i18n/i18n-store";
 import { TruncatedText } from "@/components/ui/truncated-text";
 import { cn } from "@/lib/utils";
+import {
+  useInventoryBranchScope,
+  useScopedBranchOptions,
+} from "@/modules/fa-sr/use-inventory-branch-scope";
 
 const METAL_TABS = [
   { key: "diamond", label: "Diamond" },
@@ -63,11 +67,14 @@ const fmtMoney = (n: number | null | undefined) =>
     ? "—"
     : Number(n).toLocaleString("en-US", { maximumFractionDigits: 2 });
 
+const branchLabel = (b: FaSrBranch): string => b.mtl_shop_no?.trim() || b.name;
+
 export function SalesInvoicesWorkbench() {
   const t = tStatic;
+  const { lockedBranchId, isBranchLocked } = useInventoryBranchScope();
   const [tab, setTab] = useState<string>("diamond");
   const [search, setSearch] = useState("");
-  const [branchId, setBranchId] = useState("");
+  const [branchId, setBranchId] = useState(lockedBranchId ?? "");
   const [channel, setChannel] = useState("all");
   const [dateFrom, setDateFrom] = useState("");
   const [dateTo, setDateTo] = useState("");
@@ -99,6 +106,21 @@ export function SalesInvoicesWorkbench() {
   const { downloadTemplate, exportFile, importFile, busy: ioBusy } =
     useFaSrSalesInvoiceFileIo();
   const { data: branches } = useFaSrBranches();
+
+  useEffect(() => {
+    if (lockedBranchId) setBranchId(lockedBranchId);
+  }, [lockedBranchId]);
+
+  const branchSelectOptions = useScopedBranchOptions(
+    useMemo(
+      () =>
+        (branches ?? []).map((b) => ({
+          value: b.id,
+          label: branchLabel(b),
+        })),
+      [branches],
+    ),
+  );
 
   const rows = data ?? [];
 
@@ -154,7 +176,7 @@ export function SalesInvoicesWorkbench() {
 
   const resetFilters = () => {
     setSearch("");
-    setBranchId("");
+    setBranchId(lockedBranchId ?? "");
     setChannel("all");
     setDateFrom("");
     setDateTo("");
@@ -196,8 +218,6 @@ export function SalesInvoicesWorkbench() {
 
   const exportSelected = () =>
     exportFile("xlsx", { ...exportQuery(), ids: selectedVisible.join(",") });
-
-  const branchLabel = (b: FaSrBranch): string => b.mtl_shop_no?.trim() || b.name;
 
   const rowBranch = (row: FaSrSalesInvoice) => {
     const b = branches?.find((x) => x.id === row.branch_id);
@@ -268,15 +288,21 @@ export function SalesInvoicesWorkbench() {
               />
             </FilterField>
             <FilterField label={trField("ဆိုင်ခွဲအမှတ်")}>
-              <Select value={branchId || ALL_BRANCHES} onValueChange={(v) => setBranchId(v === ALL_BRANCHES ? "" : v)}>
+              <Select
+                value={branchId || ALL_BRANCHES}
+                onValueChange={(v) => setBranchId(v === ALL_BRANCHES ? "" : v)}
+                disabled={isBranchLocked}
+              >
                 <SelectTrigger id="si-branch" className="w-full bg-background">
                   <SelectValue placeholder={t("faSr.allBranches")} />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value={ALL_BRANCHES}>{t("faSr.allBranches")}</SelectItem>
-                  {(branches ?? []).map((b) => (
-                    <SelectItem key={b.id} value={b.id}>
-                      {branchLabel(b)}
+                  {!isBranchLocked ? (
+                    <SelectItem value={ALL_BRANCHES}>{t("faSr.allBranches")}</SelectItem>
+                  ) : null}
+                  {branchSelectOptions.map((b) => (
+                    <SelectItem key={b.value} value={b.value}>
+                      {b.label}
                     </SelectItem>
                   ))}
                 </SelectContent>

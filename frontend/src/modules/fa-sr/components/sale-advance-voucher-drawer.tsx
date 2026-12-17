@@ -53,6 +53,8 @@ import {
   useScopedBranchOptions,
 } from "@/modules/fa-sr/use-inventory-branch-scope";
 import { toast } from "sonner";
+import { useStaffEditWindow } from "@/modules/fa-sr/use-staff-edit-window";
+import { StaffEditWindowNotice } from "@/modules/fa-sr/components/staff-edit-window-notice";
 
 export type SaleAdvanceDrawerRequest = {
   /** null id = create */
@@ -323,6 +325,9 @@ export function SaleAdvanceVoucherDrawer({ request, onClose, onSaved }: Props) {
 
   const isNew = voucherId === null;
   const editable = mode === "edit";
+  const { canEdit: staffCanEdit } = useStaffEditWindow(
+    isNew ? null : voucher?.created_at,
+  );
 
   useEffect(() => {
     if (!request) return;
@@ -648,7 +653,7 @@ export function SaleAdvanceVoucherDrawer({ request, onClose, onSaved }: Props) {
               <Printer className="mr-1.5 h-3.5 w-3.5" />
               {trField("Print")}
             </Button>
-            {!editable && draft ? (
+            {!editable && draft && staffCanEdit ? (
               <Button type="button" variant="outline" size="sm" onClick={() => setMode("edit")}>
                 <Pencil className="mr-1.5 h-3.5 w-3.5" />
                 {trField("Edit")}
@@ -668,6 +673,9 @@ export function SaleAdvanceVoucherDrawer({ request, onClose, onSaved }: Props) {
             </div>
           ) : draft ? (
             <>
+              {!isNew ? (
+                <StaffEditWindowNotice createdAt={voucher?.created_at} />
+              ) : null}
               {/* Receipt header */}
               <div className="rounded-lg border border-border/70 bg-card/40 p-4">
                 <div className="mb-3 flex items-center justify-between">
@@ -1385,7 +1393,11 @@ export function SaleAdvanceVoucherDrawer({ request, onClose, onSaved }: Props) {
                 {editable ? trField("Cancel") : trField("Close")}
               </Button>
               {editable ? (
-                <Button type="button" onClick={save} disabled={saving || loadingRow}>
+                <Button
+                  type="button"
+                  onClick={save}
+                  disabled={saving || loadingRow || !staffCanEdit}
+                >
                   {saving ? <Loader2 className="mr-1.5 h-4 w-4 animate-spin" /> : null}
                   {trField("Save Advance Voucher")}
                 </Button>

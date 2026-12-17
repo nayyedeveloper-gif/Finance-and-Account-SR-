@@ -89,6 +89,8 @@ import { trField, tStatic } from "@/lib/i18n/i18n-store";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 import { TruncatedText } from "@/components/ui/truncated-text";
+import { useStaffEditWindow } from "@/modules/fa-sr/use-staff-edit-window";
+import { StaffEditWindowNotice } from "@/modules/fa-sr/components/staff-edit-window-notice";
 
 const ALL_BRANCHES = "__all__";
 
@@ -100,6 +102,7 @@ type DraftRow = FaSrPlatinumInventoryInput & {
   closing_qty?: number | null;
   closing_gram?: number | null;
   deleted_at?: string | null;
+  created_at?: string | null;
 };
 
 type InlineMasterField =
@@ -204,6 +207,7 @@ function fromApi(row: FaSrPlatinumInventory): DraftRow {
       out_qty: row.out_qty ?? null,
       out_type: row.out_type ?? null,
       deleted_at: row.deleted_at ?? null,
+      created_at: row.created_at ?? null,
     },
   );
 }
@@ -586,6 +590,12 @@ export function PlatinumInventoryWorkbench() {
   const [lookingUp, setLookingUp] = useState<string | null>(null);
   const [viewRow, setViewRow] = useState<DraftRow | null>(null);
   const [editRow, setEditRow] = useState<DraftRow | null>(null);
+  const viewStaffEdit = useStaffEditWindow(
+    viewRow?.id ? viewRow.created_at : null,
+  );
+  const editStaffEdit = useStaffEditWindow(
+    editRow?.id ? editRow.created_at : null,
+  );
   const [confirmDiscardEdit, setConfirmDiscardEdit] = useState(false);
   const editInitialRef = useRef<string | null>(null);
   const [editSaving, setEditSaving] = useState(false);
@@ -1767,7 +1777,10 @@ export function PlatinumInventoryWorkbench() {
         kicker={t("faSr.platinumInventoryTitle")}
         title={viewRow?.item_code?.trim() || "…"}
         actions={
-          viewRow && !viewRow.deleted_at && Number(viewRow.closing_qty ?? 0) > 0 ? (
+          viewRow &&
+          !viewRow.deleted_at &&
+          Number(viewRow.closing_qty ?? 0) > 0 &&
+          viewStaffEdit.canEdit ? (
             <Button type="button" variant="outline" size="sm" disabled={busy} onClick={() => openEdit(viewRow)}>
               <Pencil className="mr-1.5 h-3.5 w-3.5" />
               {t("common.edit")}
@@ -1850,7 +1863,13 @@ export function PlatinumInventoryWorkbench() {
             </Button>
             <Button
               type="button"
-              disabled={editBusy || !editRow || editDuplicateCode || editBlankCode}
+              disabled={
+                editBusy ||
+                !editRow ||
+                editDuplicateCode ||
+                editBlankCode ||
+                (!isNewPurchase && !editStaffEdit.canEdit)
+              }
               onClick={() => void saveEditDialog()}
             >
               {editSaving ? (
@@ -1863,6 +1882,9 @@ export function PlatinumInventoryWorkbench() {
       >
         {editRow ? (
           <div className="space-y-4 [&_input]:h-9 [&_input]:border-slate-300 [&_input]:bg-background [&_button[role=combobox]]:h-9 [&_button[role=combobox]]:border-slate-300 dark:[&_input]:bg-background/60">
+            {!isNewPurchase ? (
+              <StaffEditWindowNotice createdAt={editRow.created_at} />
+            ) : null}
             {/* Card 1 — Intake & Branch */}
             <DrawerCard title="Intake &amp; Branch">
               <div className="grid gap-3.5 sm:grid-cols-3">

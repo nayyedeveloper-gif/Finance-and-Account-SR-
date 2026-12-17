@@ -11,6 +11,7 @@ use App\Modules\FaSr\Models\GiaPrice;
 use App\Modules\FaSr\Models\GiaPriceCard;
 use App\Modules\FaSr\Models\ItemMaster;
 use App\Modules\FaSr\Models\StockMovement;
+use App\Modules\FaSr\Support\StaffEditWindow;
 use App\Support\OrganizationContext;
 use Carbon\CarbonInterface;
 use Illuminate\Http\Request;
@@ -207,6 +208,7 @@ class DiamondInventoryController extends Controller
             \App\Modules\FaSr\Support\StaffStockBranch::lockedId($request),
             $this->context->organizationId(),
         );
+        StaffEditWindow::assertEditable($request, $row->created_at);
         $validated = $this->validatePayload($request);
         unset($validated['transfer_in_qty'], $validated['transfer_out_qty']);
         $orgId = $this->context->organizationId();

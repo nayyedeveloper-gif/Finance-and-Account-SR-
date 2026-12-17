@@ -4,6 +4,7 @@ namespace App\Modules\FaSr\Controllers;
 
 use App\Modules\Core\Models\Branch;
 use App\Modules\FaSr\Models\FaSrUser;
+use App\Modules\FaSr\Support\StaffStockBranch;
 use App\Support\OrganizationContext;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
@@ -35,8 +36,9 @@ class FaSrUserController extends Controller
             $query->where('is_active', $active);
         }
 
-        $branchFilter = $request->query('branch_id');
-        if ($branchFilter === 'all_branches') {
+        $locked = StaffStockBranch::lockedId($request);
+        $branchFilter = $locked ?: $request->query('branch_id');
+        if (! $locked && $branchFilter === 'all_branches') {
             $query->whereNull('branch_id')->where('role', FaSrUser::ROLE_ADMINISTRATOR);
         } elseif ($branchFilter && $branchFilter !== 'all') {
             $query->where('branch_id', $branchFilter);

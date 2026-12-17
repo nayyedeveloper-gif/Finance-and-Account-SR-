@@ -45,6 +45,8 @@ import { trField } from "@/lib/i18n/i18n-store";
 import { useInventoryBranchScope } from "@/modules/fa-sr/use-inventory-branch-scope";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
+import { useStaffEditWindow } from "@/modules/fa-sr/use-staff-edit-window";
+import { StaffEditWindowNotice } from "@/modules/fa-sr/components/staff-edit-window-notice";
 
 export type VoucherDrawerRequest = {
   /** null id = create a new voucher */
@@ -306,6 +308,9 @@ export function VoucherDrawer({ kind, request, onClose, onSaved }: Props) {
 
   const isNew = voucherId === null;
   const editable = mode === "edit";
+  const { canEdit: staffCanEdit } = useStaffEditWindow(
+    isNew ? null : row?.created_at,
+  );
 
   useEffect(() => {
     if (!request) return;
@@ -541,15 +546,17 @@ export function VoucherDrawer({ kind, request, onClose, onSaved }: Props) {
                   <Printer className="mr-1.5 h-3.5 w-3.5" />
                   {trField("Print Voucher")}
                 </Button>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={() => setMode("edit")}
-                >
-                  <Pencil className="mr-1.5 h-3.5 w-3.5" />
-                  {trField("Edit")}
-                </Button>
+                {staffCanEdit ? (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setMode("edit")}
+                  >
+                    <Pencil className="mr-1.5 h-3.5 w-3.5" />
+                    {trField("Edit")}
+                  </Button>
+                ) : null}
               </>
             ) : null}
             <Button
@@ -572,6 +579,9 @@ export function VoucherDrawer({ kind, request, onClose, onSaved }: Props) {
             </div>
           ) : draft ? (
             <>
+              {!isNew ? (
+                <StaffEditWindowNotice createdAt={row?.created_at} />
+              ) : null}
               {/* Header fields */}
               <div className="grid grid-cols-2 gap-3 rounded-lg border border-border/70 bg-card/40 p-4 sm:grid-cols-4">
                 <Field label={trField("Book Type")} required>
@@ -931,7 +941,11 @@ export function VoucherDrawer({ kind, request, onClose, onSaved }: Props) {
               <Button type="button" variant="outline" onClick={requestClose}>
                 {trField("Cancel")}
               </Button>
-              <Button type="button" onClick={save} disabled={saving}>
+              <Button
+                type="button"
+                onClick={save}
+                disabled={saving || !staffCanEdit}
+              >
                 {saving ? (
                   <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
                 ) : null}

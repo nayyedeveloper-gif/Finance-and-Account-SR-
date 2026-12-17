@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
   useFaSrBranches,
   useFaSrDiamondReport,
@@ -18,6 +19,12 @@ import type {
   FaSrReportPriceRangeData,
 } from "@/modules/fa-sr/types";
 import { printDiamondReport, printPlatinumReport } from "@/modules/fa-sr/components/reports-print";
+import {
+  filterMovementRows,
+  filterPriceRangeRows,
+  REPORT_EMPTY_MESSAGE,
+  visibleMovementBranches,
+} from "@/modules/fa-sr/components/reports-filters";
 import { formatMoney } from "@/modules/fa-sr/components/sales-invoice-model";
 import {
   useInventoryBranchScope,
@@ -75,10 +82,71 @@ const inputCls =
 
 const branchLabel = (b: FaSrBranch) => b.mtl_shop_no?.trim() || b.name;
 
-const today = () => {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-};
+const DATE_PRESETS = [
+  { key: "today", label: "Today" },
+  { key: "yesterday", label: "Yesterday" },
+  { key: "last_7_days", label: "Last 7 Days" },
+  { key: "this_month", label: "This Month" },
+  { key: "last_month", label: "Last Month" },
+  { key: "this_year", label: "This Year" },
+] as const;
+
+type DatePresetKey = (typeof DATE_PRESETS)[number]["key"];
+
+/** Calendar date in Asia/Yangon (YYYY-MM-DD). */
+function yangonIsoDate(d = new Date()): string {
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Yangon",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(d);
+}
+
+/** Parse YYYY-MM-DD as a Yangon calendar day (noon UTC avoids DST edge cases). */
+function parseIsoDate(iso: string): Date {
+  const [y, m, d] = iso.split("-").map(Number);
+  return new Date(Date.UTC(y, (m || 1) - 1, d || 1, 6, 0, 0));
+}
+
+function addDaysIso(iso: string, days: number): string {
+  const d = parseIsoDate(iso);
+  d.setUTCDate(d.getUTCDate() + days);
+  return yangonIsoDate(d);
+}
+
+function rangeForPreset(key: DatePresetKey): { from: string; to: string } {
+  const today = yangonIsoDate();
+  if (key === "today") return { from: today, to: today };
+  if (key === "yesterday") {
+    const y = addDaysIso(today, -1);
+    return { from: y, to: y };
+  }
+  if (key === "last_7_days") return { from: addDaysIso(today, -6), to: today };
+  if (key === "this_month") {
+    const [y, m] = today.split("-");
+    return { from: `${y}-${m}-01`, to: today };
+  }
+  if (key === "last_month") {
+    const base = parseIsoDate(today);
+    const firstThisMonth = new Date(Date.UTC(base.getUTCFullYear(), base.getUTCMonth(), 1, 6));
+    const lastPrev = new Date(firstThisMonth);
+    lastPrev.setUTCDate(0);
+    const firstPrev = new Date(Date.UTC(lastPrev.getUTCFullYear(), lastPrev.getUTCMonth(), 1, 6));
+    return { from: yangonIsoDate(firstPrev), to: yangonIsoDate(lastPrev) };
+  }
+  // this_year
+  const [y] = today.split("-");
+  return { from: `${y}-01-01`, to: today };
+}
+
+function isValidIsoDate(v: string | null | undefined): v is string {
+  return !!v && /^\d{4}-\d{2}-\d{2}$/.test(v);
+}
+
+function isDatePresetKey(v: string | null | undefined): v is DatePresetKey {
+  return DATE_PRESETS.some((p) => p.key === v);
+}
 
 const fmtQty = (n: number) =>
   Number(n || 0).toLocaleString("en-US", { maximumFractionDigits: 2 });
@@ -189,6 +257,8 @@ function PillTabs<T extends string | number>({
 function PriceRangeTable({ d }: { d: FaSrReportPriceRangeData }) {
   const valueLabel = d.value_label ?? "Amount";
   const asMoney = valueLabel === "Amount";
+  const rows = filterPriceRangeRows(d.rows);
+  const emptyColSpan = 1 + d.tiers.length * 2 + 2;
   return (
     <Table containerClassName={TABLE_CONTAINER}>
       <thead className={THEAD}>
@@ -213,16 +283,24 @@ function PriceRangeTable({ d }: { d: FaSrReportPriceRangeData }) {
         </TableRow>
       </thead>
       <TableBody>
-        {d.rows.map((r) => (
-          <TableRow key={r.category}>
-            <TableCell className={cn(TD_FIRST, "text-sm font-medium")}>{r.category}</TableCell>
-            {r.buckets.map((b, i) => (
-              <GroupCells key={i} qty={b.qty} amount={b.amount} asMoney={asMoney} />
-            ))}
-            <TableCell className={cn(C_TOTAL1, V_BLUE, "text-right text-sm font-semibold")}>{cell(r.total_qty)}</TableCell>
-            <TableCell className={cn(C_TOTAL1, V_BLUE, "text-right text-sm font-semibold")}>{cell(r.total_amount, asMoney)}</TableCell>
+        {rows.length === 0 ? (
+          <TableRow>
+            <TableCell colSpan={emptyColSpan} className="py-6 text-center text-sm text-muted-foreground">
+              {REPORT_EMPTY_MESSAGE}
+            </TableCell>
           </TableRow>
-        ))}
+        ) : (
+          rows.map((r) => (
+            <TableRow key={r.category}>
+              <TableCell className={cn(TD_FIRST, "text-sm font-medium")}>{r.category}</TableCell>
+              {r.buckets.map((b, i) => (
+                <GroupCells key={i} qty={b.qty} amount={b.amount} asMoney={asMoney} />
+              ))}
+              <TableCell className={cn(C_TOTAL1, V_BLUE, "text-right text-sm font-semibold")}>{cell(r.total_qty)}</TableCell>
+              <TableCell className={cn(C_TOTAL1, V_BLUE, "text-right text-sm font-semibold")}>{cell(r.total_amount, asMoney)}</TableCell>
+            </TableRow>
+          ))
+        )}
         <TableRow className={GT_ROW}>
           <TableCell className={cn(TD_FIRST_GT, "text-sm")}>Grand Total</TableCell>
           {d.grand_total.buckets.map((b, i) => (
@@ -282,8 +360,10 @@ function MovementTable({
   openLabel: string;
   closeLabel: string;
 }) {
-  const p = d.purchase_columns;
-  const s = d.sale_columns;
+  const visibleRows = filterMovementRows(rows);
+  const p = visibleMovementBranches(d.purchase_columns, grand, "purchase");
+  const s = visibleMovementBranches(d.sale_columns, grand, "sale");
+  const emptyColSpan = 1 + 1 + (p.length + 1) + (s.length + 1) + 4;
   const th = (label: string, hd?: string) => (
     <TableHead className={cn(hd ? `${TH_POS2} ${hd}` : TH2, "whitespace-nowrap text-center text-xs font-medium uppercase tracking-wide")}>
       {label}
@@ -337,12 +417,20 @@ function MovementTable({
         </TableRow>
       </thead>
       <TableBody>
-        {rows.map((r) => (
-          <TableRow key={r.category}>
-            <TableCell className={cn(TD_FIRST, "text-sm font-medium")}>{r.category}</TableCell>
-            {renderCells(r, isAmount)}
+        {visibleRows.length === 0 ? (
+          <TableRow>
+            <TableCell colSpan={emptyColSpan} className="py-6 text-center text-sm text-muted-foreground">
+              {REPORT_EMPTY_MESSAGE}
+            </TableCell>
           </TableRow>
-        ))}
+        ) : (
+          visibleRows.map((r) => (
+            <TableRow key={r.category}>
+              <TableCell className={cn(TD_FIRST, "text-sm font-medium")}>{r.category}</TableCell>
+              {renderCells(r, isAmount)}
+            </TableRow>
+          ))
+        )}
         <TableRow className={GT_ROW}>
           <TableCell className={cn(TD_FIRST_GT, "text-sm")}>Grand Total</TableCell>
           {renderCells(grand, isAmount, true)}
@@ -466,17 +554,81 @@ function PlatinumBalanceTable({ d }: { d: FaSrPlatinumBalanceData }) {
 
 export function ReportsWorkbench() {
   const { lockedBranchId, isBranchLocked } = useInventoryBranchScope();
+  const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
 
-  const [metal, setMetal] = useState<MetalTab>("Diamond");
-  const [report, setReport] = useState<1 | 2 | 3>(1);
-  const [branchId, setBranchId] = useState<string>(lockedBranchId ?? "");
-  const [date, setDate] = useState(today());
+  const initialToday = yangonIsoDate();
+  const initialFrom = isValidIsoDate(searchParams.get("from_date"))
+    ? searchParams.get("from_date")!
+    : initialToday;
+  const initialTo = isValidIsoDate(searchParams.get("to_date"))
+    ? searchParams.get("to_date")!
+    : initialFrom;
+  const initialPreset = isDatePresetKey(searchParams.get("preset"))
+    ? (searchParams.get("preset") as DatePresetKey)
+    : initialFrom === initialTo && initialFrom === initialToday
+      ? ("today" as DatePresetKey)
+      : null;
+
+  const [metal, setMetal] = useState<MetalTab>(() => {
+    const m = searchParams.get("metal");
+    return m === "Platinum" || m === "Gold" || m === "Diamond" ? m : "Diamond";
+  });
+  const [report, setReport] = useState<1 | 2 | 3>(() => {
+    const n = Number(searchParams.get("report"));
+    return n === 1 || n === 2 || n === 3 ? n : 1;
+  });
+  const [branchId, setBranchId] = useState<string>(
+    () => lockedBranchId ?? (searchParams.get("branch_id") === "all" ? "" : searchParams.get("branch_id") ?? ""),
+  );
+  const [fromDate, setFromDate] = useState(initialFrom);
+  const [toDate, setToDate] = useState(initialTo < initialFrom ? initialFrom : initialTo);
+  const [datePreset, setDatePreset] = useState<DatePresetKey | null>(initialPreset);
   const [gramPriceInput, setGramPriceInput] = useState<string>("");
   const [gramPriceTouched, setGramPriceTouched] = useState(false);
 
   useEffect(() => {
     if (lockedBranchId) setBranchId(lockedBranchId);
   }, [lockedBranchId]);
+
+  // Persist shared filters in the URL so metal / report tab switches keep the range.
+  useEffect(() => {
+    const qs = new URLSearchParams(searchParams.toString());
+    qs.set("from_date", fromDate);
+    qs.set("to_date", toDate);
+    if (datePreset) qs.set("preset", datePreset);
+    else qs.delete("preset");
+    if (branchId) qs.set("branch_id", branchId);
+    else qs.set("branch_id", "all");
+    qs.set("metal", metal);
+    qs.set("report", String(report));
+    const next = qs.toString();
+    if (next !== searchParams.toString()) {
+      router.replace(`${pathname}?${next}`, { scroll: false });
+    }
+  }, [branchId, datePreset, fromDate, toDate, metal, report, pathname, router, searchParams]);
+
+  const applyPreset = (key: DatePresetKey) => {
+    const range = rangeForPreset(key);
+    setDatePreset(key);
+    setFromDate(range.from);
+    setToDate(range.to);
+  };
+
+  const onFromChange = (value: string) => {
+    const next = value || yangonIsoDate();
+    setDatePreset(null);
+    setFromDate(next);
+    if (next > toDate) setToDate(next);
+  };
+
+  const onToChange = (value: string) => {
+    const next = value || yangonIsoDate();
+    setDatePreset(null);
+    setToDate(next);
+    if (next < fromDate) setFromDate(next);
+  };
 
   const isDiamond = metal === "Diamond";
   const isPlatinum = metal === "Platinum";
@@ -485,12 +637,14 @@ export function ReportsWorkbench() {
   const { data: branches } = useFaSrBranches();
   const diamond = useFaSrDiamondReport(report, {
     branchId: branchId || "all",
-    date,
+    fromDate,
+    toDate,
     enabled: isDiamond,
   });
   const platinum = useFaSrPlatinumReport(report, {
     branchId: branchId || "all",
-    date,
+    fromDate,
+    toDate,
     gramPrice:
       isPlatinum && report === 3 && gramPriceTouched && gramPriceInput !== ""
         ? gramPriceInput
@@ -543,20 +697,31 @@ export function ReportsWorkbench() {
   const meta = payload?.meta;
   const data = payload?.data;
   const titles = isPlatinum ? PLATINUM_TITLES : DIAMOND_TITLES;
+  const exportRangeSlug = fromDate === toDate ? toDate : `${fromDate}_to_${toDate}`;
+  const sharedExportParams = {
+    branch_id: branchId || "all",
+    from_date: fromDate,
+    to_date: toDate,
+    date: toDate,
+  };
 
   const onExport = () => {
     if (isPlatinum) {
-      void exportFile(`/fa-sr/reports/platinum/${report}/export`, `Platinum_Report-${report}_${date}`, {
-        branch_id: branchId || "all",
-        date,
-        ...(report === 3 && gramPriceInput !== "" ? { gram_price: gramPriceInput } : {}),
-      });
+      void exportFile(
+        `/fa-sr/reports/platinum/${report}/export`,
+        `Platinum_Report-${report}_${exportRangeSlug}`,
+        {
+          ...sharedExportParams,
+          ...(report === 3 && gramPriceInput !== "" ? { gram_price: gramPriceInput } : {}),
+        },
+      );
       return;
     }
-    void exportFile(`/fa-sr/reports/diamond/${report}/export`, `Diamond_Report-${report}_${date}`, {
-      branch_id: branchId || "all",
-      date,
-    });
+    void exportFile(
+      `/fa-sr/reports/diamond/${report}/export`,
+      `Diamond_Report-${report}_${exportRangeSlug}`,
+      sharedExportParams,
+    );
   };
 
   const onPrint = () => {
@@ -634,8 +799,23 @@ export function ReportsWorkbench() {
             disabled={isBranchLocked}
           />
         </FilterField>
-        <FilterField label="Date" className="lg:col-span-2">
-          <Input type="date" className={inputCls} value={date} onChange={(e) => setDate(e.target.value || today())} />
+        <FilterField label="From" className="lg:col-span-2">
+          <Input
+            type="date"
+            className={inputCls}
+            value={fromDate}
+            max={toDate}
+            onChange={(e) => onFromChange(e.target.value)}
+          />
+        </FilterField>
+        <FilterField label="To" className="lg:col-span-2">
+          <Input
+            type="date"
+            className={inputCls}
+            value={toDate}
+            min={fromDate}
+            onChange={(e) => onToChange(e.target.value)}
+          />
         </FilterField>
         {isPlatinum && report === 3 ? (
           <FilterField label="1 Gram Price" className="lg:col-span-2">
@@ -653,6 +833,23 @@ export function ReportsWorkbench() {
             />
           </FilterField>
         ) : null}
+        <div className="flex flex-wrap items-center gap-2 pt-1">
+          {DATE_PRESETS.map((preset) => (
+            <button
+              key={preset.key}
+              type="button"
+              onClick={() => applyPreset(preset.key)}
+              className={cn(
+                "rounded-full border px-3 py-1 text-xs font-medium transition-colors",
+                datePreset === preset.key
+                  ? "border-primary bg-primary/10 text-primary"
+                  : "border-border/80 bg-background text-muted-foreground hover:bg-accent hover:text-foreground",
+              )}
+            >
+              {preset.label}
+            </button>
+          ))}
+        </div>
       </FilterBar>
 
       {isPlatinum ? (
@@ -670,7 +867,7 @@ export function ReportsWorkbench() {
             tone="blue"
           />
           <KpiCard
-            label="DAILY SOLD QTY"
+            label="SOLD QTY"
             value={fmtQty((payload as FaSrPlatinumReportPayload | null)?.kpis?.daily_sold_qty ?? 0)}
             tone="amber"
           />
@@ -691,7 +888,7 @@ export function ReportsWorkbench() {
             tone="blue"
           />
           <KpiCard
-            label="DAILY SOLD QTY"
+            label="SOLD QTY"
             value={fmtQty((payload as FaSrDiamondReportPayload | null)?.kpis?.daily_sold_qty ?? 0)}
             tone="amber"
           />

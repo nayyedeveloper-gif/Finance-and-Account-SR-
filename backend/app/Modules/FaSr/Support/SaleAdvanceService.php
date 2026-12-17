@@ -270,9 +270,13 @@ class SaleAdvanceService
     /**
      * Validate that every 'Advance' payment line names a live voucher with
      * enough balance (checked again during recompute inside the transaction).
+     * Advances may only be spent at the branch where they were received.
      */
-    public function validateAdvanceLines(string $orgId, array $payments): void
-    {
+    public function validateAdvanceLines(
+        string $orgId,
+        array $payments,
+        ?string $invoiceBranchId = null,
+    ): void {
         foreach ($payments as $line) {
             if (($line['paid_type'] ?? null) !== 'Advance') {
                 continue;
@@ -287,6 +291,15 @@ class SaleAdvanceService
             if (! $voucher) {
                 throw ValidationException::withMessages([
                     'payments' => ['Linked Sale Advance voucher not found.'],
+                ]);
+            }
+            if ($invoiceBranchId
+                && (string) ($voucher->branch_id ?? '') !== (string) $invoiceBranchId) {
+                throw ValidationException::withMessages([
+                    'payments' => [
+                        'Sale Advance can only be used at the branch where it was received ('
+                        .($voucher->voucher_no ?? 'advance').').',
+                    ],
                 ]);
             }
         }

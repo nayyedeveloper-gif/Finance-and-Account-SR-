@@ -69,6 +69,8 @@ import { trField } from "@/lib/i18n/i18n-store";
 import { useInventoryBranchScope } from "@/modules/fa-sr/use-inventory-branch-scope";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
+import { useStaffEditWindow } from "@/modules/fa-sr/use-staff-edit-window";
+import { StaffEditWindowNotice } from "@/modules/fa-sr/components/staff-edit-window-notice";
 
 export type SalesInvoiceDrawerRequest = {
   /** null id = create */
@@ -243,7 +245,9 @@ export function SalesInvoiceDrawer({ request, onClose, onSaved }: Props) {
   const canUseAdvance =
     !!authUser?.is_super_admin ||
     (authUser?.permissions ?? []).includes("fa_sr.sale_advance.view");
-  const { data: openAdvances } = useFaSrOpenSaleAdvances(canUseAdvance);
+  const { data: openAdvances } = useFaSrOpenSaleAdvances(canUseAdvance, {
+    branchId: row?.branch_id ?? lockedBranchId,
+  });
   const bookTypes = useMemo(() => {
     const legacy =
       row?.book_type && !BOOK_TYPE_OPTIONS.some((o) => o.value === row.book_type)
@@ -254,6 +258,9 @@ export function SalesInvoiceDrawer({ request, onClose, onSaved }: Props) {
 
   const isNew = invoiceId === null;
   const editable = mode === "edit";
+  const { canEdit: staffCanEdit } = useStaffEditWindow(
+    isNew ? null : invoice?.created_at,
+  );
 
   useEffect(() => {
     if (!request) return;
@@ -633,13 +640,20 @@ export function SalesInvoiceDrawer({ request, onClose, onSaved }: Props) {
         .map((p) => p.sale_advance_voucher_id)
         .filter((x): x is string => !!x),
     );
-    return all.filter(
-      (v) =>
+    const invoiceBranch = row?.branch_id ?? lockedBranchId;
+    return all.filter((v) => {
+      const metalOk =
         v.jewellery_type === metal ||
         !v.jewellery_type ||
-        linkedIds.has(v.id),
-    );
-  }, [openAdvances, metal, row?.payments]);
+        linkedIds.has(v.id);
+      if (!metalOk) return false;
+      // Advances may only be spent at the branch where they were received.
+      if (invoiceBranch && v.branch_id && v.branch_id !== invoiceBranch) {
+        return linkedIds.has(v.id);
+      }
+      return true;
+    });
+  }, [openAdvances, metal, row?.payments, row?.branch_id, lockedBranchId]);
 
   /** Vouchers linked on OTHER payment rows are filtered out per-row below. */
   const advanceOptions = useMemo(
@@ -1045,7 +1059,7 @@ export function SalesInvoiceDrawer({ request, onClose, onSaved }: Props) {
             </h2>
           </div>
           <div className="flex items-center gap-2">
-            {!editable && row ? (
+            {!editable && row && staffCanEdit ? (
               <Button type="button" variant="outline" size="sm" onClick={() => setMode("edit")}>
                 <Pencil className="mr-1.5 h-3.5 w-3.5" />
                 {trField("Edit")}
@@ -1065,6 +1079,9 @@ export function SalesInvoiceDrawer({ request, onClose, onSaved }: Props) {
             </div>
           ) : row ? (
             <>
+              {!isNew ? (
+                <StaffEditWindowNotice createdAt={invoice?.created_at} />
+              ) : null}
               {/* Group 1 + 2 */}
               <div className="grid gap-4 lg:grid-cols-2">
                 {groupCard(
@@ -2519,7 +2536,11 @@ export function SalesInvoiceDrawer({ request, onClose, onSaved }: Props) {
                 {editable ? trField("Cancel") : trField("Close")}
               </Button>
               {editable ? (
-                <Button type="button" onClick={save} disabled={saving || loadingRow}>
+                <Button
+                  type="button"
+                  onClick={save}
+                  disabled={saving || loadingRow || !staffCanEdit}
+                >
                   {saving ? <Loader2 className="mr-1.5 h-4 w-4 animate-spin" /> : null}
                   {trField("Save Sale Invoice")}
                 </Button>

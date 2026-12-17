@@ -6,6 +6,7 @@ use App\Modules\FaSr\Models\Journal;
 use App\Modules\FaSr\Models\JournalLine;
 use App\Modules\FaSr\Models\LedgerEntry;
 use App\Modules\FaSr\Support\JournalService;
+use App\Modules\FaSr\Support\StaffEditWindow;
 use App\Modules\FaSr\Support\StaffStockBranch;
 use App\Support\OrganizationContext;
 use Illuminate\Database\Eloquent\Builder;
@@ -148,6 +149,7 @@ class JournalController extends Controller
         $orgId = $this->context->organizationId();
         $journal = $this->orgQuery()->findOrFail($id);
         StaffStockBranch::abortUnlessBranchAllowed($request, $journal->branch_id);
+        StaffEditWindow::assertEditable($request, $journal->created_at);
         $data = $this->validatePayload($request, $orgId, $journal->id);
 
         DB::transaction(function () use ($journal, $data, $orgId) {

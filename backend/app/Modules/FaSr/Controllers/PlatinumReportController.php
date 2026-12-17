@@ -92,7 +92,10 @@ class PlatinumReportController extends Controller
             abort(422, 'format must be xlsx or csv');
         }
 
-        $filename = sprintf('Platinum_Report-%d_%s.%s', $no, $meta['date'], $format);
+        $rangeSlug = ($meta['from_date'] ?? $meta['date']) === ($meta['to_date'] ?? $meta['date'])
+            ? ($meta['to_date'] ?? $meta['date'])
+            : ($meta['from_date'] ?? $meta['date']).'_to_'.($meta['to_date'] ?? $meta['date']);
+        $filename = sprintf('Platinum_Report-%d_%s.%s', $no, $rangeSlug, $format);
         $book = new Spreadsheet;
         $sheet = $book->getActiveSheet();
         foreach ($rows as $r => $columns) {
@@ -112,7 +115,7 @@ class PlatinumReportController extends Controller
     private function resolveContext(Request $request): array
     {
         $orgId = $this->context->organizationId();
-        $date = $this->asDate($request->query('date')) ?: now()->toDateString();
+        [$fromDate, $toDate] = $this->resolveDateRange($request);
 
         $branchId = trim((string) ($request->query('branch_id') ?? ''));
         $user = $request->user();
@@ -124,8 +127,8 @@ class PlatinumReportController extends Controller
 
         $rows = PlatinumInventory::withTrashed()
             ->where('organization_id', $orgId)
-            ->where(function ($q) use ($date) {
-                $q->whereNull('deleted_at')->orWhere('deleted_at', '>', $date.' 23:59:59');
+            ->where(function ($q) use ($toDate) {
+                $q->whereNull('deleted_at')->orWhere('deleted_at', '>', $toDate.' 23:59:59');
             })
             ->get();
 
@@ -154,12 +157,12 @@ class PlatinumReportController extends Controller
         $movements = $ids === [] ? collect() : StockMovement::query()
             ->where('organization_id', $orgId)
             ->whereIn('inventory_id', $ids)
-            ->where('movement_date', '<=', $date)
+            ->where('movement_date', '<=', $toDate)
             ->whereNull('deleted_at')
             ->get()
             ->groupBy(fn (StockMovement $m) => (string) $m->inventory_id);
 
-        $adjustments = $ids === [] ? [] : $this->latestAdjustmentsForRows($rows, $date);
+        $adjustments = $ids === [] ? [] : $this->latestAdjustmentsForRows($rows, $toDate);
 
         $items = $rows->map(function (PlatinumInventory $r) use ($adjustments) {
             $row = clone $r;
@@ -171,7 +174,7 @@ class PlatinumReportController extends Controller
             return $row;
         })->values();
 
-        $defaultGramPrice = $this->latestGramPrice($orgId, $date, $items);
+        $defaultGramPrice = $this->latestGramPrice($orgId, $toDate, $items);
         $override = $request->query('gram_price');
         $gramPrice = $override !== null && $override !== ''
             ? (float) $override
@@ -181,28 +184,41 @@ class PlatinumReportController extends Controller
             ? 'All Branches'
             : trim(($branch->mtl_shop_no ?: $branch->name) ?: '');
 
+        $fromLabel = date('d/m/y', strtotime($fromDate));
+        $toLabel = date('d/m/y', strtotime($toDate));
+        $dateLabel = $fromDate === $toDate
+            ? 'Date - '.$toLabel
+            : 'From '.$fromLabel.' - To '.$toLabel;
+
         return [
             'org' => $orgId,
-            'date' => $date,
-            'prev_date' => date('Y-m-d', strtotime($date.' -1 day')),
+            // `date` remains the closing / snapshot as-of date (to_date).
+            'date' => $toDate,
+            'from_date' => $fromDate,
+            'to_date' => $toDate,
+            // Opening = balance strictly before from_date (< from_date).
+            'prev_date' => date('Y-m-d', strtotime($fromDate.' -1 day')),
             'branch' => $branch,
             'all_branches' => $allBranches,
             'rows' => $items,
             'movements' => $movements,
-            'day_movements' => $this->dayMovements($orgId, $ids, $branch, $date),
+            'day_movements' => $this->dayMovements($orgId, $ids, $branch, $fromDate, $toDate),
             'gram_price' => $gramPrice,
             'meta' => [
                 'company' => '29 စိန်ရွှေ ရတနာဆိုင်',
                 'branch_label' => $allBranches ? 'All Branches' : 'ဆိုင်အမှတ် ( '.$branchLabel.' )',
                 'branch_name' => $allBranches ? 'All Branches' : ($branch->name ?? ''),
-                'date' => $date,
-                'date_label' => 'Date - '.date('d/m/y', strtotime($date)),
+                'date' => $toDate,
+                'from_date' => $fromDate,
+                'to_date' => $toDate,
+                'date_label' => $dateLabel,
                 'gram_price' => $gramPrice,
             ],
         ];
     }
 
-    private function dayMovements(string $orgId, array $ids, ?Branch $branch, string $date): Collection
+    /** Movements within [from_date, to_date] for the filtered branch's inventory rows. */
+    private function dayMovements(string $orgId, array $ids, ?Branch $branch, string $fromDate, string $toDate): Collection
     {
         if ($ids === []) {
             return collect();
@@ -211,7 +227,8 @@ class PlatinumReportController extends Controller
         $q = StockMovement::query()
             ->where('organization_id', $orgId)
             ->whereIn('inventory_id', $ids)
-            ->whereDate('movement_date', $date)
+            ->whereDate('movement_date', '>=', $fromDate)
+            ->whereDate('movement_date', '<=', $toDate)
             ->whereNull('deleted_at')
             ->get();
 
@@ -222,6 +239,19 @@ class PlatinumReportController extends Controller
         }
 
         return $q;
+    }
+
+    /** Resolve from_date / to_date (falls back to legacy single `date` query). */
+    private function resolveDateRange(Request $request): array
+    {
+        $legacy = $this->asDate($request->query('date'));
+        $fromDate = $this->asDate($request->query('from_date')) ?: ($legacy ?: now()->toDateString());
+        $toDate = $this->asDate($request->query('to_date')) ?: ($legacy ?: $fromDate);
+        if ($fromDate > $toDate) {
+            [$fromDate, $toDate] = [$toDate, $fromDate];
+        }
+
+        return [$fromDate, $toDate];
     }
 
     private function balanceAsOf(PlatinumInventory $row, Collection $byRow, string $date): float
@@ -421,7 +451,7 @@ class PlatinumReportController extends Controller
                 continue;
             }
             $open = $this->balanceAsOf($row, $ctx['movements'], $ctx['prev_date']);
-            $close = $this->balanceAsOf($row, $ctx['movements'], $ctx['date']);
+            $close = $this->balanceAsOf($row, $ctx['movements'], $ctx['to_date'] ?? $ctx['date']);
             $g = $this->rtsGram($row);
             $qtyRows[$cat]['opening'] += $open;
             $qtyRows[$cat]['closing'] += $close;

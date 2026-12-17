@@ -37,6 +37,10 @@ import { downloadCsv } from "@/lib/csv";
 import { trField, tStatic } from "@/lib/i18n/i18n-store";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
+import {
+  useInventoryBranchScope,
+  useScopedBranchOptions,
+} from "@/modules/fa-sr/use-inventory-branch-scope";
 
 const ALL_BRANCHES = "__all__";
 const ALL_STATUSES = "__all__";
@@ -90,6 +94,7 @@ function statusOf(
 
 export function DiamondTransferHistoryWorkbench() {
   const t = tStatic;
+  const { lockedBranchId, isBranchLocked } = useInventoryBranchScope();
   const { data: masterBranches } = useFaSrBranches();
   const [draftSearch, setDraftSearch] = useState("");
   const [search, setSearch] = useState("");
@@ -123,30 +128,76 @@ export function DiamondTransferHistoryWorkbench() {
     }
   };
 
+  useEffect(() => {
+    if (isBranchLocked && lockedBranchId) {
+      setFromBranchKey(lockedBranchId);
+      setToBranchKey(lockedBranchId);
+    }
+  }, [isBranchLocked, lockedBranchId]);
+
   const activeFromBranch =
-    fromBranchKey === ALL_BRANCHES ? "" : fromBranchKey.startsWith("name:") ? fromBranchKey.slice(5) : fromBranchKey;
+    !isBranchLocked && fromBranchKey !== ALL_BRANCHES
+      ? fromBranchKey.startsWith("name:")
+        ? fromBranchKey.slice(5)
+        : fromBranchKey
+      : "";
   const activeToBranch =
-    toBranchKey === ALL_BRANCHES ? "" : toBranchKey.startsWith("name:") ? toBranchKey.slice(5) : toBranchKey;
-  const { data, initialLoading, loading, error } = useFaSrDiamondStockTransfers({
-    search: search || undefined,
-    from_branch: activeFromBranch || undefined,
-    to_branch: activeToBranch || undefined,
-    from_date: fromDate || undefined,
-    to_date: toDate || undefined,
-  });
+    !isBranchLocked && toBranchKey !== ALL_BRANCHES
+      ? toBranchKey.startsWith("name:")
+        ? toBranchKey.slice(5)
+        : toBranchKey
+      : "";
+
+  const transferListParams = useMemo(
+    () =>
+      isBranchLocked && lockedBranchId
+        ? {
+            search: search || undefined,
+            branch: lockedBranchId,
+            from_date: fromDate || undefined,
+            to_date: toDate || undefined,
+          }
+        : {
+            search: search || undefined,
+            from_branch: activeFromBranch || undefined,
+            to_branch: activeToBranch || undefined,
+            from_date: fromDate || undefined,
+            to_date: toDate || undefined,
+          },
+    [
+      isBranchLocked,
+      lockedBranchId,
+      search,
+      activeFromBranch,
+      activeToBranch,
+      fromDate,
+      toDate,
+    ],
+  );
+
+  const { data, initialLoading, loading, error } =
+    useFaSrDiamondStockTransfers(transferListParams);
   const { exportFile, busy: exportBusy } = useFaSrExport();
   const onExport = () =>
     void exportFile(
       "/fa-sr/diamond-stock-transfers/export",
       `Transfer_History_${isoDate(new Date())}`,
-      {
-        search: search || undefined,
-        from_branch: activeFromBranch || undefined,
-        to_branch: activeToBranch || undefined,
-        from_date: fromDate || undefined,
-        to_date: toDate || undefined,
-        status: statusKey === ALL_STATUSES ? undefined : statusKey,
-      },
+      isBranchLocked && lockedBranchId
+        ? {
+            search: search || undefined,
+            branch: lockedBranchId,
+            from_date: fromDate || undefined,
+            to_date: toDate || undefined,
+            status: statusKey === ALL_STATUSES ? undefined : statusKey,
+          }
+        : {
+            search: search || undefined,
+            from_branch: activeFromBranch || undefined,
+            to_branch: activeToBranch || undefined,
+            from_date: fromDate || undefined,
+            to_date: toDate || undefined,
+            status: statusKey === ALL_STATUSES ? undefined : statusKey,
+          },
     );
   const allRows = useMemo(() => data ?? [], [data]);
   const rows = useMemo(
@@ -192,6 +243,8 @@ export function DiamondTransferHistoryWorkbench() {
     }
     return options.sort((a, b) => a.label.localeCompare(b.label));
   }, [masterBranches, allRows]);
+
+  const scopedBranchOptions = useScopedBranchOptions(branchOptions);
 
   // Bulk selection — read-only actions only (view / export); history stays intact.
   const selectableGroups = useMemo(
@@ -293,13 +346,19 @@ export function DiamondTransferHistoryWorkbench() {
             </p>
           </FilterField>
           <FilterField label={trField("From Branch")}>
-            <Select value={fromBranchKey} onValueChange={setFromBranchKey}>
+            <Select
+              value={fromBranchKey}
+              onValueChange={setFromBranchKey}
+              disabled={isBranchLocked}
+            >
               <SelectTrigger id="th-from-branch" className="w-full bg-background">
                 <SelectValue placeholder={t("faSr.allBranches")} />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value={ALL_BRANCHES}>{t("faSr.allBranches")}</SelectItem>
-                {branchOptions.map((option) => (
+                {!isBranchLocked ? (
+                  <SelectItem value={ALL_BRANCHES}>{t("faSr.allBranches")}</SelectItem>
+                ) : null}
+                {scopedBranchOptions.map((option) => (
                   <SelectItem key={option.value} value={option.value}>
                     {option.label}
                   </SelectItem>
@@ -308,13 +367,19 @@ export function DiamondTransferHistoryWorkbench() {
             </Select>
           </FilterField>
           <FilterField label={trField("To Branch")}>
-            <Select value={toBranchKey} onValueChange={setToBranchKey}>
+            <Select
+              value={toBranchKey}
+              onValueChange={setToBranchKey}
+              disabled={isBranchLocked}
+            >
               <SelectTrigger id="th-to-branch" className="w-full bg-background">
                 <SelectValue placeholder={t("faSr.allBranches")} />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value={ALL_BRANCHES}>{t("faSr.allBranches")}</SelectItem>
-                {branchOptions.map((option) => (
+                {!isBranchLocked ? (
+                  <SelectItem value={ALL_BRANCHES}>{t("faSr.allBranches")}</SelectItem>
+                ) : null}
+                {scopedBranchOptions.map((option) => (
                   <SelectItem key={option.value} value={option.value}>
                     {option.label}
                   </SelectItem>

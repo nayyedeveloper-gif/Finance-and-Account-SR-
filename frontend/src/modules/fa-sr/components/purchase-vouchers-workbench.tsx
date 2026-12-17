@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   useFaSrBranches,
   useFaSrPurchaseVoucherFileIo,
@@ -39,6 +39,10 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Loader2, Plus, ReceiptText } from "lucide-react";
 import { TruncatedText } from "@/components/ui/truncated-text";
 import { cn } from "@/lib/utils";
+import {
+  useInventoryBranchScope,
+  useScopedBranchOptions,
+} from "@/modules/fa-sr/use-inventory-branch-scope";
 
 // Static labels — spec'd strings from Purchase Voucher.xlsx (no EN/MM toggle).
 const METAL_TABS = [
@@ -65,10 +69,13 @@ const ALL_BRANCHES = "__all__";
 const fmtMoney = (n: number | null | undefined) =>
   n == null ? "—" : Number(n).toLocaleString("en-US", { maximumFractionDigits: 2 });
 
+const branchLabel = (b: FaSrBranch): string => b.mtl_shop_no?.trim() || b.name;
+
 export function PurchaseVouchersWorkbench() {
+  const { lockedBranchId, isBranchLocked } = useInventoryBranchScope();
   const [tab, setTab] = useState<FaSrPurchaseJewelleryType>("Diamond");
   const [search, setSearch] = useState("");
-  const [branchId, setBranchId] = useState("");
+  const [branchId, setBranchId] = useState(lockedBranchId ?? "");
   const [mode, setMode] = useState("all");
   const [channel, setChannel] = useState("all");
   const [dateFrom, setDateFrom] = useState("");
@@ -95,6 +102,21 @@ export function PurchaseVouchersWorkbench() {
     useFaSrPurchaseVoucherFileIo();
   const { data: branches } = useFaSrBranches();
 
+  useEffect(() => {
+    if (lockedBranchId) setBranchId(lockedBranchId);
+  }, [lockedBranchId]);
+
+  const branchSelectOptions = useScopedBranchOptions(
+    useMemo(
+      () =>
+        (branches ?? []).map((b) => ({
+          value: b.id,
+          label: branchLabel(b),
+        })),
+      [branches],
+    ),
+  );
+
   const rows = data ?? [];
 
   const kpis = useMemo(() => {
@@ -113,7 +135,7 @@ export function PurchaseVouchersWorkbench() {
 
   const resetFilters = () => {
     setSearch("");
-    setBranchId("");
+    setBranchId(lockedBranchId ?? "");
     setMode("all");
     setChannel("all");
     setDateFrom("");
@@ -144,8 +166,6 @@ export function PurchaseVouchersWorkbench() {
       await refetch();
     }
   };
-
-  const branchLabel = (b: FaSrBranch): string => b.mtl_shop_no?.trim() || b.name;
 
   const rowBranch = (row: FaSrPurchaseVoucher) => {
     const b = branches?.find((x) => x.id === row.branch_id);
@@ -209,15 +229,19 @@ export function PurchaseVouchersWorkbench() {
           />
         </FilterField>
         <FilterField label="ဆိုင်ခွဲအမှတ်">
-          <Select value={branchId || ALL_BRANCHES} onValueChange={(v) => setBranchId(v === ALL_BRANCHES ? "" : v)}>
+          <Select
+            value={branchId || ALL_BRANCHES}
+            onValueChange={(v) => setBranchId(v === ALL_BRANCHES ? "" : v)}
+            disabled={isBranchLocked}
+          >
             <SelectTrigger id="pv-branch" className="w-full bg-background">
               <SelectValue placeholder="All Branches" />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value={ALL_BRANCHES}>All Branches</SelectItem>
-              {(branches ?? []).map((b) => (
-                <SelectItem key={b.id} value={b.id}>
-                  {branchLabel(b)}
+              {!isBranchLocked ? <SelectItem value={ALL_BRANCHES}>All Branches</SelectItem> : null}
+              {branchSelectOptions.map((b) => (
+                <SelectItem key={b.value} value={b.value}>
+                  {b.label}
                 </SelectItem>
               ))}
             </SelectContent>

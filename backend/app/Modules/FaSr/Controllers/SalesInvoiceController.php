@@ -15,6 +15,7 @@ use App\Modules\FaSr\Models\StockMovement;
 use App\Modules\FaSr\Models\LedgerEntry;
 use App\Modules\FaSr\Support\Nrc;
 use App\Modules\FaSr\Support\SaleInvoiceLedgerService;
+use App\Modules\FaSr\Support\StaffEditWindow;
 use App\Modules\FaSr\Support\StaffStockBranch;
 use App\Support\OrganizationContext;
 use Illuminate\Database\Eloquent\Builder;
@@ -125,7 +126,11 @@ class SalesInvoiceController extends Controller
             ]);
         }
 
-        $this->advance->validateAdvanceLines($orgId, $payments);
+        $this->advance->validateAdvanceLines(
+            $orgId,
+            $payments,
+            $validated['branch_id'] ?? null,
+        );
 
         $row = DB::transaction(function () use ($orgId, $validated, $payments, $request) {
             $invoice = SalesInvoice::create([
@@ -161,6 +166,7 @@ class SalesInvoiceController extends Controller
         if ($locked && (string) ($row->branch_id ?? '') !== $locked) {
             abort(403, 'You can only edit sale invoices for your assigned branch.');
         }
+        StaffEditWindow::assertEditable($request, $row->created_at);
         $validated = $this->validatePayload($request, $orgId, $row->id);
         $this->assertStaffSaleScope($request, $orgId, $validated);
         $payments = $this->validatedPayments($request);
@@ -172,7 +178,11 @@ class SalesInvoiceController extends Controller
 
         if ($payments !== null) {
             $this->validatePaymentRows($payments, $validated['total_due_voucher'] ?? null);
-            $this->advance->validateAdvanceLines($orgId, $payments);
+            $this->advance->validateAdvanceLines(
+                $orgId,
+                $payments,
+                $validated['branch_id'] ?? $row->branch_id,
+            );
         }
 
         DB::transaction(function () use ($row, $validated, $payments, $orgId) {
@@ -535,7 +545,7 @@ class SalesInvoiceController extends Controller
             });
         }
 
-        if ($request->filled('branch_id')) {
+        if (! StaffStockBranch::applyLockedBranch($request, $query) && $request->filled('branch_id')) {
             $query->where('branch_id', $request->query('branch_id'));
         }
 

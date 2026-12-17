@@ -28,6 +28,8 @@ import { trField, tStatic } from "@/lib/i18n/i18n-store";
 import { useInventoryBranchScope } from "@/modules/fa-sr/use-inventory-branch-scope";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
+import { useStaffEditWindow } from "@/modules/fa-sr/use-staff-edit-window";
+import { StaffEditWindowNotice } from "@/modules/fa-sr/components/staff-edit-window-notice";
 
 export type { AdjustmentDrawerRequest };
 
@@ -127,6 +129,9 @@ export function PlatinumAdjustmentDrawer({
   const editable = mode === "edit" || isNew;
 
   const { data, initialLoading } = useFaSrPlatinumAdjustment(visible && req?.id ? req.id : null);
+  const { canEdit: staffCanEdit } = useStaffEditWindow(
+    isNew ? null : data?.created_at,
+  );
   const { data: itemMasters } = useFaSrItemMasters();
   const inStockCodes = useInStockItemCodes("platinum");
   const { isBranchLocked } = useInventoryBranchScope();
@@ -345,7 +350,7 @@ export function PlatinumAdjustmentDrawer({
             </h2>
           </div>
           <div className="flex items-center gap-2">
-            {!editable && row ? (
+            {!editable && row && staffCanEdit ? (
               <Button type="button" variant="outline" size="sm" onClick={() => setMode("edit")}>
                 <Pencil className="mr-1.5 h-3.5 w-3.5" />
                 {t("common.edit")}
@@ -365,6 +370,9 @@ export function PlatinumAdjustmentDrawer({
             </div>
           ) : !row ? null : (
             <div className="space-y-5">
+              {!isNew ? (
+                <StaffEditWindowNotice createdAt={data?.created_at} />
+              ) : null}
               {/* Top lookup fields */}
               <div className="grid gap-4 sm:grid-cols-2">
                 <div className="space-y-1">
@@ -546,7 +554,11 @@ export function PlatinumAdjustmentDrawer({
                 {t("common.cancel")}
               </Button>
               {editable ? (
-                <Button type="button" disabled={busy || !row} onClick={() => void save()}>
+                <Button
+                  type="button"
+                  disabled={busy || !row || !staffCanEdit}
+                  onClick={() => void save()}
+                >
                   {saving ? <Loader2 className="mr-1 h-4 w-4 animate-spin" /> : null}
                   {t("common.save")}
                 </Button>

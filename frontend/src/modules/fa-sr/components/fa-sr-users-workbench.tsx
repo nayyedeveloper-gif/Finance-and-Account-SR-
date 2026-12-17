@@ -13,6 +13,10 @@ import {
   type FaSrUserDrawerRequest,
 } from "@/modules/fa-sr/components/fa-sr-user-drawer";
 import { useFaSrPreviewStore } from "@/modules/fa-sr/fa-sr-preview-store";
+import {
+  useInventoryBranchScope,
+  useScopedBranchOptions,
+} from "@/modules/fa-sr/use-inventory-branch-scope";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -48,11 +52,18 @@ const inputCls =
 const branchLabel = (b: FaSrBranch) => b.mtl_shop_no?.trim() || b.name;
 
 export function FaSrUsersWorkbench() {
+  const { lockedBranchId, isBranchLocked } = useInventoryBranchScope();
   const [filters, setFilters] = useState<FaSrUserFilters>({});
   const [searchText, setSearchText] = useState("");
   const [drawerReq, setDrawerReq] = useState<FaSrUserDrawerRequest | null>(null);
   const { confirm, confirmDialog } = useConfirm();
   const startPreview = useFaSrPreviewStore((s) => s.startPreview);
+
+  useEffect(() => {
+    if (lockedBranchId) {
+      setFilters((f) => ({ ...f, branchId: lockedBranchId }));
+    }
+  }, [lockedBranchId]);
 
   useEffect(() => {
     const t = setTimeout(
@@ -66,17 +77,26 @@ export function FaSrUsersWorkbench() {
   const { data: branches } = useFaSrBranches();
   const { deleteUser } = useFaSrUserMutations();
 
-  const branchOptions = useMemo(
-    () => [
-      { value: "all", label: "All Branches" },
-      { value: "all_branches", label: "အားလုံး" },
-      ...(branches ?? []).map((b) => ({
+  const masterBranchOptions = useMemo(
+    () =>
+      (branches ?? []).map((b) => ({
         value: b.id,
         label: branchLabel(b),
         searchKeywords: `${b.name} ${b.code ?? ""} ${b.mtl_shop_no ?? ""}`,
       })),
-    ],
     [branches],
+  );
+  const scopedBranchRows = useScopedBranchOptions(masterBranchOptions);
+  const branchOptions = useMemo(
+    () =>
+      isBranchLocked
+        ? scopedBranchRows
+        : [
+            { value: "all", label: "All Branches" },
+            { value: "all_branches", label: "အားလုံး" },
+            ...masterBranchOptions,
+          ],
+    [isBranchLocked, scopedBranchRows, masterBranchOptions],
   );
 
   const rows = data ?? [];
@@ -146,7 +166,7 @@ export function FaSrUsersWorkbench() {
         </FilterField>
         <FilterField label="Branch" className="lg:col-span-3">
           <SearchableSelect
-            value={filters.branchId || "all"}
+            value={filters.branchId || (isBranchLocked ? "" : "all")}
             onChange={(v) =>
               setFilters((f) => ({
                 ...f,
@@ -155,6 +175,7 @@ export function FaSrUsersWorkbench() {
             }
             options={branchOptions}
             searchThreshold={6}
+            disabled={isBranchLocked}
           />
         </FilterField>
         <FilterField label="Status" className="lg:col-span-2">

@@ -8,6 +8,7 @@ use App\Modules\FaSr\Models\SaleAdvanceVoucher;
 use App\Modules\FaSr\Models\SalesInvoicePayment;
 use App\Modules\FaSr\Support\Nrc;
 use App\Modules\FaSr\Support\SaleAdvanceService;
+use App\Modules\FaSr\Support\StaffEditWindow;
 use App\Modules\FaSr\Support\StaffStockBranch;
 use App\Support\OrganizationContext;
 use Illuminate\Database\Eloquent\Builder;
@@ -64,6 +65,11 @@ class SaleAdvanceVoucherController extends Controller
         $query = $this->orgQuery()
             ->where('balance_amount', '>', 0)
             ->with('branch:id,name,mtl_shop_no');
+
+        // Staff only see advances at their shop; admins can filter by invoice branch.
+        if (! StaffStockBranch::applyLockedBranch($request, $query) && $request->filled('branch_id')) {
+            $query->where('branch_id', $request->query('branch_id'));
+        }
 
         if ($request->filled('search')) {
             $s = trim((string) $request->query('search'));
@@ -378,6 +384,7 @@ class SaleAdvanceVoucherController extends Controller
         $orgId = $this->context->organizationId();
         $row = $this->orgQuery()->findOrFail($id);
         StaffStockBranch::abortUnlessBranchAllowed($request, $row->branch_id);
+        StaffEditWindow::assertEditable($request, $row->created_at);
         [$validated, $lines] = $this->validatePayload($request, $orgId);
 
         DB::transaction(function () use ($row, $validated, $lines, $orgId) {
@@ -444,6 +451,7 @@ class SaleAdvanceVoucherController extends Controller
     {
         $orgId = $this->context->organizationId();
         $voucher = $this->orgQuery()->findOrFail($id);
+        StaffStockBranch::abortUnlessBranchAllowed($request, $voucher->branch_id);
 
         $validated = $request->validate([
             'refund_date' => ['required', 'date'],

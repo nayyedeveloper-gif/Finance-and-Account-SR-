@@ -4,6 +4,7 @@ namespace App\Modules\FaSr\Controllers;
 
 use App\Modules\FaSr\Models\GoldInventory;
 use App\Modules\FaSr\Models\StockMovement;
+use App\Modules\FaSr\Support\StaffStockBranch;
 use App\Support\OrganizationContext;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
@@ -113,6 +114,14 @@ class GoldStockTransferController extends Controller
         $toBranchParam = trim((string) $request->query('to_branch', ''));
         $fromDate = trim((string) $request->query('from_date', ''));
         $toDate = trim((string) $request->query('to_date', ''));
+
+        // Staff only see transfers involving their assigned shop (from or to).
+        $locked = StaffStockBranch::lockedId($request);
+        if ($locked) {
+            $branch = $locked;
+            $fromBranchParam = '';
+            $toBranchParam = '';
+        }
 
         // A UUID branch param targets one physical branch — duplicate names must not merge.
         $branchId = null;

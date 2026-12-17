@@ -5,6 +5,7 @@ namespace App\Modules\FaSr\Controllers;
 use App\Modules\FaSr\Models\AccountReceivable;
 use App\Modules\FaSr\Models\AccountReceivableReceipt;
 use App\Modules\FaSr\Support\AccountReceivableService;
+use App\Modules\FaSr\Support\StaffEditWindow;
 use App\Modules\FaSr\Support\StaffStockBranch;
 use App\Support\OrganizationContext;
 use Illuminate\Database\Eloquent\Builder;
@@ -102,6 +103,7 @@ class AccountReceivableController extends Controller
         $orgId = $this->context->organizationId();
         $row = $this->orgQuery()->findOrFail($id);
         StaffStockBranch::abortUnlessBranchAllowed($request, $row->branch_id);
+        StaffEditWindow::assertEditable($request, $row->created_at);
         $validated = $this->validatePayload($request, $orgId, $row->id);
 
         if ($row->sales_invoice_id) {
@@ -174,6 +176,8 @@ class AccountReceivableController extends Controller
     public function receive(Request $request, string $id)
     {
         $ar = $this->orgQuery()->findOrFail($id);
+        // Credit debt can only be repaid at the shop where the sale was made.
+        StaffStockBranch::abortUnlessBranchAllowed($request, $ar->branch_id);
 
         $data = $request->validate([
             'receipt_date' => ['required', 'date'],
@@ -245,9 +249,11 @@ class AccountReceivableController extends Controller
     }
 
     /** Remove a repayment (and its ledger row). */
-    public function deleteReceipt(string $id, string $receiptId)
+    public function deleteReceipt(Request $request, string $id, string $receiptId)
     {
         $ar = $this->orgQuery()->findOrFail($id);
+        StaffStockBranch::abortUnlessBranchAllowed($request, $ar->branch_id);
+        StaffEditWindow::assertEditable($request, $ar->created_at);
         $receipt = AccountReceivableReceipt::query()
             ->where('account_receivable_id', $ar->id)
             ->findOrFail($receiptId);
@@ -264,9 +270,11 @@ class AccountReceivableController extends Controller
      * Remove an entire Receipt Vr — every split payment line under that
      * voucher and its synced Cash Book / Director Office Book rows.
      */
-    public function deleteReceiptVoucher(string $id, string $vr)
+    public function deleteReceiptVoucher(Request $request, string $id, string $vr)
     {
         $ar = $this->orgQuery()->findOrFail($id);
+        StaffStockBranch::abortUnlessBranchAllowed($request, $ar->branch_id);
+        StaffEditWindow::assertEditable($request, $ar->created_at);
         $vr = urldecode($vr);
         $this->service->deleteReceiptVoucher(
             $ar,

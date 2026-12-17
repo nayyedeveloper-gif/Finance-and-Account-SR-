@@ -1665,9 +1665,17 @@ export function useFaSrSaleAdvanceVoucher(id: string | null) {
 }
 
 /** All open advances (balance > 0) for the invoice drawer's picker. */
-export function useFaSrOpenSaleAdvances(enabled = true) {
+export function useFaSrOpenSaleAdvances(
+  enabled = true,
+  params: { branchId?: string | null } = {},
+) {
+  const qs = new URLSearchParams();
+  if (params.branchId) qs.set("branch_id", params.branchId);
+  const query = qs.toString();
   return useApi<FaSrOpenSaleAdvance[]>(
-    enabled ? "/fa-sr/sale-advance-vouchers/open" : null,
+    enabled
+      ? `/fa-sr/sale-advance-vouchers/open${query ? `?${query}` : ""}`
+      : null,
   );
 }
 
@@ -2131,18 +2139,30 @@ export function useFaSrAdvanceReceiptVouchers(filters: AdvanceReceiptFilters = {
   );
 }
 
-/** Diamond / Platinum stock reports — Report-1/2/3 (branch + as-of date). */
+/** Diamond / Platinum stock reports — Report-1/2/3 (branch + from/to date range). */
 export interface FaSrReportFilters {
   branchId?: string;
+  fromDate?: string;
+  toDate?: string;
+  /** @deprecated Prefer fromDate/toDate; kept as toDate fallback. */
   date?: string;
   gramPrice?: number | string;
   enabled?: boolean;
 }
 
+function appendReportDateParams(qs: URLSearchParams, filters: FaSrReportFilters) {
+  const from = filters.fromDate || filters.date;
+  const to = filters.toDate || filters.date || from;
+  if (from) qs.set("from_date", from);
+  if (to) qs.set("to_date", to);
+  // Legacy single-date param for older clients / export tooling.
+  if (to) qs.set("date", to);
+}
+
 export function useFaSrDiamondReport(report: 1 | 2 | 3, filters: FaSrReportFilters = {}) {
   const qs = new URLSearchParams();
   if (filters.branchId) qs.set("branch_id", filters.branchId);
-  if (filters.date) qs.set("date", filters.date);
+  appendReportDateParams(qs, filters);
   const query = qs.toString();
   const enabled = filters.enabled !== false;
   return useApi<FaSrDiamondReportPayload>(
@@ -2153,7 +2173,7 @@ export function useFaSrDiamondReport(report: 1 | 2 | 3, filters: FaSrReportFilte
 export function useFaSrPlatinumReport(report: 1 | 2 | 3, filters: FaSrReportFilters = {}) {
   const qs = new URLSearchParams();
   if (filters.branchId) qs.set("branch_id", filters.branchId);
-  if (filters.date) qs.set("date", filters.date);
+  appendReportDateParams(qs, filters);
   if (filters.gramPrice !== undefined && filters.gramPrice !== "" && filters.gramPrice !== null) {
     qs.set("gram_price", String(filters.gramPrice));
   }

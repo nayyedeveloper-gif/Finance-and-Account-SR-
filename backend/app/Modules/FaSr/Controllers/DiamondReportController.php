@@ -91,7 +91,10 @@ class DiamondReportController extends Controller
             abort(422, 'format must be xlsx or csv');
         }
 
-        $filename = sprintf('Diamond_Report-%d_%s.%s', $no, $meta['date'], $format);
+        $rangeSlug = ($meta['from_date'] ?? $meta['date']) === ($meta['to_date'] ?? $meta['date'])
+            ? ($meta['to_date'] ?? $meta['date'])
+            : ($meta['from_date'] ?? $meta['date']).'_to_'.($meta['to_date'] ?? $meta['date']);
+        $filename = sprintf('Diamond_Report-%d_%s.%s', $no, $rangeSlug, $format);
         $book = new Spreadsheet;
         $sheet = $book->getActiveSheet();
         foreach ($rows as $r => $columns) {
@@ -113,13 +116,14 @@ class DiamondReportController extends Controller
     /* ------------------------------------------------------------------ */
 
     /**
-     * Resolve branch + date, load inventories / movements / GIA sums and
-     * compute per-row as-of-date balances.
+     * Resolve branch + from/to date range, load inventories / movements / GIA sums
+     * and compute per-row balances. Closing snapshots use to_date; Report-2
+     * movements sum within [from_date, to_date]; opening is strictly before from_date.
      */
     private function resolveContext(Request $request): array
     {
         $orgId = $this->context->organizationId();
-        $date = $this->asDate($request->query('date')) ?: now()->toDateString();
+        [$fromDate, $toDate] = $this->resolveDateRange($request);
 
         $branchId = trim((string) ($request->query('branch_id') ?? ''));
         $user = $request->user();
@@ -132,8 +136,8 @@ class DiamondReportController extends Controller
 
         $rows = DiamondInventory::withTrashed()
             ->where('organization_id', $orgId)
-            ->where(function ($q) use ($date) {
-                $q->whereNull('deleted_at')->orWhere('deleted_at', '>', $date.' 23:59:59');
+            ->where(function ($q) use ($toDate) {
+                $q->whereNull('deleted_at')->orWhere('deleted_at', '>', $toDate.' 23:59:59');
             })
             ->get();
 
@@ -163,7 +167,7 @@ class DiamondReportController extends Controller
         $movements = $ids === [] ? collect() : StockMovement::query()
             ->where('organization_id', $orgId)
             ->whereIn('inventory_id', $ids)
-            ->where('movement_date', '<=', $date)
+            ->where('movement_date', '<=', $toDate)
             ->whereNull('deleted_at')
             ->get()
             ->groupBy(fn (StockMovement $m) => (string) $m->inventory_id);
@@ -172,8 +176,8 @@ class DiamondReportController extends Controller
         $codes = $rows->pluck('item_code')->map(fn ($c) => trim((string) $c))->filter()->unique()->values()->all();
         $giaSums = $this->giaPriceSums($codes);
 
-        // Latest value adjustment per row bound by inventory_id (as of date).
-        $adjustments = $ids === [] ? [] : $this->latestAdjustmentsForRows($rows, $date);
+        // Latest value adjustment per row bound by inventory_id (as of to_date).
+        $adjustments = $ids === [] ? [] : $this->latestAdjustmentsForRows($rows, $toDate);
 
         // Per-row enriched snapshot.
         $items = $rows->map(function (DiamondInventory $r) use ($movements, $giaSums, $adjustments) {
@@ -191,27 +195,39 @@ class DiamondReportController extends Controller
             ? 'All Branches'
             : trim(($branch->mtl_shop_no ?: $branch->name) ?: '');
 
+        $fromLabel = date('d/m/y', strtotime($fromDate));
+        $toLabel = date('d/m/y', strtotime($toDate));
+        $dateLabel = $fromDate === $toDate
+            ? 'Date - '.$toLabel
+            : 'From '.$fromLabel.' - To '.$toLabel;
+
         return [
             'org' => $orgId,
-            'date' => $date,
-            'prev_date' => date('Y-m-d', strtotime($date.' -1 day')),
+            // `date` remains the closing / snapshot as-of date (to_date).
+            'date' => $toDate,
+            'from_date' => $fromDate,
+            'to_date' => $toDate,
+            // Opening = balance strictly before from_date (< from_date).
+            'prev_date' => date('Y-m-d', strtotime($fromDate.' -1 day')),
             'branch' => $branch,
             'all_branches' => $allBranches,
             'rows' => $items,
             'movements' => $movements,
-            'day_movements' => $this->dayMovements($orgId, $ids, $branch, $allBranches, $date),
+            'day_movements' => $this->dayMovements($orgId, $ids, $branch, $fromDate, $toDate),
             'meta' => [
                 'company' => '29 စိန်ရွှေ ရတနာဆိုင်',
                 'branch_label' => $allBranches ? 'All Branches' : 'ဆိုင်အမှတ် ( '.$branchLabel.' )',
                 'branch_name' => $allBranches ? 'All Branches' : ($branch->name ?? ''),
-                'date' => $date,
-                'date_label' => 'Date - '.date('d/m/y', strtotime($date)),
+                'date' => $toDate,
+                'from_date' => $fromDate,
+                'to_date' => $toDate,
+                'date_label' => $dateLabel,
             ],
         ];
     }
 
-    /** Movements on the report date for the filtered branch's inventory rows. */
-    private function dayMovements(string $orgId, array $ids, ?Branch $branch, bool $all, string $date): Collection
+    /** Movements within [from_date, to_date] for the filtered branch's inventory rows. */
+    private function dayMovements(string $orgId, array $ids, ?Branch $branch, string $fromDate, string $toDate): Collection
     {
         if ($ids === []) {
             return collect();
@@ -220,7 +236,8 @@ class DiamondReportController extends Controller
         $q = StockMovement::query()
             ->where('organization_id', $orgId)
             ->whereIn('inventory_id', $ids)
-            ->whereDate('movement_date', $date)
+            ->whereDate('movement_date', '>=', $fromDate)
+            ->whereDate('movement_date', '<=', $toDate)
             ->whereNull('deleted_at')
             ->get();
 
@@ -231,6 +248,19 @@ class DiamondReportController extends Controller
         }
 
         return $q;
+    }
+
+    /** Resolve from_date / to_date (falls back to legacy single `date` query). */
+    private function resolveDateRange(Request $request): array
+    {
+        $legacy = $this->asDate($request->query('date'));
+        $fromDate = $this->asDate($request->query('from_date')) ?: ($legacy ?: now()->toDateString());
+        $toDate = $this->asDate($request->query('to_date')) ?: ($legacy ?: $fromDate);
+        if ($fromDate > $toDate) {
+            [$fromDate, $toDate] = [$toDate, $fromDate];
+        }
+
+        return [$fromDate, $toDate];
     }
 
     /** Row balance as of a date: opening (if registered by then) + in ≤ D − out ≤ D. */
@@ -448,21 +478,21 @@ class DiamondReportController extends Controller
             $amtRows[$cat] = ['category' => $cat] + $blank();
         }
 
-        // Opening (as of D-1) + Closing (as of D) per category.
+        // Opening (strictly before from_date) + Closing (as of to_date) per category.
         foreach ($ctx['rows'] as $row) {
             $cat = trim((string) $row->item_category);
             if (! isset($qtyRows[$cat])) {
                 continue;
             }
             $open = $this->balanceAsOf($row, $ctx['movements'], $ctx['prev_date']);
-            $close = $this->balanceAsOf($row, $ctx['movements'], $ctx['date']);
+            $close = $this->balanceAsOf($row, $ctx['movements'], $ctx['to_date'] ?? $ctx['date']);
             $qtyRows[$cat]['opening'] += $open;
             $qtyRows[$cat]['closing'] += $close;
             $amtRows[$cat]['opening'] += $open * $this->rts($row);
             $amtRows[$cat]['closing'] += $close * $this->rts($row);
         }
 
-        // Day movements per category.
+        // Range movements per category ([from_date, to_date]).
         foreach ($dayMovements as $m) {
             $inv = $rowsById->get((string) $m->inventory_id);
             if (! $inv) {

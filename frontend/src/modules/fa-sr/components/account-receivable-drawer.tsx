@@ -53,6 +53,8 @@ import {
   useScopedBranchOptions,
 } from "@/modules/fa-sr/use-inventory-branch-scope";
 import { toast } from "sonner";
+import { useStaffEditWindow } from "@/modules/fa-sr/use-staff-edit-window";
+import { StaffEditWindowNotice } from "@/modules/fa-sr/components/staff-edit-window-notice";
 
 export type AccountReceivableDrawerRequest = {
   /** null id = create (manual credit sale) */
@@ -210,6 +212,9 @@ export function AccountReceivableDrawer({ request, onClose, onSaved }: Props) {
   const isNew = arId === null;
   const invoiceLinked = !!row?.sales_invoice_id;
   const editable = mode === "edit";
+  const { canEdit: staffCanEdit } = useStaffEditWindow(
+    isNew ? null : row?.created_at,
+  );
   const balance = row ? row.ar_balance : 0;
 
   useEffect(() => {
@@ -524,7 +529,7 @@ export function AccountReceivableDrawer({ request, onClose, onSaved }: Props) {
                 {trField("Receive Payment")}
               </Button>
             ) : null}
-            {!isNew && !editable && !invoiceLinked ? (
+            {!isNew && !editable && !invoiceLinked && staffCanEdit ? (
               <Button type="button" variant="outline" size="sm" onClick={() => setMode("edit")}>
                 <Pencil className="mr-1.5 h-3.5 w-3.5" />
                 {trField("Edit")}
@@ -544,6 +549,9 @@ export function AccountReceivableDrawer({ request, onClose, onSaved }: Props) {
             </div>
           ) : draft ? (
             <>
+              {!isNew ? (
+                <StaffEditWindowNotice createdAt={row?.created_at} />
+              ) : null}
               {/* Summary strip */}
               {!isNew && row ? (
                 <div className="grid grid-cols-2 gap-3 rounded-lg border border-border/70 bg-card/40 p-4 sm:grid-cols-4">
@@ -1102,7 +1110,11 @@ export function AccountReceivableDrawer({ request, onClose, onSaved }: Props) {
             <Button variant="outline" size="sm" onClick={requestClose} disabled={busy}>
               {trField("Cancel")}
             </Button>
-            <Button size="sm" onClick={onSave} disabled={busy || saving}>
+            <Button
+              size="sm"
+              onClick={onSave}
+              disabled={busy || saving || !staffCanEdit}
+            >
               {busy || saving ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : null}
               {trField(isNew ? "Create" : "Save")}
             </Button>

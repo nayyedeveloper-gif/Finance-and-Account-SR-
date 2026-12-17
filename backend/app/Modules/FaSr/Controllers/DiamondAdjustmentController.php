@@ -6,6 +6,7 @@ use App\Modules\FaSr\Models\DiamondAdjustment;
 use App\Modules\FaSr\Models\DiamondInventory;
 use App\Modules\FaSr\Models\GiaPrice;
 use App\Modules\FaSr\Models\ItemMaster;
+use App\Modules\FaSr\Support\StaffEditWindow;
 use App\Modules\FaSr\Support\StaffStockBranch;
 use App\Support\OrganizationContext;
 use Illuminate\Http\Request;
@@ -202,6 +203,7 @@ class DiamondAdjustmentController extends Controller
             StaffStockBranch::lockedId($request),
             $this->context->organizationId(),
         );
+        StaffEditWindow::assertEditable($request, $row->created_at);
         $oldCode = $row->item_code;
         $validated = $this->validatePayload($request);
         $this->assertStaffInventory($request, $validated['inventory_id'] ?? null);

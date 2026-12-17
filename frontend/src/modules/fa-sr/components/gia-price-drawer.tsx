@@ -29,6 +29,8 @@ import { Loader2, Pencil, Plus, Trash2, X } from "lucide-react";
 import { trField, tStatic } from "@/lib/i18n/i18n-store";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
+import { useStaffEditWindow } from "@/modules/fa-sr/use-staff-edit-window";
+import { StaffEditWindowNotice } from "@/modules/fa-sr/components/staff-edit-window-notice";
 
 export type GiaPriceDrawerRequest = {
   /** null id = create */
@@ -163,6 +165,9 @@ export function GiaPriceDrawer({
   const editable = mode === "edit" || isNew;
 
   const { data, initialLoading } = useFaSrGiaPrice(visible && req?.id ? req.id : null);
+  const { canEdit: staffCanEdit } = useStaffEditWindow(
+    isNew ? null : data?.created_at,
+  );
   const { data: itemMasters } = useFaSrItemMasters();
   const inStockCodes = useInStockItemCodes();
   const { createGiaPrice, updateGiaPrice, loading: mutating } = useFaSrGiaPriceMutations();
@@ -363,7 +368,7 @@ export function GiaPriceDrawer({
             </h2>
           </div>
           <div className="flex items-center gap-2">
-            {!editable && entry ? (
+            {!editable && entry && staffCanEdit ? (
               <Button type="button" variant="outline" size="sm" onClick={() => setMode("edit")}>
                 <Pencil className="mr-1.5 h-3.5 w-3.5" />
                 {t("common.edit")}
@@ -383,6 +388,9 @@ export function GiaPriceDrawer({
             </div>
           ) : !entry ? null : (
             <div className="space-y-5">
+              {!isNew ? (
+                <StaffEditWindowNotice createdAt={data?.created_at} />
+              ) : null}
               {/* Parent item header */}
               <div className="rounded-lg border border-border/80 bg-card/60 p-4">
                 <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -561,7 +569,11 @@ export function GiaPriceDrawer({
                 {t("common.cancel")}
               </Button>
               {editable ? (
-                <Button type="button" disabled={busy || !entry} onClick={() => void save()}>
+                <Button
+                  type="button"
+                  disabled={busy || !entry || !staffCanEdit}
+                  onClick={() => void save()}
+                >
                   {saving ? <Loader2 className="mr-1 h-4 w-4 animate-spin" /> : null}
                   {t("common.save")}
                 </Button>

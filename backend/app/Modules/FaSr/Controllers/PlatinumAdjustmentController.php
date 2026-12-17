@@ -5,6 +5,7 @@ namespace App\Modules\FaSr\Controllers;
 use App\Modules\FaSr\Models\ItemMaster;
 use App\Modules\FaSr\Models\PlatinumAdjustment;
 use App\Modules\FaSr\Models\PlatinumInventory;
+use App\Modules\FaSr\Support\StaffEditWindow;
 use App\Modules\FaSr\Support\StaffStockBranch;
 use App\Support\OrganizationContext;
 use Illuminate\Http\Request;
@@ -173,6 +174,7 @@ class PlatinumAdjustmentController extends Controller
             StaffStockBranch::lockedId($request),
             $this->context->organizationId(),
         );
+        StaffEditWindow::assertEditable($request, $row->created_at);
         $oldCode = $row->item_code;
         $validated = $this->validatePayload($request);
         $this->assertStaffInventory($request, $validated['inventory_id'] ?? null);

@@ -40,6 +40,8 @@ import {
   useScopedBranchOptions,
 } from "@/modules/fa-sr/use-inventory-branch-scope";
 import { toast } from "sonner";
+import { useStaffEditWindow } from "@/modules/fa-sr/use-staff-edit-window";
+import { StaffEditWindowNotice } from "@/modules/fa-sr/components/staff-edit-window-notice";
 
 export type JournalDrawerRequest = {
   /** null id = create a new journal entry */
@@ -171,6 +173,9 @@ export function JournalDrawer({ request, onClose, onSaved }: Props) {
 
   const isNew = journalId === null;
   const editable = mode === "edit";
+  const { canEdit: staffCanEdit } = useStaffEditWindow(
+    isNew ? null : row?.created_at,
+  );
 
   useEffect(() => {
     if (!request) return;
@@ -378,7 +383,7 @@ export function JournalDrawer({ request, onClose, onSaved }: Props) {
             <h2 className="text-lg font-semibold text-foreground">{title}</h2>
           </div>
           <div className="flex items-center gap-2">
-            {!isNew && !editable && row ? (
+            {!isNew && !editable && row && staffCanEdit ? (
               <Button
                 type="button"
                 variant="outline"
@@ -407,7 +412,12 @@ export function JournalDrawer({ request, onClose, onSaved }: Props) {
             <div className="flex h-40 items-center justify-center text-muted-foreground">
               <Loader2 className="h-5 w-5 animate-spin" />
             </div>
-          ) : !draft ? null : !editable ? (
+          ) : !draft ? null : (
+            <>
+              {!isNew ? (
+                <StaffEditWindowNotice createdAt={row?.created_at} />
+              ) : null}
+              {!editable ? (
             /* ------------------------- VIEW MODE ------------------------- */
             <>
               <div className="grid grid-cols-2 gap-x-6 gap-y-3 rounded-lg border border-border/70 p-4 text-sm sm:grid-cols-4">
@@ -720,6 +730,8 @@ export function JournalDrawer({ request, onClose, onSaved }: Props) {
               </div>
             </>
           )}
+            </>
+          )}
         </div>
 
         {/* Sticky footer — pinned outside the scroll body (same shell as Sales Invoice) */}
@@ -737,7 +749,9 @@ export function JournalDrawer({ request, onClose, onSaved }: Props) {
               {editable && draft ? (
                 <Button
                   type="button"
-                  disabled={saving || Math.abs(totals.diff) > 0.004}
+                  disabled={
+                    saving || Math.abs(totals.diff) > 0.004 || !staffCanEdit
+                  }
                   onClick={save}
                 >
                   {saving ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : null}

@@ -2,6 +2,7 @@
 
 namespace App\Modules\FaSr\Controllers;
 
+use App\Modules\FaSr\Support\StaffEditWindow;
 use App\Modules\FaSr\Support\StaffStockBranch;
 use App\Modules\FaSr\Support\VoucherService;
 use App\Support\OrganizationContext;
@@ -143,6 +144,7 @@ class VoucherController extends Controller
         if ($locked && (string) ($voucher->branch_id ?? '') !== $locked) {
             abort(403, 'You can only edit vouchers for your assigned branch.');
         }
+        StaffEditWindow::assertEditable($request, $voucher->created_at);
         $validated = $this->validated($request, true);
         $type = $this->typeOf($request);
 

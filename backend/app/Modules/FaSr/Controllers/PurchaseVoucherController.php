@@ -8,6 +8,7 @@ use App\Modules\FaSr\Models\PurchaseVoucherPayment;
 use App\Modules\FaSr\Models\SalesInvoice;
 use App\Modules\FaSr\Support\Nrc;
 use App\Modules\FaSr\Support\PurchaseVoucherService;
+use App\Modules\FaSr\Support\StaffEditWindow;
 use App\Modules\FaSr\Support\StaffStockBranch;
 use App\Support\OrganizationContext;
 use Illuminate\Database\Eloquent\Builder;
@@ -219,6 +220,7 @@ class PurchaseVoucherController extends Controller
         if ($locked && (string) ($row->branch_id ?? '') !== $locked) {
             abort(403, 'You can only edit purchase vouchers for your assigned branch.');
         }
+        StaffEditWindow::assertEditable($request, $row->created_at);
         $validated = $this->validatePayload($request, $orgId, $row->id);
         $payments = $this->validatedPayments($request);
         $this->validateFinancials($validated, $payments);
@@ -411,7 +413,7 @@ class PurchaseVoucherController extends Controller
                     ->orWhere('phone_no', 'like', "%{$search}%");
             });
         }
-        if ($request->filled('branch_id')) {
+        if (! StaffStockBranch::applyLockedBranch($request, $query) && $request->filled('branch_id')) {
             $query->where('branch_id', $request->query('branch_id'));
         }
         if ($request->filled('online_offline') && $request->query('online_offline') !== 'all') {

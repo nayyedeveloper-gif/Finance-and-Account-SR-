@@ -6,6 +6,7 @@ use App\Modules\FaSr\Models\AdvancePayment;
 use App\Modules\FaSr\Models\AdvanceReceiptVoucher;
 use App\Modules\FaSr\Models\LedgerEntry;
 use App\Modules\FaSr\Support\AdvancePaymentService;
+use App\Modules\FaSr\Support\StaffEditWindow;
 use App\Modules\FaSr\Support\StaffStockBranch;
 use App\Support\OrganizationContext;
 use Illuminate\Database\Eloquent\Builder;
@@ -203,6 +204,7 @@ class AdvancePaymentController extends Controller
         $orgId = $this->context->organizationId();
         $advance = $this->orgQuery()->with('lines')->findOrFail($id);
         StaffStockBranch::abortUnlessBranchAllowed($request, $advance->branch_id);
+        StaffEditWindow::assertEditable($request, $advance->created_at);
         $data = $this->validatePayload($request, $orgId, $advance->id);
         $this->validateBankLines($data['lines']);
 
