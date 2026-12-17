@@ -6,6 +6,7 @@ use App\Modules\FaSr\Models\Journal;
 use App\Modules\FaSr\Models\JournalLine;
 use App\Modules\FaSr\Models\LedgerEntry;
 use App\Modules\FaSr\Support\JournalService;
+use App\Modules\FaSr\Support\StaffStockBranch;
 use App\Support\OrganizationContext;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
@@ -75,11 +76,12 @@ class JournalController extends Controller
         ]);
     }
 
-    public function show(string $id)
+    public function show(Request $request, string $id)
     {
         $journal = $this->orgQuery()
             ->with(['branch:id,name,mtl_shop_no', 'lines'])
             ->findOrFail($id);
+        StaffStockBranch::abortUnlessBranchAllowed($request, $journal->branch_id);
 
         return response()->json([
             'success' => true,
@@ -92,6 +94,7 @@ class JournalController extends Controller
     {
         $bookTarget = LedgerEntry::bookTargetOf($request->query('book_target'));
         $date = $request->query('journal_date') ?: now()->toDateString();
+        $branchId = StaffStockBranch::lockedId($request) ?? $request->query('branch_id');
 
         return response()->json([
             'success' => true,
@@ -99,7 +102,7 @@ class JournalController extends Controller
                 'jr_no' => $this->service->nextJrNo(
                     $this->context->organizationId(),
                     $bookTarget,
-                    $request->query('branch_id'),
+                    $branchId,
                     $date,
                 ),
             ],
@@ -144,6 +147,7 @@ class JournalController extends Controller
     {
         $orgId = $this->context->organizationId();
         $journal = $this->orgQuery()->findOrFail($id);
+        StaffStockBranch::abortUnlessBranchAllowed($request, $journal->branch_id);
         $data = $this->validatePayload($request, $orgId, $journal->id);
 
         DB::transaction(function () use ($journal, $data, $orgId) {
@@ -387,7 +391,7 @@ class JournalController extends Controller
         if ($request->filled('book_target')) {
             $query->where('book_target', $request->query('book_target'));
         }
-        if ($request->filled('branch_id')) {
+        if (! StaffStockBranch::applyLockedBranch($request, $query) && $request->filled('branch_id')) {
             $query->where('branch_id', $request->query('branch_id'));
         }
         if ($request->filled('date_from')) {
@@ -446,6 +450,8 @@ class JournalController extends Controller
         if ($errors) {
             throw ValidationException::withMessages($errors);
         }
+
+        StaffStockBranch::forceValidatedBranch($request, $data);
 
         return $data;
     }

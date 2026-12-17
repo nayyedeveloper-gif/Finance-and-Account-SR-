@@ -8,6 +8,7 @@ use App\Modules\FaSr\Models\SaleAdvanceVoucher;
 use App\Modules\FaSr\Models\SalesInvoicePayment;
 use App\Modules\FaSr\Support\Nrc;
 use App\Modules\FaSr\Support\SaleAdvanceService;
+use App\Modules\FaSr\Support\StaffStockBranch;
 use App\Support\OrganizationContext;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
@@ -319,11 +320,12 @@ class SaleAdvanceVoucherController extends Controller
         return $this->streamSheet("Sale Advance Vouchers.{$format}", $data, $format);
     }
 
-    public function show(string $id)
+    public function show(Request $request, string $id)
     {
         $row = $this->orgQuery()
             ->with(['lines', 'refunds', 'branch:id,name,mtl_shop_no'])
             ->findOrFail($id);
+        StaffStockBranch::abortUnlessBranchAllowed($request, $row->branch_id);
 
         return response()->json([
             'success' => true,
@@ -375,6 +377,7 @@ class SaleAdvanceVoucherController extends Controller
     {
         $orgId = $this->context->organizationId();
         $row = $this->orgQuery()->findOrFail($id);
+        StaffStockBranch::abortUnlessBranchAllowed($request, $row->branch_id);
         [$validated, $lines] = $this->validatePayload($request, $orgId);
 
         DB::transaction(function () use ($row, $validated, $lines, $orgId) {
@@ -588,7 +591,7 @@ class SaleAdvanceVoucherController extends Controller
                     ->orWhere('nrc_no', 'like', "%{$search}%");
             });
         }
-        if ($request->filled('branch_id')) {
+        if (! StaffStockBranch::applyLockedBranch($request, $query) && $request->filled('branch_id')) {
             $query->where('branch_id', $request->query('branch_id'));
         }
         if ($request->filled('coa_id')) {
@@ -665,6 +668,7 @@ class SaleAdvanceVoucherController extends Controller
             return [...$l, 'line_no' => $i + 1];
         })->all();
         unset($validated['lines']);
+        StaffStockBranch::forceValidatedBranch($request, $validated);
 
         return [$validated, $lines];
     }

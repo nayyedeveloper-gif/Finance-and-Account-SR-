@@ -48,6 +48,10 @@ import {
   Trash2,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import {
+  useInventoryBranchScope,
+  useScopedBranchOptions,
+} from "@/modules/fa-sr/use-inventory-branch-scope";
 
 const inputCls =
   "h-9 rounded-md border border-input bg-card px-3 text-sm shadow-sm dark:bg-input/30";
@@ -89,8 +93,15 @@ type JournalGroup = {
 };
 
 export function JournalWorkbench() {
+  const { lockedBranchId, isBranchLocked } = useInventoryBranchScope();
   const [filters, setFilters] = useState<JournalFilters>({});
   const [searchText, setSearchText] = useState("");
+
+  useEffect(() => {
+    if (lockedBranchId) {
+      setFilters((f) => ({ ...f, branchId: lockedBranchId }));
+    }
+  }, [lockedBranchId]);
   const [drawerReq, setDrawerReq] = useState<JournalDrawerRequest | null>(null);
   const { confirm, confirmDialog } = useConfirm();
 
@@ -121,14 +132,16 @@ export function JournalWorkbench() {
       },
     );
 
-  const branchOptions = useMemo(
-    () =>
-      (branches ?? []).map((b) => ({
-        value: b.id,
-        label: branchLabel(b),
-        searchKeywords: `${b.name} ${b.code ?? ""}`,
-      })),
-    [branches],
+  const branchOptions = useScopedBranchOptions(
+    useMemo(
+      () =>
+        (branches ?? []).map((b) => ({
+          value: b.id,
+          label: branchLabel(b),
+          searchKeywords: `${b.name} ${b.code ?? ""}`,
+        })),
+      [branches],
+    ),
   );
 
   const lineRows = data ?? [];
@@ -249,6 +262,7 @@ export function JournalWorkbench() {
             options={branchOptions}
             placeholder="All"
             searchThreshold={6}
+            disabled={isBranchLocked}
           />
         </FilterField>
         <FilterField label="Book Type" className="lg:col-span-2">
@@ -288,7 +302,7 @@ export function JournalWorkbench() {
                 className="h-9 shrink-0"
                 onClick={() => {
                   setSearchText("");
-                  setFilters({});
+                  setFilters(lockedBranchId ? { branchId: lockedBranchId } : {});
                 }}
               >
                 <RotateCcw className="mr-1.5 h-3.5 w-3.5" />

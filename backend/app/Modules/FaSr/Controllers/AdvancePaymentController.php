@@ -6,6 +6,7 @@ use App\Modules\FaSr\Models\AdvancePayment;
 use App\Modules\FaSr\Models\AdvanceReceiptVoucher;
 use App\Modules\FaSr\Models\LedgerEntry;
 use App\Modules\FaSr\Support\AdvancePaymentService;
+use App\Modules\FaSr\Support\StaffStockBranch;
 use App\Support\OrganizationContext;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
@@ -63,11 +64,12 @@ class AdvancePaymentController extends Controller
         ]);
     }
 
-    public function show(string $id)
+    public function show(Request $request, string $id)
     {
         $row = $this->orgQuery()
             ->with(['branch:id,name,mtl_shop_no', 'lines', 'receiptVouchers.lines'])
             ->findOrFail($id);
+        StaffStockBranch::abortUnlessBranchAllowed($request, $row->branch_id);
 
         return response()->json([
             'success' => true,
@@ -200,6 +202,7 @@ class AdvancePaymentController extends Controller
     {
         $orgId = $this->context->organizationId();
         $advance = $this->orgQuery()->with('lines')->findOrFail($id);
+        StaffStockBranch::abortUnlessBranchAllowed($request, $advance->branch_id);
         $data = $this->validatePayload($request, $orgId, $advance->id);
         $this->validateBankLines($data['lines']);
 
@@ -486,7 +489,7 @@ class AdvancePaymentController extends Controller
         if ($request->filled('book_target')) {
             $query->where('book_target', $request->query('book_target'));
         }
-        if ($request->filled('branch_id')) {
+        if (! StaffStockBranch::applyLockedBranch($request, $query) && $request->filled('branch_id')) {
             $query->where('branch_id', $request->query('branch_id'));
         }
         if ($request->filled('status') && $request->query('status') !== 'all') {
@@ -514,7 +517,7 @@ class AdvancePaymentController extends Controller
 
     private function validatePayload(Request $request, string $orgId, ?string $ignoreId = null): array
     {
-        return $request->validate([
+        $data = $request->validate([
             'book_target' => ['required', 'string', Rule::in(['cash_book', 'director_office_book'])],
             'branch_id' => [
                 'nullable', 'uuid',
@@ -547,6 +550,9 @@ class AdvancePaymentController extends Controller
             'lines.*.bank_account' => ['nullable', 'string', 'max:120', 'not_in:—'],
             'lines.*.remark' => ['nullable', 'string', 'max:500'],
         ]);
+        StaffStockBranch::forceValidatedBranch($request, $data);
+
+        return $data;
     }
 
     private function validateBankLines(array $lines): void
@@ -672,7 +678,10 @@ class AdvancePaymentController extends Controller
                         ->orWhere('name', 'like', "%{$search}%"));
             });
         }
-        if ($request->filled('branch_id')) {
+        $locked = StaffStockBranch::lockedId($request);
+        if ($locked) {
+            $query->whereHas('advance', fn ($a) => $a->where('branch_id', $locked));
+        } elseif ($request->filled('branch_id')) {
             $query->whereHas('advance', fn ($a) => $a->where('branch_id', $request->query('branch_id')));
         }
         if ($request->filled('book_target')) {

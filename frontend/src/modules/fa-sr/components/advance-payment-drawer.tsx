@@ -39,6 +39,10 @@ import {
   X,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import {
+  useInventoryBranchScope,
+  useScopedBranchOptions,
+} from "@/modules/fa-sr/use-inventory-branch-scope";
 
 export type AdvancePaymentDrawerRequest = {
   /** null id = issue a new Advance Payment Vr */
@@ -193,6 +197,8 @@ export function AdvancePaymentDrawer({ request, onClose, onSaved }: Props) {
   const { createAdvance, updateAdvance, loading: saving } =
     useFaSrAdvancePaymentMutations();
   const { data: branches } = useFaSrBranches();
+  const { lockedBranchId, lockedBranchLabel, isBranchLocked } =
+    useInventoryBranchScope();
   const { data: bankRows } = useFaSrAccountingMasters("bank-accounts");
 
   const isNew = advanceId === null;
@@ -201,12 +207,18 @@ export function AdvancePaymentDrawer({ request, onClose, onSaved }: Props) {
   useEffect(() => {
     if (!request) return;
     setMode(request.id === null ? "edit" : request.mode);
-    setDraft(request.id === null ? emptyDraft() : null);
+    if (request.id === null) {
+      const fresh = emptyDraft();
+      if (lockedBranchId) fresh.branch_id = lockedBranchId;
+      setDraft(fresh);
+    } else {
+      setDraft(null);
+    }
     setDirty(false);
     setFerrs({});
     const t = requestAnimationFrame(() => setVisible(true));
     return () => cancelAnimationFrame(t);
-  }, [request]);
+  }, [request, lockedBranchId]);
 
   useEffect(() => {
     if (visible) return;
@@ -219,6 +231,12 @@ export function AdvancePaymentDrawer({ request, onClose, onSaved }: Props) {
     setDraft(draftFromRow(row));
     setDirty(false);
   }, [row, advanceId]);
+
+  useEffect(() => {
+    if (!isBranchLocked || !lockedBranchId || !draft || !isNew) return;
+    if (draft.branch_id === lockedBranchId) return;
+    setDraft((d) => (d ? { ...d, branch_id: lockedBranchId } : d));
+  }, [isBranchLocked, lockedBranchId, isNew, draft?.branch_id]);
 
   // Advance Payment Vr preview for new issues.
   useEffect(() => {
@@ -244,14 +262,16 @@ export function AdvancePaymentDrawer({ request, onClose, onSaved }: Props) {
     };
   }, [isNew, visible, draft?.book_target, draft?.branch_id, draft?.advance_date]);
 
-  const branchOptions = useMemo(
-    () =>
-      (branches ?? []).map((b) => ({
-        value: b.id,
-        label: branchLabel(b),
-        searchKeywords: `${b.name} ${b.code ?? ""}`,
-      })),
-    [branches],
+  const branchOptions = useScopedBranchOptions(
+    useMemo(
+      () =>
+        (branches ?? []).map((b) => ({
+          value: b.id,
+          label: branchLabel(b),
+          searchKeywords: `${b.name} ${b.code ?? ""}`,
+        })),
+      [branches],
+    ),
   );
 
   const bankOptions = useMemo(
@@ -617,13 +637,22 @@ export function AdvancePaymentDrawer({ request, onClose, onSaved }: Props) {
                 </Field>
                 <Field label="ဆိုင်အမှတ်" error={ferr("branch")}>
                   <div data-ferr="branch">
-                    <SearchableSelect
-                      value={draft.branch_id ?? ""}
-                      onChange={(v) => updateDraft({ branch_id: v || null })}
-                      options={branchOptions}
-                      placeholder="— Select —"
-                      searchThreshold={6}
-                    />
+                    {!isBranchLocked ? (
+                      <SearchableSelect
+                        value={draft.branch_id ?? ""}
+                        onChange={(v) => updateDraft({ branch_id: v || null })}
+                        options={branchOptions}
+                        placeholder="— Select —"
+                        searchThreshold={6}
+                      />
+                    ) : (
+                      <div className="flex h-9 items-center text-sm font-medium">
+                        {branchOptions.find((b) => b.value === draft.branch_id)?.label ??
+                          lockedBranchLabel ??
+                          draft.branch_id ??
+                          "—"}
+                      </div>
+                    )}
                   </div>
                 </Field>
                 <Field label="ပြေစာအမှတ်">

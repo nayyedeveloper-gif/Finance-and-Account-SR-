@@ -48,6 +48,10 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Eye, History, Loader2, Pencil, Plus, Printer, Trash2, X } from "lucide-react";
 import { trField } from "@/lib/i18n/i18n-store";
 import { cn } from "@/lib/utils";
+import {
+  useInventoryBranchScope,
+  useScopedBranchOptions,
+} from "@/modules/fa-sr/use-inventory-branch-scope";
 import { toast } from "sonner";
 
 export type SaleAdvanceDrawerRequest = {
@@ -313,6 +317,8 @@ export function SaleAdvanceVoucherDrawer({ request, onClose, onSaved }: Props) {
   const { createVoucher, updateVoucher, deleteRefundVoucher, loading: saving } =
     useFaSrSaleAdvanceMutations();
   const { data: branches } = useFaSrBranches();
+  const { lockedBranchId, lockedBranchLabel, isBranchLocked } =
+    useInventoryBranchScope();
   const { data: bankRows } = useFaSrAccountingMasters("bank-accounts");
 
   const isNew = voucherId === null;
@@ -321,14 +327,20 @@ export function SaleAdvanceVoucherDrawer({ request, onClose, onSaved }: Props) {
   useEffect(() => {
     if (!request) return;
     setMode(request.mode);
-    setDraft(request.id === null ? emptyDraft() : null);
+    if (request.id === null) {
+      const fresh = emptyDraft();
+      if (lockedBranchId) fresh.branch_id = lockedBranchId;
+      setDraft(fresh);
+    } else {
+      setDraft(null);
+    }
     setVoucherNo(null);
     setNrc({ state: "", township: "", citizenship: "", digits: "" });
     setNrcMode("registered");
     dirtyRef.current = false;
     const t = requestAnimationFrame(() => setVisible(true));
     return () => cancelAnimationFrame(t);
-  }, [request]);
+  }, [request, lockedBranchId]);
 
   useEffect(() => {
     if (!visible) {
@@ -368,6 +380,12 @@ export function SaleAdvanceVoucherDrawer({ request, onClose, onSaved }: Props) {
     }
   }, [voucher, request?.id]);
 
+  useEffect(() => {
+    if (!isBranchLocked || !lockedBranchId || !draft || !isNew) return;
+    if (draft.branch_id === lockedBranchId) return;
+    setDraft((d) => (d ? { ...d, branch_id: lockedBranchId } : d));
+  }, [isBranchLocked, lockedBranchId, isNew, draft?.branch_id]);
+
   const patch = (partial: Partial<Draft>) => {
     dirtyRef.current = true;
     setDraft((prev) => (prev ? { ...prev, ...partial } : prev));
@@ -401,14 +419,16 @@ export function SaleAdvanceVoucherDrawer({ request, onClose, onSaved }: Props) {
     });
   };
 
-  const branchOptions = useMemo(
-    () =>
-      (branches ?? []).map((b) => ({
-        value: b.id,
-        label: branchLabel(b),
-        searchKeywords: `${b.name} ${b.code ?? ""} ${b.township ?? ""}`,
-      })),
-    [branches],
+  const branchOptions = useScopedBranchOptions(
+    useMemo(
+      () =>
+        (branches ?? []).map((b) => ({
+          value: b.id,
+          label: branchLabel(b),
+          searchKeywords: `${b.name} ${b.code ?? ""} ${b.township ?? ""}`,
+        })),
+      [branches],
+    ),
   );
 
   const bankOptions = useMemo(
@@ -711,7 +731,7 @@ export function SaleAdvanceVoucherDrawer({ request, onClose, onSaved }: Props) {
                     )}
                   </Field>
                   <Field label={trField("ဆိုင်ခွဲအမှတ်")} required errKey="branch" error={ferr("branch")}>
-                    {editable ? (
+                    {editable && !isBranchLocked ? (
                       <SearchableSelect
                         triggerClassName={ferr("branch") ? "border-rose-500" : undefined}
                         value={draft.branch_id ?? ""}
@@ -722,7 +742,11 @@ export function SaleAdvanceVoucherDrawer({ request, onClose, onSaved }: Props) {
                       />
                     ) : (
                       <ReadOnly
-                        value={branchOptions.find((b) => b.value === draft.branch_id)?.label}
+                        value={
+                          branchOptions.find((b) => b.value === draft.branch_id)?.label ??
+                          lockedBranchLabel ??
+                          draft.branch_id
+                        }
                       />
                     )}
                   </Field>

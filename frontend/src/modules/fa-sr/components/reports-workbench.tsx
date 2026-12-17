@@ -19,7 +19,10 @@ import type {
 } from "@/modules/fa-sr/types";
 import { printDiamondReport, printPlatinumReport } from "@/modules/fa-sr/components/reports-print";
 import { formatMoney } from "@/modules/fa-sr/components/sales-invoice-model";
-import { useAuthStore } from "@/lib/auth-store";
+import {
+  useInventoryBranchScope,
+  useScopedBranchOptions,
+} from "@/modules/fa-sr/use-inventory-branch-scope";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { FilterBar, FilterField } from "@/components/layout/filter-bar";
@@ -462,8 +465,7 @@ function PlatinumBalanceTable({ d }: { d: FaSrPlatinumBalanceData }) {
 /* ---------------------------------------------------------------- */
 
 export function ReportsWorkbench() {
-  const user = useAuthStore((s) => s.user);
-  const lockedBranchId = !user?.is_super_admin && user?.branch_id ? user.branch_id : null;
+  const { lockedBranchId, isBranchLocked } = useInventoryBranchScope();
 
   const [metal, setMetal] = useState<MetalTab>("Diamond");
   const [report, setReport] = useState<1 | 2 | 3>(1);
@@ -517,14 +519,25 @@ export function ReportsWorkbench() {
     }
   }, [isPlatinum]);
 
+  const scopedBranchRows = useScopedBranchOptions(
+    useMemo(
+      () =>
+        (branches ?? [])
+          .filter((b) => (b.status ?? "active") !== "inactive")
+          .map((b) => ({
+            value: b.id,
+            label: branchLabel(b),
+            searchKeywords: `${b.name} ${b.code ?? ""} ${b.mtl_shop_no ?? ""}`,
+          })),
+      [branches],
+    ),
+  );
   const branchOptions = useMemo(
     () => [
-      { value: "all", label: "All Branches" },
-      ...(branches ?? [])
-        .filter((b) => (b.status ?? "active") !== "inactive")
-        .map((b) => ({ value: b.id, label: branchLabel(b), searchKeywords: `${b.name} ${b.code ?? ""} ${b.mtl_shop_no ?? ""}` })),
+      ...(isBranchLocked ? [] : [{ value: "all", label: "All Branches" }]),
+      ...scopedBranchRows,
     ],
-    [branches],
+    [isBranchLocked, scopedBranchRows],
   );
 
   const meta = payload?.meta;
@@ -618,7 +631,7 @@ export function ReportsWorkbench() {
             options={branchOptions}
             placeholder="All Branches"
             searchThreshold={6}
-            disabled={!!lockedBranchId}
+            disabled={isBranchLocked}
           />
         </FilterField>
         <FilterField label="Date" className="lg:col-span-2">

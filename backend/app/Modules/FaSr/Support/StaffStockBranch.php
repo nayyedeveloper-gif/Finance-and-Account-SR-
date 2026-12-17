@@ -26,6 +26,40 @@ final class StaffStockBranch
     }
 
     /**
+     * Force a list/query to the staff branch when locked.
+     * Returns the locked id (or null) so callers can also force validated payloads.
+     */
+    public static function applyLockedBranch(Request $request, Builder $query, string $column = 'branch_id'): ?string
+    {
+        $locked = self::lockedId($request);
+        if ($locked) {
+            $query->where($column, $locked);
+        }
+
+        return $locked;
+    }
+
+    /** Force validated branch_id to the staff shop when locked. */
+    public static function forceValidatedBranch(Request $request, array &$validated, string $key = 'branch_id'): ?string
+    {
+        $locked = self::lockedId($request);
+        if ($locked) {
+            $validated[$key] = $locked;
+        }
+
+        return $locked;
+    }
+
+    /** Abort 403 when a row's branch_id is outside the staff shop. */
+    public static function abortUnlessBranchAllowed(Request $request, ?string $rowBranchId): void
+    {
+        $locked = self::lockedId($request);
+        if ($locked && (string) ($rowBranchId ?? '') !== $locked) {
+            abort(403, 'You can only access records for your assigned branch.');
+        }
+    }
+
+    /**
      * Restrict an inventory query to rows whose current stock location is $branchId.
      * Matches stock_branch_id, or legacy stock_branch name / mtl_shop_no when id is null.
      */

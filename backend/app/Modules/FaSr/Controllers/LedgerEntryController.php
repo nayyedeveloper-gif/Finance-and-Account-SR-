@@ -3,6 +3,7 @@
 namespace App\Modules\FaSr\Controllers;
 
 use App\Modules\FaSr\Models\LedgerEntry;
+use App\Modules\FaSr\Support\StaffStockBranch;
 use App\Support\OrganizationContext;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
@@ -171,7 +172,7 @@ class LedgerEntryController extends Controller
             ->where('book_type', $bookType)
             ->with('branch:id,name,code,mtl_shop_no');
 
-        if ($request->filled('branch_id')) {
+        if (! StaffStockBranch::applyLockedBranch($request, $query) && $request->filled('branch_id')) {
             $query->where('branch_id', $request->query('branch_id'));
         }
         if ($request->filled('transaction_type')) {
@@ -223,7 +224,14 @@ class LedgerEntryController extends Controller
             ->where('book_type', $bookType)
             ->whereDate('entry_date', '<', $request->query('date_from'));
 
-        foreach (['branch_id', 'transaction_type', 'coa_id'] as $key) {
+        if (! StaffStockBranch::applyLockedBranch($request, $query)) {
+            foreach (['branch_id'] as $key) {
+                if ($request->filled($key)) {
+                    $query->where($key, $request->query($key));
+                }
+            }
+        }
+        foreach (['transaction_type', 'coa_id'] as $key) {
             if ($request->filled($key)) {
                 $query->where($key, $request->query($key));
             }

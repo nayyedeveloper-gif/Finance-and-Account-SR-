@@ -26,16 +26,21 @@ export function PageHeader({
         className,
       )}
     >
-      <div className="min-w-[240px] flex-1">
+      <div className="flex min-w-[240px] flex-1 flex-col gap-2">
         {eyebrow ? (
-          <p className="text-sm text-muted-foreground">{eyebrow}</p>
+          <p className="text-sm leading-relaxed text-muted-foreground">{eyebrow}</p>
         ) : null}
         <div className="flex min-w-0 items-center gap-2">
-          <h1 className="whitespace-normal break-words text-xl font-semibold">{title}</h1>
+          <h1 className="whitespace-normal break-words text-xl font-semibold leading-relaxed">
+            {title}
+          </h1>
           {badge}
         </div>
         {subtitle ? (
-          <TruncatedText multiline className="text-sm text-muted-foreground">
+          <TruncatedText
+            multiline
+            className="text-sm leading-relaxed text-muted-foreground"
+          >
             {subtitle}
           </TruncatedText>
         ) : null}

@@ -48,6 +48,10 @@ import {
 } from "lucide-react";
 import { trField } from "@/lib/i18n/i18n-store";
 import { cn } from "@/lib/utils";
+import {
+  useInventoryBranchScope,
+  useScopedBranchOptions,
+} from "@/modules/fa-sr/use-inventory-branch-scope";
 import { toast } from "sonner";
 
 export type AccountReceivableDrawerRequest = {
@@ -198,6 +202,8 @@ export function AccountReceivableDrawer({ request, onClose, onSaved }: Props) {
     loading: saving,
   } = useFaSrAccountReceivableMutations();
   const { data: branches } = useFaSrBranches();
+  const { lockedBranchId, lockedBranchLabel, isBranchLocked } =
+    useInventoryBranchScope();
   const { data: bankRows } = useFaSrAccountingMasters("bank-accounts");
   const { data: coaRows } = useFaSrAccountingMasters("chart-of-accounts");
 
@@ -212,11 +218,17 @@ export function AccountReceivableDrawer({ request, onClose, onSaved }: Props) {
     setReceiptOpen(!!request.receive);
     setReceiptDate(new Date().toISOString().slice(0, 10));
     setReceiptLines([emptyReceiptLine()]);
-    setDraft(request.id === null ? emptyDraft() : null);
+    if (request.id === null) {
+      const fresh = emptyDraft();
+      if (lockedBranchId) fresh.branch_id = lockedBranchId;
+      setDraft(fresh);
+    } else {
+      setDraft(null);
+    }
     setDirty(false);
     const t = requestAnimationFrame(() => setVisible(true));
     return () => cancelAnimationFrame(t);
-  }, [request]);
+  }, [request, lockedBranchId]);
 
   useEffect(() => {
     if (visible) return;
@@ -246,19 +258,27 @@ export function AccountReceivableDrawer({ request, onClose, onSaved }: Props) {
     setDirty(false);
   }, [row, arId]);
 
+  useEffect(() => {
+    if (!isBranchLocked || !lockedBranchId || !draft || !isNew) return;
+    if (draft.branch_id === lockedBranchId) return;
+    setDraft((d) => (d ? { ...d, branch_id: lockedBranchId } : d));
+  }, [isBranchLocked, lockedBranchId, isNew, draft?.branch_id]);
+
   const patch = (partial: Partial<Draft>) => {
     setDirty(true);
     setDraft((prev) => (prev ? { ...prev, ...partial } : prev));
   };
 
-  const branchOptions = useMemo(
-    () =>
-      (branches ?? []).map((b) => ({
-        value: b.id,
-        label: branchLabel(b),
-        searchKeywords: `${b.name} ${b.code ?? ""}`,
-      })),
-    [branches],
+  const branchOptions = useScopedBranchOptions(
+    useMemo(
+      () =>
+        (branches ?? []).map((b) => ({
+          value: b.id,
+          label: branchLabel(b),
+          searchKeywords: `${b.name} ${b.code ?? ""}`,
+        })),
+      [branches],
+    ),
   );
 
   const bankOptions = useMemo(
@@ -581,7 +601,7 @@ export function AccountReceivableDrawer({ request, onClose, onSaved }: Props) {
                     )}
                   </Field>
                   <Field label={trField("Branch")}>
-                    {editable && !invoiceLinked ? (
+                    {editable && !invoiceLinked && !isBranchLocked ? (
                       <SearchableSelect
                         value={draft.branch_id ?? ""}
                         onChange={(v) => patch({ branch_id: v || null })}
@@ -590,7 +610,14 @@ export function AccountReceivableDrawer({ request, onClose, onSaved }: Props) {
                         searchThreshold={6}
                       />
                     ) : (
-                      <ReadOnly value={row?.branch_name} />
+                      <ReadOnly
+                        value={
+                          row?.branch_name ??
+                          branchOptions.find((b) => b.value === draft.branch_id)?.label ??
+                          lockedBranchLabel ??
+                          draft.branch_id
+                        }
+                      />
                     )}
                   </Field>
                   <Field label={trField("Sale Date")}>

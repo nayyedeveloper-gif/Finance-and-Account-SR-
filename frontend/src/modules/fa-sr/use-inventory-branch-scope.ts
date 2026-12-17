@@ -43,3 +43,23 @@ export function useInventoryBranchScope() {
     };
   }, [authUser, previewUser]);
 }
+
+type BranchOption = { value: string; label: string; searchKeywords?: string };
+
+/** Narrow branch select options to the locked shop for staff. */
+export function useScopedBranchOptions(options: BranchOption[]): BranchOption[] {
+  const { lockedBranchId, lockedBranchLabel, isBranchLocked } =
+    useInventoryBranchScope();
+
+  return useMemo(() => {
+    if (!isBranchLocked || !lockedBranchId) return options;
+    const filtered = options.filter((o) => o.value === lockedBranchId);
+    if (filtered.length > 0) return filtered;
+    return [
+      {
+        value: lockedBranchId,
+        label: lockedBranchLabel?.trim() || lockedBranchId,
+      },
+    ];
+  }, [options, isBranchLocked, lockedBranchId, lockedBranchLabel]);
+}

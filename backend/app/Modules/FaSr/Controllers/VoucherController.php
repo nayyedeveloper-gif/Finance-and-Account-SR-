@@ -2,6 +2,7 @@
 
 namespace App\Modules\FaSr\Controllers;
 
+use App\Modules\FaSr\Support\StaffStockBranch;
 use App\Modules\FaSr\Support\VoucherService;
 use App\Support\OrganizationContext;
 use Illuminate\Database\Eloquent\Builder;
@@ -90,6 +91,7 @@ class VoucherController extends Controller
         $voucher = $this->orgQuery($request)
             ->with(['branch:id,name,mtl_shop_no', 'items'])
             ->findOrFail($id);
+        StaffStockBranch::abortUnlessBranchAllowed($request, $voucher->branch_id);
 
         return response()->json([
             'success' => true,
@@ -136,8 +138,12 @@ class VoucherController extends Controller
 
     public function update(Request $request, string $id)
     {
-        $validated = $this->validated($request, true);
         $voucher = $this->orgQuery($request)->findOrFail($id);
+        $locked = StaffStockBranch::lockedId($request);
+        if ($locked && (string) ($voucher->branch_id ?? '') !== $locked) {
+            abort(403, 'You can only edit vouchers for your assigned branch.');
+        }
+        $validated = $this->validated($request, true);
         $type = $this->typeOf($request);
 
         DB::transaction(function () use ($voucher, $validated, $type, $request) {
@@ -403,7 +409,7 @@ class VoucherController extends Controller
         if ($book = $request->query('book_target')) {
             $query->where('book_target', $book);
         }
-        if ($branch = $request->query('branch_id')) {
+        if (! StaffStockBranch::applyLockedBranch($request, $query) && ($branch = $request->query('branch_id'))) {
             $query->where('branch_id', $branch);
         }
         if ($paidType = $request->query('paid_type')) {
@@ -467,6 +473,12 @@ class VoucherController extends Controller
         $map = ['Cash Book' => 'cash_book', 'Director Office Book' => 'director_office_book'];
         $validated['book_target'] = $map[$validated['book_type']]
             ?? $validated['book_type'];
+
+        // Staff may only create/edit receipt & payment vouchers at their shop.
+        $locked = StaffStockBranch::lockedId($request);
+        if ($locked) {
+            $validated['branch_id'] = $locked;
+        }
 
         return $validated;
     }

@@ -54,6 +54,10 @@ import {
 } from "@/modules/fa-sr/components/voucher-drawer";
 import { trField } from "@/lib/i18n/i18n-store";
 import { cn } from "@/lib/utils";
+import {
+  useInventoryBranchScope,
+  useScopedBranchOptions,
+} from "@/modules/fa-sr/use-inventory-branch-scope";
 
 const inputCls =
   "h-9 rounded-md border border-input bg-card px-3 text-sm shadow-sm dark:bg-input/30";
@@ -115,12 +119,19 @@ interface Props {
 }
 
 export function LedgerBookView({ bookType, title, description }: Props) {
+  const { lockedBranchId, isBranchLocked } = useInventoryBranchScope();
   const { data: branches } = useFaSrBranches();
   const { data: coaRows } = useFaSrAccountingMasters("chart-of-accounts");
 
   // Filter drafts (inputs) vs applied filters (query) — applied live with a
   // short debounce so typing/selecting re-queries automatically.
   const [draft, setDraft] = useState<LedgerFilters>({});
+
+  useEffect(() => {
+    if (lockedBranchId) {
+      setDraft((d) => ({ ...d, branchId: lockedBranchId }));
+    }
+  }, [lockedBranchId]);
   const [applied, setApplied] = useState<LedgerFilters>({});
 
   useEffect(() => {
@@ -153,10 +164,12 @@ export function LedgerBookView({ bookType, title, description }: Props) {
     [branches],
   );
 
-  const branchOptions = useMemo(
-    () => (branches ?? []).map((b) => ({ value: b.id, label: branchLabel(b) })),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [branches],
+  const branchOptions = useScopedBranchOptions(
+    useMemo(
+      () => (branches ?? []).map((b) => ({ value: b.id, label: branchLabel(b) })),
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+      [branches],
+    ),
   );
 
   const coaOptions = useMemo(
@@ -179,8 +192,9 @@ export function LedgerBookView({ bookType, title, description }: Props) {
     !!applied.dateTo;
 
   const resetFilters = () => {
-    setDraft({});
-    setApplied({});
+    const base = lockedBranchId ? { branchId: lockedBranchId } : {};
+    setDraft(base);
+    setApplied(base);
     setPaymentTab("all");
   };
 
@@ -336,7 +350,11 @@ export function LedgerBookView({ bookType, title, description }: Props) {
             onChange={(v) =>
               setDraft((d) => ({ ...d, branchId: v || undefined }))
             }
-            options={[{ value: "", label: trField("All Branches") }, ...branchOptions]}
+            options={[
+              ...(isBranchLocked ? [] : [{ value: "", label: trField("All Branches") }]),
+              ...branchOptions,
+            ]}
+            disabled={isBranchLocked}
           />
         </FilterField>
         <FilterField label={trField("COA Account")}>

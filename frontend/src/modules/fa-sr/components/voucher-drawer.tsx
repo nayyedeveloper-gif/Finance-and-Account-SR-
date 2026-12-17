@@ -42,6 +42,7 @@ import {
   X,
 } from "lucide-react";
 import { trField } from "@/lib/i18n/i18n-store";
+import { useInventoryBranchScope } from "@/modules/fa-sr/use-inventory-branch-scope";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 
@@ -298,6 +299,8 @@ export function VoucherDrawer({ kind, request, onClose, onSaved }: Props) {
   const { createVoucher, updateVoucher, loading: saving } =
     useFaSrVoucherMutations(kind);
   const { data: branches } = useFaSrBranches();
+  const { lockedBranchId, lockedBranchLabel, isBranchLocked } =
+    useInventoryBranchScope();
   const { data: bankRows } = useFaSrAccountingMasters("bank-accounts");
   const { data: coaRows } = useFaSrAccountingMasters("chart-of-accounts");
 
@@ -307,12 +310,18 @@ export function VoucherDrawer({ kind, request, onClose, onSaved }: Props) {
   useEffect(() => {
     if (!request) return;
     setMode(request.id === null ? "edit" : request.mode);
-    setDraft(request.id === null ? emptyDraft() : null);
+    if (request.id === null) {
+      const fresh = emptyDraft();
+      if (lockedBranchId) fresh.branch_id = lockedBranchId;
+      setDraft(fresh);
+    } else {
+      setDraft(null);
+    }
     setDirty(false);
     setFerrs({});
     const t = requestAnimationFrame(() => setVisible(true));
     return () => cancelAnimationFrame(t);
-  }, [request]);
+  }, [request, lockedBranchId]);
 
   useEffect(() => {
     if (visible) return;
@@ -325,6 +334,13 @@ export function VoucherDrawer({ kind, request, onClose, onSaved }: Props) {
     setDraft(draftFromRow(row));
     setDirty(false);
   }, [row, voucherId]);
+
+  // Staff: receipt / payment vouchers always post at their assigned shop.
+  useEffect(() => {
+    if (!isBranchLocked || !lockedBranchId || !draft || !isNew) return;
+    if (draft.branch_id === lockedBranchId) return;
+    setDraft((d) => (d ? { ...d, branch_id: lockedBranchId } : d));
+  }, [isBranchLocked, lockedBranchId, isNew, draft?.branch_id]);
 
   const bankOptions = useMemo(
     () =>
@@ -348,14 +364,25 @@ export function VoucherDrawer({ kind, request, onClose, onSaved }: Props) {
     [coaRows],
   );
 
-  const branchOptions = useMemo(
-    () =>
-      (branches ?? []).map((b) => ({
-        value: b.id,
-        label: branchLabel(b),
-      })),
-    [branches],
-  );
+  const branchOptions = useMemo(() => {
+    const opts = (branches ?? []).map((b) => ({
+      value: b.id,
+      label: branchLabel(b),
+    }));
+    if (isBranchLocked && lockedBranchId) {
+      const filtered = opts.filter((b) => b.value === lockedBranchId);
+      if (filtered.length === 0) {
+        return [
+          {
+            value: lockedBranchId,
+            label: lockedBranchLabel?.trim() || lockedBranchId,
+          },
+        ];
+      }
+      return filtered;
+    }
+    return opts;
+  }, [branches, isBranchLocked, lockedBranchId, lockedBranchLabel]);
 
   const grandTotal = useMemo(
     () =>
@@ -570,7 +597,7 @@ export function VoucherDrawer({ kind, request, onClose, onSaved }: Props) {
                   )}
                 </Field>
                 <Field label={trField("ဆိုင်အမှတ်")} required errKey="branch" error={ferr("branch")}>
-                  {editable ? (
+                  {editable && !isBranchLocked ? (
                     <SearchableSelect
                       value={draft.branch_id ?? ""}
                       onChange={(v) => patch({ branch_id: v || null })}
@@ -580,7 +607,15 @@ export function VoucherDrawer({ kind, request, onClose, onSaved }: Props) {
                       triggerClassName={ferr("branch") ? "border-rose-500" : undefined}
                     />
                   ) : (
-                    <ReadOnly value={row?.branch_label} />
+                    <ReadOnly
+                      value={
+                        row?.branch_label ||
+                        (branchOptions.find((b) => b.value === draft.branch_id)
+                          ?.label as string) ||
+                        lockedBranchLabel ||
+                        draft.branch_id
+                      }
+                    />
                   )}
                 </Field>
                 <Field label={trField("ရက်စွဲ")} required errKey="voucher_date" error={ferr("voucher_date")}>

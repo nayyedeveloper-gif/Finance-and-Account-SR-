@@ -52,6 +52,10 @@ import {
   Trash2,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import {
+  useInventoryBranchScope,
+  useScopedBranchOptions,
+} from "@/modules/fa-sr/use-inventory-branch-scope";
 
 const inputCls =
   "h-9 rounded-md border border-input bg-card px-3 text-sm shadow-sm dark:bg-input/30";
@@ -101,8 +105,15 @@ function Th({
 }
 
 export function AdvancePaymentWorkbench() {
+  const { lockedBranchId, isBranchLocked } = useInventoryBranchScope();
   const [filters, setFilters] = useState<AdvancePaymentFilters>({});
   const [searchText, setSearchText] = useState("");
+
+  useEffect(() => {
+    if (lockedBranchId) {
+      setFilters((f) => ({ ...f, branchId: lockedBranchId }));
+    }
+  }, [lockedBranchId]);
   const [drawerReq, setDrawerReq] = useState<AdvancePaymentDrawerRequest | null>(null);
   const [settleReq, setSettleReq] = useState<AdvanceReceiptDrawerRequest | null>(null);
   const { confirm, confirmDialog } = useConfirm();
@@ -135,14 +146,16 @@ export function AdvancePaymentWorkbench() {
       },
     );
 
-  const branchOptions = useMemo(
-    () =>
-      (branches ?? []).map((b) => ({
-        value: b.id,
-        label: branchLabel(b),
-        searchKeywords: `${b.name} ${b.code ?? ""}`,
-      })),
-    [branches],
+  const branchOptions = useScopedBranchOptions(
+    useMemo(
+      () =>
+        (branches ?? []).map((b) => ({
+          value: b.id,
+          label: branchLabel(b),
+          searchKeywords: `${b.name} ${b.code ?? ""}`,
+        })),
+      [branches],
+    ),
   );
 
   const rows = data ?? [];
@@ -227,6 +240,7 @@ export function AdvancePaymentWorkbench() {
             options={branchOptions}
             placeholder="All"
             searchThreshold={6}
+            disabled={isBranchLocked}
           />
         </FilterField>
         <FilterField label="Status" className="lg:col-span-2">
@@ -268,7 +282,7 @@ export function AdvancePaymentWorkbench() {
                 className="h-9 shrink-0"
                 onClick={() => {
                   setSearchText("");
-                  setFilters({});
+                  setFilters(lockedBranchId ? { branchId: lockedBranchId } : {});
                 }}
               >
                 <RotateCcw className="mr-1.5 h-3.5 w-3.5" />

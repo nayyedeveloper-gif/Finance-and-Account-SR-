@@ -5,6 +5,7 @@ namespace App\Modules\FaSr\Controllers;
 use App\Modules\FaSr\Models\AccountReceivable;
 use App\Modules\FaSr\Models\AccountReceivableReceipt;
 use App\Modules\FaSr\Support\AccountReceivableService;
+use App\Modules\FaSr\Support\StaffStockBranch;
 use App\Support\OrganizationContext;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
@@ -63,9 +64,10 @@ class AccountReceivableController extends Controller
         ]);
     }
 
-    public function show(string $id)
+    public function show(Request $request, string $id)
     {
         $row = $this->orgQuery()->with(['branch:id,name,mtl_shop_no', 'receipts'])->findOrFail($id);
+        StaffStockBranch::abortUnlessBranchAllowed($request, $row->branch_id);
 
         return response()->json([
             'success' => true,
@@ -99,6 +101,7 @@ class AccountReceivableController extends Controller
     {
         $orgId = $this->context->organizationId();
         $row = $this->orgQuery()->findOrFail($id);
+        StaffStockBranch::abortUnlessBranchAllowed($request, $row->branch_id);
         $validated = $this->validatePayload($request, $orgId, $row->id);
 
         if ($row->sales_invoice_id) {
@@ -461,7 +464,7 @@ class AccountReceivableController extends Controller
         if ($request->filled('book_target')) {
             $query->where('book_target', $request->query('book_target'));
         }
-        if ($request->filled('branch_id')) {
+        if (! StaffStockBranch::applyLockedBranch($request, $query) && $request->filled('branch_id')) {
             $query->where('branch_id', $request->query('branch_id'));
         }
         if ($request->filled('inventory_type')) {
@@ -500,6 +503,7 @@ class AccountReceivableController extends Controller
             'sale_name' => ['nullable', 'string', 'max:160'],
             'manager' => ['nullable', 'string', 'max:160'],
         ]);
+        StaffStockBranch::forceValidatedBranch($request, $validated);
 
         return $validated;
     }

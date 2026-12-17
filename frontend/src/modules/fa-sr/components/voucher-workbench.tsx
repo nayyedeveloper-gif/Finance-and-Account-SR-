@@ -52,6 +52,10 @@ import { trField, tStatic } from "@/lib/i18n/i18n-store";
 import { api } from "@/lib/api";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
+import {
+  useInventoryBranchScope,
+  useScopedBranchOptions,
+} from "@/modules/fa-sr/use-inventory-branch-scope";
 
 const inputCls =
   "h-9 rounded-md border border-input bg-card px-3 text-sm shadow-sm dark:bg-input/30";
@@ -109,8 +113,15 @@ export function VoucherWorkbench({ kind }: { kind: FaSrVoucherKind }) {
   const moduleName = isReceipt ? "Receipt Voucher" : "Payment Voucher";
   const partyCol = isReceipt ? "ငွေသွင်းသူအမည်" : "ငွေထုတ်သူအမည်";
 
+  const { lockedBranchId, isBranchLocked } = useInventoryBranchScope();
   const [filters, setFilters] = useState<VoucherFilters>({});
   const [searchText, setSearchText] = useState("");
+
+  useEffect(() => {
+    if (lockedBranchId) {
+      setFilters((f) => ({ ...f, branchId: lockedBranchId }));
+    }
+  }, [lockedBranchId]);
   const [drawerReq, setDrawerReq] = useState<VoucherDrawerRequest | null>(null);
   const { confirm, confirmDialog } = useConfirm();
 
@@ -150,14 +161,16 @@ export function VoucherWorkbench({ kind }: { kind: FaSrVoucherKind }) {
       },
     );
 
-  const branchOptions = useMemo(
-    () =>
-      (branches ?? []).map((b) => ({
-        value: b.id,
-        label: branchLabel(b),
-        searchKeywords: `${b.name} ${b.code ?? ""}`,
-      })),
-    [branches],
+  const branchOptions = useScopedBranchOptions(
+    useMemo(
+      () =>
+        (branches ?? []).map((b) => ({
+          value: b.id,
+          label: branchLabel(b),
+          searchKeywords: `${b.name} ${b.code ?? ""}`,
+        })),
+      [branches],
+    ),
   );
 
   const rows = data ?? [];
@@ -352,6 +365,7 @@ export function VoucherWorkbench({ kind }: { kind: FaSrVoucherKind }) {
             options={branchOptions}
             placeholder={trField("All")}
             searchThreshold={6}
+            disabled={isBranchLocked}
           />
         </FilterField>
         <FilterField label={trField("Paid Type")} className="lg:col-span-2">
@@ -397,7 +411,7 @@ export function VoucherWorkbench({ kind }: { kind: FaSrVoucherKind }) {
                 className="h-9 shrink-0"
                 onClick={() => {
                   setSearchText("");
-                  setFilters({});
+                  setFilters(lockedBranchId ? { branchId: lockedBranchId } : {});
                 }}
               >
                 <RotateCcw className="mr-1.5 h-3.5 w-3.5" />
