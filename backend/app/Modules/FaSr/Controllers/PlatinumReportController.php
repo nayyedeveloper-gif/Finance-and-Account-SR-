@@ -87,7 +87,11 @@ class PlatinumReportController extends Controller
 
         $ctx = $this->resolveContext($request);
         $meta = $ctx['meta'];
-        $rows = $this->sheetRows($no, $ctx);
+        $section = strtolower((string) $request->query('section', ''));
+        if ($section !== '' && ! in_array($section, ['qty', 'amount'], true)) {
+            abort(422, 'section must be qty or amount');
+        }
+        $rows = $this->sheetRows($no, $ctx, $section);
 
         $format = strtolower((string) $request->query('format', 'xlsx'));
         if (! in_array($format, ['xlsx', 'csv'], true)) {
@@ -97,7 +101,8 @@ class PlatinumReportController extends Controller
         $rangeSlug = ($meta['from_date'] ?? $meta['date']) === ($meta['to_date'] ?? $meta['date'])
             ? ($meta['to_date'] ?? $meta['date'])
             : ($meta['from_date'] ?? $meta['date']).'_to_'.($meta['to_date'] ?? $meta['date']);
-        $filename = sprintf('Platinum_Report-%d_%s.%s', $no, $rangeSlug, $format);
+        $sectionSuffix = ($no === 2 && $section !== '') ? "_{$section}" : '';
+        $filename = sprintf('Platinum_Report-%d%s_%s.%s', $no, $sectionSuffix, $rangeSlug, $format);
         $book = new Spreadsheet;
         $sheet = $book->getActiveSheet();
         foreach ($rows as $r => $columns) {
@@ -724,14 +729,14 @@ class PlatinumReportController extends Controller
         ];
     }
 
-    private function sheetRows(int $no, array $ctx): array
+    private function sheetRows(int $no, array $ctx, string $section = ''): array
     {
         $meta = $ctx['meta'];
         $header = $meta['company'].' ၊ '.$meta['branch_label'];
 
         return match ($no) {
             1 => $this->sheetWeightRange($header, $meta, $this->buildWeightRange($ctx)),
-            2 => $this->sheetMovement($header, $meta, $this->buildMovement($ctx)),
+            2 => $this->sheetMovement($header, $meta, $this->buildMovement($ctx), $section),
             3 => $this->sheetBalance($header, $meta, $this->buildBalance($ctx)),
         };
     }
@@ -758,7 +763,7 @@ class PlatinumReportController extends Controller
         return $rows;
     }
 
-    private function sheetMovement(string $header, array $meta, array $d): array
+    private function sheetMovement(string $header, array $meta, array $d, string $section = ''): array
     {
         $build = function (string $title, array $rowsData, array $grand, string $open, string $close) use ($header, $meta, $d) {
             $rows = [];
@@ -792,12 +797,17 @@ class PlatinumReportController extends Controller
             return $rows;
         };
 
-        return [
-            ...$build($d['qty_title'], $d['qty_rows'], $d['qty_grand_total'], 'Opening Qty', 'Closing Qty'),
-            [],
-            ['အထက်ဖော်ပြပါ Report အတိုင်း Weight (Gram) Report ပါလုပ်ဆောင်ရန်'],
-            ...$build($d['amount_title'], $d['amount_rows'], $d['amount_grand_total'], 'Opening Gram', 'Closing Gram'),
-        ];
+        $qty = $build($d['qty_title'], $d['qty_rows'], $d['qty_grand_total'], 'Opening Qty', 'Closing Qty');
+        $amount = $build($d['amount_title'], $d['amount_rows'], $d['amount_grand_total'], 'Opening Gram', 'Closing Gram');
+
+        if ($section === 'qty') {
+            return $qty;
+        }
+        if ($section === 'amount') {
+            return $amount;
+        }
+
+        return [...$qty, [], ...$amount];
     }
 
     private function sheetBalance(string $header, array $meta, array $d): array

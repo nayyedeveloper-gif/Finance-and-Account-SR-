@@ -25,7 +25,11 @@ import type {
   FaSrReportMovementRow,
   FaSrReportPriceRangeData,
 } from "@/modules/fa-sr/types";
-import { printDiamondReport, printPlatinumReport } from "@/modules/fa-sr/components/reports-print";
+import {
+  printDiamondReport,
+  printPlatinumReport,
+  type Report2Section,
+} from "@/modules/fa-sr/components/reports-print";
 import {
   filterMovementRows,
   filterPriceRangeRows,
@@ -218,6 +222,49 @@ function SignatureFooter({ labels }: { labels: string[] }) {
           {s}
         </div>
       ))}
+    </div>
+  );
+}
+
+/** Title + Excel Export / Print sitting directly above each report table. */
+function ReportSectionBar({
+  title,
+  onExport,
+  onPrint,
+  exportBusy,
+  disabled,
+}: {
+  title: string;
+  onExport: () => void;
+  onPrint: () => void;
+  exportBusy?: boolean;
+  disabled?: boolean;
+}) {
+  return (
+    <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+      <h3 className="text-sm font-semibold leading-snug">{title}</h3>
+      <div className="flex shrink-0 items-center gap-2">
+        <Button
+          type="button"
+          size="sm"
+          className="bg-teal-600 text-white hover:bg-teal-700"
+          disabled={disabled || exportBusy}
+          onClick={onExport}
+        >
+          <Download className="mr-1.5 h-3.5 w-3.5" />
+          Excel Export
+        </Button>
+        <Button
+          type="button"
+          size="sm"
+          className="bg-slate-700 text-white hover:bg-slate-800"
+          disabled={disabled}
+          onClick={onPrint}
+        >
+          <Printer className="mr-1.5 h-3.5 w-3.5" />
+          Print
+        </Button>
+      </div>
     </div>
   );
 }
@@ -837,29 +884,37 @@ export function ReportsWorkbench() {
     date: toDate,
   };
 
-  const onExport = () => {
+  const onExport = (section?: Report2Section) => {
+    const sectionSuffix = report === 2 && section ? `_${section}` : "";
     if (isPlatinum) {
       void exportFile(
         `/fa-sr/reports/platinum/${report}/export`,
-        `Platinum_Report-${report}_${exportRangeSlug}`,
+        `Platinum_Report-${report}${sectionSuffix}_${exportRangeSlug}`,
         {
           ...sharedExportParams,
           ...(report === 3 && gramPriceInput !== "" ? { gram_price: gramPriceInput } : {}),
+          ...(report === 2 && section ? { section } : {}),
         },
       );
       return;
     }
     void exportFile(
       `/fa-sr/reports/diamond/${report}/export`,
-      `Diamond_Report-${report}_${exportRangeSlug}`,
-      sharedExportParams,
+      `Diamond_Report-${report}${sectionSuffix}_${exportRangeSlug}`,
+      {
+        ...sharedExportParams,
+        ...(report === 2 && section ? { section } : {}),
+      },
     );
   };
 
-  const onPrint = () => {
+  const onPrint = (section?: Report2Section) => {
     if (!payload) return;
-    if (isPlatinum) printPlatinumReport(report, payload as FaSrPlatinumReportPayload);
-    else printDiamondReport(report, payload as FaSrDiamondReportPayload);
+    if (isPlatinum) {
+      printPlatinumReport(report, payload as FaSrPlatinumReportPayload, section ? { section } : undefined);
+      return;
+    }
+    printDiamondReport(report, payload as FaSrDiamondReportPayload, section ? { section } : undefined);
   };
 
   return (
@@ -905,18 +960,6 @@ export function ReportsWorkbench() {
               </span>
             ) : null}
           </span>
-        }
-        actions={
-          <div className="flex flex-wrap items-center justify-end gap-2">
-            <Button type="button" variant="outline" size="sm" disabled={exportBusy || loading || !payload} onClick={onExport}>
-              <Download className="mr-1.5 h-3.5 w-3.5" />
-              Export Excel
-            </Button>
-            <Button type="button" variant="outline" size="sm" disabled={loading || !payload} onClick={onPrint}>
-              <Printer className="mr-1.5 h-3.5 w-3.5" />
-              Print Report
-            </Button>
-          </div>
         }
       />
 
@@ -1049,32 +1092,95 @@ export function ReportsWorkbench() {
         </div>
       ) : !data ? null : (
         <>
-          {report === 1 ? <PriceRangeTable d={data as FaSrReportPriceRangeData} /> : null}
-          {report === 2 ? <MovementView d={data as FaSrReportMovementData} /> : null}
-          {report === 3 && isDiamond ? <BalanceTable d={data as FaSrReportBalanceData} /> : null}
-          {report === 3 && isPlatinum ? <PlatinumBalanceTable d={data as FaSrPlatinumBalanceData} /> : null}
-          <SignatureFooter labels={SIGS[report]} />
+          {report === 1 ? (
+            <div>
+              <ReportSectionBar
+                title={titles[1]}
+                onExport={() => onExport()}
+                onPrint={() => onPrint()}
+                exportBusy={exportBusy}
+                disabled={loading || !payload}
+              />
+              <PriceRangeTable d={data as FaSrReportPriceRangeData} />
+              <SignatureFooter labels={SIGS[1]} />
+            </div>
+          ) : null}
+          {report === 2 ? (
+            <MovementView
+              d={data as FaSrReportMovementData}
+              onExportSection={(section) => onExport(section)}
+              onPrintSection={(section) => onPrint(section)}
+              exportBusy={exportBusy}
+              disabled={loading || !payload}
+            />
+          ) : null}
+          {report === 3 && isDiamond ? (
+            <div>
+              <ReportSectionBar
+                title={titles[3]}
+                onExport={() => onExport()}
+                onPrint={() => onPrint()}
+                exportBusy={exportBusy}
+                disabled={loading || !payload}
+              />
+              <BalanceTable d={data as FaSrReportBalanceData} />
+              <SignatureFooter labels={SIGS[3]} />
+            </div>
+          ) : null}
+          {report === 3 && isPlatinum ? (
+            <div>
+              <ReportSectionBar
+                title={titles[3]}
+                onExport={() => onExport()}
+                onPrint={() => onPrint()}
+                exportBusy={exportBusy}
+                disabled={loading || !payload}
+              />
+              <PlatinumBalanceTable d={data as FaSrPlatinumBalanceData} />
+              <SignatureFooter labels={SIGS[3]} />
+            </div>
+          ) : null}
         </>
       )}
     </div>
   );
 }
 
-function MovementView({ d }: { d: FaSrReportMovementData }) {
+function MovementView({
+  d,
+  onExportSection,
+  onPrintSection,
+  exportBusy,
+  disabled,
+}: {
+  d: FaSrReportMovementData;
+  onExportSection: (section: Report2Section) => void;
+  onPrintSection: (section: Report2Section) => void;
+  exportBusy: boolean;
+  disabled: boolean;
+}) {
   const isGram = d.value_label === "Gram";
   return (
-    <div className="space-y-6">
+    <div className="space-y-8">
       <div>
-        <h3 className="mb-2 text-sm font-semibold">{d.qty_title}</h3>
+        <ReportSectionBar
+          title={d.qty_title}
+          onExport={() => onExportSection("qty")}
+          onPrint={() => onPrintSection("qty")}
+          exportBusy={exportBusy}
+          disabled={disabled}
+        />
         <MovementTable d={d} rows={d.qty_rows} grand={d.qty_grand_total} openLabel="Opening Qty" closeLabel="Closing Qty" />
+        <SignatureFooter labels={SIGS[2]} />
       </div>
       <div>
-        <p className="mb-1 text-xs italic text-muted-foreground">
-          {isGram
-            ? "အထက်ဖော်ပြပါ Report အတိုင်း Weight (Gram) Report ပါလုပ်ဆောင်ရန်"
-            : "အထက်ဖော်ပြပါ Report အတိုင်း Amount (Value) Report ပါလုပ်ဆောင်ရန်"}
-        </p>
-        <h3 className="mb-2 text-sm font-semibold">{d.amount_title}</h3>
+        <ReportSectionBar
+          title={d.amount_title}
+          onExport={() => onExportSection("amount")}
+          onPrint={() => onPrintSection("amount")}
+          exportBusy={exportBusy}
+          disabled={disabled}
+        />
         <MovementTable
           d={d}
           rows={d.amount_rows}
@@ -1082,6 +1188,7 @@ function MovementView({ d }: { d: FaSrReportMovementData }) {
           openLabel={isGram ? "Opening Gram" : "Opening Amount"}
           closeLabel={isGram ? "Closing Gram" : "Closing Amount"}
         />
+        <SignatureFooter labels={SIGS[2]} />
       </div>
     </div>
   );

@@ -157,10 +157,14 @@ function openPrint(meta: FaSrDiamondReportPayload["meta"], content: string): voi
   w.print();
 }
 
+/** Report-2 section: qty table vs amount/gram table (separate print/export). */
+export type Report2Section = "qty" | "amount";
+
 /** Opens a print window for the active Diamond report (Report-1/2/3). */
 export function printDiamondReport(
   report: 1 | 2 | 3,
   payload: FaSrDiamondReportPayload,
+  opts?: { section?: Report2Section },
 ): void {
   const { meta, data } = payload;
   let content = "";
@@ -172,13 +176,16 @@ export function printDiamondReport(
       + signatures(["Prepared By", "Checked By", "Reviewed By", "Approved By"]);
   } else if (report === 2) {
     const d = data as FaSrReportMovementData;
-    content = head(meta, d.qty_title)
-      + movementTable(d, d.qty_rows, d.qty_grand_total, "Opening Qty", "Closing Qty")
-      + signatures(["Prepared By", "Checked By", "Reviewed By"])
-      + `<div class="note">အထက်ဖော်ပြပါ Report အတိုင်း Amount (Value) Report ပါလုပ်ဆောင်ရန်</div>`
-      + `<div class="section-title">${esc(d.amount_title)}</div>`
-      + movementTable(d, d.amount_rows, d.amount_grand_total, "Opening Amount", "Closing Amount")
-      + signatures(["Prepared By", "Checked By", "Reviewed By"]);
+    const section = opts?.section ?? "qty";
+    if (section === "amount") {
+      content = head(meta, d.amount_title)
+        + movementTable(d, d.amount_rows, d.amount_grand_total, "Opening Amount", "Closing Amount")
+        + signatures(["Prepared By", "Checked By", "Reviewed By"]);
+    } else {
+      content = head(meta, d.qty_title)
+        + movementTable(d, d.qty_rows, d.qty_grand_total, "Opening Qty", "Closing Qty")
+        + signatures(["Prepared By", "Checked By", "Reviewed By"]);
+    }
   } else {
     const d = data as FaSrReportBalanceData;
     content = head(meta, "Daily Stock Balance Report")
@@ -193,6 +200,7 @@ export function printDiamondReport(
 export function printPlatinumReport(
   report: 1 | 2 | 3,
   payload: FaSrPlatinumReportPayload,
+  opts?: { section?: Report2Section },
 ): void {
   const { meta, data } = payload;
   let content = "";
@@ -204,13 +212,16 @@ export function printPlatinumReport(
       + signatures(["Prepared By", "Checked By", "Reviewed By", "Approved By"]);
   } else if (report === 2) {
     const d = data as FaSrReportMovementData;
-    content = head(meta, d.qty_title)
-      + movementTable(d, d.qty_rows, d.qty_grand_total, "Opening Qty", "Closing Qty")
-      + signatures(["Prepared By", "Checked By", "Reviewed By"])
-      + `<div class="note">အထက်ဖော်ပြပါ Report အတိုင်း Weight (Gram) Report ပါလုပ်ဆောင်ရန်</div>`
-      + `<div class="section-title">${esc(d.amount_title)}</div>`
-      + movementTable(d, d.amount_rows, d.amount_grand_total, "Opening Gram", "Closing Gram")
-      + signatures(["Prepared By", "Checked By", "Reviewed By"]);
+    const section = opts?.section ?? "qty";
+    if (section === "amount") {
+      content = head(meta, d.amount_title)
+        + movementTable(d, d.amount_rows, d.amount_grand_total, "Opening Gram", "Closing Gram")
+        + signatures(["Prepared By", "Checked By", "Reviewed By"]);
+    } else {
+      content = head(meta, d.qty_title)
+        + movementTable(d, d.qty_rows, d.qty_grand_total, "Opening Qty", "Closing Qty")
+        + signatures(["Prepared By", "Checked By", "Reviewed By"]);
+    }
   } else {
     const d = data as FaSrPlatinumBalanceData;
     const price = d.gram_price ?? meta.gram_price ?? 0;

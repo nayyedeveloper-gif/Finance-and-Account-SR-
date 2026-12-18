@@ -86,7 +86,11 @@ class DiamondReportController extends Controller
 
         $ctx = $this->resolveContext($request);
         $meta = $ctx['meta'];
-        $rows = $this->sheetRows($no, $ctx);
+        $section = strtolower((string) $request->query('section', ''));
+        if ($section !== '' && ! in_array($section, ['qty', 'amount'], true)) {
+            abort(422, 'section must be qty or amount');
+        }
+        $rows = $this->sheetRows($no, $ctx, $section);
 
         $format = strtolower((string) $request->query('format', 'xlsx'));
         if (! in_array($format, ['xlsx', 'csv'], true)) {
@@ -96,7 +100,8 @@ class DiamondReportController extends Controller
         $rangeSlug = ($meta['from_date'] ?? $meta['date']) === ($meta['to_date'] ?? $meta['date'])
             ? ($meta['to_date'] ?? $meta['date'])
             : ($meta['from_date'] ?? $meta['date']).'_to_'.($meta['to_date'] ?? $meta['date']);
-        $filename = sprintf('Diamond_Report-%d_%s.%s', $no, $rangeSlug, $format);
+        $sectionSuffix = ($no === 2 && $section !== '') ? "_{$section}" : '';
+        $filename = sprintf('Diamond_Report-%d%s_%s.%s', $no, $sectionSuffix, $rangeSlug, $format);
         $book = new Spreadsheet;
         $sheet = $book->getActiveSheet();
         foreach ($rows as $r => $columns) {
@@ -778,14 +783,14 @@ class DiamondReportController extends Controller
     /*  Excel export rows                                                  */
     /* ------------------------------------------------------------------ */
 
-    private function sheetRows(int $no, array $ctx): array
+    private function sheetRows(int $no, array $ctx, string $section = ''): array
     {
         $meta = $ctx['meta'];
         $header = $meta['company'].' ၊ '.$meta['branch_label'];
 
         return match ($no) {
             1 => $this->sheetPriceRange($header, $meta, $this->buildPriceRange($ctx)),
-            2 => $this->sheetMovement($header, $meta, $this->buildMovement($ctx)),
+            2 => $this->sheetMovement($header, $meta, $this->buildMovement($ctx), $section),
             3 => $this->sheetBalance($header, $meta, $this->buildBalance($ctx)),
         };
     }
@@ -812,7 +817,7 @@ class DiamondReportController extends Controller
         return $rows;
     }
 
-    private function sheetMovement(string $header, array $meta, array $d): array
+    private function sheetMovement(string $header, array $meta, array $d, string $section = ''): array
     {
         $build = function (string $title, array $rowsData, array $grand) use ($header, $meta, $d) {
             $rows = [];
@@ -846,12 +851,17 @@ class DiamondReportController extends Controller
             return $rows;
         };
 
-        return [
-            ...$build($d['qty_title'], $d['qty_rows'], $d['qty_grand_total']),
-            [],
-            ['အထက်ဖော်ပြပါ Report အတိုင်း Amount (Value) Report ပါလုပ်ဆောင်ရန်'],
-            ...$build($d['amount_title'], $d['amount_rows'], $d['amount_grand_total']),
-        ];
+        $qty = $build($d['qty_title'], $d['qty_rows'], $d['qty_grand_total']);
+        $amount = $build($d['amount_title'], $d['amount_rows'], $d['amount_grand_total']);
+
+        if ($section === 'qty') {
+            return $qty;
+        }
+        if ($section === 'amount') {
+            return $amount;
+        }
+
+        return [...$qty, [], ...$amount];
     }
 
     private function sheetBalance(string $header, array $meta, array $d): array
