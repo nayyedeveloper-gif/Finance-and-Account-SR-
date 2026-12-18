@@ -724,7 +724,7 @@ class PlatinumReportController extends Controller
 
         return [
             'gram_price' => $price,
-            'rows' => $rows,
+            'rows' => array_values(array_filter($rows, fn ($r) => $this->balanceRowHasData($r))),
             'grand_total' => $grand,
         ];
     }
@@ -817,12 +817,16 @@ class PlatinumReportController extends Controller
         $rows[] = [self::TITLES[3], '1 Gram Price', $this->num($d['gram_price'] ?? $meta['gram_price'] ?? 0)];
         $rows[] = ['Item Category', 'Platinum', '', 'Total', ''];
         $rows[] = ['', 'Qty', 'Gram', 'Qty', 'Amount'];
-        foreach ($d['rows'] as $r) {
-            $rows[] = [
-                $r['category'],
-                $this->num($r['platinum']['qty']), $this->num($r['platinum']['gram']),
-                $this->num($r['total']['qty']), $this->num($r['total']['amount']),
-            ];
+        if ($d['rows'] === []) {
+            $rows[] = [self::EMPTY_MESSAGE];
+        } else {
+            foreach ($d['rows'] as $r) {
+                $rows[] = [
+                    $r['category'],
+                    $this->num($r['platinum']['qty']), $this->num($r['platinum']['gram']),
+                    $this->num($r['total']['qty']), $this->num($r['total']['amount']),
+                ];
+            }
         }
         $g = $d['grand_total'];
         $rows[] = [
@@ -882,6 +886,21 @@ class PlatinumReportController extends Controller
             if ($this->isNonZero($v)) {
                 return true;
             }
+        }
+
+        return false;
+    }
+
+    /** Report-3: keep categories with any non-zero closing Qty / Gram / Amount. */
+    private function balanceRowHasData(array $r): bool
+    {
+        if (
+            $this->isNonZero($r['platinum']['qty'] ?? 0)
+            || $this->isNonZero($r['platinum']['gram'] ?? 0)
+            || $this->isNonZero($r['total']['qty'] ?? 0)
+            || $this->isNonZero($r['total']['amount'] ?? 0)
+        ) {
+            return true;
         }
 
         return false;

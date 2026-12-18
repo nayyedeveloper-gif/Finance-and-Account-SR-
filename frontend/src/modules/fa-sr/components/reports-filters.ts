@@ -1,4 +1,6 @@
 import type {
+  FaSrPlatinumBalanceRow,
+  FaSrReportBalanceRow,
   FaSrReportMovementRow,
   FaSrReportPriceRangeData,
 } from "@/modules/fa-sr/types";
@@ -47,6 +49,35 @@ export function filterMovementRows(
   rows: FaSrReportMovementRow[],
 ): FaSrReportMovementRow[] {
   return rows.filter(movementRowHasData);
+}
+
+/** Report-3 Diamond: keep categories with any non-zero closing Qty / Amount. */
+export function diamondBalanceRowHasData(r: FaSrReportBalanceRow): boolean {
+  return (["diamond", "gia", "gem", "total"] as const).some(
+    (k) => isNonZero(r[k].qty) || isNonZero(r[k].amount),
+  );
+}
+
+export function filterDiamondBalanceRows(
+  rows: FaSrReportBalanceRow[],
+): FaSrReportBalanceRow[] {
+  return rows.filter(diamondBalanceRowHasData);
+}
+
+/** Report-3 Platinum: keep categories with any non-zero closing Qty / Gram / Amount. */
+export function platinumBalanceRowHasData(r: FaSrPlatinumBalanceRow): boolean {
+  return (
+    isNonZero(r.platinum.qty) ||
+    isNonZero(r.platinum.gram) ||
+    isNonZero(r.total.qty) ||
+    isNonZero(r.total.amount)
+  );
+}
+
+export function filterPlatinumBalanceRows(
+  rows: FaSrPlatinumBalanceRow[],
+): FaSrPlatinumBalanceRow[] {
+  return rows.filter(platinumBalanceRowHasData);
 }
 
 /**

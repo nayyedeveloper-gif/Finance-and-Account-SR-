@@ -776,7 +776,10 @@ class DiamondReportController extends Controller
             }
         }
 
-        return ['rows' => $rows, 'grand_total' => $grand];
+        return [
+            'rows' => array_values(array_filter($rows, fn ($r) => $this->balanceRowHasData($r))),
+            'grand_total' => $grand,
+        ];
     }
 
     /* ------------------------------------------------------------------ */
@@ -871,12 +874,16 @@ class DiamondReportController extends Controller
         $rows[] = [self::TITLES[3]];
         $rows[] = ['Item Category', 'Diamond', '', 'Diamond (GIA)', '', 'Gem', '', 'Total', ''];
         $rows[] = ['', 'Qty', 'Amount', 'Qty', 'Amount', 'Qty', 'Amount', 'Qty', 'Amount'];
-        foreach ($d['rows'] as $r) {
-            $rows[] = [$r['category'],
-                $this->num($r['diamond']['qty']), $this->num($r['diamond']['amount']),
-                $this->num($r['gia']['qty']), $this->num($r['gia']['amount']),
-                $this->num($r['gem']['qty']), $this->num($r['gem']['amount']),
-                $this->num($r['total']['qty']), $this->num($r['total']['amount'])];
+        if ($d['rows'] === []) {
+            $rows[] = [self::EMPTY_MESSAGE];
+        } else {
+            foreach ($d['rows'] as $r) {
+                $rows[] = [$r['category'],
+                    $this->num($r['diamond']['qty']), $this->num($r['diamond']['amount']),
+                    $this->num($r['gia']['qty']), $this->num($r['gia']['amount']),
+                    $this->num($r['gem']['qty']), $this->num($r['gem']['amount']),
+                    $this->num($r['total']['qty']), $this->num($r['total']['amount'])];
+            }
         }
         $g = $d['grand_total'];
         $rows[] = ['Grand Total',
@@ -934,6 +941,18 @@ class DiamondReportController extends Controller
         }
         foreach ($r['sale'] ?? [] as $v) {
             if ($this->isNonZero($v)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /** Report-3: keep categories with any non-zero closing Qty / Amount. */
+    private function balanceRowHasData(array $r): bool
+    {
+        foreach (['diamond', 'gia', 'gem', 'total'] as $k) {
+            if ($this->isNonZero($r[$k]['qty'] ?? 0) || $this->isNonZero($r[$k]['amount'] ?? 0)) {
                 return true;
             }
         }

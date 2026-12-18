@@ -31,7 +31,9 @@ import {
   type Report2Section,
 } from "@/modules/fa-sr/components/reports-print";
 import {
+  filterDiamondBalanceRows,
   filterMovementRows,
+  filterPlatinumBalanceRows,
   filterPriceRangeRows,
   REPORT_EMPTY_MESSAGE,
   visibleMovementBranches,
@@ -607,6 +609,7 @@ function MovementTable({
 /* ---------------------------------------------------------------- */
 
 function BalanceTable({ d }: { d: FaSrReportBalanceData }) {
+  const rows = filterDiamondBalanceRows(d.rows);
   const groups = [
     { label: "Diamond", hd: HD_SKY, bg: C_SKY, val: "" },
     { label: "Diamond (GIA)", hd: HD_INDIGO, bg: C_INDIGO, val: "" },
@@ -639,15 +642,23 @@ function BalanceTable({ d }: { d: FaSrReportBalanceData }) {
         </TableRow>
       </thead>
       <TableBody>
-        {d.rows.map((r) => (
-          <TableRow key={r.category}>
-            <TableCell className={cn(TD_FIRST, "text-sm font-medium")}>{r.category}</TableCell>
-            {cells(r.diamond, C_SKY, "")}
-            {cells(r.gia, C_INDIGO, "")}
-            {cells(r.gem, C_TEAL, "")}
-            {cells(r.total, C_CLOSE, V_BLUE, true)}
+        {rows.length === 0 ? (
+          <TableRow>
+            <TableCell colSpan={9} className="py-6 text-center text-sm text-muted-foreground">
+              {REPORT_EMPTY_MESSAGE}
+            </TableCell>
           </TableRow>
-        ))}
+        ) : (
+          rows.map((r) => (
+            <TableRow key={r.category}>
+              <TableCell className={cn(TD_FIRST, "text-sm font-medium")}>{r.category}</TableCell>
+              {cells(r.diamond, C_SKY, "")}
+              {cells(r.gia, C_INDIGO, "")}
+              {cells(r.gem, C_TEAL, "")}
+              {cells(r.total, C_CLOSE, V_BLUE, true)}
+            </TableRow>
+          ))
+        )}
         <TableRow className={GT_ROW}>
           <TableCell className={cn(TD_FIRST_GT, "text-sm")}>Grand Total</TableCell>
           {cells(d.grand_total.diamond, C_SKY, "", true)}
@@ -661,6 +672,7 @@ function BalanceTable({ d }: { d: FaSrReportBalanceData }) {
 }
 
 function PlatinumBalanceTable({ d }: { d: FaSrPlatinumBalanceData }) {
+  const rows = filterPlatinumBalanceRows(d.rows);
   const ptCells = (v: { qty: number; gram: number }, bold = false) => (
     <>
       <TableCell className={cn(C_SKY, "text-right text-sm", bold && "font-semibold")}>{cell(v.qty)}</TableCell>
@@ -693,13 +705,21 @@ function PlatinumBalanceTable({ d }: { d: FaSrPlatinumBalanceData }) {
         </TableRow>
       </thead>
       <TableBody>
-        {d.rows.map((r) => (
-          <TableRow key={r.category}>
-            <TableCell className={cn(TD_FIRST, "text-sm font-medium")}>{r.category}</TableCell>
-            {ptCells(r.platinum)}
-            {totalCells(r.total, true)}
+        {rows.length === 0 ? (
+          <TableRow>
+            <TableCell colSpan={5} className="py-6 text-center text-sm text-muted-foreground">
+              {REPORT_EMPTY_MESSAGE}
+            </TableCell>
           </TableRow>
-        ))}
+        ) : (
+          rows.map((r) => (
+            <TableRow key={r.category}>
+              <TableCell className={cn(TD_FIRST, "text-sm font-medium")}>{r.category}</TableCell>
+              {ptCells(r.platinum)}
+              {totalCells(r.total, true)}
+            </TableRow>
+          ))
+        )}
         <TableRow className={GT_ROW}>
           <TableCell className={cn(TD_FIRST_GT, "text-sm")}>Grand Total</TableCell>
           {ptCells(d.grand_total.platinum, true)}

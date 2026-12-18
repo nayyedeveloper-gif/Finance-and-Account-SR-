@@ -8,7 +8,9 @@ import type {
   FaSrReportPriceRangeData,
 } from "@/modules/fa-sr/types";
 import {
+  filterDiamondBalanceRows,
   filterMovementRows,
+  filterPlatinumBalanceRows,
   filterPriceRangeRows,
   REPORT_EMPTY_MESSAGE,
   visibleMovementBranches,
@@ -117,11 +119,16 @@ function movementTable(
 function balanceTable(d: FaSrReportBalanceData): string {
   const cell = (v: { qty: number; amount: number }) =>
     `<td class="num">${fmt(v.qty)}</td><td class="num">${fmt(v.amount)}</td>`;
-  const body = d.rows
-    .map(
-      (r) => `<tr><td class="cat">${esc(r.category)}</td>${cell(r.diamond)}${cell(r.gia)}${cell(r.gem)}${cell(r.total)}</tr>`,
-    )
-    .join("");
+  const rows = filterDiamondBalanceRows(d.rows);
+  const body =
+    rows.length === 0
+      ? `<tr><td colspan="9" style="text-align:center;padding:12px">${esc(REPORT_EMPTY_MESSAGE)}</td></tr>`
+      : rows
+          .map(
+            (r) =>
+              `<tr><td class="cat">${esc(r.category)}</td>${cell(r.diamond)}${cell(r.gia)}${cell(r.gem)}${cell(r.total)}</tr>`,
+          )
+          .join("");
   const g = d.grand_total;
   return `<table>
     <thead><tr><th class="cat">Item Category</th><th colspan="2">Diamond</th><th colspan="2">Diamond (GIA)</th><th colspan="2">Gem</th><th colspan="2">Total</th></tr>
@@ -136,9 +143,13 @@ function platinumBalanceTable(d: FaSrPlatinumBalanceData): string {
     `<td class="num">${fmt(v.qty)}</td><td class="num">${fmt(v.gram)}</td>`;
   const cellTot = (v: { qty: number; amount: number }) =>
     `<td class="num">${fmt(v.qty)}</td><td class="num">${fmt(v.amount)}</td>`;
-  const body = d.rows
-    .map((r) => `<tr><td class="cat">${esc(r.category)}</td>${cellPt(r.platinum)}${cellTot(r.total)}</tr>`)
-    .join("");
+  const rows = filterPlatinumBalanceRows(d.rows);
+  const body =
+    rows.length === 0
+      ? `<tr><td colspan="5" style="text-align:center;padding:12px">${esc(REPORT_EMPTY_MESSAGE)}</td></tr>`
+      : rows
+          .map((r) => `<tr><td class="cat">${esc(r.category)}</td>${cellPt(r.platinum)}${cellTot(r.total)}</tr>`)
+          .join("");
   const g = d.grand_total;
   return `<table>
     <thead><tr><th class="cat">Item Category</th><th colspan="2">Platinum</th><th colspan="2">Total</th></tr>
