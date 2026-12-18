@@ -7,7 +7,6 @@ import type { FaSrBranch, FaSrPlatinumStockTransfer, FaSrPlatinumStockTransferIt
 import { FilterBar, FilterField } from "@/components/layout/filter-bar";
 import { PageHeader } from "@/components/layout/page-header";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import {
   Select,
   SelectContent,
@@ -323,6 +322,13 @@ export function PlatinumTransferHistoryWorkbench() {
         eyebrow={t("nav.faSrTransferHistory")}
         title={t("faSr.platinumStockTransferHistoryTitle")}
         subtitle={t("faSr.platinumStockTransferHistoryDesc")}
+        badge={
+          isBranchLocked ? (
+            <span className="inline-flex max-w-full truncate rounded-md border border-border/80 bg-muted/50 px-2.5 py-1 text-xs font-medium text-foreground">
+              {trField("Branch")}: {scopeLabel || lockedBranchId}
+            </span>
+          ) : null
+        }
         actions={
           <Button
             variant="outline"
@@ -338,126 +344,146 @@ export function PlatinumTransferHistoryWorkbench() {
       />
 
       <FilterBar>
-          <FilterField label={t("common.search")}>
-            <Input
-              id="th-search"
-              placeholder={t("faSr.thSearchPh")}
-              value={draftSearch}
-              onChange={(e) => setDraftSearch(e.target.value)}
-            />
-            <p className="text-xs text-muted-foreground">
-              {loading && !rows.length
-                ? t("faSr.searching")
-                : t("faSr.filterFoundCount", { count: rows.length })}
-            </p>
-          </FilterField>
-          {isBranchLocked ? (
-            <>
-              <FilterField label={trField("Branch")}>
-                <div className="flex h-9 items-center">
-                  <span className="inline-flex max-w-full truncate rounded-md border border-border/80 bg-muted/40 px-2.5 py-1 text-xs font-medium text-foreground">
-                    {scopeLabel || lockedBranchId}
-                  </span>
-                </div>
-              </FilterField>
-              <FilterField label={trField("Direction")}>
-                <Select
-                  value={direction}
-                  onValueChange={(v) => setDirection(v as TransferDirection)}
-                >
-                  <SelectTrigger id="th-direction" className="w-full bg-background">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="all">{trField("All (In & Out)")}</SelectItem>
-                    <SelectItem value="out">
-                      {`Outgoing (From ${scopeLabel || lockedBranchId})`}
-                    </SelectItem>
-                    <SelectItem value="in">
-                      {`Incoming (To ${scopeLabel || lockedBranchId})`}
-                    </SelectItem>
-                  </SelectContent>
-                </Select>
-              </FilterField>
-            </>
-          ) : (
-            <>
-              <FilterField label={trField("From Branch")}>
-                <Select value={fromBranchKey} onValueChange={setFromBranchKey}>
-                  <SelectTrigger id="th-from-branch" className="w-full bg-background">
-                    <SelectValue placeholder={t("faSr.allBranches")} />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value={ALL_BRANCHES}>{t("faSr.allBranches")}</SelectItem>
-                    {scopedBranchOptions.map((option) => (
-                      <SelectItem key={option.value} value={option.value}>
-                        {option.label}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </FilterField>
-              <FilterField label={trField("To Branch")}>
-                <Select value={toBranchKey} onValueChange={setToBranchKey}>
-                  <SelectTrigger id="th-to-branch" className="w-full bg-background">
-                    <SelectValue placeholder={t("faSr.allBranches")} />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value={ALL_BRANCHES}>{t("faSr.allBranches")}</SelectItem>
-                    {scopedBranchOptions.map((option) => (
-                      <SelectItem key={option.value} value={option.value}>
-                        {option.label}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </FilterField>
-            </>
-          )}
-          <FilterField label={trField("Item Status")}>
-            <Select value={statusKey} onValueChange={setStatusKey}>
-              <SelectTrigger id="th-status" className="w-full bg-background">
-                <SelectValue placeholder={t("faSr.allStatuses")} />
+        <FilterField
+          label={t("common.search")}
+          className="[&_input]:!h-10 [&_button]:!h-10"
+        >
+          <Input
+            id="th-search"
+            className="h-10"
+            placeholder={t("faSr.thSearchPh")}
+            value={draftSearch}
+            onChange={(e) => setDraftSearch(e.target.value)}
+          />
+        </FilterField>
+        {isBranchLocked ? (
+          <FilterField
+            label={trField("Direction")}
+            className="[&_input]:!h-10 [&_button]:!h-10"
+          >
+            <Select
+              value={direction}
+              onValueChange={(v) => setDirection(v as TransferDirection)}
+            >
+              <SelectTrigger id="th-direction" className="h-10 w-full bg-background">
+                <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value={ALL_STATUSES}>{t("faSr.allStatuses")}</SelectItem>
-                {(Object.keys(STATUS_META) as FaSrPlatinumStockTransferItemStatus[]).map((key) => (
-                  <SelectItem key={key} value={key}>
-                    {trField(STATUS_META[key].label)}
-                  </SelectItem>
-                ))}
+                <SelectItem value="all">{trField("All (In & Out)")}</SelectItem>
+                <SelectItem value="out">{trField("Outgoing")}</SelectItem>
+                <SelectItem value="in">{trField("Incoming")}</SelectItem>
               </SelectContent>
             </Select>
           </FilterField>
-          <FilterField label={t("common.fromDate")}>
-            <Input
-              id="th-from"
-              type="date"
-              value={fromDate}
-              onChange={(e) => setFromDate(e.target.value)}
-            />
-          </FilterField>
-          <FilterField label={t("common.toDate")}>
-            <Input
-              id="th-to"
-              type="date"
-              value={toDate}
-              onChange={(e) => setToDate(e.target.value)}
-            />
-          </FilterField>
-          <div className="flex items-end gap-2 pb-0.5 sm:col-span-2 lg:col-span-12">
+        ) : (
+          <>
+            <FilterField
+              label={trField("From Branch")}
+              className="[&_input]:!h-10 [&_button]:!h-10"
+            >
+              <Select value={fromBranchKey} onValueChange={setFromBranchKey}>
+                <SelectTrigger id="th-from-branch" className="h-10 w-full bg-background">
+                  <SelectValue placeholder={t("faSr.allBranches")} />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value={ALL_BRANCHES}>{t("faSr.allBranches")}</SelectItem>
+                  {scopedBranchOptions.map((option) => (
+                    <SelectItem key={option.value} value={option.value}>
+                      {option.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </FilterField>
+            <FilterField
+              label={trField("To Branch")}
+              className="[&_input]:!h-10 [&_button]:!h-10"
+            >
+              <Select value={toBranchKey} onValueChange={setToBranchKey}>
+                <SelectTrigger id="th-to-branch" className="h-10 w-full bg-background">
+                  <SelectValue placeholder={t("faSr.allBranches")} />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value={ALL_BRANCHES}>{t("faSr.allBranches")}</SelectItem>
+                  {scopedBranchOptions.map((option) => (
+                    <SelectItem key={option.value} value={option.value}>
+                      {option.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </FilterField>
+          </>
+        )}
+        <FilterField
+          label={trField("Item Status")}
+          className="[&_input]:!h-10 [&_button]:!h-10"
+        >
+          <Select value={statusKey} onValueChange={setStatusKey}>
+            <SelectTrigger id="th-status" className="h-10 w-full bg-background">
+              <SelectValue placeholder={t("faSr.allStatuses")} />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value={ALL_STATUSES}>{t("faSr.allStatuses")}</SelectItem>
+              {(Object.keys(STATUS_META) as FaSrPlatinumStockTransferItemStatus[]).map((key) => (
+                <SelectItem key={key} value={key}>
+                  {trField(STATUS_META[key].label)}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </FilterField>
+
+        <div className="flex flex-wrap items-end justify-between gap-3 border-t border-slate-200/70 pt-3 dark:border-slate-800/70">
+          <div className="flex flex-wrap items-end gap-2">
+            <div className="flex min-w-0 flex-col gap-1.5">
+              <label
+                htmlFor="th-from"
+                className="block whitespace-nowrap text-[11px] font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-400"
+              >
+                {t("common.fromDate")}
+              </label>
+              <Input
+                id="th-from"
+                type="date"
+                className="h-9 w-[155px]"
+                value={fromDate}
+                onChange={(e) => setFromDate(e.target.value)}
+              />
+            </div>
+            <div className="flex min-w-0 flex-col gap-1.5">
+              <label
+                htmlFor="th-to"
+                className="block whitespace-nowrap text-[11px] font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-400"
+              >
+                {t("common.toDate")}
+              </label>
+              <Input
+                id="th-to"
+                type="date"
+                className="h-9 w-[155px]"
+                value={toDate}
+                onChange={(e) => setToDate(e.target.value)}
+              />
+            </div>
             {DATE_PRESETS.map((preset) => (
               <button
                 key={preset.key}
                 type="button"
                 onClick={() => applyDatePreset(preset.key)}
-                className="rounded-full border border-border/80 bg-background px-3 py-1 text-xs font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+                className="inline-flex h-9 items-center rounded-full border border-border/80 bg-background px-3 text-xs font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
               >
                 {trField(preset.label)}
               </button>
             ))}
           </div>
-        </FilterBar>
+          <p className="self-center whitespace-nowrap text-xs text-slate-500 dark:text-slate-400">
+            {loading && !rows.length
+              ? t("faSr.searching")
+              : t("faSr.filterFoundCount", { count: rows.length })}
+          </p>
+        </div>
+      </FilterBar>
 
       {error ? <p role="alert" className="text-sm text-destructive">{error}</p> : null}
 
