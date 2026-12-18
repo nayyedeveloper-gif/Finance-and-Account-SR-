@@ -43,13 +43,10 @@ import {
   useInventoryBranchScope,
   useScopedBranchOptions,
 } from "@/modules/fa-sr/use-inventory-branch-scope";
+import { PURCHASE_METAL_TABS } from "@/modules/fa-sr/jewellery-type-config";
 
-// Static labels — spec'd strings from Purchase Voucher.xlsx (no EN/MM toggle).
-const METAL_TABS = [
-  { key: "Diamond", label: "Diamond" },
-  { key: "Platinum", label: "Platinum" },
-  { key: "Gold", label: "Gold" },
-] as const;
+// Labels from JEWELLERY_TYPE_CONFIG — mirrored from Purchase Voucher.xlsx.
+const METAL_TABS = PURCHASE_METAL_TABS;
 
 const MODE_OPTIONS = [
   { value: "all", label: "All" },

@@ -130,6 +130,7 @@ export function emptyDraft(): DraftRow {
     total_due_voucher: null,
     sale_amount: null,
     discount_amount: null,
+    discount_percent: null,
     cashier_name: null,
     branch_manager_name: null,
     sale_name: null,
@@ -270,15 +271,20 @@ export function derive(row: DraftRow): InvoiceDerived {
     taxVoucher,
   ]);
 
-  // Bottom summary — Sale = voucher ပစ္စည်း+အလျော့+လက်ခ ; Discount = Ready−Sale
-  const saleAmount = taxBaseVoucher;
-  const ready = num(row.ready_to_sale_price);
+  // Bottom summary — Discount = Calculation ပစ္စည်း − Voucher ပစ္စည်း (all metals).
+  // Sale Amount mirrors the discounted voucher item subtotal.
+  const calcSubtotal = itemValueCalc;
+  const voucherSubtotal = itemValueVoucher;
   const discountAmount =
-    ready != null && saleAmount != null ? ready - saleAmount : null;
+    calcSubtotal == null || voucherSubtotal == null
+      ? num(row.discount_amount)
+      : Math.max(0, calcSubtotal - voucherSubtotal);
   const discountPct =
-    ready != null && ready > 0 && discountAmount != null
-      ? (discountAmount / ready) * 100
-      : null;
+    calcSubtotal != null && calcSubtotal > 0 && discountAmount != null
+      ? Number(((discountAmount / calcSubtotal) * 100).toFixed(2))
+      : num(row.discount_percent);
+  const saleAmount =
+    voucherSubtotal != null ? voucherSubtotal : taxBaseVoucher;
 
   let grandReceipt = 0;
   let grandPayment = 0;
@@ -369,6 +375,118 @@ export function withPlatinumWeights(row: DraftRow): DraftRow {
   return {
     ...row,
     w_gold_gram: rts,
+  };
+}
+
+/**
+ * Gold: seed အလေးချိန်နှင့်ဈေးနှုန်းတွက်ချက်မှု from item kyat/pe/ywe + wastage.
+ * Prefer explicit w_* grams from lookup; otherwise convert via 16.329.
+ */
+export function withGoldWeights(row: DraftRow): DraftRow {
+  const wG =
+    num(row.w_gold_gram) ?? gramOf(row.item_kyat, row.item_pe, row.item_ywe);
+  const wDed =
+    num(row.w_deduction_gram) ??
+    gramOf(row.wastage_kyat, row.wastage_pe, row.wastage_ywe);
+  return {
+    ...row,
+    w_gold_gram: wG,
+    w_deduction_gram: wDed,
+    item_gram: wG,
+    wastage_gram: wDed,
+  };
+}
+
+/** Push ပစ္စည်းတန်ဖိုး Voucher Amount to `target` by adjusting gold/diamond voucher lines. */
+export function setItemValueVoucher(
+  row: DraftRow,
+  target: number,
+): Partial<DraftRow> {
+  const dia = num(row.diamond_cost_voucher) ?? 0;
+  const gold = num(row.gold_cost_voucher) ?? 0;
+  // Prefer adjusting the gold (metal) voucher line when both exist or gold is in use.
+  if (gold !== 0 || dia === 0) {
+    return { gold_cost_voucher: Math.max(0, target - dia) };
+  }
+  return { diamond_cost_voucher: Math.max(0, target - gold) };
+}
+
+/**
+ * Two-way: user typed Discount Amount → sync % and voucher item subtotal.
+ * Tax / စုစုပေါင်း recompute via derive() after the patch.
+ */
+export function applyDiscountAmount(
+  row: DraftRow,
+  calcSubtotal: number | null,
+  amount: number | null,
+): DraftRow {
+  const calc = calcSubtotal ?? 0;
+  const discountAmount = amount == null ? null : Math.max(0, amount);
+  const discountPercent =
+    discountAmount == null
+      ? null
+      : calc > 0
+        ? Number(((discountAmount / calc) * 100).toFixed(2))
+        : 0;
+  const voucherTarget =
+    discountAmount == null ? null : Math.max(0, calc - discountAmount);
+  const voucherPatch =
+    voucherTarget == null ? {} : setItemValueVoucher(row, voucherTarget);
+  return withMetalComputed({
+    ...row,
+    ...voucherPatch,
+    discount_amount: discountAmount,
+    discount_percent: discountPercent,
+  });
+}
+
+/**
+ * Two-way: user typed Discount % (0–100) → sync amount and voucher item subtotal.
+ */
+export function applyDiscountPercent(
+  row: DraftRow,
+  calcSubtotal: number | null,
+  percent: number | null,
+): DraftRow {
+  const calc = calcSubtotal ?? 0;
+  const discountPercent =
+    percent == null ? null : Math.min(100, Math.max(0, percent));
+  const discountAmount =
+    discountPercent == null
+      ? null
+      : Math.round((calc * discountPercent) / 100);
+  const voucherTarget =
+    discountAmount == null ? null : Math.max(0, calc - discountAmount);
+  const voucherPatch =
+    voucherTarget == null ? {} : setItemValueVoucher(row, voucherTarget);
+  return withMetalComputed({
+    ...row,
+    ...voucherPatch,
+    discount_amount: discountAmount,
+    discount_percent: discountPercent,
+  });
+}
+
+/**
+ * After item lookup fills weights/rates, seed voucher amounts from Calculation
+ * so Discount starts at 0 and tax/total are live immediately.
+ */
+export function seedVoucherFromCalc(row: DraftRow): DraftRow {
+  const d = derive(row);
+  return {
+    ...row,
+    gold_cost_voucher: d.goldCostCalc,
+    diamond_cost_voucher:
+      d.diamondCostCalc != null
+        ? d.diamondCostCalc
+        : row.diamond_cost_voucher,
+    deduction_cost_voucher: d.deductionCostCalc,
+    service_cost_voucher:
+      d.serviceCostCalc != null
+        ? d.serviceCostCalc
+        : row.service_cost_voucher,
+    discount_amount: 0,
+    discount_percent: 0,
   };
 }
 

@@ -6,6 +6,7 @@ use App\Modules\FaSr\Models\LedgerEntry;
 use App\Modules\FaSr\Models\PurchaseVoucher;
 use App\Modules\FaSr\Models\PurchaseVoucherPayment;
 use App\Modules\FaSr\Models\SalesInvoice;
+use App\Modules\FaSr\StockTypes;
 use App\Modules\FaSr\Support\Nrc;
 use App\Modules\FaSr\Support\PurchaseVoucherService;
 use App\Modules\FaSr\Support\StaffEditWindow;
@@ -117,7 +118,14 @@ class PurchaseVoucherController extends Controller
         if ($no === '') {
             return response()->json(['success' => true, 'data' => null]);
         }
-        $metal = strtolower((string) $request->query('metal', 'diamond'));
+        $metal = StockTypes::normalizeMetalKey((string) $request->query('metal', 'diamond'));
+        if (! StockTypes::isJewelleryMetal($metal)) {
+            return response()->json([
+                'success' => true,
+                'data' => null,
+                'message' => "Unknown metal type: {$metal}",
+            ]);
+        }
 
         $row = SalesInvoice::query()
             ->where('organization_id', $this->context->organizationId())
@@ -150,6 +158,9 @@ class PurchaseVoucherController extends Controller
                 'item_code' => $row->item_code,
                 'item_category' => $row->item_category,
                 'item_name' => $row->item_name,
+                'item_group' => $row->item_category,
+                'metal_type' => $row->metal_type,
+                'jewellery_type' => StockTypes::jewelleryType($metal),
                 'density' => $row->density,
                 // Diamond sale info
                 'diamond_qty' => $row->diamond_qty,
@@ -171,6 +182,13 @@ class PurchaseVoucherController extends Controller
                 'fee_other_amount' => $row->fee_other_amount,
                 'gold_rate' => $row->gold_rate,
                 'sale_amount' => $row->sale_amount ?? $row->total_due_voucher,
+                // Weight / price block from the original sale (all metals)
+                'w_diamond_gram' => $row->w_diamond_gram,
+                'w_gold_gram' => $row->w_gold_gram,
+                'w_deduction_gram' => $row->w_deduction_gram,
+                'w_diamond_gold_gram' => $row->w_diamond_gold_gram,
+                'w_total_gram' => $row->w_total_gram,
+                'ready_to_sale_price' => $row->ready_to_sale_price,
                 // အကြောင်းအရာ — promised return/change percentages from the sale
                 'sale_reason' => $row->sale_reason,
             ],
@@ -366,8 +384,9 @@ class PurchaseVoucherController extends Controller
             $voucher = PurchaseVoucher::create([
                 'organization_id' => $orgId,
                 'sort_order' => ((int) $this->orgQuery()->max('sort_order')) + 10,
-                'jewellery_type' => in_array($request->query('metal'), PurchaseVoucher::JEWELLERY_TYPES, true)
-                    ? $request->query('metal') : 'Diamond',
+                'jewellery_type' => StockTypes::isJewelleryMetal((string) $request->query('metal'))
+                    ? StockTypes::jewelleryType((string) $request->query('metal'))
+                    : StockTypes::jewelleryType('diamond'),
                 'purchase_mode' => in_array($mode, PurchaseVoucher::MODES, true) ? $mode : 'Return',
                 'purchase_type' => $this->nullableStr($type, 60),
                 'voucher_no' => $voucherNo,
@@ -544,7 +563,7 @@ class PurchaseVoucherController extends Controller
     private function validatePayload(Request $request, string $orgId, ?string $ignoreId = null): array
     {
         $validated = $request->validate([
-            'jewellery_type' => ['required', 'string', Rule::in(PurchaseVoucher::JEWELLERY_TYPES)],
+            'jewellery_type' => ['required', 'string', Rule::in(PurchaseVoucher::jewelleryTypes())],
             'purchase_mode' => ['required', 'string', Rule::in(PurchaseVoucher::MODES)],
             'purchase_type' => ['nullable', 'string', 'max:60'],
             'exchange_action' => ['nullable', 'string', Rule::in(['ပြန်လဲ', 'ပြန်ရောင်း'])],

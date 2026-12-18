@@ -2,17 +2,12 @@
 
 namespace App\Modules\FaSr\Controllers;
 
-use App\Modules\FaSr\Models\DiamondAdjustment;
-use App\Modules\FaSr\Models\DiamondInventory;
 use App\Modules\FaSr\Models\GiaPrice;
-use App\Modules\FaSr\Models\GoldAdjustment;
-use App\Modules\FaSr\Models\GoldInventory;
-use App\Modules\FaSr\Models\PlatinumAdjustment;
-use App\Modules\FaSr\Models\PlatinumInventory;
 use App\Modules\FaSr\Models\SalesInvoice;
 use App\Modules\FaSr\Models\SalesInvoicePayment;
 use App\Modules\FaSr\Models\StockMovement;
 use App\Modules\FaSr\Models\LedgerEntry;
+use App\Modules\FaSr\StockTypes;
 use App\Modules\FaSr\Support\Nrc;
 use App\Modules\FaSr\Support\SaleInvoiceLedgerService;
 use App\Modules\FaSr\Support\StaffEditWindow;
@@ -57,13 +52,6 @@ class SalesInvoiceController extends Controller
         'account_id', 'account_name', 'paid_type', 'bank_code', 'bank_name',
         'holder_name', 'bank_account', 'receipt', 'payment', 'remark',
         'sale_advance_voucher_id',
-    ];
-
-    /** Inventory table behind each sale-invoice metal type. */
-    private const INVENTORY_MODEL = [
-        'diamond' => DiamondInventory::class,
-        'gold' => GoldInventory::class,
-        'platinum' => PlatinumInventory::class,
     ];
 
     public function __construct(
@@ -293,28 +281,86 @@ class SalesInvoiceController extends Controller
         }
 
         $orgId = $this->context->organizationId();
-        $metal = (string) $request->query('metal', 'diamond');
-        $locked = StaffStockBranch::lockedId($request);
-        if ($metal === 'gold') {
-            return $this->lookupMetalItem($orgId, GoldInventory::class, GoldAdjustment::class, $code, 'Gold', $locked, fn ($row) => [
-                'item_kyat' => $row->original_kyat,
-                'item_pe' => $row->original_pe,
-                'item_ywe' => $row->original_ywe,
-                'let_khar_wastage' => $row->let_khar_ywe,
-                'let_lee_wastage' => $row->let_lee_ywe,
-                'let_khar_fee' => $row->let_khar_fee,
-                'let_lee_fee' => $row->let_lee_fee,
+        $metal = StockTypes::normalizeMetalKey((string) $request->query('metal', 'diamond'));
+        if (! StockTypes::isJewelleryMetal($metal)) {
+            return response()->json([
+                'success' => true,
+                'data' => null,
+                'message' => "Unknown metal type: {$metal}",
             ]);
+        }
+        $cfg = StockTypes::requireJewellery($metal);
+        $locked = StaffStockBranch::lockedId($request);
+
+        if ($metal === 'gold') {
+            return $this->lookupMetalItem(
+                $orgId,
+                $cfg['inventory_model'],
+                $cfg['adjustment_model'],
+                $code,
+                $cfg['label'],
+                $locked,
+                function ($row) {
+                    // Prefer အထည်ချိန် (Update); fall back to Original when Update is blank.
+                    $useUpdate = $row->update_gram !== null
+                        || $row->update_kyat !== null
+                        || $row->update_pe !== null
+                        || $row->update_ywe !== null;
+                    $itemKyat = $useUpdate ? $row->update_kyat : $row->original_kyat;
+                    $itemPe = $useUpdate ? $row->update_pe : $row->original_pe;
+                    $itemYwe = $useUpdate ? $row->update_ywe : $row->original_ywe;
+                    $goldGram = $useUpdate ? $row->update_gram : $row->original_gram;
+
+                    // အလျော့တွက်: ပန်းတိမ်အလျော့, else လက္ကားအလျော့.
+                    $hasPanTheim = $row->pan_theim_kyat !== null
+                        || $row->pan_theim_pe !== null
+                        || $row->pan_theim_ywe !== null
+                        || $row->pan_theim_gram !== null;
+                    $wastageKyat = $hasPanTheim ? $row->pan_theim_kyat : $row->let_khar_kyat;
+                    $wastagePe = $hasPanTheim ? $row->pan_theim_pe : $row->let_khar_pe;
+                    $wastageYwe = $hasPanTheim ? $row->pan_theim_ywe : $row->let_khar_ywe;
+                    $deductionGram = $hasPanTheim ? $row->pan_theim_gram : $row->let_khar_gram;
+
+                    return [
+                        'item_kyat' => $itemKyat,
+                        'item_pe' => $itemPe,
+                        'item_ywe' => $itemYwe,
+                        'wastage_kyat' => $wastageKyat,
+                        'wastage_pe' => $wastagePe,
+                        'wastage_ywe' => $wastageYwe,
+                        'w_gold_gram' => $goldGram,
+                        'w_deduction_gram' => $deductionGram,
+                        'density_prefix' => $row->density_prefix,
+                        'gold_rate' => $row->gold_price,
+                        'let_khar_wastage' => $row->let_khar_ywe,
+                        'let_lee_wastage' => $row->let_lee_ywe,
+                        'let_khar_fee' => $row->let_khar_fee,
+                        'let_lee_fee' => $row->let_lee_fee,
+                        'fee_other_amount' => $row->pan_theim_fee,
+                    ];
+                },
+            );
         }
         if ($metal === 'platinum') {
-            return $this->lookupMetalItem($orgId, PlatinumInventory::class, PlatinumAdjustment::class, $code, 'Platinum', $locked, fn ($row) => [
-                // Excel P = original + adjustment (accessor), not raw original_gram.
-                'ready_to_sale_gram' => $row->ready_to_sale_gram,
-                'pe1_gram_price' => $row->gram_price,
-            ]);
+            return $this->lookupMetalItem(
+                $orgId,
+                $cfg['inventory_model'],
+                $cfg['adjustment_model'],
+                $code,
+                $cfg['label'],
+                $locked,
+                fn ($row) => [
+                    // Excel P = original + adjustment (accessor), not raw original_gram.
+                    'ready_to_sale_gram' => $row->ready_to_sale_gram,
+                    'pe1_gram_price' => $row->gram_price,
+                ],
+            );
         }
 
-        $query = DiamondInventory::query()
+        // Diamond keeps GIA price enrichment (diamond-specific, not a metal fallback).
+        $inventoryModel = $cfg['inventory_model'];
+        $adjustmentModel = $cfg['adjustment_model'];
+        $query = $inventoryModel::query()
             ->where('organization_id', $orgId)
             ->where('item_code', $code);
         if ($locked) {
@@ -329,11 +375,11 @@ class SalesInvoiceController extends Controller
                 'data' => null,
                 'message' => $locked
                     ? 'Item code is not in stock at your assigned branch'
-                    : 'Item code not found in Diamond Inventory',
+                    : "Item code not found in {$cfg['label']} Inventory",
             ]);
         }
 
-        $adjustment = DiamondAdjustment::query()
+        $adjustment = $adjustmentModel::query()
             ->where('organization_id', $orgId)
             ->where('inventory_id', $row->id)
             ->orderByDesc('adjustment_date')
@@ -434,9 +480,14 @@ class SalesInvoiceController extends Controller
         ]);
     }
 
-    public function template(): StreamedResponse
+    public function template(Request $request): StreamedResponse
     {
-        return $this->streamSheet('Diamond Sale Invoice Template.xlsx', [
+        $metal = StockTypes::normalizeMetalKey((string) $request->query('metal', 'diamond'));
+        $label = StockTypes::isJewelleryMetal($metal)
+            ? StockTypes::label($metal)
+            : 'Diamond';
+
+        return $this->streamSheet("{$label} Sale Invoice Template.xlsx", [
             array_values(self::EXPORT_FIELDS),
             ['INV-0001', '2026-12-15', 'Main', 'Offline', 'BOOK-A', 'U Aung', '0912345678', 'MEE-10048262', 'Ring', '365000', '0', '383200', ''],
         ]);
@@ -446,6 +497,11 @@ class SalesInvoiceController extends Controller
     {
         $format = strtolower((string) $request->query('format', 'xlsx'));
         abort_unless(in_array($format, ['xlsx', 'csv'], true), 422, 'format must be xlsx or csv');
+
+        $metal = StockTypes::normalizeMetalKey((string) $request->query('metal', 'diamond'));
+        $label = StockTypes::isJewelleryMetal($metal)
+            ? StockTypes::label($metal)
+            : 'Sale';
 
         $rows = [array_values(self::EXPORT_FIELDS)];
         $query = $this->filtered($request);
@@ -463,7 +519,7 @@ class SalesInvoiceController extends Controller
                 $rows[] = array_map(fn ($field) => $record[$field] ?? '', array_keys(self::EXPORT_FIELDS));
             });
 
-        return $this->streamSheet("Diamond Sale Invoices.{$format}", $rows, $format);
+        return $this->streamSheet("{$label} Sale Invoices.{$format}", $rows, $format);
     }
 
     public function import(Request $request)
@@ -600,16 +656,28 @@ class SalesInvoiceController extends Controller
     /**
      * Keep the linked metal stock row in sync with this invoice:
      * mark it sold/out on save, restore it when the item is detached or
-     * the invoice is deleted, and keep the sale movement's date/reference
-     * aligned with the invoice. The invoice's metal_type picks the
-     * inventory table — diamond, gold, or platinum.
+     * the invoice is deleted/cancelled, and keep the sale movement's
+     * date/reference aligned with the invoice. metal_type resolves the
+     * inventory model through StockTypes (no hardcoded diamond fallback).
      */
     private function syncItemSale(SalesInvoice $invoice): void
     {
+        if (in_array($invoice->status, ['void', 'cancelled'], true)) {
+            $this->restoreItemSale($invoice);
+
+            return;
+        }
+
         $orgId = $invoice->organization_id;
         $inventoryId = $invoice->inventory_id;
-        $metal = (string) ($invoice->metal_type ?: 'diamond');
-        $model = self::INVENTORY_MODEL[$metal] ?? DiamondInventory::class;
+        $metal = StockTypes::normalizeMetalKey((string) ($invoice->metal_type ?: ''));
+        if (! StockTypes::isJewelleryMetal($metal)) {
+            throw ValidationException::withMessages([
+                'metal_type' => ['Unknown jewellery metal for stock sync.'],
+            ]);
+        }
+        $model = StockTypes::inventoryModel($metal);
+        $tz = 'Asia/Yangon';
 
         $movement = StockMovement::query()
             ->where('organization_id', $orgId)
@@ -633,6 +701,9 @@ class SalesInvoiceController extends Controller
             $movement->update([
                 'movement_date' => $date,
                 'reference_no' => $invoice->invoice_no,
+                'meta' => array_merge($movement->meta ?? [], [
+                    'event_date' => $date,
+                ]),
             ]);
             $model::query()
                 ->where('organization_id', $orgId)
@@ -656,32 +727,38 @@ class SalesInvoiceController extends Controller
             ]);
         }
 
-        $date = $invoice->invoice_date?->format('Y-m-d') ?? now()->toDateString();
+        $date = $invoice->invoice_date?->format('Y-m-d') ?? now($tz)->toDateString();
+        $soldBranch = $row->stock_branch ?: $row->internal_purchase;
         $row->out_qty = (float) ($row->out_qty ?? 0) + 1;
         $row->out_of_date = $date;
         $row->out_type = 'Sale';
         $row->save();
 
+        // closing_qty is an accessor (opening + purchase − out); zero ⇒ Sold Out.
         StockMovement::create([
             'organization_id' => $orgId,
             'inventory_id' => $row->id,
             'item_code' => $row->item_code,
-            'branch' => $row->stock_branch ?: $row->internal_purchase,
+            'branch' => $soldBranch,
             'branch_id' => $row->stock_branch_id ?: $row->branch_id,
             'movement_type' => 'sale',
             'quantity' => 1,
             'movement_date' => $date,
             'reference_no' => $invoice->invoice_no,
-            'notes' => 'Sale invoice '.$invoice->invoice_no,
+            'notes' => 'Out — Sale '.$invoice->invoice_no,
             'meta' => [
                 'out_type' => 'Sale',
                 'sale_invoice_id' => $invoice->id,
                 'metal' => $metal,
+                'sold_branch' => $soldBranch,
+                'event_date' => $date,
             ],
+            'created_at' => now($tz),
+            'updated_at' => now($tz),
         ]);
     }
 
-    /** Return the item(s) sold by this invoice to stock (on delete/void). */
+    /** Return the item(s) sold by this invoice to stock (on delete/void/cancel). */
     private function restoreItemSale(SalesInvoice $invoice): void
     {
         StockMovement::query()
@@ -699,7 +776,7 @@ class SalesInvoiceController extends Controller
             $row->out_qty = max(0, (float) ($row->out_qty ?? 0) - 1);
             if ((float) $row->out_qty <= 0) {
                 $row->out_of_date = null;
-                $row->out_type = null;
+                $row->out_type = null; // restores In Stock when closing_qty > 0
             }
             $row->save();
         }
@@ -707,16 +784,18 @@ class SalesInvoiceController extends Controller
     }
 
     /**
-     * Resolve the movement's inventory row across the metal tables: the
-     * metal recorded in the movement's meta wins, while legacy (meta-less)
-     * movements probe diamond → gold → platinum.
+     * Resolve the movement's inventory row via StockTypes: the metal in
+     * meta wins; legacy (meta-less) movements probe every jewellery metal.
      */
     private function lockedInventoryRow(StockMovement $movement): ?Model
     {
         $metal = $movement->meta['metal'] ?? null;
-        $models = isset(self::INVENTORY_MODEL[$metal])
-            ? [self::INVENTORY_MODEL[$metal]]
-            : array_values(self::INVENTORY_MODEL);
+        $models = StockTypes::isJewelleryMetal($metal)
+            ? [StockTypes::inventoryModel($metal)]
+            : array_values(array_map(
+                fn (array $cfg) => $cfg['inventory_model'],
+                StockTypes::jewelleryMetals(),
+            ));
 
         foreach ($models as $model) {
             $row = $model::query()
@@ -867,11 +946,13 @@ class SalesInvoiceController extends Controller
 
     private function validatePayload(Request $request, string $orgId, ?string $ignoreId = null): array
     {
-        $metal = (string) $request->input('metal_type', 'diamond');
-        $inventoryTable = [
-            'gold' => 'fa_sr_gold_inventories',
-            'platinum' => 'fa_sr_platinum_inventories',
-        ][$metal] ?? 'fa_sr_diamond_inventories';
+        $metal = StockTypes::normalizeMetalKey((string) $request->input('metal_type', 'diamond'));
+        if (! StockTypes::isJewelleryMetal($metal)) {
+            throw ValidationException::withMessages([
+                'metal_type' => ['Invalid jewellery metal type.'],
+            ]);
+        }
+        $inventoryTable = StockTypes::inventoryTable($metal);
 
         $validated = $request->validate([
             'invoice_no' => [
@@ -895,7 +976,7 @@ class SalesInvoiceController extends Controller
             'township' => ['nullable', 'string', 'max:120'],
             'state_region' => ['nullable', 'string', 'max:120'],
             'address' => ['nullable', 'string', 'max:1000'],
-            'metal_type' => ['nullable', 'string', Rule::in(['diamond', 'gold', 'platinum'])],
+            'metal_type' => ['nullable', 'string', Rule::in(StockTypes::metalKeys())],
             'inventory_id' => [
                 'nullable', 'uuid',
                 Rule::exists($inventoryTable, 'id')->where('organization_id', $orgId),
@@ -952,6 +1033,7 @@ class SalesInvoiceController extends Controller
             'total_due_voucher' => ['required', 'numeric', 'gt:0'],
             'sale_amount' => ['nullable', 'numeric'],
             'discount_amount' => ['nullable', 'numeric', 'min:0'],
+            'discount_percent' => ['nullable', 'numeric', 'min:0', 'max:100'],
             'cashier_name' => ['nullable', 'string', 'max:160'],
             'branch_manager_name' => ['nullable', 'string', 'max:160'],
             'sale_name' => ['nullable', 'string', 'max:160'],
@@ -960,6 +1042,8 @@ class SalesInvoiceController extends Controller
             'sale_reason' => ['nullable', 'array'],
             'status' => ['nullable', 'string', Rule::in(['draft', 'issued', 'paid', 'cancelled', 'void'])],
             'notes' => ['nullable', 'string', 'max:2000'],
+        ], [
+            'invoice_no.unique' => 'This invoice number is already in use.',
         ]);
 
         foreach (['book_type', 'customer_name', 'customer_phone', 'nrc_no', 'township',
@@ -998,7 +1082,9 @@ class SalesInvoiceController extends Controller
             $validated['sale_type'] = $checked->count() === 1 ? $checked->first() : null;
         }
 
-        $validated['metal_type'] = $validated['metal_type'] ?? 'diamond';
+        $validated['metal_type'] = StockTypes::normalizeMetalKey(
+            (string) ($validated['metal_type'] ?? $metal),
+        );
 
         return $validated;
     }
@@ -1019,8 +1105,13 @@ class SalesInvoiceController extends Controller
         if (! $inventoryId) {
             return;
         }
-        $metal = (string) ($validated['metal_type'] ?? 'diamond');
-        $model = self::INVENTORY_MODEL[$metal] ?? DiamondInventory::class;
+        $metal = StockTypes::normalizeMetalKey((string) ($validated['metal_type'] ?? ''));
+        if (! StockTypes::isJewelleryMetal($metal)) {
+            throw ValidationException::withMessages([
+                'metal_type' => ['Invalid jewellery metal type.'],
+            ]);
+        }
+        $model = StockTypes::inventoryModel($metal);
         $inv = $model::query()
             ->where('organization_id', $orgId)
             ->whereKey($inventoryId)

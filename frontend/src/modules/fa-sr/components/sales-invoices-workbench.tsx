@@ -53,12 +53,9 @@ import {
   useInventoryBranchScope,
   useScopedBranchOptions,
 } from "@/modules/fa-sr/use-inventory-branch-scope";
+import { INVOICE_METAL_TABS } from "@/modules/fa-sr/jewellery-type-config";
 
-const METAL_TABS = [
-  { key: "diamond", label: "Diamond" },
-  { key: "platinum", label: "Platinum" },
-  { key: "gold", label: "Gold" },
-] as const;
+const METAL_TABS = INVOICE_METAL_TABS;
 
 const ALL_BRANCHES = "__all__";
 

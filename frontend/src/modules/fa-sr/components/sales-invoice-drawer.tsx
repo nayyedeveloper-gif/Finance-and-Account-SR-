@@ -46,6 +46,10 @@ import {
   PHONE_CHARS,
   patchPayment,
   payloadOf,
+  applyDiscountAmount,
+  applyDiscountPercent,
+  seedVoucherFromCalc,
+  withGoldWeights,
   withItemWeights,
   withMetalComputed,
   withPlatinumWeights,
@@ -525,43 +529,56 @@ export function SalesInvoiceDrawer({ request, onClose, onSaved }: Props) {
       return;
     }
     itemBranchRef.current = info.branch_id ?? null;
-    setRow((prev) =>
-      prev
-        ? withMetalComputed(
-            (metal === "diamond"
-              ? withItemWeights
-              : metal === "platinum"
-                ? withPlatinumWeights
-                : (r: DraftRow) => r)({
-              ...prev,
-              item_code: code,
-              inventory_id: info.inventory_id,
-              item_category: info.item_category ?? null,
-              item_name: info.item_name ?? null,
-              density: info.density ?? null,
-              production_type: info.production_type ?? null,
-              goldsmith_date: info.goldsmith_date ?? null,
-              diamond_qty: info.diamond_qty ?? null,
-              gem_qty: info.gem_qty ?? null,
-              diamond_carat: info.diamond_carat ?? null,
-              gem_carat: info.gem_carat ?? null,
-              item_total_gram: info.total_gram ?? null,
-              ready_to_sale_price: info.ready_to_sale_price ?? null,
-              item_kyat: info.item_kyat ?? null,
-              item_pe: info.item_pe ?? null,
-              item_ywe: info.item_ywe ?? null,
-              let_khar_wastage: info.let_khar_wastage ?? null,
-              let_lee_wastage: info.let_lee_wastage ?? null,
-              let_khar_fee: info.let_khar_fee ?? null,
-              let_lee_fee: info.let_lee_fee ?? null,
-              ready_to_sale_gram: info.ready_to_sale_gram ?? null,
-              pe1_gram_price: info.pe1_gram_price ?? null,
-              branch_id:
-                lockedBranchId ?? prev.branch_id ?? info.branch_id ?? null,
-            }),
-          )
-        : prev,
-    );
+    setRow((prev) => {
+      if (!prev) return prev;
+      let next: DraftRow = {
+        ...prev,
+        item_code: code,
+        inventory_id: info.inventory_id,
+        item_category: info.item_category ?? null,
+        item_name: info.item_name ?? null,
+        density: info.density ?? null,
+        production_type: info.production_type ?? null,
+        goldsmith_date: info.goldsmith_date ?? null,
+        diamond_qty: info.diamond_qty ?? null,
+        gem_qty: info.gem_qty ?? null,
+        diamond_carat: info.diamond_carat ?? null,
+        gem_carat: info.gem_carat ?? null,
+        item_total_gram: info.total_gram ?? null,
+        ready_to_sale_price: info.ready_to_sale_price ?? null,
+        item_kyat: info.item_kyat ?? null,
+        item_pe: info.item_pe ?? null,
+        item_ywe: info.item_ywe ?? null,
+        wastage_kyat: info.wastage_kyat ?? null,
+        wastage_pe: info.wastage_pe ?? null,
+        wastage_ywe: info.wastage_ywe ?? null,
+        w_gold_gram: info.w_gold_gram ?? null,
+        w_deduction_gram: info.w_deduction_gram ?? null,
+        gold_rate: info.gold_rate ?? prev.gold_rate,
+        fee_other_amount: info.fee_other_amount ?? prev.fee_other_amount,
+        let_khar_wastage: info.let_khar_wastage ?? null,
+        let_lee_wastage: info.let_lee_wastage ?? null,
+        let_khar_fee: info.let_khar_fee ?? null,
+        let_lee_fee: info.let_lee_fee ?? null,
+        ready_to_sale_gram: info.ready_to_sale_gram ?? null,
+        pe1_gram_price: info.pe1_gram_price ?? null,
+        branch_id: lockedBranchId ?? prev.branch_id ?? info.branch_id ?? null,
+      };
+      if (metal === "diamond") {
+        next = withItemWeights(next);
+        if (info.ready_to_sale_price != null) {
+          next = { ...next, diamond_cost_calc: info.ready_to_sale_price };
+        }
+      } else if (metal === "platinum") {
+        next = withPlatinumWeights(next);
+      } else if (metal === "gold") {
+        next = withGoldWeights(next);
+      }
+      next = withMetalComputed(next);
+      // Seed voucher = calculation so totals/tax are live and Discount starts at 0.
+      next = seedVoucherFromCalc(next);
+      return next;
+    });
     dirtyRef.current = true;
   };
 
@@ -899,6 +916,7 @@ export function SalesInvoiceDrawer({ request, onClose, onSaved }: Props) {
       total_due_voucher: d?.totalDueVoucher ?? null,
       sale_amount: d?.saleAmount ?? null,
       discount_amount: d?.discountAmount ?? null,
+      discount_percent: d?.discountPct ?? null,
       grand_receipt: d?.grandReceipt ?? 0,
       grand_payment: d?.grandPayment ?? 0,
       net_receipt_amount: d?.netReceipt ?? 0,
@@ -1776,10 +1794,51 @@ export function SalesInvoiceDrawer({ request, onClose, onSaved }: Props) {
                         <ReadOnly value={formatMoney(d?.saleAmount ?? null)} />
                       </Field>
                       <Field label={trField("Discount Amount")}>
-                        <ReadOnly value={formatMoney(d?.discountAmount ?? null)} />
+                        {editable ? (
+                          <DecimalInput
+                            className={numCls}
+                            value={d?.discountAmount ?? row.discount_amount ?? null}
+                            onValue={(v) => {
+                              dirtyRef.current = true;
+                              setRow((prev) =>
+                                prev
+                                  ? applyDiscountAmount(prev, d?.itemValueCalc ?? null, v)
+                                  : prev,
+                              );
+                            }}
+                          />
+                        ) : (
+                          <ReadOnly value={formatMoney(d?.discountAmount ?? row.discount_amount)} />
+                        )}
                       </Field>
                       <Field label={trField("Discount %")}>
-                        <ReadOnly value={d?.discountPct == null ? "—" : `${d.discountPct.toFixed(2)}%`} />
+                        {editable ? (
+                          <div className="relative">
+                            <DecimalInput
+                              className={cn(numCls, "pr-7")}
+                              value={d?.discountPct ?? row.discount_percent ?? null}
+                              onValue={(v) => {
+                                dirtyRef.current = true;
+                                setRow((prev) =>
+                                  prev
+                                    ? applyDiscountPercent(prev, d?.itemValueCalc ?? null, v)
+                                    : prev,
+                                );
+                              }}
+                            />
+                            <span className="pointer-events-none absolute inset-y-0 right-2 flex items-center text-xs text-muted-foreground">
+                              %
+                            </span>
+                          </div>
+                        ) : (
+                          <ReadOnly
+                            value={
+                              (d?.discountPct ?? row.discount_percent) == null
+                                ? "—"
+                                : `${Number(d?.discountPct ?? row.discount_percent).toFixed(2)}%`
+                            }
+                          />
+                        )}
                       </Field>
                     </div>
                   </div>

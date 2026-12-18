@@ -941,6 +941,7 @@ export interface FaSrSalesInvoice {
   total_due_voucher: number | null;
   sale_amount: number | null;
   discount_amount: number | null;
+  discount_percent: number | null;
   cashier_name: string | null;
   branch_manager_name: string | null;
   sale_name: string | null;
@@ -1026,6 +1027,7 @@ export interface FaSrSalesInvoiceInput {
   total_due_voucher?: number | null;
   sale_amount?: number | null;
   discount_amount?: number | null;
+  discount_percent?: number | null;
   cashier_name?: string | null;
   branch_manager_name?: string | null;
   sale_name?: string | null;
@@ -1063,6 +1065,14 @@ export interface FaSrSaleItemLookup {
   item_kyat?: number | null;
   item_pe?: number | null;
   item_ywe?: number | null;
+  wastage_kyat?: number | null;
+  wastage_pe?: number | null;
+  wastage_ywe?: number | null;
+  w_gold_gram?: number | null;
+  w_deduction_gram?: number | null;
+  density_prefix?: string | null;
+  gold_rate?: number | null;
+  fee_other_amount?: number | null;
   let_khar_wastage?: number | null;
   let_lee_wastage?: number | null;
   let_khar_fee?: number | null;
@@ -1156,6 +1166,9 @@ export interface FaSrPurchaseInvoiceLookup {
   item_code: string | null;
   item_category: string | null;
   item_name: string | null;
+  item_group?: string | null;
+  metal_type?: string | null;
+  jewellery_type?: string | null;
   density: string | null;
   diamond_qty: number | null;
   gem_qty: number | null;
@@ -1174,6 +1187,12 @@ export interface FaSrPurchaseInvoiceLookup {
   fee_other_amount: number | null;
   gold_rate: number | null;
   sale_amount: number | null;
+  w_diamond_gram?: number | null;
+  w_gold_gram?: number | null;
+  w_deduction_gram?: number | null;
+  w_diamond_gold_gram?: number | null;
+  w_total_gram?: number | null;
+  ready_to_sale_price?: number | null;
   sale_reason: FaSrSaleReason | null;
 }
 

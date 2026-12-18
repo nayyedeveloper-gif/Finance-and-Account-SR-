@@ -5,6 +5,7 @@ namespace App\Modules\FaSr\Support;
 use App\Modules\FaSr\Models\LedgerEntry;
 use App\Modules\FaSr\Models\SaleAdvanceVoucher;
 use App\Modules\FaSr\Models\SalesInvoice;
+use App\Modules\FaSr\StockTypes;
 
 /**
  * 1-to-many posting: each sale invoice payment row becomes one ledger
@@ -13,13 +14,6 @@ use App\Modules\FaSr\Models\SalesInvoice;
  */
 class SaleInvoiceLedgerService
 {
-    /** Revenue COA per invoice metal — matches the sales invoice layout. */
-    private const SALE_COA = [
-        'diamond' => ['4001', 'Sale - Diamond (F.G)'],
-        'platinum' => ['4003', 'Sale - PT'],
-        'gold' => ['4004', 'Sale - Gold (AC)'],
-    ];
-
     /** Replace all ledger rows for this invoice (called inside the invoice's DB transaction). */
     public function sync(SalesInvoice $invoice): void
     {
@@ -121,7 +115,7 @@ class SaleInvoiceLedgerService
             ]);
         }
 
-        [$saleCoaId, $saleCoaName] = self::SALE_COA[$invoice->metal_type] ?? self::SALE_COA['diamond'];
+        [$saleCoaId, $saleCoaName] = StockTypes::saleCoa((string) $invoice->metal_type);
         LedgerEntry::create($base + [
             'book_type' => $bookTarget,
             'coa_id' => $saleCoaId,

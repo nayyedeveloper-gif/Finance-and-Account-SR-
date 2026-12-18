@@ -71,17 +71,20 @@ export function FilterBar({
   const unitCount = kids.filter(isUnit).length;
 
   let unitIndex = -1;
-  const mapped = kids.map((child) => {
+  const mapped = kids.map((child, index) => {
     if (!isValidElement(child) || child.type === Fragment) return child;
     const cls = classOf(child).replace(COL_SPAN_RE, "");
+    const key = child.key ?? `fb-${index}`;
     if (isUnit(child)) {
       unitIndex += 1;
       return cloneElement(child as ReactElement<{ className?: string }>, {
+        key,
         className: cn(cls, LG_SPANS[lgSpanFor(unitCount, unitIndex)]),
       });
     }
     // Footer / preset rows and other extras always take a full row.
     return cloneElement(child as ReactElement<{ className?: string }>, {
+      key,
       className: cn(cls, "sm:col-span-2 lg:col-span-12"),
     });
   });

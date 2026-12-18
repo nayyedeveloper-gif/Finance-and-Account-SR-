@@ -215,6 +215,25 @@ export function defaultPurchaseType(metal: FaSrPurchaseJewelleryType, mode: FaSr
   return `${metal} Return`;
 }
 
+/**
+ * Create-mode tab switch (Return ↔ Return Old ↔ Repurchase): keep only safe
+ * header defaults and wipe invoice-linked customer / item / weight / money
+ * fields so nothing leaks across modes.
+ */
+export function resetModeFields(d: PVDraft, nextMode: FaSrPurchaseMode): PVDraft {
+  const fresh = emptyDraft(d.jewellery_type, nextMode);
+  return {
+    ...fresh,
+    branch_id: d.branch_id,
+    voucher_date: d.voucher_date,
+    online_offline: d.online_offline,
+    voucher_no: d.voucher_no,
+    jewellery_type: d.jewellery_type,
+    purchase_mode: nextMode,
+    item: { ...emptyItem(), purchase_type: defaultPurchaseType(d.jewellery_type, nextMode) },
+  };
+}
+
 /** Derived money values for a draft — mirrors the Excel sheet formulas. */
 export interface Derived {
   // valuation block
@@ -325,25 +344,26 @@ export function derive(d: PVDraft): Derived {
     netPayment = d.net_payment_amount;
     adjustment =
       payAmount == null || netPayment == null ? null : round2(payAmount - netPayment);
-  } else if (mode === "Return" && metal === "Platinum") {
+  } else if (mode === "Return" && (metal === "Platinum" || metal === "Diamond")) {
+    // Shared sale − return% formula for Diamond & Platinum (and future amount/gram metals).
     const saleGram = n(it.gram);
     const salePrice = n(it.one_gram_price);
     const saleAmt =
       n(it.sale_amount) ??
       (saleGram == null || salePrice == null ? null : round2(saleGram * salePrice));
     payAmount = saleAmt == null ? null : round2(saleAmt - saleAmt * pct);
-    const updPrice = n(it.update_gram_price);
-    updateAmount = updPrice == null ? null : round2(updPrice - updPrice * pct);
-    adjustment = d.adjustment_amount ?? 0;
-    netPayment = round2((payAmount ?? 0) + (updateAmount ?? 0) + (adjustment ?? 0));
-  } else if (mode === "Return" && metal === "Diamond") {
-    const saleAmt = n(it.sale_amount);
-    payAmount = saleAmt == null ? null : round2(saleAmt - saleAmt * pct);
-    updatePayAmount = round2(
-      (payAmount ?? 0) + (n(it.update_dia_gem_amount) ?? 0) + (n(it.update_gold_amount) ?? 0),
-    );
-    adjustment = d.adjustment_amount ?? 0;
-    netPayment = round2((updatePayAmount ?? 0) + (adjustment ?? 0));
+    if (metal === "Platinum") {
+      const updPrice = n(it.update_gram_price);
+      updateAmount = updPrice == null ? null : round2(updPrice - updPrice * pct);
+      adjustment = d.adjustment_amount ?? 0;
+      netPayment = round2((payAmount ?? 0) + (updateAmount ?? 0) + (adjustment ?? 0));
+    } else {
+      updatePayAmount = round2(
+        (payAmount ?? 0) + (n(it.update_dia_gem_amount) ?? 0) + (n(it.update_gold_amount) ?? 0),
+      );
+      adjustment = d.adjustment_amount ?? 0;
+      netPayment = round2((updatePayAmount ?? 0) + (adjustment ?? 0));
+    }
   } else if (mode === "Return" && metal === "Gold") {
     const purItemG = n(it.pur_item_g);
     const purDeductG = n(it.pur_deduct_g);
@@ -395,33 +415,44 @@ export function derive(d: PVDraft): Derived {
   };
 }
 
-/** Apply the sale-invoice lookup to a Return draft. */
+/**
+ * Apply the sale-invoice lookup to a Return draft for any metal.
+ * Fills item / branch / customer / weight-price block, then carries
+ * အကြောင်းအရာ return/change % so derive() runs the same formulas.
+ */
 export function applyInvoiceLookup(d: PVDraft, inv: FaSrPurchaseInvoiceLookup): PVDraft {
   const metal = d.jewellery_type;
   const item: ItemBlock = {
     ...d.item,
     item_code: inv.item_code ?? d.item.item_code,
-    item_category: inv.item_category ?? d.item.item_category,
+    item_category: inv.item_category ?? inv.item_group ?? d.item.item_category,
     density: inv.density ?? d.item.density,
+    sale_amount: inv.sale_amount ?? d.item.sale_amount,
   };
+
+  // Metal-specific sale line fields (shared sale_amount already set).
   if (metal === "Diamond") {
     item.diamond_qty = inv.diamond_qty;
     item.gem_qty = inv.gem_qty;
     item.diamond_carat = inv.diamond_carat;
     item.gem_carat = inv.gem_carat;
     item.total_gram = inv.item_total_gram;
-    item.sale_amount = inv.sale_amount;
   } else if (metal === "Platinum") {
     item.gram = inv.ready_to_sale_gram;
     item.one_gram_price = inv.pe1_gram_price;
-    item.sale_amount = inv.sale_amount;
   } else {
     item.sale_item_g = gramOf(inv.item_kyat, inv.item_pe, inv.item_ywe);
     item.sale_deduct_g = gramOf(inv.wastage_kyat, inv.wastage_pe, inv.wastage_ywe);
     item.sale_let_khar = (inv.let_khar_fee ?? 0) + (inv.fee_other_amount ?? 0) || null;
     item.sale_gold_price = inv.gold_rate;
     item.sale_total_amount = inv.sale_amount;
+    // Seed purchase weight rows from original sale so auto-calc can run.
+    item.pur_item_g = item.sale_item_g;
+    item.pur_deduct_g = item.sale_deduct_g;
+    item.pur_gold_price = inv.gold_rate;
+    item.pur_let_khar = item.sale_let_khar;
   }
+
   // Carry the invoice's အကြောင်းအရာ percentages into Return/Change so the
   // clerk doesn't re-type them — they drive the derived purchase amounts.
   const reason = inv.sale_reason;
@@ -438,8 +469,16 @@ export function applyInvoiceLookup(d: PVDraft, inv: FaSrPurchaseInvoiceLookup): 
     item.exchange_pct = pct;
     item.purchase_type = `${metal} ${isChange ? "Change" : "Return"}`;
   }
+
+  // အလေးချိန်နှင့်ဈေးနှုန်းတွက်ချက်မှု — shared weight/rate block for all metals.
+  const wGold =
+    inv.w_gold_gram ??
+    (metal === "Platinum" ? inv.ready_to_sale_gram : null) ??
+    d.w_gold;
+
   return {
     ...d,
+    branch_id: inv.branch_id ?? d.branch_id,
     sale_invoice_number: inv.invoice_no,
     sale_invoice_date: inv.invoice_date,
     customer_name: inv.customer_name ?? d.customer_name,
@@ -448,6 +487,10 @@ export function applyInvoiceLookup(d: PVDraft, inv: FaSrPurchaseInvoiceLookup): 
     township: inv.township ?? d.township,
     state_region: inv.state_region ?? d.state_region,
     address: inv.address ?? d.address,
+    w_dia: inv.w_diamond_gram ?? d.w_dia,
+    w_gold: wGold,
+    w_deduct: inv.w_deduction_gram ?? d.w_deduct,
+    gold_rate: inv.gold_rate ?? d.gold_rate,
     item,
   };
 }

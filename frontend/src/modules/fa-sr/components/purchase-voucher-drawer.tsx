@@ -44,13 +44,13 @@ import {
   type PaymentDraft,
   type ItemField,
   applyInvoiceLookup,
-  defaultPurchaseType,
   derive,
   emptyDraft,
   emptyPayment,
   fromApi,
   num,
   payloadOf,
+  resetModeFields,
   round2,
   validateDraft,
 } from "@/modules/fa-sr/components/purchase-voucher-model";
@@ -73,6 +73,7 @@ import { toast } from "sonner";
 import { useStaffEditWindow } from "@/modules/fa-sr/use-staff-edit-window";
 import { StaffEditWindowNotice } from "@/modules/fa-sr/components/staff-edit-window-notice";
 import { cn } from "@/lib/utils";
+import { JEWELLERY_TYPE_CONFIG } from "@/modules/fa-sr/jewellery-type-config";
 
 export type PurchaseVoucherDrawerRequest = {
   id: string | null;
@@ -95,10 +96,11 @@ const MODE_TABS: { key: FaSrPurchaseMode; label: string }[] = [
   { key: "Repurchase", label: "Repurchase" },
 ];
 
+/** Sheet titles from JEWELLERY_TYPE_CONFIG (Diamond keeps Excel "Diamond&Gem"). */
 const METAL_LABEL: Record<FaSrPurchaseJewelleryType, string> = {
   Diamond: "Diamond&Gem",
-  Platinum: "Platinum",
-  Gold: "Gold",
+  Platinum: JEWELLERY_TYPE_CONFIG.platinum.label,
+  Gold: JEWELLERY_TYPE_CONFIG.gold.label,
 };
 
 const CHANNEL_OPTIONS = [
@@ -602,30 +604,53 @@ export function PurchaseVoucherDrawer({ request, onClose, onSaved }: Props) {
 
   const switchMode = (m: FaSrPurchaseMode) => {
     if (!draft || draft.purchase_mode === m) return;
+    // Mode tabs are create-only; never wipe an existing saved voucher.
+    if (!isNew) return;
     setDirty(true);
-    setDraft({
-      ...draft,
-      purchase_mode: m,
-      item: { ...draft.item, purchase_type: defaultPurchaseType(metal, m), exchange_action: null, exchange_pct: null },
-      sale_invoice_number: m === "Repurchase" ? null : draft.sale_invoice_number,
-      sale_invoice_date: m === "Repurchase" ? null : draft.sale_invoice_date,
-    });
+    setFerrs({});
+    lastLookupRef.current = "";
+    setNrc({ state: "", township: "", citizenship: "", digits: "" });
+    setNrcMode("registered");
+    setDraft(resetModeFields(draft, m));
   };
 
   const doInvoiceLookup = async (no: string) => {
-    if (!draft) return;
-    if (lastLookupRef.current === no) return;
-    lastLookupRef.current = no;
-    const inv = await lookupSaleInvoiceForReturn(no, metal);
+    const trimmed = no.trim();
+    if (!trimmed) {
+      lastLookupRef.current = "";
+      setDirty(true);
+      setDraft((d) =>
+        d ? { ...d, sale_invoice_number: null, sale_invoice_date: null } : d,
+      );
+      return;
+    }
+    // Skip only when this invoice is already loaded on the draft (not after a mode reset).
+    if (
+      lastLookupRef.current === trimmed &&
+      draft?.sale_invoice_number === trimmed &&
+      draft.sale_invoice_date
+    ) {
+      return;
+    }
+    lastLookupRef.current = trimmed;
+    const inv = await lookupSaleInvoiceForReturn(trimmed, metal);
     if (!inv) {
-      toast.error(`Sale invoice ${no} not found`);
-      setDraft((d) => (d ? { ...d, sale_invoice_number: no, sale_invoice_date: null } : d));
+      toast.error(`Sale invoice ${trimmed} not found`);
+      setDirty(true);
+      setDraft((d) =>
+        d ? { ...d, sale_invoice_number: trimmed, sale_invoice_date: null } : d,
+      );
       return;
     }
     setDirty(true);
-    const next = applyInvoiceLookup(draft, inv);
-    setDraft(next);
-    syncNrc(next.nrc_no);
+    setDraft((d) => {
+      if (!d) return d;
+      const next = applyInvoiceLookup(d, inv);
+      // Staff/preview scope wins over the sale invoice's original branch.
+      if (lockedBranchId) next.branch_id = lockedBranchId;
+      syncNrc(next.nrc_no);
+      return next;
+    });
   };
 
   const requestClose = () => {
@@ -1674,8 +1699,11 @@ export function PurchaseVoucherDrawer({ request, onClose, onSaved }: Props) {
                 ))}
               </div>
 
-              {/* ပြေစာ + customer */}
-              <div className="grid gap-4 lg:grid-cols-2">
+              {/* ပြေစာ + customer — remount on metal/mode so dropdown state can't go stale */}
+              <div
+                key={`${metal}-${draft.purchase_mode}`}
+                className="grid gap-4 lg:grid-cols-2"
+              >
                 {groupCard(
                   "ပြေစာ အချက်အလက်များ",
                   <div className="grid grid-cols-2 gap-3">
@@ -1732,6 +1760,7 @@ export function PurchaseVoucherDrawer({ request, onClose, onSaved }: Props) {
                           {editable ? (
                             draft.purchase_mode === "Return" ? (
                               <SearchableSelect
+                                key={`sale-inv-${metal}-${draft.purchase_mode}`}
                                 triggerClassName={ferr("sale_invoice_number") ? "border-rose-500" : undefined}
                                 value={draft.sale_invoice_number ?? ""}
                                 onChange={(v) => void doInvoiceLookup(v)}
@@ -1743,7 +1772,13 @@ export function PurchaseVoucherDrawer({ request, onClose, onSaved }: Props) {
                               <Input
                                 className={cn(inputCls, ferr("sale_invoice_number") && errCls)}
                                 value={draft.sale_invoice_number ?? ""}
-                                onChange={(e) => patch({ sale_invoice_number: e.target.value })}
+                                onChange={(e) =>
+                                  patch({ sale_invoice_number: e.target.value || null })
+                                }
+                                onBlur={(e) => {
+                                  const v = e.target.value.trim();
+                                  if (v) void doInvoiceLookup(v);
+                                }}
                               />
                             )
                           ) : (

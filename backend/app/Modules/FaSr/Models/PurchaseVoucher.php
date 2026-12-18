@@ -14,8 +14,19 @@ class PurchaseVoucher extends Model
 
     protected $table = 'fa_sr_purchase_vouchers';
 
+    /**
+     * @deprecated Prefer StockTypes::jewelleryTypeKeys() — kept in sync for
+     * Rule::in / legacy callers. Extend metals in StockTypes::jewelleryMetals().
+     */
     public const JEWELLERY_TYPES = ['Diamond', 'Platinum', 'Gold'];
+
     public const MODES = ['Return', 'Return Old', 'Repurchase'];
+
+    /** Title-case jewellery types from the shared StockTypes registry. */
+    public static function jewelleryTypes(): array
+    {
+        return \App\Modules\FaSr\StockTypes::jewelleryTypeKeys();
+    }
 
     protected $fillable = [
         'organization_id',

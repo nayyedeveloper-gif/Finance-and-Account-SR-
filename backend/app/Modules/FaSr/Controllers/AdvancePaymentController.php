@@ -530,6 +530,7 @@ class AdvancePaymentController extends Controller
                 'nullable', 'string', 'max:60',
                 Rule::unique('fa_sr_advance_payments', 'advance_vr')
                     ->where('organization_id', $orgId)
+                    ->whereNull('deleted_at')
                     ->ignore($ignoreId),
             ],
             'name' => ['required', 'string', 'max:160'],

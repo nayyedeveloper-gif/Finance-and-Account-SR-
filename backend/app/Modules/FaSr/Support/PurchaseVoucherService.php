@@ -2,13 +2,10 @@
 
 namespace App\Modules\FaSr\Support;
 
-use App\Modules\FaSr\Models\DiamondInventory;
-use App\Modules\FaSr\Models\GoldInventory;
 use App\Modules\FaSr\Models\LedgerEntry;
-use App\Modules\FaSr\Models\PlatinumInventory;
 use App\Modules\FaSr\Models\PurchaseVoucher;
 use App\Modules\FaSr\Models\StockMovement;
-use Illuminate\Support\Facades\DB;
+use App\Modules\FaSr\StockTypes;
 
 /**
  * Purchase Voucher bookkeeping:
@@ -111,26 +108,21 @@ class PurchaseVoucherService
             ->delete();
     }
 
-    private const INVENTORY_MODEL = [
-        'Diamond' => DiamondInventory::class,
-        'Platinum' => PlatinumInventory::class,
-        'Gold' => GoldInventory::class,
-    ];
-
     /**
      * Restock the returned/repurchased item into the metal's inventory
      * under the voucher's branch, tagged with its Purchase Type.
      * Idempotent — skips when a movement already exists for this voucher.
+     * jewellery_type resolves through StockTypes (no Diamond default).
      */
     public function restock(PurchaseVoucher $voucher): void
     {
         if (! $voucher->restock_to_inventory || ! $voucher->item_code) {
             return;
         }
-        $model = self::INVENTORY_MODEL[$voucher->jewellery_type] ?? null;
-        if (! $model) {
+        if (! StockTypes::isJewelleryMetal($voucher->jewellery_type)) {
             return;
         }
+        $model = StockTypes::inventoryModel((string) $voucher->jewellery_type);
 
         $exists = StockMovement::query()
             ->where('organization_id', $voucher->organization_id)
@@ -190,9 +182,14 @@ class PurchaseVoucherService
             ->where('meta->purchase_voucher_id', $voucher->id)
             ->get()
             ->each(function (StockMovement $movement) {
-                $row = DiamondInventory::withTrashed()->find($movement->inventory_id)
-                    ?? PlatinumInventory::withTrashed()->find($movement->inventory_id)
-                    ?? GoldInventory::withTrashed()->find($movement->inventory_id);
+                $row = null;
+                foreach (StockTypes::jewelleryMetals() as $cfg) {
+                    $found = $cfg['inventory_model']::withTrashed()->find($movement->inventory_id);
+                    if ($found) {
+                        $row = $found;
+                        break;
+                    }
+                }
                 if ($row && (float) ($row->out_qty ?? 0) <= 0 && ! $row->trashed()) {
                     $row->delete();
                 }
