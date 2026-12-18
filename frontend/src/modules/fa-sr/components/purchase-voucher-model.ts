@@ -204,7 +204,7 @@ export function emptyDraft(metal: FaSrPurchaseJewelleryType, mode: FaSrPurchaseM
     cashier_name: null,
     branch_manager_name: null,
     sale_name: null,
-    operation_group: null,
+    operation_group: "Operation Sale",
     restock_to_inventory: false,
     notes: null,
   };

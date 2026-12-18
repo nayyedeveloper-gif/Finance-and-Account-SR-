@@ -3,12 +3,14 @@
 import Link from "next/link";
 import {
   ArrowRightLeft,
+  BarChart3,
   BookOpen,
   Calculator,
   ChevronRight,
   Database,
   Package,
   ReceiptText,
+  Users,
   type LucideIcon,
 } from "lucide-react";
 import { Card } from "@/components/ui/card";
@@ -62,6 +64,18 @@ const CARDS: Array<{
     titleKey: "nav.accountingManagement",
     descKey: "faSr.accountingManagementDesc",
     icon: BookOpen,
+  },
+  {
+    href: "/dashboard/fa-sr/reports",
+    titleKey: "nav.reports",
+    descKey: "faSr.reportsDesc",
+    icon: BarChart3,
+  },
+  {
+    href: "/dashboard/fa-sr/users",
+    titleKey: "nav.faSrUsers",
+    descKey: "faSr.usersDesc",
+    icon: Users,
   },
 ];
 

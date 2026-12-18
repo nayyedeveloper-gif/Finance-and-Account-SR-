@@ -134,7 +134,7 @@ export function emptyDraft(): DraftRow {
     cashier_name: null,
     branch_manager_name: null,
     sale_name: null,
-    operation_group: null,
+    operation_group: "Operation Sale",
     sale_type: null,
     sale_reason: { normal: { on: true } },
     status: "issued",

@@ -584,6 +584,8 @@
         "adjustmentDesc": "Repair adjustments for diamond, platinum, and gold — Finish − Original",
         "vouchersInvoicesDesc": "Sales and purchase invoices with payments, NRC, and item details",
         "accountingManagementDesc": "Cash Book and Director Office Book — daily ledger with income and expense",
+        "reportsDesc": "Diamond and platinum stock quantity, movement, and balance reports",
+        "usersDesc": "F&A (SR) administrators and staff — branch scope and access",
         "diamondAdjustmentEditDesc": "Update date, invoice, item, repair finish values, and remark.",
         "diamondInventoryTitle": "Diamond Inventory",
         "diamondInventoryDesc": "Track diamond stock by branch with prices and quantities",
