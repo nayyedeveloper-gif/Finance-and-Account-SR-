@@ -77,6 +77,83 @@ const PAID_TYPE_OPTIONS = [
 
 const branchLabel = (b: FaSrBranch) => b.mtl_shop_no?.trim() || b.name;
 
+/** Today as YYYY-MM-DD in Asia/Yangon. */
+const todayYmdYangon = (): string =>
+  new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Asia/Yangon",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(new Date());
+
+/** Add calendar days to a YYYY-MM-DD string without UTC shift. */
+const addCalendarDays = (ymd: string, days: number): string => {
+  const [y, m, d] = ymd.split("-").map(Number);
+  if (!y || !m || !d) return "";
+  const dt = new Date(y, m - 1, d);
+  dt.setDate(dt.getDate() + days);
+  return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, "0")}-${String(dt.getDate()).padStart(2, "0")}`;
+};
+
+type FinePreviewState = "pending" | "overdue" | "settled" | "override";
+
+/**
+ * Live 2% fine preview. Always shows Math.round(target × 0.02); applied
+ * (DB / table / KPI) is 0 until overdue — unless a manual override is set.
+ * targetAmount = Advance Payment Amount on create, Balance on open/edit rows.
+ */
+const computeFinePreview = (opts: {
+  targetAmount: number;
+  balance: number;
+  dueDate: string | null | undefined;
+  claimDate: string | null | undefined;
+  fineOverride: number | null;
+}): { previewFine: number; appliedFine: number; state: FinePreviewState; helper: string } => {
+  const due = (opts.dueDate ?? "").trim();
+  const today = todayYmdYangon();
+  const previewBase = Math.round(Math.max(0, opts.targetAmount) * 0.02);
+
+  if (opts.fineOverride != null && Number.isFinite(opts.fineOverride)) {
+    const n = Math.round(opts.fineOverride);
+    return {
+      previewFine: n,
+      appliedFine: n,
+      state: "override",
+      helper: "Manual override",
+    };
+  }
+
+  if (opts.balance <= 0.005) {
+    const claim = (opts.claimDate ?? "").trim();
+    // Late settlement without override: no auto-applied fine (staff may set override).
+    if (claim && due && claim > due) {
+      return {
+        previewFine: 0,
+        appliedFine: 0,
+        state: "settled",
+        helper: "Settled",
+      };
+    }
+    return { previewFine: 0, appliedFine: 0, state: "settled", helper: "Settled" };
+  }
+
+  if (due && today > due) {
+    return {
+      previewFine: previewBase,
+      appliedFine: previewBase,
+      state: "overdue",
+      helper: "Overdue — 2% fine applied",
+    };
+  }
+
+  return {
+    previewFine: previewBase,
+    appliedFine: 0,
+    state: "pending",
+    helper: due ? `Applies if overdue after ${due}` : "",
+  };
+};
+
 type LineDraft = Omit<FaSrAdvancePaymentLineInput, "amount"> & { amountText: string };
 
 type Draft = {
@@ -108,48 +185,55 @@ const emptyLine = (): LineDraft => ({
   remark: "",
 });
 
-const emptyDraft = (): Draft => ({
-  book_target: "cash_book",
-  branch_id: null,
-  advance_date: new Date().toISOString().slice(0, 10),
-  advance_vr: "",
-  name: "",
-  descriptions: "",
-  due_date: "",
-  remark: "",
-  fine_override: "",
-  cashier_name: "",
-  account_by: "",
-  approving_authority: "",
-  lines: [emptyLine()],
-});
+const emptyDraft = (): Draft => {
+  const advanceDate = todayYmdYangon();
+  return {
+    book_target: "cash_book",
+    branch_id: null,
+    advance_date: advanceDate,
+    advance_vr: "",
+    name: "",
+    descriptions: "",
+    due_date: addCalendarDays(advanceDate, 3),
+    remark: "",
+    fine_override: "",
+    cashier_name: "",
+    account_by: "",
+    approving_authority: "",
+    lines: [emptyLine()],
+  };
+};
 
-const draftFromRow = (a: FaSrAdvancePayment): Draft => ({
-  book_target: a.book_target,
-  branch_id: a.branch_id,
-  advance_date: a.advance_date ?? new Date().toISOString().slice(0, 10),
-  advance_vr: a.advance_vr,
-  name: a.name ?? "",
-  descriptions: a.descriptions ?? "",
-  due_date: a.due_date ?? "",
-  remark: a.remark ?? "",
-  fine_override: a.fine_override != null ? String(a.fine_override) : "",
-  cashier_name: a.cashier_name ?? "",
-  account_by: a.account_by ?? "",
-  approving_authority: a.approving_authority ?? "",
-  lines: (a.lines ?? []).map((l) => ({
-    descriptions: l.descriptions ?? "",
-    amountText: l.amount > 0 ? String(l.amount) : "",
-    coa_id: "1609",
-    coa_name: "Advance Payment",
-    paid_type: l.paid_type,
-    bank_code: l.bank_code ?? "",
-    bank_name: l.bank_name ?? "",
-    holder_name: l.holder_name ?? "",
-    bank_account: l.bank_account ?? "",
-    remark: l.remark ?? "",
-  })),
-});
+const draftFromRow = (a: FaSrAdvancePayment): Draft => {
+  const advanceDate = a.advance_date ?? todayYmdYangon();
+  return {
+    book_target: a.book_target,
+    branch_id: a.branch_id,
+    advance_date: advanceDate,
+    advance_vr: a.advance_vr,
+    name: a.name ?? "",
+    descriptions: a.descriptions ?? "",
+    // Existing rows with no due date default to voucher date + 3.
+    due_date: a.due_date ?? addCalendarDays(advanceDate, 3),
+    remark: a.remark ?? "",
+    fine_override: a.fine_override != null ? String(a.fine_override) : "",
+    cashier_name: a.cashier_name ?? "",
+    account_by: a.account_by ?? "",
+    approving_authority: a.approving_authority ?? "",
+    lines: (a.lines ?? []).map((l) => ({
+      descriptions: l.descriptions ?? "",
+      amountText: l.amount > 0 ? String(l.amount) : "",
+      coa_id: "1609",
+      coa_name: "Advance Payment",
+      paid_type: l.paid_type,
+      bank_code: l.bank_code ?? "",
+      bank_name: l.bank_name ?? "",
+      holder_name: l.holder_name ?? "",
+      bank_account: l.bank_account ?? "",
+      remark: l.remark ?? "",
+    })),
+  };
+};
 
 const Field = ({
   label,
@@ -180,6 +264,8 @@ export function AdvancePaymentDrawer({ request, onClose, onSaved }: Props) {
   const [dirty, setDirty] = useState(false);
   const [ferrs, setFerrs] = useState<Record<string, string>>({});
   const [previewBusy, setPreviewBusy] = useState(false);
+  /** When true, changing ရက်စွဲ will not overwrite Due Information. */
+  const [dueDateManual, setDueDateManual] = useState(false);
   const ferr = (k: string) => ferrs[k];
   const errCls = "border-rose-500 focus-visible:ring-rose-500/40";
   const scrollToFirstError = (errors: Record<string, string>) => {
@@ -212,6 +298,7 @@ export function AdvancePaymentDrawer({ request, onClose, onSaved }: Props) {
   useEffect(() => {
     if (!request) return;
     setMode(request.id === null ? "edit" : request.mode);
+    setDueDateManual(false);
     if (request.id === null) {
       const fresh = emptyDraft();
       if (lockedBranchId) fresh.branch_id = lockedBranchId;
@@ -233,6 +320,8 @@ export function AdvancePaymentDrawer({ request, onClose, onSaved }: Props) {
 
   useEffect(() => {
     if (!row || !advanceId) return;
+    // Treat server-provided due_date as manual; auto-filled missing due is not.
+    setDueDateManual(Boolean(row.due_date));
     setDraft(draftFromRow(row));
     setDirty(false);
   }, [row, advanceId]);
@@ -298,9 +387,55 @@ export function AdvancePaymentDrawer({ request, onClose, onSaved }: Props) {
     [draft?.lines],
   );
 
+  const liveBalance = useMemo(() => {
+    const receipt = Number(row?.receipt_amount ?? 0);
+    return Math.round((grandTotal - receipt) * 100) / 100;
+  }, [grandTotal, row?.receipt_amount]);
+
+  // Create: 2% of Advance Payment Amount. Edit/open: 2% of outstanding Balance.
+  const fineTargetAmount = isNew ? grandTotal : Math.max(0, liveBalance);
+
+  const finePreview = useMemo(
+    () =>
+      computeFinePreview({
+        targetAmount: fineTargetAmount,
+        balance: liveBalance,
+        dueDate: draft?.due_date,
+        claimDate: row?.claim_date,
+        fineOverride: parseAmountInput(draft?.fine_override ?? ""),
+      }),
+    [
+      fineTargetAmount,
+      liveBalance,
+      draft?.due_date,
+      draft?.fine_override,
+      row?.claim_date,
+    ],
+  );
+
   const updateDraft = (patch: Partial<Draft>) => {
     setDraft((d) => (d ? { ...d, ...patch } : d));
     setDirty(true);
+  };
+
+  const setAdvanceDate = (date: string) => {
+    if (dueDateManual) {
+      updateDraft({ advance_date: date });
+      return;
+    }
+    updateDraft({
+      advance_date: date,
+      due_date: date ? addCalendarDays(date, 3) : "",
+    });
+  };
+
+  const resetDueDate = () => {
+    setDueDateManual(false);
+    updateDraft({
+      due_date: draft?.advance_date
+        ? addCalendarDays(draft.advance_date, 3)
+        : "",
+    });
   };
 
   const updateLine = (i: number, patch: Partial<LineDraft>) => {
@@ -692,7 +827,7 @@ export function AdvancePaymentDrawer({ request, onClose, onSaved }: Props) {
                     type="date"
                     className={cn(inputCls, ferr("date") && errCls)}
                     value={draft.advance_date}
-                    onChange={(e) => updateDraft({ advance_date: e.target.value })}
+                    onChange={(e) => setAdvanceDate(e.target.value)}
                   />
                 </Field>
                 <Field label="ငွေထုတ်သူအမည်" error={ferr("name")} className="col-span-2">
@@ -711,21 +846,90 @@ export function AdvancePaymentDrawer({ request, onClose, onSaved }: Props) {
                   />
                 </Field>
                 <Field label="Due Information (due date)">
-                  <Input
-                    type="date"
-                    className={inputCls}
-                    value={draft.due_date}
-                    onChange={(e) => updateDraft({ due_date: e.target.value })}
-                  />
+                  <div className="flex items-center gap-1.5">
+                    <Input
+                      type="date"
+                      className={cn(inputCls, "flex-1")}
+                      value={draft.due_date}
+                      onChange={(e) => {
+                        const v = e.target.value;
+                        if (!v) {
+                          resetDueDate();
+                          return;
+                        }
+                        setDueDateManual(true);
+                        updateDraft({ due_date: v });
+                      }}
+                    />
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="icon"
+                      className="h-9 w-9 shrink-0"
+                      title="Reset to ရက်စွဲ + 3 days"
+                      onClick={resetDueDate}
+                    >
+                      <RefreshCw className="h-3.5 w-3.5" />
+                    </Button>
+                  </div>
+                  {!dueDateManual ? (
+                    <p className="mt-1 text-[11px] text-muted-foreground">
+                      Auto: ရက်စွဲ + 3 days
+                    </p>
+                  ) : null}
                 </Field>
-                <Field label="2% Fine (override)">
-                  <Input
-                    className={cn(inputCls, "text-right")}
-                    inputMode="decimal"
-                    placeholder="auto when overdue"
-                    value={draft.fine_override}
-                    onChange={(e) => updateDraft({ fine_override: e.target.value })}
-                  />
+                <Field label="2% Fine">
+                  <div className="space-y-1.5">
+                    <div
+                      className={cn(
+                        "flex h-9 items-center justify-between rounded-md border px-3 text-sm",
+                        finePreview.state === "overdue"
+                          ? "border-amber-500/40 bg-amber-500/5"
+                          : "border-input bg-muted/20",
+                      )}
+                    >
+                      <span className="text-[11px] uppercase tracking-wide text-muted-foreground">
+                        Preview
+                      </span>
+                      <span
+                        className={cn(
+                          "tabular-nums",
+                          finePreview.state === "pending" &&
+                            "opacity-60 text-slate-400 dark:text-slate-500",
+                          finePreview.state === "overdue" &&
+                            "font-semibold text-amber-600 dark:text-amber-400",
+                          finePreview.state === "settled" &&
+                            "opacity-60 text-slate-400 dark:text-slate-500",
+                          finePreview.state === "override" && "font-semibold",
+                        )}
+                      >
+                        {fineTargetAmount <= 0 && finePreview.state === "pending"
+                          ? "—"
+                          : formatMoney(finePreview.previewFine)}
+                      </span>
+                    </div>
+                    <Input
+                      className={cn(inputCls, "text-right")}
+                      inputMode="decimal"
+                      placeholder="Manual override (optional)"
+                      value={draft.fine_override}
+                      onChange={(e) =>
+                        updateDraft({ fine_override: e.target.value })
+                      }
+                    />
+                    {finePreview.helper ? (
+                      <p
+                        className={cn(
+                          "text-[11px]",
+                          finePreview.state === "overdue"
+                            ? "text-amber-600 dark:text-amber-400"
+                            : "text-muted-foreground",
+                        )}
+                      >
+                        {finePreview.helper}
+                      </p>
+                    ) : null}
+                  </div>
                 </Field>
                 <Field label="Remark" className="col-span-2">
                   <Input

@@ -173,7 +173,12 @@ export function AdvancePaymentWorkbench() {
       advance: rows.reduce((s, r) => s + (r.advance_amount ?? 0), 0),
       receipt: rows.reduce((s, r) => s + (r.receipt_amount ?? 0), 0),
       balance: rows.reduce((s, r) => s + (r.balance ?? 0), 0),
-      fine: rows.reduce((s, r) => s + (r.fine_amount ?? 0), 0),
+      // Only applied fines (overdue or manual override) — never muted previews.
+      fine: rows.reduce((s, r) => {
+        const applied =
+          r.fine_override != null || (r.overdue_days ?? 0) > 0;
+        return applied ? s + (r.fine_amount ?? 0) : s;
+      }, 0),
     }),
     [rows],
   );

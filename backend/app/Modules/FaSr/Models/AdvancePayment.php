@@ -60,25 +60,53 @@ class AdvancePayment extends Model
         return LedgerEntry::BOOK_LABELS[$this->book_target] ?? (string) $this->book_target;
     }
 
-    /** Days past due — 0 when not overdue or already settled. */
+    /** Days past due — 0 when not overdue or already settled (Asia/Yangon). */
     public function getOverdueDaysAttribute(): int
     {
         if ($this->balance <= 0.005 || ! $this->due_date) {
             return 0;
         }
-        return max(0, $this->due_date->startOfDay()->diffInDays(now()->startOfDay(), false) * -1);
+        $today = now('Asia/Yangon')->startOfDay();
+        $due = $this->due_date->copy()->timezone('Asia/Yangon')->startOfDay();
+
+        // due → today is positive when overdue (do NOT invert the sign).
+        return max(0, (int) $due->diffInDays($today, false));
     }
 
     /**
-     * 2% Fine — editable override wins; otherwise ROUND(Balance × 0.02, 0)
-     * once the advance is overdue.
+     * 2% Fine — Math.round(balance × 0.02) when overdue with balance left.
+     * Manual fine_override always wins. Settled on/before due → 0; settled
+     * late keeps the override (recorded fine) when present.
      */
     public function getFineAmountAttribute(): float
     {
         if ($this->fine_override !== null) {
-            return round((float) $this->fine_override, 2);
+            return (float) round((float) $this->fine_override, 0);
         }
-        return $this->overdue_days > 0 ? round($this->balance * 0.02) : 0.0;
+
+        $balance = (float) $this->balance;
+        if ($balance > 0.005) {
+            return $this->overdue_days > 0
+                ? (float) round($balance * 0.02, 0)
+                : 0.0;
+        }
+
+        // Settled (balance ≈ 0): no auto fine unless settled late with a
+        // recorded override (handled above). On-time settle → 0.
+        return 0.0;
+    }
+
+    /** Default Due Information = voucher/created date + 3 calendar days (Yangon). */
+    public static function defaultDueDate(?string $advanceDate): ?string
+    {
+        if ($advanceDate === null || trim($advanceDate) === '') {
+            return null;
+        }
+
+        return \Illuminate\Support\Carbon::parse($advanceDate, 'Asia/Yangon')
+            ->startOfDay()
+            ->addDays(3)
+            ->toDateString();
     }
 
     /** stored status + derived overdue state for filtering/display. */

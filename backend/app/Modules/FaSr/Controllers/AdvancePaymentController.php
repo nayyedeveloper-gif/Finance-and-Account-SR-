@@ -60,7 +60,12 @@ class AdvancePaymentController extends Controller
                 'total_advance_amount' => (float) $rows->sum('advance_amount'),
                 'total_receipt' => (float) $rows->sum('receipt_amount'),
                 'total_balance' => (float) $rows->sum(fn ($r) => $r->balance),
-                'total_fine' => (float) $rows->sum(fn ($r) => $r->fine_amount),
+                // Applied fines only (overdue or manual override) — not muted previews.
+                'total_fine' => (float) $rows->sum(fn ($r) =>
+                    ($r->fine_override !== null || $r->overdue_days > 0)
+                        ? $r->fine_amount
+                        : 0
+                ),
             ],
         ]);
     }
@@ -178,7 +183,9 @@ class AdvancePaymentController extends Controller
                 'descriptions' => $data['descriptions'] ?? null,
                 'advance_amount' => round(collect($data['lines'])->sum('amount'), 2),
                 'remark' => $data['remark'] ?? null,
-                'due_date' => $data['due_date'] ?? null,
+                'due_date' => ! empty($data['due_date'])
+                    ? $data['due_date']
+                    : AdvancePayment::defaultDueDate($data['advance_date']),
                 'fine_override' => $data['fine_override'] ?? null,
                 'status' => 'open',
                 'cashier_name' => $data['cashier_name'] ?? null,
@@ -225,7 +232,9 @@ class AdvancePaymentController extends Controller
                 'descriptions' => $data['descriptions'] ?? null,
                 'advance_amount' => $newAmount,
                 'remark' => $data['remark'] ?? null,
-                'due_date' => $data['due_date'] ?? null,
+                'due_date' => ! empty($data['due_date'])
+                    ? $data['due_date']
+                    : AdvancePayment::defaultDueDate($data['advance_date']),
                 'fine_override' => $data['fine_override'] ?? null,
                 'cashier_name' => $data['cashier_name'] ?? null,
                 'account_by' => $data['account_by'] ?? null,
@@ -445,7 +454,8 @@ class AdvancePaymentController extends Controller
                     'name' => $this->strOf($row[3], 160),
                     'descriptions' => $this->strOf($row[4], 500),
                     'advance_amount' => $amount,
-                    'due_date' => $this->dateOf($row[11] ?? null),
+                    'due_date' => $this->dateOf($row[11] ?? null)
+                        ?? AdvancePayment::defaultDueDate($advanceDate),
                     'fine_override' => $this->numOf($row[12]),
                     'remark' => $this->strOf($row[10], 500),
                     'status' => 'open',

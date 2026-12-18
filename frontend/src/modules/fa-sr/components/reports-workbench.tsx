@@ -476,8 +476,11 @@ function MovementTable({
   const p = visibleMovementBranches(d.purchase_columns, grand, "purchase");
   const s = visibleMovementBranches(d.sale_columns, grand, "sale");
   const emptyColSpan = 1 + 1 + (p.length + 1) + (s.length + 1) + 4;
-  const th = (label: string, hd?: string) => (
-    <TableHead className={cn(hd ? `${TH_POS2} ${hd}` : TH2, "whitespace-nowrap text-center text-xs font-medium uppercase tracking-wide")}>
+  const th = (label: string, hd?: string, key?: string) => (
+    <TableHead
+      key={key ?? label}
+      className={cn(hd ? `${TH_POS2} ${hd}` : TH2, "whitespace-nowrap text-center text-xs font-medium uppercase tracking-wide")}
+    >
       {label}
     </TableHead>
   );
@@ -522,10 +525,10 @@ function MovementTable({
           <TableHead rowSpan={2} className={cn(TH_POS1_SPAN, HD_BLUE, "text-center text-xs font-medium uppercase tracking-wide")}>{closeLabel}</TableHead>
         </TableRow>
         <TableRow className="h-8 hover:bg-transparent">
-          {p.map((c) => th(c, HD_EMERALD))}
-          {th("Total Inter Purchase", HD_EMERALD)}
-          {s.map((c) => th(c, HD_AMBER))}
-          {th("Total Inter Sale", HD_AMBER)}
+          {p.map((c) => th(c, HD_EMERALD, `mh-p-${c}`))}
+          {th("Total Inter Purchase", HD_EMERALD, "mh-p-total")}
+          {s.map((c) => th(c, HD_AMBER, `mh-s-${c}`))}
+          {th("Total Inter Sale", HD_AMBER, "mh-s-total")}
         </TableRow>
       </thead>
       <TableBody>
