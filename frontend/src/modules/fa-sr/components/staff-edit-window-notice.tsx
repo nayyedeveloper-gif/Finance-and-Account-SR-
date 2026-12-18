@@ -19,10 +19,10 @@ export function StaffEditWindowNotice({
   return (
     <p
       className={cn(
-        "rounded-md border px-3 py-2 text-xs leading-relaxed",
+        "staff-edit-window-notice",
         isPastWindow
-          ? "border-amber-400 bg-amber-50 text-amber-900 dark:border-amber-400/70 dark:bg-amber-500/20 dark:text-amber-200"
-          : "border-sky-400 bg-sky-50 text-sky-900 dark:border-sky-400/70 dark:bg-sky-500/20 dark:text-sky-200",
+          ? "staff-edit-window-notice--closed"
+          : "staff-edit-window-notice--open",
         className,
       )}
     >

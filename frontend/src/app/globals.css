@@ -351,3 +351,33 @@ tbody tr.rpt-gt .rpt-total-amt {
 .dark tbody tr.rpt-gt .rpt-total-amt {
   background-color: #1e293b; /* slate-800 */
 }
+
+/* Staff edit-window banner — explicit .dark colors (Tailwind dark:text-* was losing contrast). */
+.staff-edit-window-notice {
+  border-radius: var(--radius);
+  border-width: 1px;
+  border-style: solid;
+  padding: 0.5rem 0.75rem;
+  font-size: 0.75rem;
+  line-height: 1.625;
+}
+.staff-edit-window-notice--closed {
+  border-color: #f59e0b;
+  background-color: #fffbeb;
+  color: #78350f;
+}
+.dark .staff-edit-window-notice--closed {
+  border-color: #fbbf24;
+  background-color: rgb(120 53 15 / 0.65);
+  color: #fef3c7;
+}
+.staff-edit-window-notice--open {
+  border-color: #38bdf8;
+  background-color: #f0f9ff;
+  color: #0c4a6e;
+}
+.dark .staff-edit-window-notice--open {
+  border-color: #38bdf8;
+  background-color: rgb(12 74 110 / 0.65);
+  color: #e0f2fe;
+}
