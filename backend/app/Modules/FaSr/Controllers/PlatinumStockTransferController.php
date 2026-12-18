@@ -116,11 +116,27 @@ class PlatinumStockTransferController extends Controller
         $toDate = trim((string) $request->query('to_date', ''));
 
         // Staff only see transfers involving their assigned shop (from or to).
+        // Staff only see transfers involving their assigned shop.
+        // direction=all → from OR to; out → from only; in → to only.
         $locked = StaffStockBranch::lockedId($request);
         if ($locked) {
-            $branch = $locked;
-            $fromBranchParam = '';
-            $toBranchParam = '';
+            $direction = strtolower(trim((string) $request->query('direction', 'all')));
+            if (! in_array($direction, ['all', 'out', 'in'], true)) {
+                $direction = 'all';
+            }
+            if ($direction === 'out') {
+                $branch = '';
+                $fromBranchParam = $locked;
+                $toBranchParam = '';
+            } elseif ($direction === 'in') {
+                $branch = '';
+                $fromBranchParam = '';
+                $toBranchParam = $locked;
+            } else {
+                $branch = $locked;
+                $fromBranchParam = '';
+                $toBranchParam = '';
+            }
         }
 
         // A UUID branch param targets one physical branch — duplicate names must not merge.

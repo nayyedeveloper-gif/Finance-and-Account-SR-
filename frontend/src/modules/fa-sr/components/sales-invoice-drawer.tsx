@@ -48,6 +48,7 @@ import {
   payloadOf,
   withItemWeights,
   withMetalComputed,
+  withPlatinumWeights,
 } from "@/modules/fa-sr/components/sales-invoice-model";
 import type { FaSrInvoiceMetal } from "@/modules/fa-sr/types";
 import { Button } from "@/components/ui/button";
@@ -302,7 +303,14 @@ export function SalesInvoiceDrawer({ request, onClose, onSaved }: Props) {
   useEffect(() => {
     if (invoice && request?.id) {
       const draft = fromApi(invoice);
-      setRow(draft);
+      // Older platinum invoices may have RTS gram but empty weight-table grams.
+      const hydrated =
+        draft.metal_type === "platinum" &&
+        draft.w_gold_gram == null &&
+        draft.ready_to_sale_gram != null
+          ? withPlatinumWeights(draft)
+          : draft;
+      setRow(hydrated);
       const parsed = parseNrc(draft.nrc_no);
       setNrc(
         parsed ?? {
@@ -520,7 +528,11 @@ export function SalesInvoiceDrawer({ request, onClose, onSaved }: Props) {
     setRow((prev) =>
       prev
         ? withMetalComputed(
-            (metal === "diamond" ? withItemWeights : (r: DraftRow) => r)({
+            (metal === "diamond"
+              ? withItemWeights
+              : metal === "platinum"
+                ? withPlatinumWeights
+                : (r: DraftRow) => r)({
               ...prev,
               item_code: code,
               inventory_id: info.inventory_id,
@@ -1551,7 +1563,17 @@ export function SalesInvoiceDrawer({ request, onClose, onSaved }: Props) {
                           </Field>
                           <Field label={trField("Ready to Sale Gram")}>
                             {editable ? (
-                              <DecimalInput className={numCls} value={row.ready_to_sale_gram ?? null} onValue={(v) => patch({ ready_to_sale_gram: v })} />
+                              <DecimalInput
+                                className={numCls}
+                                value={row.ready_to_sale_gram ?? null}
+                                onValue={(v) =>
+                                  patch({
+                                    ready_to_sale_gram: v,
+                                    // Keep weight table (ကျပ်/ပဲ/ရွေး/ဂရမ်) in sync with RTS gram.
+                                    w_gold_gram: v,
+                                  })
+                                }
+                              />
                             ) : (
                               <ReadOnly value={row.ready_to_sale_gram} />
                             )}

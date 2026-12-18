@@ -1,4 +1,11 @@
-import { Children, cloneElement, isValidElement, type ReactElement, type ReactNode } from "react";
+import {
+  Children,
+  cloneElement,
+  Fragment,
+  isValidElement,
+  type ReactElement,
+  type ReactNode,
+} from "react";
 
 import { TruncatedText } from "@/components/ui/truncated-text";
 import { cn } from "@/lib/utils";
@@ -25,6 +32,24 @@ function lgSpanFor(unitCount: number, index: number): number {
   return 2;
 }
 
+/** Flatten <>...</> so cloneElement never puts className on a Fragment. */
+function flattenFilterChildren(children: ReactNode): ReactNode[] {
+  const out: ReactNode[] = [];
+  Children.forEach(children, (child) => {
+    if (child == null || typeof child === "boolean") return;
+    if (isValidElement(child) && child.type === Fragment) {
+      out.push(
+        ...flattenFilterChildren(
+          (child.props as { children?: ReactNode }).children,
+        ),
+      );
+      return;
+    }
+    out.push(child);
+  });
+  return out;
+}
+
 /** Shared filter section container: 12-col grid, fields stretch edge-to-edge. */
 export function FilterBar({
   children,
@@ -33,12 +58,13 @@ export function FilterBar({
   children: ReactNode;
   className?: string;
 }) {
-  const kids = Children.toArray(children).filter(Boolean);
+  const kids = flattenFilterChildren(children);
   const classOf = (c: ReactElement) =>
     (c.props as { className?: string }).className ?? "";
   // Filter fields, plus composite children that carry an explicit partial span.
   const isUnit = (c: ReactNode): c is ReactElement =>
     isValidElement(c) &&
+    c.type !== Fragment &&
     (c.type === FilterField ||
       (/lg:col-span-\d+/.test(classOf(c)) &&
         !/lg:col-span-12/.test(classOf(c))));
@@ -46,7 +72,7 @@ export function FilterBar({
 
   let unitIndex = -1;
   const mapped = kids.map((child) => {
-    if (!isValidElement(child)) return child;
+    if (!isValidElement(child) || child.type === Fragment) return child;
     const cls = classOf(child).replace(COL_SPAN_RE, "");
     if (isUnit(child)) {
       unitIndex += 1;

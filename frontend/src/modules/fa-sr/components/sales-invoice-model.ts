@@ -360,6 +360,18 @@ export function withItemWeights(row: DraftRow): DraftRow {
   };
 }
 
+/**
+ * Platinum: Ready-to-Sale Gram feeds the shared weight table's metal row
+ * (ရွှေအလေးချိန်) so ကျပ် / ပဲ / ရွေး / ဂရမ် decompose immediately.
+ */
+export function withPlatinumWeights(row: DraftRow): DraftRow {
+  const rts = num(row.ready_to_sale_gram);
+  return {
+    ...row,
+    w_gold_gram: rts,
+  };
+}
+
 export function patchPayment(row: DraftRow, key: string, partial: Partial<PaymentDraft>): DraftRow {
   return {
     ...row,

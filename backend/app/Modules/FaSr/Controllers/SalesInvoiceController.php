@@ -308,7 +308,8 @@ class SalesInvoiceController extends Controller
         }
         if ($metal === 'platinum') {
             return $this->lookupMetalItem($orgId, PlatinumInventory::class, PlatinumAdjustment::class, $code, 'Platinum', $locked, fn ($row) => [
-                'ready_to_sale_gram' => $row->original_gram,
+                // Excel P = original + adjustment (accessor), not raw original_gram.
+                'ready_to_sale_gram' => $row->ready_to_sale_gram,
                 'pe1_gram_price' => $row->gram_price,
             ]);
         }

@@ -892,6 +892,7 @@ export function useFaSrDiamondStockTransfers(
     branch?: string;
     from_branch?: string;
     to_branch?: string;
+    direction?: "all" | "out" | "in";
     from_date?: string;
     to_date?: string;
   } = {},
@@ -901,6 +902,7 @@ export function useFaSrDiamondStockTransfers(
   if (params.branch) qs.set("branch", params.branch);
   if (params.from_branch) qs.set("from_branch", params.from_branch);
   if (params.to_branch) qs.set("to_branch", params.to_branch);
+  if (params.direction && params.direction !== "all") qs.set("direction", params.direction);
   if (params.from_date) qs.set("from_date", params.from_date);
   if (params.to_date) qs.set("to_date", params.to_date);
   const query = qs.toString();
@@ -931,6 +933,7 @@ export function useFaSrPlatinumStockTransfers(
     branch?: string;
     from_branch?: string;
     to_branch?: string;
+    direction?: "all" | "out" | "in";
     from_date?: string;
     to_date?: string;
   } = {},
@@ -940,6 +943,7 @@ export function useFaSrPlatinumStockTransfers(
   if (params.branch) qs.set("branch", params.branch);
   if (params.from_branch) qs.set("from_branch", params.from_branch);
   if (params.to_branch) qs.set("to_branch", params.to_branch);
+  if (params.direction && params.direction !== "all") qs.set("direction", params.direction);
   if (params.from_date) qs.set("from_date", params.from_date);
   if (params.to_date) qs.set("to_date", params.to_date);
   const query = qs.toString();
@@ -1112,6 +1116,7 @@ export function useFaSrGoldStockTransfers(
     branch?: string;
     from_branch?: string;
     to_branch?: string;
+    direction?: "all" | "out" | "in";
     from_date?: string;
     to_date?: string;
   } = {},
@@ -1121,6 +1126,7 @@ export function useFaSrGoldStockTransfers(
   if (params.branch) qs.set("branch", params.branch);
   if (params.from_branch) qs.set("from_branch", params.from_branch);
   if (params.to_branch) qs.set("to_branch", params.to_branch);
+  if (params.direction && params.direction !== "all") qs.set("direction", params.direction);
   if (params.from_date) qs.set("from_date", params.from_date);
   if (params.to_date) qs.set("to_date", params.to_date);
   const query = qs.toString();

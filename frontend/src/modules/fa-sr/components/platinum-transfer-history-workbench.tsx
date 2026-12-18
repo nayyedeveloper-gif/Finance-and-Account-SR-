@@ -92,9 +92,11 @@ function statusOf(
   return "deleted";
 }
 
+type TransferDirection = "all" | "out" | "in";
+
 export function PlatinumTransferHistoryWorkbench() {
   const t = tStatic;
-  const { lockedBranchId, isBranchLocked } = useInventoryBranchScope();
+  const { lockedBranchId, lockedBranchLabel, isBranchLocked } = useInventoryBranchScope();
   const { data: masterBranches } = useFaSrBranches();
   const [draftSearch, setDraftSearch] = useState("");
   const [search, setSearch] = useState("");
@@ -105,6 +107,7 @@ export function PlatinumTransferHistoryWorkbench() {
   }, [draftSearch]);
   const [fromBranchKey, setFromBranchKey] = useState(ALL_BRANCHES);
   const [toBranchKey, setToBranchKey] = useState(ALL_BRANCHES);
+  const [direction, setDirection] = useState<TransferDirection>("all");
   const [fromDate, setFromDate] = useState("");
   const [toDate, setToDate] = useState("");
   const [statusKey, setStatusKey] = useState(ALL_STATUSES);
@@ -128,13 +131,6 @@ export function PlatinumTransferHistoryWorkbench() {
     }
   };
 
-  useEffect(() => {
-    if (isBranchLocked && lockedBranchId) {
-      setFromBranchKey(lockedBranchId);
-      setToBranchKey(lockedBranchId);
-    }
-  }, [isBranchLocked, lockedBranchId]);
-
   const activeFromBranch =
     !isBranchLocked && fromBranchKey !== ALL_BRANCHES
       ? fromBranchKey.startsWith("name:")
@@ -148,12 +144,23 @@ export function PlatinumTransferHistoryWorkbench() {
         : toBranchKey
       : "";
 
+  const scopedBranchParams = useMemo(() => {
+    if (!isBranchLocked || !lockedBranchId) return null;
+    if (direction === "out") {
+      return { from_branch: lockedBranchId, direction: "out" as const };
+    }
+    if (direction === "in") {
+      return { to_branch: lockedBranchId, direction: "in" as const };
+    }
+    return { branch: lockedBranchId, direction: "all" as const };
+  }, [isBranchLocked, lockedBranchId, direction]);
+
   const transferListParams = useMemo(
     () =>
-      isBranchLocked && lockedBranchId
+      scopedBranchParams
         ? {
             search: search || undefined,
-            branch: lockedBranchId,
+            ...scopedBranchParams,
             from_date: fromDate || undefined,
             to_date: toDate || undefined,
           }
@@ -164,15 +171,7 @@ export function PlatinumTransferHistoryWorkbench() {
             from_date: fromDate || undefined,
             to_date: toDate || undefined,
           },
-    [
-      isBranchLocked,
-      lockedBranchId,
-      search,
-      activeFromBranch,
-      activeToBranch,
-      fromDate,
-      toDate,
-    ],
+    [scopedBranchParams, search, activeFromBranch, activeToBranch, fromDate, toDate],
   );
 
   const { data, initialLoading, loading, error } =
@@ -182,10 +181,10 @@ export function PlatinumTransferHistoryWorkbench() {
     void exportFile(
       "/fa-sr/platinum-stock-transfers/export",
       `Transfer_History_${isoDate(new Date())}`,
-      isBranchLocked && lockedBranchId
+      scopedBranchParams
         ? {
             search: search || undefined,
-            branch: lockedBranchId,
+            ...scopedBranchParams,
             from_date: fromDate || undefined,
             to_date: toDate || undefined,
             status: statusKey === ALL_STATUSES ? undefined : statusKey,
@@ -214,6 +213,13 @@ export function PlatinumTransferHistoryWorkbench() {
     [masterBranches],
   );
   const branchLabel = (b: FaSrBranch): string => b.mtl_shop_no?.trim() || b.name;
+
+  const scopeLabel = useMemo(() => {
+    if (!lockedBranchId) return "";
+    if (lockedBranchLabel?.trim()) return lockedBranchLabel.trim();
+    const linked = branchById.get(lockedBranchId);
+    return linked ? branchLabel(linked) : lockedBranchId;
+  }, [lockedBranchId, lockedBranchLabel, branchById]);
 
   const displayBranch = (id: string | null | undefined, fallback: string | null | undefined): string | null => {
     const linked = id ? branchById.get(id) : undefined;
@@ -345,48 +351,69 @@ export function PlatinumTransferHistoryWorkbench() {
                 : t("faSr.filterFoundCount", { count: rows.length })}
             </p>
           </FilterField>
-          <FilterField label={trField("From Branch")}>
-            <Select
-              value={fromBranchKey}
-              onValueChange={setFromBranchKey}
-              disabled={isBranchLocked}
-            >
-              <SelectTrigger id="th-from-branch" className="w-full bg-background">
-                <SelectValue placeholder={t("faSr.allBranches")} />
-              </SelectTrigger>
-              <SelectContent>
-                {!isBranchLocked ? (
-                  <SelectItem value={ALL_BRANCHES}>{t("faSr.allBranches")}</SelectItem>
-                ) : null}
-                {scopedBranchOptions.map((option) => (
-                  <SelectItem key={option.value} value={option.value}>
-                    {option.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </FilterField>
-          <FilterField label={trField("To Branch")}>
-            <Select
-              value={toBranchKey}
-              onValueChange={setToBranchKey}
-              disabled={isBranchLocked}
-            >
-              <SelectTrigger id="th-to-branch" className="w-full bg-background">
-                <SelectValue placeholder={t("faSr.allBranches")} />
-              </SelectTrigger>
-              <SelectContent>
-                {!isBranchLocked ? (
-                  <SelectItem value={ALL_BRANCHES}>{t("faSr.allBranches")}</SelectItem>
-                ) : null}
-                {scopedBranchOptions.map((option) => (
-                  <SelectItem key={option.value} value={option.value}>
-                    {option.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </FilterField>
+          {isBranchLocked ? (
+            <>
+              <FilterField label={trField("Branch")}>
+                <div className="flex h-9 items-center">
+                  <span className="inline-flex max-w-full truncate rounded-md border border-border/80 bg-muted/40 px-2.5 py-1 text-xs font-medium text-foreground">
+                    {scopeLabel || lockedBranchId}
+                  </span>
+                </div>
+              </FilterField>
+              <FilterField label={trField("Direction")}>
+                <Select
+                  value={direction}
+                  onValueChange={(v) => setDirection(v as TransferDirection)}
+                >
+                  <SelectTrigger id="th-direction" className="w-full bg-background">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">{trField("All (In & Out)")}</SelectItem>
+                    <SelectItem value="out">
+                      {`Outgoing (From ${scopeLabel || lockedBranchId})`}
+                    </SelectItem>
+                    <SelectItem value="in">
+                      {`Incoming (To ${scopeLabel || lockedBranchId})`}
+                    </SelectItem>
+                  </SelectContent>
+                </Select>
+              </FilterField>
+            </>
+          ) : (
+            <>
+              <FilterField label={trField("From Branch")}>
+                <Select value={fromBranchKey} onValueChange={setFromBranchKey}>
+                  <SelectTrigger id="th-from-branch" className="w-full bg-background">
+                    <SelectValue placeholder={t("faSr.allBranches")} />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value={ALL_BRANCHES}>{t("faSr.allBranches")}</SelectItem>
+                    {scopedBranchOptions.map((option) => (
+                      <SelectItem key={option.value} value={option.value}>
+                        {option.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </FilterField>
+              <FilterField label={trField("To Branch")}>
+                <Select value={toBranchKey} onValueChange={setToBranchKey}>
+                  <SelectTrigger id="th-to-branch" className="w-full bg-background">
+                    <SelectValue placeholder={t("faSr.allBranches")} />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value={ALL_BRANCHES}>{t("faSr.allBranches")}</SelectItem>
+                    {scopedBranchOptions.map((option) => (
+                      <SelectItem key={option.value} value={option.value}>
+                        {option.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </FilterField>
+            </>
+          )}
           <FilterField label={trField("Item Status")}>
             <Select value={statusKey} onValueChange={setStatusKey}>
               <SelectTrigger id="th-status" className="w-full bg-background">
