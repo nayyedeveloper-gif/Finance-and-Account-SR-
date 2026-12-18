@@ -648,6 +648,7 @@ export function payloadOf(d: PVDraft, dv: Derived): FaSrPurchaseVoucherInput {
 export function validateDraft(d: PVDraft, dv: Derived): Record<string, string> {
   const errors: Record<string, string> = {};
   if (!d.branch_id) errors.branch_id = "ဆိုင်ခွဲအမှတ် is required.";
+  if (!d.voucher_no?.trim()) errors.voucher_no = "ပြေစာအမှတ် is required.";
   if (!d.voucher_date) errors.voucher_date = "ရက်စွဲ is required.";
   if (!d.customer_name?.trim()) errors.customer_name = "ဝယ်ယူသူအမည် is required.";
   if (!(d.item.item_code as string | null)?.trim())

@@ -11,7 +11,6 @@ import {
   useFaSrItemCategoryMutations,
   useFaSrPurchaseVoucher,
   useFaSrPurchaseVoucherMutations,
-  useFaSrPurchaseVoucherNextNo,
   useFaSrSalesInvoices,
 } from "@/modules/fa-sr/hooks";
 import {
@@ -392,11 +391,6 @@ export function PurchaseVoucherDrawer({ request, onClose, onSaved }: Props) {
   const metalApi = metal.toLowerCase() as "diamond" | "platinum" | "gold";
   // Org-wide sale invoices — customers may return items sold at any branch.
   const { data: saleInvoices } = useFaSrSalesInvoices({ metal: metalApi });
-  const { data: nextNo } = useFaSrPurchaseVoucherNextNo(
-    draft?.branch_id ?? null,
-    draft?.voucher_date ?? null,
-    editable && isNew,
-  );
 
   const dv = useMemo(() => (draft ? derive(draft) : null), [draft]);
 
@@ -553,20 +547,6 @@ export function PurchaseVoucherDrawer({ request, onClose, onSaved }: Props) {
       syncNrc(next.nrc_no);
     }
   }, [rendered, isNew, row, draft]);
-
-  // auto-fill the read-only voucher no (new vouchers)
-  useEffect(() => {
-    if (editable && isNew && nextNo?.voucher_no && draft && !draft.voucher_no) {
-      setDraft((d) => (d ? { ...d, voucher_no: nextNo.voucher_no } : d));
-    }
-  }, [editable, isNew, nextNo?.voucher_no]);
-
-  // keep the displayed voucher no in sync with branch/date on create
-  useEffect(() => {
-    if (editable && isNew && nextNo?.voucher_no && draft?.voucher_no) {
-      setDraft((d) => (d ? { ...d, voucher_no: nextNo.voucher_no } : d));
-    }
-  }, [nextNo?.voucher_no]);
 
   const patch = (p: Partial<PVDraft>) => {
     setDirty(true);
@@ -1728,7 +1708,18 @@ export function PurchaseVoucherDrawer({ request, onClose, onSaved }: Props) {
                       )}
                     </Field>
                     <Field label="ပြေစာအမှတ်" required errKey="voucher_no" error={ferr("voucher_no")}>
-                      <ReadOnly value={draft.voucher_no || (editable ? "Auto-generated" : null)} />
+                      {editable ? (
+                        <Input
+                          className={cn(inputCls, ferr("voucher_no") && errCls)}
+                          value={draft.voucher_no ?? ""}
+                          onChange={(e) =>
+                            patch({ voucher_no: e.target.value || null })
+                          }
+                          placeholder="Enter voucher number"
+                        />
+                      ) : (
+                        <ReadOnly value={draft.voucher_no} />
+                      )}
                     </Field>
                     <Field label="ရက်စွဲ" required errKey="voucher_date" error={ferr("voucher_date")}>
                       {editable ? (

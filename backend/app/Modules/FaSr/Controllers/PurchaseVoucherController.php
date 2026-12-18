@@ -202,12 +202,6 @@ class PurchaseVoucherController extends Controller
         $payments = $this->validatedPayments($request);
         $this->validateFinancials($validated, $payments);
 
-        if (empty($validated['voucher_no'])) {
-            $validated['voucher_no'] = $this->service->nextVoucherNo(
-                $orgId, $validated['branch_id'] ?? null, $validated['voucher_date'],
-            );
-        }
-
         $row = DB::transaction(function () use ($orgId, $validated, $payments, $request) {
             $voucher = PurchaseVoucher::create([
                 ...$validated,
@@ -572,7 +566,7 @@ class PurchaseVoucherController extends Controller
                 Rule::exists('branches', 'id')->where('organization_id', $orgId),
             ],
             'voucher_no' => [
-                'nullable', 'string', 'max:60',
+                'required', 'string', 'max:60',
                 Rule::unique('fa_sr_purchase_vouchers', 'voucher_no')
                     ->where('organization_id', $orgId)
                     ->whereNull('deleted_at')
