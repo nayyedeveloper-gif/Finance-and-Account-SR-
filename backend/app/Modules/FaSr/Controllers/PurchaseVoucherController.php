@@ -191,6 +191,10 @@ class PurchaseVoucherController extends Controller
                 'ready_to_sale_price' => $row->ready_to_sale_price,
                 // အကြောင်းအရာ — promised return/change percentages from the sale
                 'sale_reason' => $row->sale_reason,
+                // တာဝန်ခံများ — carry into purchase return comboboxes
+                'cashier_name' => $row->cashier_name,
+                'branch_manager_name' => $row->branch_manager_name,
+                'sale_name' => $row->sale_name,
             ],
         ]);
     }

@@ -6,6 +6,7 @@ use App\Modules\FaSr\Controllers\AdvancePaymentController;
 use App\Modules\FaSr\Controllers\BranchController;
 use App\Modules\FaSr\Controllers\ColorTypeController;
 use App\Modules\FaSr\Controllers\DensityController;
+use App\Modules\FaSr\Controllers\EmployeeLookupController;
 use App\Modules\FaSr\Controllers\DiamondAdjustmentController;
 use App\Modules\FaSr\Controllers\DiamondInventoryController;
 use App\Modules\FaSr\Controllers\DiamondReportController;
@@ -51,6 +52,9 @@ Route::middleware(['auth:sanctum', 'org.context'])->prefix('fa-sr')->group(funct
         Route::delete('/{id}', [AccountingMasterController::class, 'destroy'])
             ->middleware('permission:fa_sr.diamond_stock.delete');
     });
+
+    Route::get('employees/lookup', [EmployeeLookupController::class, 'lookup'])
+        ->middleware('permission:fa_sr.sales_invoices.view|fa_sr.purchase_vouchers.view');
 
     Route::get('branches', [BranchController::class, 'index'])
         ->middleware('permission:fa_sr.diamond_stock.view');

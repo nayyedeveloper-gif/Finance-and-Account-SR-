@@ -11,6 +11,7 @@ import {
   useFaSrSalesInvoiceMutations,
 } from "@/modules/fa-sr/hooks";
 import { SegmentedPillToggle } from "@/modules/fa-sr/components/segmented-pill-toggle";
+import { EmployeeSearchSelect } from "@/modules/fa-sr/components/employee-search-select";
 import {
   SaleAdvanceVoucherDrawer,
   type SaleAdvanceDrawerRequest,
@@ -1859,10 +1860,9 @@ export function SalesInvoiceDrawer({ request, onClose, onSaved }: Props) {
                     ).map(([key, label]) => (
                       <Field key={key} label={label}>
                         {editable ? (
-                          <Input
-                            className={inputCls}
-                            value={(row[key] as string | null) ?? ""}
-                            onChange={(e) => patch({ [key]: e.target.value || null })}
+                          <EmployeeSearchSelect
+                            value={row[key] as string | null}
+                            onChange={(name) => patch({ [key]: name })}
                           />
                         ) : (
                           <ReadOnly value={row[key] as string | null} />

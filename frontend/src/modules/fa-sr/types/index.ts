@@ -1194,6 +1194,21 @@ export interface FaSrPurchaseInvoiceLookup {
   w_total_gram?: number | null;
   ready_to_sale_price?: number | null;
   sale_reason: FaSrSaleReason | null;
+  cashier_name?: string | null;
+  branch_manager_name?: string | null;
+  sale_name?: string | null;
+}
+
+/** Normalized HR employee row from GET /fa-sr/employees/lookup. */
+export interface FaSrEmployeeLookup {
+  employee_code: string;
+  name: string;
+  employee_status: string | null;
+  department_code: string | null;
+  rank_code: string | null;
+  position: string | null;
+  branch: string | null;
+  join_date: string | null;
 }
 
 /* ---------- Accounting Management (ledger books) ---------- */

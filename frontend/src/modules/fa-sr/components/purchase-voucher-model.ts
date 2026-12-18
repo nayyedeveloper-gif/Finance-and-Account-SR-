@@ -491,6 +491,9 @@ export function applyInvoiceLookup(d: PVDraft, inv: FaSrPurchaseInvoiceLookup): 
     w_gold: wGold,
     w_deduct: inv.w_deduction_gram ?? d.w_deduct,
     gold_rate: inv.gold_rate ?? d.gold_rate,
+    cashier_name: inv.cashier_name ?? d.cashier_name,
+    branch_manager_name: inv.branch_manager_name ?? d.branch_manager_name,
+    sale_name: inv.sale_name ?? d.sale_name,
     item,
   };
 }

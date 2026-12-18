@@ -46,4 +46,18 @@ return [
         'subject' => env('WEB_PUSH_VAPID_SUBJECT', 'https://hrmobile.29jewellery.com'),
     ],
 
+    /*
+    |--------------------------------------------------------------------------
+    | ERP Employee Lookup (HR KPI API)
+    |--------------------------------------------------------------------------
+    |
+    | Used by F&A(SR) Sales Invoices / Purchase Vouchers for Cashier /
+    | Branch Manager / Sale Name. The X-KPI-Key must stay server-side only.
+    |
+    */
+    'erp_employee' => [
+        'url' => env('ERP_EMPLOYEE_API_URL', 'https://erp.29jewellery.com'),
+        'key' => env('ERP_EMPLOYEE_API_KEY'),
+    ],
+
 ];

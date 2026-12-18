@@ -63,6 +63,7 @@ import type {
   FaSrGoldStockTransfer,
   FaSrJewelleryType,
   FaSrPurchaseJewelleryType,
+  FaSrEmployeeLookup,
   FaSrPurchaseInvoiceLookup,
   FaSrPurchaseVoucher,
   FaSrPurchaseVoucherInput,
@@ -1518,6 +1519,20 @@ export function useFaSrPurchaseVoucherNextNo(
   return useApi<{ voucher_no: string }>(
     enabled && voucherDate ? `/fa-sr/purchase-vouchers/next-no?${qs.toString()}` : null,
   );
+}
+
+/** HR employee directory lookup (proxied; X-KPI-Key stays on the backend). */
+export async function lookupEmployees(q: string): Promise<FaSrEmployeeLookup[]> {
+  const term = q.trim();
+  if (!term) return [];
+  try {
+    const res = await api.get<FaSrEmployeeLookup[]>(
+      `/fa-sr/employees/lookup?q=${encodeURIComponent(term)}`,
+    );
+    return Array.isArray(res.data) ? res.data : [];
+  } catch {
+    return [];
+  }
 }
 
 /** Sale invoice auto-fill for Return mode. */

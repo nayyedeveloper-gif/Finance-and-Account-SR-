@@ -58,6 +58,7 @@ import {
   ManualWeightRow,
 } from "@/modules/fa-sr/components/weight-rows";
 import { SegmentedPillToggle } from "@/modules/fa-sr/components/segmented-pill-toggle";
+import { EmployeeSearchSelect } from "@/modules/fa-sr/components/employee-search-select";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { DecimalInput } from "@/modules/fa-sr/components/decimal-input";
@@ -116,6 +117,21 @@ const BOOK_TYPE_OPTIONS = [
   { value: "cash_book", label: "Cash Book" },
   { value: "director_office_book", label: "Director Office Book" },
 ];
+
+const OPERATION_GROUP_OPTIONS = [
+  { value: "Operation Sale", label: "Operation Sale" },
+  { value: "Key Account Sale", label: "Key Account Sale" },
+];
+
+/** Append a legacy stored value as an extra option so it stays visible/selectable. */
+function withLegacyOption(
+  options: readonly { value: string; label: string }[],
+  value: string | null | undefined,
+): { value: string; label: string }[] {
+  return value && !options.some((o) => o.value === value)
+    ? [...options, { value, label: value }]
+    : [...options];
+}
 
 function purchaseTypeOptions(metal: FaSrPurchaseJewelleryType, mode: FaSrPurchaseMode) {
   const opts = mode === "Repurchase"
@@ -2002,16 +2018,46 @@ export function PurchaseVoucherDrawer({ request, onClose, onSaved }: Props) {
                 <>
                   <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
                     <Field label="Cashier Name">
-                      {editable ? <Input className={inputCls} value={draft.cashier_name ?? ""} onChange={(e) => patch({ cashier_name: e.target.value })} /> : <ReadOnly value={draft.cashier_name} />}
+                      {editable ? (
+                        <EmployeeSearchSelect
+                          value={draft.cashier_name}
+                          onChange={(name) => patch({ cashier_name: name })}
+                        />
+                      ) : (
+                        <ReadOnly value={draft.cashier_name} />
+                      )}
                     </Field>
                     <Field label="Branch Manager Name">
-                      {editable ? <Input className={inputCls} value={draft.branch_manager_name ?? ""} onChange={(e) => patch({ branch_manager_name: e.target.value })} /> : <ReadOnly value={draft.branch_manager_name} />}
+                      {editable ? (
+                        <EmployeeSearchSelect
+                          value={draft.branch_manager_name}
+                          onChange={(name) => patch({ branch_manager_name: name })}
+                        />
+                      ) : (
+                        <ReadOnly value={draft.branch_manager_name} />
+                      )}
                     </Field>
                     <Field label="Sale Name">
-                      {editable ? <Input className={inputCls} value={draft.sale_name ?? ""} onChange={(e) => patch({ sale_name: e.target.value })} /> : <ReadOnly value={draft.sale_name} />}
+                      {editable ? (
+                        <EmployeeSearchSelect
+                          value={draft.sale_name}
+                          onChange={(name) => patch({ sale_name: name })}
+                        />
+                      ) : (
+                        <ReadOnly value={draft.sale_name} />
+                      )}
                     </Field>
                     <Field label="Operation Group">
-                      {editable ? <Input className={inputCls} value={draft.operation_group ?? ""} onChange={(e) => patch({ operation_group: e.target.value })} /> : <ReadOnly value={draft.operation_group} />}
+                      {editable ? (
+                        <SegmentedPillToggle
+                          variant="wide"
+                          value={draft.operation_group}
+                          onChange={(v) => patch({ operation_group: v })}
+                          options={withLegacyOption(OPERATION_GROUP_OPTIONS, draft.operation_group)}
+                        />
+                      ) : (
+                        <ReadOnly value={draft.operation_group} />
+                      )}
                     </Field>
                   </div>
                   <label className="flex w-fit cursor-pointer items-center gap-2 rounded-lg border border-border/60 px-3 py-2 text-sm">
