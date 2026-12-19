@@ -13,6 +13,11 @@ export interface JewelleryTypeConfig {
   /** Purchase Voucher jewellery_type (Title Case). */
   jewelleryType: "Diamond" | "Platinum" | "Gold";
   primaryUnit: JewelleryPrimaryUnit;
+  /**
+   * Report-3 closing balance is valued as weight × an editable unit rate
+   * (Platinum: 1 Gram Price). Future weight-priced metals reuse the same toolbar control.
+   */
+  hasEditableUnitRate?: boolean;
   /** Sale revenue COA id (informational; ledger uses backend registry). */
   saleCoaId: string;
   saleCoaName: string;
@@ -32,6 +37,7 @@ export const JEWELLERY_TYPE_CONFIG: Record<JewelleryMetalKey, JewelleryTypeConfi
     label: "Platinum",
     jewelleryType: "Platinum",
     primaryUnit: "gram",
+    hasEditableUnitRate: true,
     saleCoaId: "4003",
     saleCoaName: "Sale - PT",
   },

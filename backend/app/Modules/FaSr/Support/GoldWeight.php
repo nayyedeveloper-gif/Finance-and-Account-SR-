@@ -33,6 +33,16 @@ final class GoldWeight
         return (((($ywe ?? 0) / 8) + ($pe ?? 0)) / 16 + ($kyat ?? 0));
     }
 
+    /** Total weight expressed in pe (gram → kyat → ×16). Null-safe. */
+    public static function peTotalOf(?float $gram): ?float
+    {
+        if ($gram === null) {
+            return null;
+        }
+
+        return $gram / self::GRAM_PER_KYAT * 16;
+    }
+
     /**
      * Split gram into [kyat, pe, ywe] with Excel TRUNC semantics
      * (truncation toward zero — works for negative adjustment weights too).

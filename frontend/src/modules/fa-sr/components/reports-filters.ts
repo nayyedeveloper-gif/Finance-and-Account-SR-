@@ -1,4 +1,5 @@
 import type {
+  FaSrGoldBalanceRow,
   FaSrPlatinumBalanceRow,
   FaSrReportBalanceRow,
   FaSrReportMovementRow,
@@ -78,6 +79,20 @@ export function filterPlatinumBalanceRows(
   rows: FaSrPlatinumBalanceRow[],
 ): FaSrPlatinumBalanceRow[] {
   return rows.filter(platinumBalanceRowHasData);
+}
+
+/** Report-3 Gold: keep categories with any non-zero closing Qty / Gram. */
+export function goldBalanceRowHasData(r: FaSrGoldBalanceRow): boolean {
+  if (isNonZero(r.total.qty) || isNonZero(r.total.gram)) return true;
+  return Object.values(r.groups ?? {}).some(
+    (g) => isNonZero(g.qty) || isNonZero(g.gram),
+  );
+}
+
+export function filterGoldBalanceRows(
+  rows: FaSrGoldBalanceRow[],
+): FaSrGoldBalanceRow[] {
+  return rows.filter(goldBalanceRowHasData);
 }
 
 /**

@@ -16,6 +16,7 @@ use App\Modules\FaSr\Controllers\FaSrUserController;
 use App\Modules\FaSr\Controllers\GiaPriceController;
 use App\Modules\FaSr\Controllers\GoldAdjustmentController;
 use App\Modules\FaSr\Controllers\GoldInventoryController;
+use App\Modules\FaSr\Controllers\GoldReportController;
 use App\Modules\FaSr\Controllers\GoldStockTransferController;
 use App\Modules\FaSr\Controllers\ItemCategoryController;
 use App\Modules\FaSr\Controllers\ItemGroupController;
@@ -580,6 +581,12 @@ Route::middleware(['auth:sanctum', 'org.context'])->prefix('fa-sr')->group(funct
             ->whereNumber('report')
             ->middleware('permission:fa_sr.reports.view');
         Route::get('/platinum/{report}/export', [PlatinumReportController::class, 'export'])
+            ->whereNumber('report')
+            ->middleware('permission:fa_sr.reports.view');
+        Route::get('/gold/{report}', [GoldReportController::class, 'show'])
+            ->whereNumber('report')
+            ->middleware('permission:fa_sr.reports.view');
+        Route::get('/gold/{report}/export', [GoldReportController::class, 'export'])
             ->whereNumber('report')
             ->middleware('permission:fa_sr.reports.view');
     });

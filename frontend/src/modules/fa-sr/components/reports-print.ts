@@ -1,5 +1,7 @@
 import type {
   FaSrDiamondReportPayload,
+  FaSrGoldBalanceData,
+  FaSrGoldReportPayload,
   FaSrPlatinumBalanceData,
   FaSrPlatinumReportPayload,
   FaSrReportBalanceData,
@@ -9,6 +11,7 @@ import type {
 } from "@/modules/fa-sr/types";
 import {
   filterDiamondBalanceRows,
+  filterGoldBalanceRows,
   filterMovementRows,
   filterPlatinumBalanceRows,
   filterPriceRangeRows,
@@ -159,6 +162,38 @@ function platinumBalanceTable(d: FaSrPlatinumBalanceData): string {
     </tbody></table>`;
 }
 
+function goldBalanceTable(d: FaSrGoldBalanceData): string {
+  const cols = d.density_columns;
+  const totalLabel = "စုစုပေါင်း ( Convert to 16 Density )";
+  const empty = { qty: 0, kyat: 0, pe: 0, ywe: 0, gram: 0 };
+  const cell = (v: { qty: number; kyat: number; pe: number; ywe: number; gram: number }) =>
+    `<td class="num">${fmt(v.qty)}</td><td class="num">${fmt(v.kyat)}</td><td class="num">${fmt(v.pe)}</td><td class="num">${fmt(v.ywe)}</td><td class="num">${fmt(v.gram)}</td>`;
+  const rows = filterGoldBalanceRows(d.rows);
+  const colSpan = 1 + (cols.length + 1) * 5;
+  const body =
+    rows.length === 0
+      ? `<tr><td colspan="${colSpan}" style="text-align:center;padding:12px">${esc(REPORT_EMPTY_MESSAGE)}</td></tr>`
+      : rows
+          .map(
+            (r) =>
+              `<tr><td class="cat">${esc(r.category)}</td>${cols
+                .map((c) => cell(r.groups[c.key] ?? empty))
+                .join("")}${cell(r.total)}</tr>`,
+          )
+          .join("");
+  const g = d.grand_total;
+  const head1 = cols.map((c) => `<th colspan="5">${esc(c.label)}</th>`).join("");
+  const head2 = cols.map(() => "<th>Qty</th><th>K</th><th>P</th><th>Y</th><th>Gram</th>").join("");
+  return `<table>
+    <thead><tr><th class="cat" rowspan="2">Item Category</th>${head1}<th colspan="5">${esc(totalLabel)}</th></tr>
+    <tr>${head2}<th>Qty</th><th>K</th><th>P</th><th>Y</th><th>Gram</th></tr></thead>
+    <tbody>${body}
+      <tr class="total"><td class="cat">Grand Total</td>${cols
+        .map((c) => cell(g.groups[c.key] ?? empty))
+        .join("")}${cell(g.total)}</tr>
+    </tbody></table>`;
+}
+
 function openPrint(meta: FaSrDiamondReportPayload["meta"], content: string): void {
   const w = window.open("", "_blank");
   if (!w) return;
@@ -239,6 +274,42 @@ export function printPlatinumReport(
     content = head(meta, "Daily Platinum Stock Balance Report")
       + `<div class="date">1 Gram Price ${fmt(price)}</div>`
       + platinumBalanceTable(d)
+      + signatures(["Prepared By", "Checked By", "Reviewed By"]);
+  }
+
+  openPrint(meta, content);
+}
+
+/** Opens a print window for the active Gold report (Report-1/2/3). */
+export function printGoldReport(
+  report: 1 | 2 | 3,
+  payload: FaSrGoldReportPayload,
+  opts?: { section?: Report2Section },
+): void {
+  const { meta, data } = payload;
+  let content = "";
+
+  if (report === 1) {
+    const d = data as FaSrReportPriceRangeData;
+    content = head(meta, "Gold Stock Quantity Range Analysis Report")
+      + priceRangeTable(d)
+      + signatures(["Prepared By", "Checked By", "Reviewed By", "Approved By"]);
+  } else if (report === 2) {
+    const d = data as FaSrReportMovementData;
+    const section = opts?.section ?? "qty";
+    if (section === "amount") {
+      content = head(meta, d.amount_title)
+        + movementTable(d, d.amount_rows, d.amount_grand_total, "Opening Gram", "Closing Gram")
+        + signatures(["Prepared By", "Checked By", "Reviewed By"]);
+    } else {
+      content = head(meta, d.qty_title)
+        + movementTable(d, d.qty_rows, d.qty_grand_total, "Opening Qty", "Closing Qty")
+        + signatures(["Prepared By", "Checked By", "Reviewed By"]);
+    }
+  } else {
+    const d = data as FaSrGoldBalanceData;
+    content = head(meta, "Daily Gold Stock Balance Report")
+      + goldBalanceTable(d)
       + signatures(["Prepared By", "Checked By", "Reviewed By"]);
   }
 

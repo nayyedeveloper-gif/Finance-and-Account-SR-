@@ -86,6 +86,7 @@ import type {
   FaSrAdvanceReceiptInput,
   FaSrAdvanceReceiptRow,
   FaSrDiamondReportPayload,
+  FaSrGoldReportPayload,
   FaSrPlatinumReportPayload,
   FaSrUser,
   FaSrUserInput,
@@ -2199,6 +2200,17 @@ export function useFaSrPlatinumReport(report: 1 | 2 | 3, filters: FaSrReportFilt
   const enabled = filters.enabled !== false;
   return useApi<FaSrPlatinumReportPayload>(
     enabled ? `/fa-sr/reports/platinum/${report}${query ? `?${query}` : ""}` : null,
+  );
+}
+
+export function useFaSrGoldReport(report: 1 | 2 | 3, filters: FaSrReportFilters = {}) {
+  const qs = new URLSearchParams();
+  if (filters.branchId) qs.set("branch_id", filters.branchId);
+  appendReportDateParams(qs, filters);
+  const query = qs.toString();
+  const enabled = filters.enabled !== false;
+  return useApi<FaSrGoldReportPayload>(
+    enabled ? `/fa-sr/reports/gold/${report}${query ? `?${query}` : ""}` : null,
   );
 }
 

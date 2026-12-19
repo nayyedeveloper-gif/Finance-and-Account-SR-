@@ -1,23 +1,29 @@
 "use client";
 
 import {
+  Fragment,
   useEffect,
   useLayoutEffect,
   useMemo,
   useRef,
   useState,
   type CSSProperties,
+  type ReactNode,
 } from "react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
   useFaSrBranches,
   useFaSrDiamondReport,
   useFaSrExport,
+  useFaSrGoldReport,
   useFaSrPlatinumReport,
 } from "@/modules/fa-sr/hooks";
 import type {
   FaSrBranch,
   FaSrDiamondReportPayload,
+  FaSrGoldBalanceData,
+  FaSrGoldBalanceGroup,
+  FaSrGoldReportPayload,
   FaSrPlatinumBalanceData,
   FaSrPlatinumReportPayload,
   FaSrReportBalanceData,
@@ -27,11 +33,13 @@ import type {
 } from "@/modules/fa-sr/types";
 import {
   printDiamondReport,
+  printGoldReport,
   printPlatinumReport,
   type Report2Section,
 } from "@/modules/fa-sr/components/reports-print";
 import {
   filterDiamondBalanceRows,
+  filterGoldBalanceRows,
   filterMovementRows,
   filterPlatinumBalanceRows,
   filterPriceRangeRows,
@@ -48,6 +56,7 @@ import { Input } from "@/components/ui/input";
 import { FilterBar, FilterField } from "@/components/layout/filter-bar";
 import { PageHeader } from "@/components/layout/page-header";
 import { KpiCard, KpiGrid } from "@/components/layout/kpi-grid";
+import { jewelleryConfig } from "@/modules/fa-sr/jewellery-type-config";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import {
   Table,
@@ -56,7 +65,7 @@ import {
   TableHead,
   TableRow,
 } from "@/components/ui/table";
-import { BarChart3, Download, Loader2, Printer, RotateCcw } from "lucide-react";
+import { BarChart3, Coins, Download, Info, Loader2, Printer, RotateCcw } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 /* ---------------------------------------------------------------- */
@@ -82,6 +91,12 @@ const PLATINUM_TITLES: Record<1 | 2 | 3, string> = {
   1: "Platinum Stock Quantity & Weight (Gram) Range Analysis Report",
   2: "Daily Platinum Stock Quantity Movement & Balance Report",
   3: "Daily Platinum Stock Balance Report",
+};
+
+const GOLD_TITLES: Record<1 | 2 | 3, string> = {
+  1: "Gold Stock Quantity Range Analysis Report",
+  2: "Daily Gold Stock Quantity Movement & Balance Report",
+  3: "Daily Gold Stock Balance Report",
 };
 
 const SIGS: Record<1 | 2 | 3, string[]> = {
@@ -167,6 +182,24 @@ const fmtAmt = (n: number) => formatMoney(Number(n || 0));
 const cell = (n: number, amount = false) =>
   Number(n || 0) === 0 ? "" : amount ? fmtAmt(n) : fmtQty(n);
 
+/** Report-3 Amount = Gram × unit rate. Grand Total follows the visible rows. */
+function applyUnitRate(data: FaSrPlatinumBalanceData, price: number): FaSrPlatinumBalanceData {
+  const rows = data.rows.map((row) => ({
+    ...row,
+    total: { ...row.total, amount: row.platinum.gram * price },
+  }));
+  const amount = rows.reduce((sum, row) => sum + row.total.amount, 0);
+  return {
+    ...data,
+    gram_price: price,
+    rows,
+    grand_total: {
+      ...data.grand_total,
+      total: { ...data.grand_total.total, amount },
+    },
+  };
+}
+
 /* Sticky header/column classes — Row 1 is h-9 (36px), Row 2 is h-8 (32px),
    so rowSpan=2 cells are h-[68px]. Plain <thead> is used because the shared
    TableHeader forces [&_th]:top-0 which breaks Row-2 pinning. Tinted sticky
@@ -235,39 +268,65 @@ function ReportSectionBar({
   onPrint,
   exportBusy,
   disabled,
+  extra,
 }: {
   title: string;
   onExport: () => void;
   onPrint: () => void;
   exportBusy?: boolean;
   disabled?: boolean;
+  extra?: ReactNode;
 }) {
   return (
-    <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-      <h3 className="text-sm font-semibold leading-snug">{title}</h3>
-      <div className="flex shrink-0 items-center gap-2">
-        <Button
-          type="button"
-          size="sm"
-          className="bg-teal-600 text-white hover:bg-teal-700"
-          disabled={disabled || exportBusy}
-          onClick={onExport}
-        >
-          <Download className="mr-1.5 h-3.5 w-3.5" />
-          Excel Export
-        </Button>
-        <Button
-          type="button"
-          size="sm"
-          className="bg-slate-700 text-white hover:bg-slate-800"
-          disabled={disabled}
-          onClick={onPrint}
-        >
-          <Printer className="mr-1.5 h-3.5 w-3.5" />
-          Print
-        </Button>
+    <div className="mb-3 flex flex-col gap-2">
+      {extra ? <div className="flex justify-end">{extra}</div> : null}
+      <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
+        <h3 className="text-sm font-semibold leading-snug">{title}</h3>
+        <div className="flex items-center gap-2 sm:ml-auto">
+          <Button
+            type="button"
+            size="sm"
+            className="h-9 bg-teal-600 text-white hover:bg-teal-700"
+            disabled={disabled || exportBusy}
+            onClick={onExport}
+          >
+            <Download className="mr-1.5 h-3.5 w-3.5" />
+            Excel Export
+          </Button>
+          <Button
+            type="button"
+            size="sm"
+            className="h-9 bg-slate-700 text-white hover:bg-slate-800"
+            disabled={disabled}
+            onClick={onPrint}
+          >
+            <Printer className="mr-1.5 h-3.5 w-3.5" />
+            Print
+          </Button>
+        </div>
       </div>
     </div>
+  );
+}
+
+/** Footnote beside the editable unit-rate input on report-3 toolbars. */
+function UnitRateNote() {
+  return (
+    <p className="flex min-w-0 flex-1 items-start gap-1.5 text-xs leading-relaxed text-slate-500 dark:text-slate-400">
+      <Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-500" />
+      <span>
+        <span className="font-semibold text-blue-600 dark:text-blue-400">
+          1 Gram Price
+        </span>
+        {" ကို ဤနေရာတွင် "}
+        <span className="font-semibold text-blue-600 dark:text-blue-400">
+          ပြင်ဆင်နိုင်ပါသည်
+        </span>
+        {
+          " — ပြောင်းလဲလိုက်သည်နှင့်မျှ AMOUNT ကော်လံနှင့် စုစုပေါင်းတန်ဖိုးများ အလိုအလျောက် တွက်ချက်ပေးပါမည်။"
+        }
+      </span>
+    </p>
   );
 }
 
@@ -730,6 +789,97 @@ function PlatinumBalanceTable({ d }: { d: FaSrPlatinumBalanceData }) {
   );
 }
 
+/** Report-3 Gold: density columns × (Qty / K / P / Y / Gram) + 16-pe Total. */
+function GoldBalanceTable({ d }: { d: FaSrGoldBalanceData }) {
+  const rows = filterGoldBalanceRows(d.rows);
+  const cols = d.density_columns;
+  const PALETTE = [
+    { hd: HD_SKY, bg: C_SKY },
+    { hd: HD_EMERALD, bg: C_PURCHASE },
+    { hd: HD_AMBER, bg: C_SALE },
+    { hd: HD_PURPLE, bg: C_ADJUST },
+    { hd: HD_INDIGO, bg: C_INDIGO },
+    { hd: HD_TEAL, bg: C_TEAL },
+    { hd: HD_ROSE, bg: C_SOLD },
+  ];
+  const empty: FaSrGoldBalanceGroup = { qty: 0, kyat: 0, pe: 0, ywe: 0, gram: 0 };
+  const weightCells = (
+    v: FaSrGoldBalanceGroup,
+    bg: string,
+    val = "",
+    bold = false,
+  ) => (
+    <>
+      <TableCell className={cn(bg, val, "text-right text-sm", bold && "font-semibold")}>{cell(v.qty)}</TableCell>
+      <TableCell className={cn(bg, val, "text-right text-sm", bold && "font-semibold")}>{cell(v.kyat)}</TableCell>
+      <TableCell className={cn(bg, val, "text-right text-sm", bold && "font-semibold")}>{cell(v.pe)}</TableCell>
+      <TableCell className={cn(bg, val, "text-right text-sm", bold && "font-semibold")}>{cell(v.ywe)}</TableCell>
+      <TableCell className={cn(bg, val, "border-r border-slate-200/80 text-right text-sm dark:border-slate-700/80", bold && "font-semibold")}>{cell(v.gram, true)}</TableCell>
+    </>
+  );
+  const weightSubTh = (hd?: string, key?: string) => {
+    const cls = hd ? `${TH_POS2} ${hd}` : TH2;
+    return ["Qty", "K", "P", "Y", "Gram"].map((s) => (
+      <TableHead key={`${key ?? "w"}-${s}`} className={cn(cls, "whitespace-nowrap text-center text-[11px]")}>
+        {s}
+      </TableHead>
+    ));
+  };
+  const colSpan = 1 + (cols.length + 1) * 5;
+
+  return (
+    <Table containerClassName={TABLE_CONTAINER}>
+      <thead className={THEAD}>
+        <TableRow className="h-9 hover:bg-transparent">
+          <TableHead rowSpan={2} className={cn(TH1_CORNER, "text-xs font-medium uppercase tracking-wide")}>
+            Item Category
+          </TableHead>
+          {cols.map((c, i) => (
+            <TableHead key={c.key} colSpan={5} className={cn(TH_POS1, PALETTE[i % PALETTE.length].hd, "whitespace-nowrap text-center text-xs font-medium")}>
+              {c.label}
+            </TableHead>
+          ))}
+          <TableHead colSpan={5} className={cn(TH_POS1, HD_BLUE, "whitespace-nowrap text-center text-xs font-medium")}>
+            စုစုပေါင်း ( Convert to 16 Density )
+          </TableHead>
+        </TableRow>
+        <TableRow className="h-8 hover:bg-transparent">
+          {cols.map((c, i) => (
+            <Fragment key={c.key}>{weightSubTh(PALETTE[i % PALETTE.length].hd, c.key)}</Fragment>
+          ))}
+          <Fragment key="total-sub">{weightSubTh(HD_BLUE, "total")}</Fragment>
+        </TableRow>
+      </thead>
+      <TableBody>
+        {rows.length === 0 ? (
+          <TableRow>
+            <TableCell colSpan={colSpan} className="py-6 text-center text-sm text-muted-foreground">
+              {REPORT_EMPTY_MESSAGE}
+            </TableCell>
+          </TableRow>
+        ) : (
+          rows.map((r) => (
+            <TableRow key={r.category}>
+              <TableCell className={cn(TD_FIRST, "text-sm font-medium")}>{r.category}</TableCell>
+              {cols.map((c, i) => (
+                <Fragment key={c.key}>{weightCells(r.groups[c.key] ?? empty, PALETTE[i % PALETTE.length].bg)}</Fragment>
+              ))}
+              <Fragment key="total">{weightCells(r.total, C_CLOSE, V_BLUE, true)}</Fragment>
+            </TableRow>
+          ))
+        )}
+        <TableRow className={GT_ROW}>
+          <TableCell className={cn(TD_FIRST_GT, "text-sm")}>Grand Total</TableCell>
+          {cols.map((c, i) => (
+            <Fragment key={c.key}>{weightCells(d.grand_total.groups[c.key] ?? empty, PALETTE[i % PALETTE.length].bg, "", true)}</Fragment>
+          ))}
+          <Fragment key="total">{weightCells(d.grand_total.total, C_CLOSE, V_BLUE, true)}</Fragment>
+        </TableRow>
+      </TableBody>
+    </Table>
+  );
+}
+
 /* ---------------------------------------------------------------- */
 /*  Workbench                                                         */
 /* ---------------------------------------------------------------- */
@@ -812,8 +962,7 @@ export function ReportsWorkbench() {
     (!isBranchLocked && !!branchId) ||
     datePreset !== "today" ||
     fromDate !== yangonIsoDate() ||
-    toDate !== yangonIsoDate() ||
-    gramPriceTouched;
+    toDate !== yangonIsoDate();
 
   const onFromChange = (value: string) => {
     const next = value || yangonIsoDate();
@@ -831,7 +980,10 @@ export function ReportsWorkbench() {
 
   const isDiamond = metal === "Diamond";
   const isPlatinum = metal === "Platinum";
-  const isLiveMetal = isDiamond || isPlatinum;
+  const isGold = metal === "Gold";
+  const isLiveMetal = isDiamond || isPlatinum || isGold;
+  const editableUnitRate =
+    report === 3 && jewelleryConfig(metal)?.hasEditableUnitRate === true;
 
   const { data: branches } = useFaSrBranches();
   const diamond = useFaSrDiamondReport(report, {
@@ -845,18 +997,25 @@ export function ReportsWorkbench() {
     fromDate,
     toDate,
     gramPrice:
-      isPlatinum && report === 3 && gramPriceTouched && gramPriceInput !== ""
+      editableUnitRate && isPlatinum && gramPriceTouched && gramPriceInput !== ""
         ? gramPriceInput
         : undefined,
     enabled: isPlatinum,
   });
+  const gold = useFaSrGoldReport(report, {
+    branchId: branchId || "all",
+    fromDate,
+    toDate,
+    enabled: isGold,
+  });
   const { exportFile, busy: exportBusy } = useFaSrExport();
 
-  const payload = (isDiamond ? diamond.data : isPlatinum ? platinum.data : null) as
+  const payload = (isDiamond ? diamond.data : isPlatinum ? platinum.data : isGold ? gold.data : null) as
     | FaSrDiamondReportPayload
     | FaSrPlatinumReportPayload
+    | FaSrGoldReportPayload
     | null;
-  const loading = isDiamond ? diamond.loading : isPlatinum ? platinum.loading : false;
+  const loading = isDiamond ? diamond.loading : isPlatinum ? platinum.loading : isGold ? gold.loading : false;
 
   useEffect(() => {
     if (!isPlatinum || gramPriceTouched) return;
@@ -894,8 +1053,26 @@ export function ReportsWorkbench() {
   );
 
   const meta = payload?.meta;
-  const data = payload?.data;
-  const titles = isPlatinum ? PLATINUM_TITLES : DIAMOND_TITLES;
+  const parsedUnitRate = Number(gramPriceInput);
+  const unitRate =
+    gramPriceInput !== "" && Number.isFinite(parsedUnitRate)
+      ? parsedUnitRate
+      : Number(meta?.gram_price ?? 0);
+  const data = (() => {
+    const raw = payload?.data;
+    if (!editableUnitRate || !raw || !("gram_price" in raw)) return raw;
+    return applyUnitRate(raw as FaSrPlatinumBalanceData, unitRate);
+  })();
+  const printPayload =
+    isPlatinum && editableUnitRate && payload && data
+      ? {
+          ...(payload as FaSrPlatinumReportPayload),
+          meta: { ...(payload as FaSrPlatinumReportPayload).meta, gram_price: unitRate },
+          kpis: { ...(payload as FaSrPlatinumReportPayload).kpis, gram_price: unitRate },
+          data,
+        }
+      : payload;
+  const titles = isPlatinum ? PLATINUM_TITLES : isGold ? GOLD_TITLES : DIAMOND_TITLES;
   const exportRangeSlug = fromDate === toDate ? toDate : `${fromDate}_to_${toDate}`;
   const sharedExportParams = {
     branch_id: branchId || "all",
@@ -906,23 +1083,12 @@ export function ReportsWorkbench() {
 
   const onExport = (section?: Report2Section) => {
     const sectionSuffix = report === 2 && section ? `_${section}` : "";
-    if (isPlatinum) {
-      void exportFile(
-        `/fa-sr/reports/platinum/${report}/export`,
-        `Platinum_Report-${report}${sectionSuffix}_${exportRangeSlug}`,
-        {
-          ...sharedExportParams,
-          ...(report === 3 && gramPriceInput !== "" ? { gram_price: gramPriceInput } : {}),
-          ...(report === 2 && section ? { section } : {}),
-        },
-      );
-      return;
-    }
     void exportFile(
-      `/fa-sr/reports/diamond/${report}/export`,
-      `Diamond_Report-${report}${sectionSuffix}_${exportRangeSlug}`,
+      `/fa-sr/reports/${metal.toLowerCase()}/${report}/export`,
+      `${metal}_Report-${report}${sectionSuffix}_${exportRangeSlug}`,
       {
         ...sharedExportParams,
+        ...(isPlatinum && editableUnitRate && gramPriceInput !== "" ? { gram_price: gramPriceInput } : {}),
         ...(report === 2 && section ? { section } : {}),
       },
     );
@@ -931,7 +1097,15 @@ export function ReportsWorkbench() {
   const onPrint = (section?: Report2Section) => {
     if (!payload) return;
     if (isPlatinum) {
-      printPlatinumReport(report, payload as FaSrPlatinumReportPayload, section ? { section } : undefined);
+      printPlatinumReport(
+        report,
+        (printPayload ?? payload) as FaSrPlatinumReportPayload,
+        section ? { section } : undefined,
+      );
+      return;
+    }
+    if (isGold) {
+      printGoldReport(report, payload as FaSrGoldReportPayload, section ? { section } : undefined);
       return;
     }
     printDiamondReport(report, payload as FaSrDiamondReportPayload, section ? { section } : undefined);
@@ -974,9 +1148,9 @@ export function ReportsWorkbench() {
                 {meta.date_label}
               </span>
             ) : null}
-            {isPlatinum && report === 3 && meta ? (
+            {editableUnitRate && meta ? (
               <span className="mt-1.5 text-xs text-muted-foreground">
-                1 Gram Price: {fmtAmt(Number(gramPriceInput || meta.gram_price || 0))} Ks
+                1 Gram Price: {fmtAmt(unitRate)} Ks
               </span>
             ) : null}
           </span>
@@ -1012,22 +1186,6 @@ export function ReportsWorkbench() {
             onChange={(e) => onToChange(e.target.value)}
           />
         </FilterField>
-        {isPlatinum && report === 3 ? (
-          <FilterField label="1 Gram Price" className="lg:col-span-2">
-            <Input
-              type="number"
-              min={0}
-              step="0.01"
-              className={inputCls}
-              value={gramPriceInput}
-              onChange={(e) => {
-                setGramPriceTouched(true);
-                setGramPriceInput(e.target.value);
-              }}
-              placeholder="0"
-            />
-          </FilterField>
-        ) : null}
         <div className="flex flex-wrap items-center gap-2 pt-1 lg:col-span-12">
           {DATE_PRESETS.map((preset) => (
             <button
@@ -1059,7 +1217,26 @@ export function ReportsWorkbench() {
         </div>
       </FilterBar>
 
-      {isPlatinum ? (
+      {isGold ? (
+        <KpiGrid columns={4}>
+          <KpiCard label="TOTAL CLOSING QTY" value={fmtQty((payload as FaSrGoldReportPayload | null)?.kpis?.closing_qty ?? 0)} />
+          <KpiCard
+            label="TOTAL CLOSING GRAM"
+            value={fmtAmt((payload as FaSrGoldReportPayload | null)?.kpis?.closing_gram ?? 0)}
+            tone="emerald"
+          />
+          <KpiCard
+            label="TOTAL CLOSING GRAM (16 PE)"
+            value={fmtAmt((payload as FaSrGoldReportPayload | null)?.kpis?.closing_gram16 ?? 0)}
+            tone="blue"
+          />
+          <KpiCard
+            label="SOLD QTY"
+            value={fmtQty((payload as FaSrGoldReportPayload | null)?.kpis?.daily_sold_qty ?? 0)}
+            tone="amber"
+          />
+        </KpiGrid>
+      ) : isPlatinum ? (
         <KpiGrid columns={4}>
           <KpiCard label="TOTAL CLOSING QTY" value={fmtQty((payload as FaSrPlatinumReportPayload | null)?.kpis?.closing_qty ?? 0)} />
           <KpiCard
@@ -1069,7 +1246,11 @@ export function ReportsWorkbench() {
           />
           <KpiCard
             label="1 GRAM PRICE"
-            value={fmtAmt((payload as FaSrPlatinumReportPayload | null)?.kpis?.gram_price ?? Number(gramPriceInput || 0))}
+            value={fmtAmt(
+              editableUnitRate
+                ? unitRate
+                : ((payload as FaSrPlatinumReportPayload | null)?.kpis?.gram_price ?? Number(gramPriceInput || 0)),
+            )}
             unit="Ks"
             tone="blue"
           />
@@ -1155,8 +1336,56 @@ export function ReportsWorkbench() {
                 onPrint={() => onPrint()}
                 exportBusy={exportBusy}
                 disabled={loading || !payload}
+                extra={
+                  editableUnitRate ? (
+                    <div className="flex w-full flex-col gap-3 md:flex-row md:items-center md:justify-between">
+                      <UnitRateNote />
+                      <label
+                        title="Edit 1 Gram Price (Ks) — recalculates the table"
+                        className="flex h-10 w-full items-center overflow-hidden rounded-md border border-input bg-card shadow-sm focus-within:ring-2 focus-within:ring-ring/30 dark:bg-input/30 md:h-9 md:w-auto md:shrink-0"
+                      >
+                      <span className="flex h-full shrink-0 items-center gap-1.5 whitespace-nowrap border-r border-input bg-muted/60 px-3 text-xs font-medium text-muted-foreground">
+                        <Coins className="h-3.5 w-3.5" />
+                        1 Gram Price
+                      </span>
+                      <input
+                        type="number"
+                        min={0}
+                        step="0.01"
+                        inputMode="decimal"
+                        aria-label="Edit 1 Gram Price (Ks)"
+                        title="Edit 1 Gram Price (Ks) — recalculates the table"
+                        value={gramPriceInput}
+                        onChange={(e) => {
+                          setGramPriceTouched(true);
+                          setGramPriceInput(e.target.value);
+                        }}
+                        onFocus={(e) => e.currentTarget.select()}
+                        placeholder="0"
+                        className="h-full min-w-[140px] flex-1 bg-transparent px-3 text-right text-base font-semibold text-foreground tabular-nums outline-none [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none md:w-56 md:flex-none"
+                      />
+                      <span className="flex h-full shrink-0 select-none items-center whitespace-nowrap pr-3 text-xs font-medium text-muted-foreground">
+                        Ks
+                      </span>
+                      </label>
+                    </div>
+                  ) : null
+                }
               />
               <PlatinumBalanceTable d={data as FaSrPlatinumBalanceData} />
+              <SignatureFooter labels={SIGS[3]} />
+            </div>
+          ) : null}
+          {report === 3 && isGold ? (
+            <div>
+              <ReportSectionBar
+                title={titles[3]}
+                onExport={() => onExport()}
+                onPrint={() => onPrint()}
+                exportBusy={exportBusy}
+                disabled={loading || !payload}
+              />
+              <GoldBalanceTable d={data as FaSrGoldBalanceData} />
               <SignatureFooter labels={SIGS[3]} />
             </div>
           ) : null}

@@ -1978,6 +1978,46 @@ export interface FaSrPlatinumReportPayload {
   data: FaSrReportPriceRangeData | FaSrReportMovementData | FaSrPlatinumBalanceData;
 }
 
+/** Report-3 Gold: one density group's weight cells (Qty + K/P/Y + Gram). */
+export interface FaSrGoldBalanceGroup {
+  qty: number;
+  kyat: number;
+  pe: number;
+  ywe: number;
+  gram: number;
+}
+
+export interface FaSrGoldBalanceRow {
+  category: string;
+  /** Keyed by density column key (density name, or "—" when blank). */
+  groups: Record<string, FaSrGoldBalanceGroup>;
+  /** Convert-to-16-density total (pure gold content in gram). */
+  total: FaSrGoldBalanceGroup;
+}
+
+export interface FaSrGoldBalanceData {
+  density_columns: Array<{ key: string; label: string; pe: number }>;
+  rows: FaSrGoldBalanceRow[];
+  grand_total: {
+    groups: Record<string, FaSrGoldBalanceGroup>;
+    total: FaSrGoldBalanceGroup;
+  };
+}
+
+export interface FaSrGoldReportKpis {
+  closing_qty: number;
+  closing_gram: number;
+  /** Closing weight converted to 16-density (pure gold content). */
+  closing_gram16: number;
+  daily_sold_qty: number;
+}
+
+export interface FaSrGoldReportPayload {
+  meta: FaSrReportMeta;
+  kpis: FaSrGoldReportKpis;
+  data: FaSrReportPriceRangeData | FaSrReportMovementData | FaSrGoldBalanceData;
+}
+
 
 export interface FaSrUser {
   id: string;
