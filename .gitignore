@@ -1,0 +1,29 @@
+# dependencies and builds
+**/node_modules/
+**/.next/
+**/vendor/
+*.tsbuildinfo
+
+# environment
+.env
+.env.*
+!.env.example
+!**/.env.example
+
+# logs and test caches
+*.log
+.phpunit.result.cache
+.phpunit.cache/
+
+# local database leftovers
+*.sqlite
+*.sqlite-*
+*.bak
+*.bak-*
+
+# OS
+.DS_Store
+Thumbs.db
+
+# loose spreadsheets at the repo root
+/*.xlsx
