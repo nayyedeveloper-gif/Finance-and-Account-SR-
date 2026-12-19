@@ -125,7 +125,6 @@ export function JournalWorkbench() {
       `Journal_${new Date().toISOString().slice(0, 10)}`,
       {
         search: filters.search,
-        book_target: filters.bookTarget && filters.bookTarget !== "all" ? filters.bookTarget : undefined,
         branch_id: filters.branchId,
         date_from: filters.dateFrom,
         date_to: filters.dateTo,
@@ -192,7 +191,6 @@ export function JournalWorkbench() {
 
   const hasFilters = !!(
     searchText ||
-    filters.bookTarget ||
     filters.branchId ||
     filters.dateFrom ||
     filters.dateTo
@@ -209,7 +207,7 @@ export function JournalWorkbench() {
   const onDelete = async (g: JournalGroup) => {
     if (!(await confirm({
       title: `Delete ${g.jrNo}?`,
-      description: "Its Cash Book / Director Office Book entries will also be removed.",
+      description: "This journal entry will be removed.",
       confirmText: "Delete",
       cancelText: "Cancel",
       variant: "destructive",
@@ -220,13 +218,13 @@ export function JournalWorkbench() {
     }
   };
 
-  const COLS = 13; // 12 Excel columns + Actions
+  const COLS = 12; // 11 columns + Actions
 
   return (
     <div className="space-y-4 p-6">
       <PageHeader
         title="Journal"
-        subtitle="Double-entry adjustments — posted to the Cash Book / Director Office Book"
+        subtitle="Double-entry adjustments"
         actions={
           <div className="flex flex-wrap items-center justify-end gap-2">
             <ImportExportButtons
@@ -265,19 +263,7 @@ export function JournalWorkbench() {
             disabled={isBranchLocked}
           />
         </FilterField>
-        <FilterField label="Book Type" className="lg:col-span-2">
-          <SearchableSelect
-            value={filters.bookTarget ?? ""}
-            onChange={(v) => setFilters((d) => ({ ...d, bookTarget: v || undefined }))}
-            options={[
-              { value: "cash_book", label: "Cash Book" },
-              { value: "director_office_book", label: "Director Office Book" },
-            ]}
-            placeholder="All"
-            searchThreshold={99}
-          />
-        </FilterField>
-        <div className="grid grid-cols-2 items-end gap-3 sm:grid-cols-4 lg:col-span-5">
+        <div className="grid grid-cols-2 items-end gap-3 sm:grid-cols-4 lg:col-span-7">
           <FilterField label="From" className="sm:col-span-2">
             <Input
               type="date"
@@ -350,7 +336,6 @@ export function JournalWorkbench() {
             <TableRow className="hover:bg-transparent">
               <Th label="Branch" />
               <Th label="Date" />
-              <Th label="Book Type" />
               <Th label="JR No" />
               <Th label="Product Code/ Reference" />
               <Th label="Description" />
@@ -404,9 +389,6 @@ export function JournalWorkbench() {
                           </TableCell>
                           <TableCell className="whitespace-nowrap text-sm">
                             {head ? r.date ?? "—" : ""}
-                          </TableCell>
-                          <TableCell className="whitespace-nowrap text-sm">
-                            {head ? r.book_type : ""}
                           </TableCell>
                           <TableCell className="whitespace-nowrap text-sm">
                             {head ? (

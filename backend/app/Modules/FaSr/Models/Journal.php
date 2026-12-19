@@ -17,7 +17,6 @@ class Journal extends Model
     protected $fillable = [
         'organization_id',
         'jr_no',
-        'book_target',
         'branch_id',
         'journal_date',
         'total_debit',
@@ -31,13 +30,6 @@ class Journal extends Model
         'total_debit' => 'decimal:2',
         'total_credit' => 'decimal:2',
     ];
-
-    protected $appends = ['book_type'];
-
-    public function getBookTypeAttribute(): string
-    {
-        return LedgerEntry::BOOK_LABELS[$this->book_target] ?? (string) $this->book_target;
-    }
 
     public function lines(): HasMany
     {

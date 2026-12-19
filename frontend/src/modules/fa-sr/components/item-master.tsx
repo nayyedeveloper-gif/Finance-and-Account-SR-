@@ -13,6 +13,7 @@ import {
   useFaSrSmithNames,
 } from "@/modules/fa-sr/hooks";
 import type { FaSrItemMaster, FaSrItemMasterInput } from "@/modules/fa-sr/types";
+import { densitySelectOptions } from "@/modules/fa-sr/density-options";
 import { CrudRowActions } from "@/modules/fa-sr/components/crud-row-actions";
 import { ImportExportButtons } from "@/modules/fa-sr/components/import-export-buttons";
 import { Button } from "@/components/ui/button";
@@ -492,7 +493,7 @@ export function ItemMasterWorkbench() {
                 <Label>{trField("Density")}</Label>
                 <SearchableSelect
                   value={form.density}
-                  options={nameOptions(densities, form.density)}
+                  options={densitySelectOptions(densities, form.density)}
                   placeholder={t("faSr.imDensityPh")}
                   onChange={onDensityChange}
                 />

@@ -1942,7 +1942,6 @@ export function useFaSrVoucherFileIo(kind: FaSrVoucherKind) {
 
 export interface JournalFilters {
   search?: string;
-  bookTarget?: string;
   branchId?: string;
   dateFrom?: string;
   dateTo?: string;
@@ -1951,7 +1950,6 @@ export interface JournalFilters {
 export function useFaSrJournals(filters: JournalFilters = {}) {
   const qs = new URLSearchParams();
   if (filters.search) qs.set("search", filters.search);
-  if (filters.bookTarget && filters.bookTarget !== "all") qs.set("book_target", filters.bookTarget);
   if (filters.branchId) qs.set("branch_id", filters.branchId);
   if (filters.dateFrom) qs.set("date_from", filters.dateFrom);
   if (filters.dateTo) qs.set("date_to", filters.dateTo);
@@ -1965,13 +1963,12 @@ export function useFaSrJournal(id: string | null) {
   return useApi<FaSrJournal>(id ? `/fa-sr/journals/${id}` : null);
 }
 
-/** JR No preview — JRC/JRD-S{n} MMYY NNN for the drawer's read-only field. */
+/** JR No preview — JR-S{n} MMYY NNN for the drawer's field. */
 export async function fetchFaSrJrNoPreview(params: {
-  bookTarget: FaSrLedgerBookType;
   branchId?: string | null;
   journalDate?: string;
 }) {
-  const qs = new URLSearchParams({ book_target: params.bookTarget });
+  const qs = new URLSearchParams();
   if (params.branchId) qs.set("branch_id", params.branchId);
   if (params.journalDate) qs.set("journal_date", params.journalDate);
   const res = await api.get<{ jr_no: string }>(`/fa-sr/journals/jr-no-preview?${qs}`);

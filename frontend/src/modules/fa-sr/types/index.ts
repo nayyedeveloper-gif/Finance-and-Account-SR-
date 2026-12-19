@@ -1627,8 +1627,6 @@ export interface FaSrJournalListRow {
   line_count: number;
   branch_name: string | null;
   date: string | null;
-  book_type: string; // "Cash Book" | "Director Office Book"
-  book_target: FaSrLedgerBookType;
   product_code_ref: string | null;
   description: string | null;
   debit: number;
@@ -1656,8 +1654,6 @@ export interface FaSrJournalLine {
 export interface FaSrJournal {
   id: string;
   jr_no: string;
-  book_target: FaSrLedgerBookType;
-  book_type: string;
   branch_id: string | null;
   branch_name?: string | null;
   journal_date: string | null;
@@ -1680,7 +1676,6 @@ export interface FaSrJournalLineInput {
 }
 
 export interface FaSrJournalInput {
-  book_target: FaSrLedgerBookType;
   branch_id?: string | null;
   journal_date: string;
   jr_no?: string | null;

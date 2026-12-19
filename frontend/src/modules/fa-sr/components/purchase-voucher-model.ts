@@ -5,10 +5,15 @@ import type {
   FaSrPurchaseVoucher,
   FaSrPurchaseVoucherInput,
   FaSrPurchaseVoucherPayment,
+  FaSrSaleReason,
 } from "@/modules/fa-sr/types";
 import { decompose } from "@/modules/fa-sr/components/gold-adjustment-model";
 import { normalizeBurmeseNrc } from "@/modules/fa-sr/nrc-data";
 import { normalizePhone } from "@/modules/fa-sr/components/sales-invoice-model";
+import {
+  densityPrefixFor,
+  type DensityOptionRow,
+} from "@/modules/fa-sr/density-options";
 
 export const GRAM_PER_KYAT = 16.329;
 
@@ -39,6 +44,8 @@ export interface PVDraft {
   online_offline: "Online" | "Offline";
   sale_invoice_number: string | null;
   sale_invoice_date: string | null;
+  /** အကြောင်းအရာ from the linked sale invoice; drives ပြန်လဲ / ပြန်ရောင်း. */
+  sale_reason: FaSrSaleReason | null;
   customer_name: string | null;
   nrc_no: string | null;
   phone_no: string | null;
@@ -84,6 +91,26 @@ export const round3 = (n: number) => Math.round(n * 1000) / 1000;
 
 /** Excel ROUND(x,-3). */
 export const roundDown3 = (n: number) => Math.round(n / 1000) * 1000;
+
+/** Divisor for Return Old gold: density price = 16 Gold Price / divisor * 16. */
+const GOLD_DENSITY_DIVISOR: Record<string, number> = {
+  "12": 20,
+  "13": 19,
+  "14": 18,
+  "14.2": 17.5,
+  "15": 17,
+  "16": 16,
+};
+
+export function goldDensityPrice(
+  goldPrice16: number | null,
+  densityPrefix: string | null,
+): number | null {
+  if (goldPrice16 == null || densityPrefix == null) return null;
+  const divisor = GOLD_DENSITY_DIVISOR[densityPrefix.trim()];
+  if (divisor == null) return null;
+  return roundDown3((goldPrice16 / divisor) * 16);
+}
 
 /** gram → total ကျပ် units (rate multiplication base). */
 export const kyatOf = (gram: number | null | undefined): number =>
@@ -180,6 +207,7 @@ export function emptyDraft(metal: FaSrPurchaseJewelleryType, mode: FaSrPurchaseM
     online_offline: "Offline",
     sale_invoice_number: null,
     sale_invoice_date: null,
+    sale_reason: null,
     customer_name: null,
     nrc_no: null,
     phone_no: null,
@@ -263,7 +291,10 @@ export interface Derived {
   net_paid: number;
 }
 
-export function derive(d: PVDraft): Derived {
+export function derive(
+  d: PVDraft,
+  densities?: DensityOptionRow[] | null,
+): Derived {
   const it = d.item;
   const mode = d.purchase_mode;
   const metal = d.jewellery_type;
@@ -315,18 +346,28 @@ export function derive(d: PVDraft): Derived {
     netPayment = payAmount == null ? null : round2(payAmount + (adjustment ?? 0));
   } else if (isOldOrRe && metal === "Gold") {
     const g16 = n(it.gold_price_16);
-    const density = n(it.density);
-    densityGoldPrice =
-      g16 == null || density == null ? null : roundDown3((g16 / 17) * density);
+    const densityPrefix = densityPrefixFor(
+      it.density == null ? null : String(it.density),
+      it.density_prefix == null ? null : String(it.density_prefix),
+      densities,
+    );
+    if (mode === "Return Old") {
+      densityGoldPrice = goldDensityPrice(g16, densityPrefix);
+    } else {
+      const density = n(densityPrefix);
+      densityGoldPrice =
+        g16 == null || density == null ? null : roundDown3((g16 / 17) * density);
+    }
     const totalG =
       n(it.pur_total_g) ?? // user-entered combined gram if provided
       (n(it.gold_g) == null && n(it.deduct_g) == null
         ? null
         : (n(it.gold_g) ?? 0) + (n(it.deduct_g) ?? 0));
-    payAmount =
+    const goldOldGross =
       totalG == null || densityGoldPrice == null
         ? null
         : round2(kyatOf(totalG) * densityGoldPrice);
+    payAmount = goldOldGross == null ? null : round2(goldOldGross - goldOldGross * pct);
     // Sheet: Adjustment Amount = Pay Amount − Net Payment (Net is keyed in).
     netPayment = d.net_payment_amount;
     adjustment =
@@ -374,8 +415,9 @@ export function derive(d: PVDraft): Derived {
       purTotalG == null || purRate == null
         ? n(it.pur_total_amount)
         : round2(kyatOf(purTotalG) * purRate + (n(it.pur_let_khar) ?? 0));
-    // Gold Return has no Pay/Adjustment — Net Payment = စုစုပေါင်း ငွေပမာဏ.
-    netPayment = totalAmount;
+    // Gold Return Pay Amount is the purchase total after Return/Change %.
+    payAmount = totalAmount == null ? null : round2(totalAmount - totalAmount * pct);
+    netPayment = payAmount;
     adjustment = null;
   }
 
@@ -420,6 +462,42 @@ export function derive(d: PVDraft): Derived {
  * Fills item / branch / customer / weight-price block, then carries
  * အကြောင်းအရာ return/change % so derive() runs the same formulas.
  */
+function activeSaleReason(reason: FaSrSaleReason | null | undefined) {
+  if (!reason) return null;
+  if (reason.normal?.on) return reason.normal;
+  if (reason.promotion?.on) return reason.promotion;
+  return reason.normal ?? reason.promotion ?? null;
+}
+
+/**
+ * Map the sale invoice's ပစ္စည်းအလဲ / ပစ္စည်းအရောင်း percentages onto
+ * ပြန်လဲ / ပြန်ရောင်း, Return/Change %, and Purchase Type.
+ */
+export function exchangeFromSaleReason(
+  metal: FaSrPurchaseJewelleryType,
+  reason: FaSrSaleReason | null | undefined,
+  preferred?: string | null,
+): { exchange_action: "ပြန်လဲ" | "ပြန်ရောင်း"; exchange_pct: number | null; purchase_type: string } | null {
+  const row = activeSaleReason(reason);
+  if (!row) return null;
+  const changePct = row.exchange_pct ?? null;
+  const returnPct = row.sale_pct ?? null;
+  if (changePct == null && returnPct == null) return null;
+
+  let action: "ပြန်လဲ" | "ပြန်ရောင်း";
+  if (preferred === "ပြန်လဲ" && changePct != null) action = "ပြန်လဲ";
+  else if (preferred === "ပြန်ရောင်း" && returnPct != null) action = "ပြန်ရောင်း";
+  else if (changePct != null && returnPct == null) action = "ပြန်လဲ";
+  else if (returnPct != null && changePct == null) action = "ပြန်ရောင်း";
+  else action = preferred === "ပြန်ရောင်း" ? "ပြန်ရောင်း" : "ပြန်လဲ";
+
+  return {
+    exchange_action: action,
+    exchange_pct: action === "ပြန်လဲ" ? changePct : returnPct,
+    purchase_type: `${metal} ${action === "ပြန်လဲ" ? "Change" : "Return"}`,
+  };
+}
+
 export function applyInvoiceLookup(d: PVDraft, inv: FaSrPurchaseInvoiceLookup): PVDraft {
   const metal = d.jewellery_type;
   const item: ItemBlock = {
@@ -455,19 +533,11 @@ export function applyInvoiceLookup(d: PVDraft, inv: FaSrPurchaseInvoiceLookup): 
 
   // Carry the invoice's အကြောင်းအရာ percentages into Return/Change so the
   // clerk doesn't re-type them — they drive the derived purchase amounts.
-  const reason = inv.sale_reason;
-  const row = reason?.normal?.on ? reason.normal
-    : reason?.promotion?.on ? reason.promotion
-    : (reason?.normal ?? reason?.promotion ?? null);
-  const returnPct = row?.sale_pct ?? null;
-  const changePct = row?.exchange_pct ?? null;
-  const isChange = (d.item.exchange_action === "ပြန်လဲ" && changePct != null)
-    || (returnPct == null && changePct != null);
-  const pct = isChange ? changePct : returnPct;
-  if (pct != null) {
-    item.exchange_action = isChange ? "ပြန်လဲ" : "ပြန်ရောင်း";
-    item.exchange_pct = pct;
-    item.purchase_type = `${metal} ${isChange ? "Change" : "Return"}`;
+  const filled = exchangeFromSaleReason(metal, inv.sale_reason, d.item.exchange_action as string | null);
+  if (filled) {
+    item.exchange_action = filled.exchange_action;
+    item.exchange_pct = filled.exchange_pct;
+    item.purchase_type = filled.purchase_type;
   }
 
   // အလေးချိန်နှင့်ဈေးနှုန်းတွက်ချက်မှု — shared weight/rate block for all metals.
@@ -481,6 +551,7 @@ export function applyInvoiceLookup(d: PVDraft, inv: FaSrPurchaseInvoiceLookup): 
     branch_id: inv.branch_id ?? d.branch_id,
     sale_invoice_number: inv.invoice_no,
     sale_invoice_date: inv.invoice_date,
+    sale_reason: inv.sale_reason ?? null,
     customer_name: inv.customer_name ?? d.customer_name,
     phone_no: inv.customer_phone ?? d.phone_no,
     nrc_no: inv.nrc_no ?? d.nrc_no,
@@ -520,6 +591,7 @@ export function fromApi(v: FaSrPurchaseVoucher): PVDraft {
     online_offline: v.online_offline === "Online" ? "Online" : "Offline",
     sale_invoice_number: v.sale_invoice_number,
     sale_invoice_date: v.sale_invoice_date?.slice(0, 10) ?? null,
+    sale_reason: null,
     customer_name: v.customer_name,
     nrc_no: v.nrc_no,
     phone_no: v.phone_no,

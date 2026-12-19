@@ -14,9 +14,7 @@ import type {
   FaSrJournal,
   FaSrJournalInput,
   FaSrJournalLineInput,
-  FaSrLedgerBookType,
 } from "@/modules/fa-sr/types";
-import { SegmentedPillToggle } from "@/modules/fa-sr/components/segmented-pill-toggle";
 import {
   formatMoney,
   parseAmountInput,
@@ -60,11 +58,6 @@ const inputCls =
 const numCls =
   "h-8 rounded-md border border-input bg-card px-2 text-right text-sm shadow-sm dark:bg-input/30";
 
-const BOOK_OPTIONS: { value: FaSrLedgerBookType; label: string }[] = [
-  { value: "cash_book", label: "Cash Book" },
-  { value: "director_office_book", label: "Director Office Book" },
-];
-
 const branchLabel = (b: FaSrBranch) => b.mtl_shop_no?.trim() || b.name;
 
 type LineDraft = FaSrJournalLineInput & {
@@ -73,7 +66,6 @@ type LineDraft = FaSrJournalLineInput & {
 };
 
 type Draft = {
-  book_target: FaSrLedgerBookType;
   branch_id: string | null;
   journal_date: string;
   jr_no: string;
@@ -93,7 +85,6 @@ const emptyLine = (): LineDraft => ({
 });
 
 const emptyDraft = (): Draft => ({
-  book_target: "cash_book",
   branch_id: null,
   journal_date: new Date().toISOString().slice(0, 10),
   jr_no: "",
@@ -102,7 +93,6 @@ const emptyDraft = (): Draft => ({
 });
 
 const draftFromRow = (j: FaSrJournal): Draft => ({
-  book_target: j.book_target,
   branch_id: j.branch_id,
   journal_date: j.journal_date ?? new Date().toISOString().slice(0, 10),
   jr_no: j.jr_no,
@@ -211,13 +201,12 @@ export function JournalDrawer({ request, onClose, onSaved }: Props) {
     setDraft((d) => (d ? { ...d, branch_id: lockedBranchId } : d));
   }, [isBranchLocked, lockedBranchId, isNew, draft?.branch_id]);
 
-  // JR No preview for new entries — regenerate on book/branch/date change.
+  // JR No preview for new entries — regenerate on branch/date change.
   useEffect(() => {
     if (!isNew || !draft || !visible) return;
     let cancelled = false;
     setPreviewBusy(true);
     fetchFaSrJrNoPreview({
-      bookTarget: draft.book_target,
       branchId: draft.branch_id,
       journalDate: draft.journal_date,
     })
@@ -233,7 +222,7 @@ export function JournalDrawer({ request, onClose, onSaved }: Props) {
     return () => {
       cancelled = true;
     };
-  }, [isNew, visible, draft?.book_target, draft?.branch_id, draft?.journal_date]);
+  }, [isNew, visible, draft?.branch_id, draft?.journal_date]);
 
   const branchOptions = useScopedBranchOptions(
     useMemo(
@@ -322,7 +311,6 @@ export function JournalDrawer({ request, onClose, onSaved }: Props) {
     setFerrs({});
 
     const input: FaSrJournalInput = {
-      book_target: draft.book_target,
       branch_id: draft.branch_id,
       journal_date: draft.journal_date,
       jr_no: draft.jr_no || null,
@@ -430,10 +418,6 @@ export function JournalDrawer({ request, onClose, onSaved }: Props) {
                   <p className="font-medium">{row?.journal_date ?? "—"}</p>
                 </div>
                 <div>
-                  <p className="text-[11px] uppercase tracking-wide text-muted-foreground">Book Type</p>
-                  <p className="font-medium">{row?.book_type ?? "—"}</p>
-                </div>
-                <div>
                   <p className="text-[11px] uppercase tracking-wide text-muted-foreground">JR No</p>
                   <p className="font-mono font-medium">{row?.jr_no ?? "—"}</p>
                 </div>
@@ -496,14 +480,6 @@ export function JournalDrawer({ request, onClose, onSaved }: Props) {
             /* ------------------------- EDIT MODE ------------------------- */
             <>
               <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-                <Field label="Book Type" className="col-span-2 sm:col-span-1">
-                  <SegmentedPillToggle
-                    variant="wide"
-                    options={BOOK_OPTIONS}
-                    value={draft.book_target}
-                    onChange={(v) => updateDraft({ book_target: v as FaSrLedgerBookType })}
-                  />
-                </Field>
                 <Field label="Branch" error={ferr("branch")}>
                   <div data-ferr="branch">
                     {!isBranchLocked ? (

@@ -43,6 +43,7 @@ import {
   type PaymentDraft,
   type ItemField,
   applyInvoiceLookup,
+  exchangeFromSaleReason,
   derive,
   emptyDraft,
   emptyPayment,
@@ -74,6 +75,11 @@ import { useStaffEditWindow } from "@/modules/fa-sr/use-staff-edit-window";
 import { StaffEditWindowNotice } from "@/modules/fa-sr/components/staff-edit-window-notice";
 import { cn } from "@/lib/utils";
 import { JEWELLERY_TYPE_CONFIG } from "@/modules/fa-sr/jewellery-type-config";
+import {
+  densityDisplayValue,
+  densitySelectOptions,
+  densitySelectValue,
+} from "@/modules/fa-sr/density-options";
 
 export type PurchaseVoucherDrawerRequest = {
   id: string | null;
@@ -322,39 +328,6 @@ function masterNameOptions(
   return options;
 }
 
-/**
- * Gold density options keyed by numeric prefix (the sheet formula needs a
- * number); other metals use the density name itself.
- */
-function densityNameOptions(
-  rows: Array<{ name: string; prefix: string }> | null | undefined,
-  current: string,
-  gold: boolean,
-) {
-  const options: { value: string; label: string; searchKeywords: string }[] = [
-    { value: "", label: "—", searchKeywords: "clear none blank" },
-  ];
-  const seen = new Set<string>();
-  for (const row of rows ?? []) {
-    const value = gold ? row.prefix || row.name : row.name;
-    if (!value || seen.has(value)) continue;
-    seen.add(value);
-    options.push({
-      value,
-      label: gold && row.prefix ? `${row.name} (${row.prefix})` : row.name,
-      searchKeywords: `${row.name} ${row.prefix}`,
-    });
-  }
-  if (current && !seen.has(current)) {
-    options.splice(1, 0, {
-      value: current,
-      label: `${current} (current)`,
-      searchKeywords: current,
-    });
-  }
-  return options;
-}
-
 /* ------------------------------- drawer ------------------------------- */
 
 export function PurchaseVoucherDrawer({ request, onClose, onSaved }: Props) {
@@ -398,7 +371,10 @@ export function PurchaseVoucherDrawer({ request, onClose, onSaved }: Props) {
   // Org-wide sale invoices — customers may return items sold at any branch.
   const { data: saleInvoices } = useFaSrSalesInvoices({ metal: metalApi });
 
-  const dv = useMemo(() => (draft ? derive(draft) : null), [draft]);
+  const dv = useMemo(
+    () => (draft ? derive(draft, densityRows) : null),
+    [draft, densityRows],
+  );
 
   const branchOptions = useMemo(() => {
     const opts = (branches ?? []).map((b: FaSrBranch) => ({
@@ -560,7 +536,29 @@ export function PurchaseVoucherDrawer({ request, onClose, onSaved }: Props) {
   };
   const patchItem = (key: string, v: ItemField) => {
     setDirty(true);
-    setDraft((d) => (d ? { ...d, item: { ...d.item, [key]: v } } : d));
+    setDraft((d) => {
+      if (!d) return d;
+      const item = { ...d.item, [key]: v };
+      if (key === "density") {
+        const name = typeof v === "string" ? v : "";
+        const match = (densityRows ?? []).find((row) => row.name === name);
+        item.density_prefix = name ? (match?.prefix ?? null) : null;
+      }
+      if (key === "exchange_action" && d.purchase_mode !== "Repurchase") {
+        const filled = exchangeFromSaleReason(
+          d.jewellery_type,
+          d.sale_reason,
+          typeof v === "string" ? v : null,
+        );
+        if (filled && filled.exchange_action === v) {
+          item.exchange_pct = filled.exchange_pct;
+          item.purchase_type = filled.purchase_type;
+        } else if (v === "ပြန်လဲ" || v === "ပြန်ရောင်း") {
+          item.purchase_type = `${d.jewellery_type} ${v === "ပြန်လဲ" ? "Change" : "Return"}`;
+        }
+      }
+      return { ...d, item };
+    });
   };
   /** NRC sub-field change — recomposes the stored normalized code (same as Sales Invoice). */
   const patchNrc = (partial: Partial<NrcParts>) => {
@@ -876,18 +874,6 @@ export function PurchaseVoucherDrawer({ request, onClose, onSaved }: Props) {
             <Field label="စုစုပေါင်း ငွေပမာဏ" className="col-span-2">
               {editable ? <DecimalInput className={inputCls} value={iNum("sale_total_amount") ?? saleTotal} onValue={(v) => patchItem("sale_total_amount", v)} /> : <ReadOnly value={saleTotal} money />}
             </Field>
-            <Field label="Purchase Type" className="col-span-2">
-              {editable ? (
-                <SearchableSelect
-                  value={(item.purchase_type as string) ?? ""}
-                  onChange={(v) => patchItem("purchase_type", v)}
-                  options={purchaseTypeOptions(metal, draft!.purchase_mode)}
-                  searchThreshold={6}
-                />
-              ) : (
-                <ReadOnly value={item.purchase_type as string} />
-              )}
-            </Field>
           </div>
         </div>
         <div className="space-y-3">
@@ -918,6 +904,23 @@ export function PurchaseVoucherDrawer({ request, onClose, onSaved }: Props) {
               {editable ? <DecimalInput className={inputCls} value={iNum("pur_gold_price")} onValue={(v) => patchItem("pur_gold_price", v)} /> : <ReadOnly value={item.pur_gold_price as number} money />}
             </Field>
             <Field label="စုစုပေါင်း ငွေပမာဏ" className="col-span-2"><ReadOnly value={dv?.total_amount} money /></Field>
+            <Field label="ပြန်လဲ / ပြန်ရောင်း">{exchangeToggle(!editable)}</Field>
+            <Field label="Return/Change ( % )">
+              {editable ? <DecimalInput className={inputCls} value={iNum("exchange_pct")} onValue={(v) => patchItem("exchange_pct", v)} /> : <ReadOnly value={item.exchange_pct as number} />}
+            </Field>
+            <Field label="Purchase Type">
+              {editable ? (
+                <SearchableSelect
+                  value={(item.purchase_type as string) ?? ""}
+                  onChange={(v) => patchItem("purchase_type", v)}
+                  options={purchaseTypeOptions(metal, draft!.purchase_mode)}
+                  searchThreshold={6}
+                />
+              ) : (
+                <ReadOnly value={item.purchase_type as string} />
+              )}
+            </Field>
+            <Field label="Pay Amount"><ReadOnly value={dv?.pay_amount} money /></Field>
             <Field label="Net Payment Amount"><ReadOnly value={dv?.net_payment_amount} money /></Field>
             <Field label="Check Amount" errKey="check_amount" error={ferr("check_amount")}>
               <ReadOnly value={dv?.check_amount} money />
@@ -1013,6 +1016,9 @@ export function PurchaseVoucherDrawer({ request, onClose, onSaved }: Props) {
               <ReadOnly value={item.purchase_type as string} />
             )}
           </Field>
+          {!isRepurchase ? (
+            <Field label="ပြန်လဲ / ပြန်ရောင်း">{exchangeToggle(!editable)}</Field>
+          ) : null}
           {metal === "Gold" ? (
             <>
               <Field label="16 Gold Price">
@@ -1021,11 +1027,9 @@ export function PurchaseVoucherDrawer({ request, onClose, onSaved }: Props) {
               <Field label="Density Gold Price"><ReadOnly value={dv?.density_gold_price} money /></Field>
             </>
           ) : null}
-          {metal !== "Gold" ? (
-            <Field label={pctLabel}>
-              {editable ? <DecimalInput className={inputCls} value={iNum("exchange_pct")} onValue={(v) => patchItem("exchange_pct", v)} /> : <ReadOnly value={item.exchange_pct as number} />}
-            </Field>
-          ) : null}
+          <Field label={pctLabel}>
+            {editable ? <DecimalInput className={inputCls} value={iNum("exchange_pct")} onValue={(v) => patchItem("exchange_pct", v)} /> : <ReadOnly value={item.exchange_pct as number} />}
+          </Field>
           <Field label="Pay Amount"><ReadOnly value={dv?.pay_amount} money /></Field>
           {metal === "Platinum" ? (
             <Field label="Adjustment Amount">
@@ -1079,8 +1083,7 @@ export function PurchaseVoucherDrawer({ request, onClose, onSaved }: Props) {
         const created = await createDensity({ name, prefix });
         if (!created) return;
         await refetchDensities();
-        // Gold stores the numeric prefix — the sheet formula needs a number.
-        patchItem("density", metal === "Gold" ? created.prefix || prefix : created.name);
+        patchItem("density", created.name);
       }
       setInlineMasterKey(null);
       setInlineMasterForm({ name: "", prefix: "" });
@@ -1091,12 +1094,13 @@ export function PurchaseVoucherDrawer({ request, onClose, onSaved }: Props) {
 
   /** Master select + "+" inline-add — same pattern as the inventory spec fields. */
   const renderSpecMaster = (field: SpecMasterField, label: string) => {
-    const value = item[field] == null ? "" : String(item[field]);
+    const raw = item[field] == null ? "" : String(item[field]);
+    const value = field === "density" ? densitySelectValue(raw, densityRows) : raw;
     const open = inlineMasterKey === field;
     const options =
       field === "item_category"
         ? masterNameOptions(itemCategoryRows, value)
-        : densityNameOptions(densityRows, value, metal === "Gold");
+        : densitySelectOptions(densityRows, raw);
     return (
       <Field label={label}>
         {editable ? (
@@ -1182,7 +1186,11 @@ export function PurchaseVoucherDrawer({ request, onClose, onSaved }: Props) {
             ) : null}
           </>
         ) : (
-          <ReadOnly value={value} />
+          <ReadOnly
+            value={
+              field === "density" ? densityDisplayValue(raw, densityRows) : value
+            }
+          />
         )}
       </Field>
     );

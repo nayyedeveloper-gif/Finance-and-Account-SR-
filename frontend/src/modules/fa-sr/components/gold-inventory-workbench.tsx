@@ -89,6 +89,7 @@ import { ArrowRightLeft, ChevronDown, ChevronUp, Eye, History, Loader2, MoreHori
 import { trField, tStatic } from "@/lib/i18n/i18n-store";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
+import { densitySelectOptions } from "@/modules/fa-sr/density-options";
 import { useStaffEditWindow } from "@/modules/fa-sr/use-staff-edit-window";
 import { StaffEditWindowNotice } from "@/modules/fa-sr/components/staff-edit-window-notice";
 import { TruncatedText } from "@/components/ui/truncated-text";
@@ -1396,7 +1397,11 @@ export function GoldInventoryWorkbench() {
               disabled={editBusy || inlineMasterSaving}
               placeholder={placeholder}
               searchPlaceholder={`Search ${label.toLowerCase()}…`}
-              options={masterNameOptions(optionsRows, value)}
+              options={
+                field === "density"
+                  ? densitySelectOptions(densityRows, value)
+                  : masterNameOptions(optionsRows, value)
+              }
               onChange={(next) => {
                 if (field === "density") {
                   const match = (densityRows ?? []).find((density) => density.name === next);

@@ -4,7 +4,6 @@ namespace App\Modules\FaSr\Controllers;
 
 use App\Modules\FaSr\Models\Journal;
 use App\Modules\FaSr\Models\JournalLine;
-use App\Modules\FaSr\Models\LedgerEntry;
 use App\Modules\FaSr\Support\JournalService;
 use App\Modules\FaSr\Support\StaffEditWindow;
 use App\Modules\FaSr\Support\StaffStockBranch;
@@ -24,17 +23,17 @@ use PhpOffice\PhpSpreadsheet\Writer\Xlsx as XlsxWriter;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
- * Journal — double-entry vouchers mirroring the Journal sheet in
- * Software.xlsx: Branch, Date, Book Type, JR No, Product Code/ Reference,
+ * Journal — double-entry vouchers: Branch, Date, JR No, Product Code/ Reference,
  * Description, Debit, Credit, COA ID, COA Name, CF, Remark.
  *
  * One journal = one JR No = ≥2 balanced lines (SUM Debit = SUM Credit).
- * Lines post into the journal's book: Debit → Receipt, Credit → Payment.
+ * Journal lines stay on the Journal sheet and are not posted to the
+ * Cash Book or Director Office Book.
  */
 class JournalController extends Controller
 {
     private const EXPORT_HEADERS = [
-        'Branch', 'Date', 'Book Type', 'JR No', 'Product Code/ Reference',
+        'Branch', 'Date', 'JR No', 'Product Code/ Reference',
         'Description', 'Debit', 'Credit', 'COA ID', 'COA Name', 'CF', 'Remark',
     ];
 
@@ -93,7 +92,6 @@ class JournalController extends Controller
     /** JR No preview for the drawer's read-only field. */
     public function jrNoPreview(Request $request)
     {
-        $bookTarget = LedgerEntry::bookTargetOf($request->query('book_target'));
         $date = $request->query('journal_date') ?: now()->toDateString();
         $branchId = StaffStockBranch::lockedId($request) ?? $request->query('branch_id');
 
@@ -102,7 +100,6 @@ class JournalController extends Controller
             'data' => [
                 'jr_no' => $this->service->nextJrNo(
                     $this->context->organizationId(),
-                    $bookTarget,
                     $branchId,
                     $date,
                 ),
@@ -121,9 +118,8 @@ class JournalController extends Controller
                 'jr_no' => trim((string) ($data['jr_no'] ?? '')) !== ''
                     ? trim((string) $data['jr_no'])
                     : $this->service->nextJrNo(
-                        $orgId, $data['book_target'], $data['branch_id'], $data['journal_date'],
+                        $orgId, $data['branch_id'], $data['journal_date'],
                     ),
-                'book_target' => $data['book_target'],
                 'branch_id' => $data['branch_id'],
                 'journal_date' => $data['journal_date'],
                 'total_debit' => collect($data['lines'])->sum(fn ($l) => (float) $l['debit']),
@@ -153,17 +149,16 @@ class JournalController extends Controller
         $data = $this->validatePayload($request, $orgId, $journal->id);
 
         DB::transaction(function () use ($journal, $data, $orgId) {
-            // Re-number when the book/branch/date changes and the stored
+            // Re-number when the branch/date changes and the stored
             // number still matches the generated style.
             $jrNo = trim((string) ($data['jr_no'] ?? '')) !== ''
                 ? trim((string) $data['jr_no'])
                 : $this->renumberIfGenerated(
-                    $orgId, $journal, $data['book_target'], $data['branch_id'], $data['journal_date'],
+                    $orgId, $journal, $data['branch_id'], $data['journal_date'],
                 );
 
             $journal->update([
                 'jr_no' => $jrNo,
-                'book_target' => $data['book_target'],
                 'branch_id' => $data['branch_id'],
                 'journal_date' => $data['journal_date'],
                 'total_debit' => collect($data['lines'])->sum(fn ($l) => (float) $l['debit']),
@@ -222,11 +217,11 @@ class JournalController extends Controller
         return $this->streamSheet('Journal Template.xlsx', [
             self::EXPORT_HEADERS,
             [
-                'ဆိုင်အမှတ် (၁)', '2026-12-01', 'Cash Book', '',
+                'ဆိုင်အမှတ် (၁)', '2026-12-01', '',
                 'MEE-10048262', 'Monthly expense', 50000, null, '3001', 'Expense', 'yes', 'line 1',
             ],
             [
-                'ဆိုင်အမှတ် (၁)', '2026-12-01', 'Cash Book', '',
+                'ဆိုင်အမှတ် (၁)', '2026-12-01', '',
                 '', 'Monthly expense', null, 50000, '1000', 'Cash In Hand - MMK', 'yes', 'line 2',
             ],
         ]);
@@ -249,7 +244,6 @@ class JournalController extends Controller
                 $data[] = [
                     $j->branch?->mtl_shop_no ?? $j->branch?->name,
                     optional($j->journal_date)?->format('Y-m-d'),
-                    $j->book_type,
                     $j->jr_no,
                     $l->product_code_ref,
                     $l->description,
@@ -281,12 +275,21 @@ class JournalController extends Controller
         $skipped = 0;
 
         // Group rows by JR No — one journal per group; blank JR No rows
-        // merge into the previous group.
+        // merge into the previous group. Older sheets still include Book Type.
+        $legacyBookColumn = false;
+        foreach (($rows[0] ?? []) as $cell) {
+            if (strcasecmp(trim((string) $cell), 'Book Type') === 0) {
+                $legacyBookColumn = true;
+                break;
+            }
+        }
+        $shift = $legacyBookColumn ? 1 : 0;
+
         $groups = [];
         $current = null;
         foreach ($rows as $i => $row) {
             $first = trim((string) ($row[0] ?? ''));
-            $jrNo = trim((string) ($row[3] ?? ''));
+            $jrNo = trim((string) ($row[2 + $shift] ?? ''));
 
             if ($i === 0 && (strcasecmp($first, 'Branch') === 0 || strcasecmp($jrNo, 'JR No') === 0)) {
                 continue;
@@ -295,22 +298,22 @@ class JournalController extends Controller
                 continue;
             }
 
-            $debit = (float) ($this->numOf($row[6]) ?? 0);
-            $credit = (float) ($this->numOf($row[7]) ?? 0);
+            $debit = (float) ($this->numOf($row[5 + $shift]) ?? 0);
+            $credit = (float) ($this->numOf($row[6 + $shift]) ?? 0);
             if ($debit <= 0 && $credit <= 0) {
                 $skipped++;
                 continue;
             }
 
             $line = [
-                'product_code_ref' => $this->strOf($row[4], 120),
-                'description' => $this->strOf($row[5], 500),
+                'product_code_ref' => $this->strOf($row[3 + $shift], 120),
+                'description' => $this->strOf($row[4 + $shift], 500),
                 'debit' => $debit,
                 'credit' => $credit,
-                'coa_id' => $this->strOf($row[8], 40),
-                'coa_name' => $this->strOf($row[9], 160),
-                'cf' => in_array(strtolower((string) $this->strOf($row[10], 10) ?? ''), ['yes', 'y', '1', 'true'], true),
-                'remark' => $this->strOf($row[11], 500),
+                'coa_id' => $this->strOf($row[7 + $shift], 40),
+                'coa_name' => $this->strOf($row[8 + $shift], 160),
+                'cf' => in_array(strtolower((string) $this->strOf($row[9 + $shift], 10) ?? ''), ['yes', 'y', '1', 'true'], true),
+                'remark' => $this->strOf($row[10 + $shift], 500),
             ];
 
             if ($jrNo !== '' || $current === null) {
@@ -318,7 +321,6 @@ class JournalController extends Controller
                     'jr_no' => $jrNo !== '' ? $jrNo : null,
                     'branch_ref' => $first,
                     'date' => $this->dateOf($row[1] ?? null),
-                    'book_target' => \App\Modules\FaSr\Models\LedgerEntry::bookTargetOf($row[2] ?? ''),
                     'lines' => [],
                 ];
                 $groups[] = &$current;
@@ -347,13 +349,12 @@ class JournalController extends Controller
             DB::transaction(function () use ($group, $orgId, $branchId, $request, &$imported) {
                 $journalDate = $group['date'] ?? now()->toDateString();
                 $jrNo = $group['jr_no'] ?: $this->service->nextJrNo(
-                    $orgId, $group['book_target'], $branchId, $journalDate,
+                    $orgId, $branchId, $journalDate,
                 );
 
                 $journal = $this->orgQuery()->where('jr_no', $jrNo)->first()
                     ?? new Journal(['organization_id' => $orgId, 'jr_no' => $jrNo]);
                 $journal->fill([
-                    'book_target' => $group['book_target'],
                     'branch_id' => $branchId,
                     'journal_date' => $journalDate,
                     'total_debit' => collect($group['lines'])->sum('debit'),
@@ -390,9 +391,6 @@ class JournalController extends Controller
                         ->orWhere('coa_name', 'like', "%{$search}%"));
             });
         }
-        if ($request->filled('book_target')) {
-            $query->where('book_target', $request->query('book_target'));
-        }
         if (! StaffStockBranch::applyLockedBranch($request, $query) && $request->filled('branch_id')) {
             $query->where('branch_id', $request->query('branch_id'));
         }
@@ -409,7 +407,6 @@ class JournalController extends Controller
     private function validatePayload(Request $request, string $orgId, ?string $ignoreId = null): array
     {
         $data = $request->validate([
-            'book_target' => ['required', 'string', Rule::in(['cash_book', 'director_office_book'])],
             'branch_id' => [
                 'nullable', 'uuid',
                 Rule::exists('branches', 'id')->where('organization_id', $orgId),
@@ -477,33 +474,31 @@ class JournalController extends Controller
         }
     }
 
-    /** Keep auto-generated JR Nos in step when book/branch/date changes. */
+    /** Keep auto-generated JR Nos in step when branch/date changes. */
     private function renumberIfGenerated(
         string $orgId,
         Journal $journal,
-        string $bookTarget,
         ?string $branchId,
         string $journalDate,
     ): string {
-        $expectedPrefix = $this->expectedPrefix($orgId, $journal->book_target, $journal->branch_id, $journal->journal_date?->format('Y-m-d'));
+        $expectedPrefix = $this->expectedPrefix($orgId, $journal->branch_id, $journal->journal_date?->format('Y-m-d'));
         if (! str_starts_with((string) $journal->jr_no, $expectedPrefix)) {
-            return $journal->jr_no; // manual number — leave it
+            return $journal->jr_no; // manual or older JRC/JRD number — leave it
         }
-        $newPrefix = $this->expectedPrefix($orgId, $bookTarget, $branchId, $journalDate);
+        $newPrefix = $this->expectedPrefix($orgId, $branchId, $journalDate);
         if ($newPrefix === $expectedPrefix) {
             return $journal->jr_no;
         }
 
-        return $this->service->nextJrNo($orgId, $bookTarget, $branchId, $journalDate);
+        return $this->service->nextJrNo($orgId, $branchId, $journalDate);
     }
 
-    private function expectedPrefix(string $orgId, string $bookTarget, ?string $branchId, ?string $date): string
+    private function expectedPrefix(string $orgId, ?string $branchId, ?string $date): string
     {
-        $prefix = JournalService::PREFIXES[$bookTarget] ?? 'JRX';
         $branchCode = 'S'.$this->branchDigit($orgId, $branchId);
         $monthPart = $date ? \Carbon\Carbon::parse($date)->format('my') : '0000';
 
-        return "{$prefix}-{$branchCode} {$monthPart} ";
+        return JournalService::PREFIX."-{$branchCode} {$monthPart} ";
     }
 
     /** Copy of the service's branch digit helper (prefix preview). */
@@ -533,8 +528,6 @@ class JournalController extends Controller
             'line_count' => $lineCount,
             'branch_name' => $j->branch?->mtl_shop_no ?? $j->branch?->name,
             'date' => optional($j->journal_date)?->format('Y-m-d'),
-            'book_type' => $j->book_type,
-            'book_target' => $j->book_target,
             'product_code_ref' => $l->product_code_ref,
             'description' => $l->description,
             'debit' => (float) $l->debit,
@@ -551,8 +544,6 @@ class JournalController extends Controller
         return [
             'id' => $j->id,
             'jr_no' => $j->jr_no,
-            'book_target' => $j->book_target,
-            'book_type' => $j->book_type,
             'branch_id' => $j->branch_id,
             'branch_name' => $j->branch?->mtl_shop_no ?? $j->branch?->name,
             'journal_date' => optional($j->journal_date)?->format('Y-m-d'),
