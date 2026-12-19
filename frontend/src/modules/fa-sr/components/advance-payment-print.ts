@@ -14,8 +14,9 @@ const esc = (s: string | number | null | undefined) =>
     .replace(/>/g, "&gt;");
 
 const PRINT_CSS = `
+    @page { size: A4; margin: 0; }
     * { font-family: "Pyidaungsu", "Myanmar Text", sans-serif; font-size: 12px; }
-    body { margin: 20px; color: #000; }
+    body { margin: 16mm; color: #000; }
     .logo { display: block; margin: 0 auto 4px; height: 64px; }
     h1 { text-align: center; font-size: 18px; margin: 0 0 10px; }
     table.head { width: 100%; margin-bottom: 8px; border-collapse: collapse; }
@@ -86,7 +87,7 @@ export function printAdvancePaymentVoucher(a: FaSrAdvancePayment) {
     )
     .join("");
 
-  w.document.write(`<html><head><title>${esc(a.advance_vr)}</title><style>${PRINT_CSS}</style></head><body>
+  w.document.write(`<html><head><title></title><style>${PRINT_CSS}</style></head><body>
     <img class="logo" src="/images/29-logo.png" alt="29 ရတနာ" />
     <h1>ADVANCE PAYMENT VOUCHER</h1>
     <table class="head"><tr>
@@ -154,7 +155,7 @@ export function printAdvanceReceiptVoucher(
     )
     .join("");
 
-  w.document.write(`<html><head><title>${esc(v.receipt_vr)}</title><style>${PRINT_CSS}</style></head><body>
+  w.document.write(`<html><head><title></title><style>${PRINT_CSS}</style></head><body>
     <img class="logo" src="/images/29-logo.png" alt="29 ရတနာ" />
     <h1>ADVANCE RECEIPT VOUCHER</h1>
     <table class="head"><tr>

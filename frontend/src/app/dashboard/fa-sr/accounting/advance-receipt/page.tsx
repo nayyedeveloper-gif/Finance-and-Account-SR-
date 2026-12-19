@@ -1,7 +1,5 @@
-"use client";
-
-import { AdvanceReceiptWorkbench } from "@/modules/fa-sr/components/advance-receipt-workbench";
+import { redirect } from "next/navigation";
 
 export default function AccountingAdvanceReceiptPage() {
-  return <AdvanceReceiptWorkbench />;
+  redirect("/dashboard/fa-sr/accounting/advance-payment");
 }

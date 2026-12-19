@@ -123,16 +123,6 @@ const OPERATION_GROUP_OPTIONS = [
   { value: "Key Account Sale", label: "Key Account Sale" },
 ];
 
-/** Append a legacy stored value as an extra option so it stays visible/selectable. */
-function withLegacyOption(
-  options: readonly { value: string; label: string }[],
-  value: string | null | undefined,
-): { value: string; label: string }[] {
-  return value && !options.some((o) => o.value === value)
-    ? [...options, { value, label: value }]
-    : [...options];
-}
-
 function purchaseTypeOptions(metal: FaSrPurchaseJewelleryType, mode: FaSrPurchaseMode) {
   const opts = mode === "Repurchase"
     ? [`${metal} Repurchase`]
@@ -2016,7 +2006,7 @@ export function PurchaseVoucherDrawer({ request, onClose, onSaved }: Props) {
               {groupCard(
                 "တာဝန်ခံများ",
                 <>
-                  <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+                  <div className="grid grid-cols-2 gap-3">
                     <Field label="Cashier Name">
                       {editable ? (
                         <EmployeeSearchSelect
@@ -2051,9 +2041,9 @@ export function PurchaseVoucherDrawer({ request, onClose, onSaved }: Props) {
                       {editable ? (
                         <SegmentedPillToggle
                           variant="wide"
-                          value={draft.operation_group}
+                          value={draft.operation_group || "Operation Sale"}
                           onChange={(v) => patch({ operation_group: v })}
-                          options={withLegacyOption(OPERATION_GROUP_OPTIONS, draft.operation_group)}
+                          options={OPERATION_GROUP_OPTIONS}
                         />
                       ) : (
                         <ReadOnly value={draft.operation_group} />

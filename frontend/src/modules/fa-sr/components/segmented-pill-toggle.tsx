@@ -32,6 +32,12 @@ export function SegmentedPillToggle({
   className,
 }: SegmentedPillToggleProps) {
   const wide = variant === "wide";
+  // If nothing stored yet, highlight the first option (e.g. Operation Sale).
+  const selected =
+    value && options.some((o) => o.value === value)
+      ? value
+      : (options[0]?.value ?? "");
+
   return (
     <div
       className={cn(
@@ -50,9 +56,9 @@ export function SegmentedPillToggle({
           onClick={() => onChange(opt.value)}
           className={cn(
             "rounded font-medium transition-colors",
-            wide ? "flex-1 px-2" : "px-2 py-0.5",
+            wide ? "min-w-0 flex-1 px-1.5 text-center leading-tight sm:px-2" : "px-2 py-0.5",
             !wide && fill && "flex-1",
-            value === opt.value
+            selected === opt.value
               ? "bg-primary/15 text-primary"
               : "text-muted-foreground hover:bg-muted/50",
             disabled && "cursor-default",

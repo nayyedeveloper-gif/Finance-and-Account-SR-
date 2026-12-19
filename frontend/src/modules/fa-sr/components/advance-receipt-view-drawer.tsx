@@ -7,7 +7,7 @@ import { printAdvanceReceiptVoucher } from "@/modules/fa-sr/components/advance-p
 import { formatMoney } from "@/modules/fa-sr/components/sales-invoice-model";
 import { Button } from "@/components/ui/button";
 import { TruncatedText } from "@/components/ui/truncated-text";
-import { Printer, X } from "lucide-react";
+import { ArrowLeft, Printer, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 interface Props {
@@ -38,7 +38,7 @@ export function AdvanceReceiptViewDrawer({ receipt, onClose }: Props) {
   const a = receipt.advance;
 
   return createPortal(
-    <div className="fixed inset-0 z-[80]">
+    <div className="fixed inset-0 z-[90]">
       <div
         className={cn(
           "absolute inset-0 bg-black/40 transition-opacity duration-200",
@@ -54,13 +54,25 @@ export function AdvanceReceiptViewDrawer({ receipt, onClose }: Props) {
       >
         {/* Header */}
         <div className="shrink-0 flex items-center justify-between border-b border-border/80 px-5 py-4">
-          <div>
-            <p className="text-xs uppercase tracking-wide text-muted-foreground">
-              Advance Receipt Vr
-            </p>
-            <h2 className="text-lg font-semibold text-foreground">
-              {receipt.receipt_vr ?? "—"}
-            </h2>
+          <div className="flex min-w-0 items-center gap-2">
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              className="h-8 w-8 shrink-0"
+              title="Back to Advance Payment"
+              onClick={() => setVisible(false)}
+            >
+              <ArrowLeft className="h-4 w-4" />
+            </Button>
+            <div className="min-w-0">
+              <p className="text-xs uppercase tracking-wide text-muted-foreground">
+                Advance Receipt Vr
+              </p>
+              <h2 className="text-lg font-semibold text-foreground">
+                {receipt.receipt_vr ?? "—"}
+              </h2>
+            </div>
           </div>
           <div className="flex items-center gap-2">
             <Button

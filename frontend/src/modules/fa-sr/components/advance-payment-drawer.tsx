@@ -13,11 +13,16 @@ import type {
   FaSrAdvancePayment,
   FaSrAdvancePaymentInput,
   FaSrAdvancePaymentLineInput,
+  FaSrAdvanceReceiptLine,
+  FaSrAdvanceReceiptVoucher,
   FaSrBranch,
   FaSrLedgerBookType,
 } from "@/modules/fa-sr/types";
 import { SegmentedPillToggle } from "@/modules/fa-sr/components/segmented-pill-toggle";
-import { printAdvancePaymentVoucher } from "@/modules/fa-sr/components/advance-payment-print";
+import {
+  printAdvancePaymentVoucher,
+  printAdvanceReceiptVoucher,
+} from "@/modules/fa-sr/components/advance-payment-print";
 import {
   formatMoney,
   parseAmountInput,
@@ -30,6 +35,7 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { TruncatedText } from "@/components/ui/truncated-text";
 import {
   Banknote,
+  History,
   Loader2,
   Pencil,
   Plus,
@@ -96,6 +102,22 @@ const addCalendarDays = (ymd: string, days: number): string => {
 };
 
 type FinePreviewState = "pending" | "overdue" | "settled" | "override";
+
+const receiptMetaItems = (
+  line: FaSrAdvanceReceiptLine,
+  bookType: string | null | undefined,
+): { label: string; value: string }[] => {
+  const items: { label: string; value: string }[] = [];
+  if (line.paid_type === "Bank") {
+    if (line.bank_code?.trim()) items.push({ label: "Bank Code", value: line.bank_code });
+    if (line.bank_name?.trim()) items.push({ label: "Bank Name", value: line.bank_name });
+    if (line.holder_name?.trim()) items.push({ label: "Holder Name", value: line.holder_name });
+    if (line.bank_account?.trim()) items.push({ label: "Bank Account", value: line.bank_account });
+  }
+  if (bookType?.trim()) items.push({ label: "Book Type", value: bookType });
+  if (line.remark?.trim()) items.push({ label: "Remark", value: line.remark });
+  return items;
+};
 
 /**
  * Live 2% fine preview. Always shows Math.round(target × 0.02); applied
@@ -261,6 +283,8 @@ export function AdvancePaymentDrawer({ request, onClose, onSaved }: Props) {
   const [mode, setMode] = useState<"view" | "edit">("view");
   const [draft, setDraft] = useState<Draft | null>(null);
   const [confirmDiscard, setConfirmDiscard] = useState(false);
+  const [confirmDeleteReceipt, setConfirmDeleteReceipt] =
+    useState<FaSrAdvanceReceiptVoucher | null>(null);
   const [dirty, setDirty] = useState(false);
   const [ferrs, setFerrs] = useState<Record<string, string>>({});
   const [previewBusy, setPreviewBusy] = useState(false);
@@ -279,11 +303,15 @@ export function AdvancePaymentDrawer({ request, onClose, onSaved }: Props) {
   };
 
   const advanceId = request?.id ?? null;
-  const { data: row, loading: initialLoading } = useFaSrAdvancePayment(
+  const { data: row, loading: initialLoading, refetch: refetchRow } = useFaSrAdvancePayment(
     rendered ? advanceId : null,
   );
-  const { createAdvance, updateAdvance, loading: saving } =
-    useFaSrAdvancePaymentMutations();
+  const {
+    createAdvance,
+    updateAdvance,
+    deleteReceiptVoucher,
+    loading: saving,
+  } = useFaSrAdvancePaymentMutations();
   const { data: branches } = useFaSrBranches();
   const { lockedBranchId, lockedBranchLabel, isBranchLocked } =
     useInventoryBranchScope();
@@ -296,7 +324,10 @@ export function AdvancePaymentDrawer({ request, onClose, onSaved }: Props) {
   );
 
   useEffect(() => {
-    if (!request) return;
+    if (!request) {
+      setConfirmDeleteReceipt(null);
+      return;
+    }
     setMode(request.id === null ? "edit" : request.mode);
     setDueDateManual(false);
     if (request.id === null) {
@@ -717,57 +748,132 @@ export function AdvancePaymentDrawer({ request, onClose, onSaved }: Props) {
                 </table>
               </div>
 
-              {/* Settlement vouchers */}
-              {(row?.settlement_vouchers?.length ?? 0) > 0 ? (
-                <div className="space-y-2">
-                  <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                    Advance Receipt Vouchers
-                  </p>
-                  <div className="overflow-x-auto rounded-lg border border-border/70">
-                    <table className="w-full text-sm">
-                      <thead>
-                        <tr className="border-b border-border/70 bg-muted/40 text-left text-[11px] uppercase tracking-wide text-muted-foreground">
-                          <th className="px-3 py-2">Claim Date</th>
-                          <th className="px-3 py-2">Advance Receipt Voucher</th>
-                          <th className="px-3 py-2">Method</th>
-                          <th className="px-3 py-2 text-right">Advance Receipt Amount</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {row!.settlement_vouchers!.map((v) => (
-                          <tr key={v.id} className="border-b border-border/40 last:border-0">
-                            <td className="px-3 py-2">{v.receipt_date ?? "—"}</td>
-                            <td className="px-3 py-2 font-mono">{v.receipt_vr ?? "—"}</td>
-                            <td className="px-3 py-2">{v.method_summary}</td>
-                            <td className="px-3 py-2 text-right text-emerald-600 dark:text-emerald-400">
-                              {formatMoney(v.amount)}
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
+              {/* Receipt history — full-width two-tier rows, no horizontal scroll. */}
+              <div className="rounded-lg border border-border/70 bg-card/40 p-4">
+                <div className="mb-3 flex items-center gap-2 text-sm font-semibold">
+                  <History className="h-4 w-4 text-violet-500" />
+                  Advance Receipt History
                 </div>
-              ) : null}
+                {(row?.settlement_vouchers?.length ?? 0) > 0 ? (
+                  <div className="space-y-2">
+                    {row!.settlement_vouchers!.map((v, vi) => {
+                      const lines = v.lines ?? [];
+                      return (
+                        <div
+                          key={v.id}
+                          className="overflow-hidden rounded-md border border-border/60"
+                        >
+                          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/60 bg-muted/40 px-3 py-1.5">
+                            <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-0.5 text-xs">
+                              <span className="font-semibold text-muted-foreground">#{vi + 1}</span>
+                              <span className="rounded bg-slate-500/10 px-1.5 py-px font-mono text-slate-700 dark:text-slate-300">
+                                {v.receipt_vr ?? "—"}
+                              </span>
+                              <span className="text-muted-foreground">{v.receipt_date ?? "—"}</span>
+                            </div>
+                            <div className="flex items-center gap-2">
+                              <span className="text-sm font-semibold tabular-nums text-emerald-600 dark:text-emerald-400">
+                                {formatMoney(v.amount)} Ks
+                              </span>
+                              <button
+                                type="button"
+                                className="rounded p-1 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                                title="Print Advance Receipt Vr"
+                                onClick={() => row && printAdvanceReceiptVoucher(row, v)}
+                              >
+                                <Printer className="h-3.5 w-3.5" />
+                              </button>
+                              <button
+                                type="button"
+                                className="rounded p-1 text-muted-foreground transition-colors hover:bg-rose-500/10 hover:text-rose-500"
+                                title="Delete Advance Receipt Voucher"
+                                onClick={() => setConfirmDeleteReceipt(v)}
+                              >
+                                <Trash2 className="h-3.5 w-3.5" />
+                              </button>
+                            </div>
+                          </div>
 
-              {/* Signature block */}
-              <div className="grid grid-cols-2 gap-3 rounded-lg border border-border/70 p-4 text-sm sm:grid-cols-4">
-                <div>
-                  <p className="text-[11px] uppercase tracking-wide text-muted-foreground">Cashier</p>
-                  <p className="font-medium">{row?.cashier_name ?? "—"}</p>
-                </div>
-                <div>
-                  <p className="text-[11px] uppercase tracking-wide text-muted-foreground">Received By ( Name & Sign )</p>
-                  <p className="font-medium">{row?.name ?? "—"}</p>
-                </div>
-                <div>
-                  <p className="text-[11px] uppercase tracking-wide text-muted-foreground">Account By</p>
-                  <p className="font-medium">{row?.account_by ?? "—"}</p>
-                </div>
-                <div>
-                  <p className="text-[11px] uppercase tracking-wide text-muted-foreground">Approving / Authority</p>
-                  <p className="font-medium">{row?.approving_authority ?? "—"}</p>
-                </div>
+                          <div className="hidden grid-cols-[2.25rem_minmax(0,1.4fr)_minmax(0,1.3fr)_minmax(0,1.1fr)_6.5rem_6.5rem] gap-x-3 border-b border-border/50 px-3 py-1.5 text-[11px] font-medium uppercase tracking-wide text-muted-foreground md:grid">
+                            <span>No</span>
+                            <span>Descriptions</span>
+                            <span>Reference</span>
+                            <span>Account</span>
+                            <span>Paid Type</span>
+                            <span className="text-right">Amount</span>
+                          </div>
+
+                          {lines.map((l, li) => {
+                            const meta = receiptMetaItems(l, row?.book_type);
+                            const account = [l.coa_id, l.coa_name].filter(Boolean).join(" · ") || "—";
+                            return (
+                              <div
+                                key={l.id}
+                                className="border-b border-border/40 last:border-b-0"
+                              >
+                                <div className="grid grid-cols-2 gap-x-3 gap-y-2 px-3 py-2.5 text-sm md:grid-cols-[2.25rem_minmax(0,1.4fr)_minmax(0,1.3fr)_minmax(0,1.1fr)_6.5rem_6.5rem] md:items-start">
+                                  <div>
+                                    <p className="text-[11px] uppercase tracking-wide text-muted-foreground md:hidden">No</p>
+                                    <p className="text-muted-foreground">{li + 1}</p>
+                                  </div>
+                                  <div className="min-w-0">
+                                    <p className="text-[11px] uppercase tracking-wide text-muted-foreground md:hidden">Descriptions</p>
+                                    <p className="whitespace-normal break-words">
+                                      {l.descriptions?.trim() || "—"}
+                                    </p>
+                                  </div>
+                                  <div className="min-w-0">
+                                    <p className="text-[11px] uppercase tracking-wide text-muted-foreground md:hidden">Reference</p>
+                                    <p className="whitespace-normal break-words font-mono text-xs">
+                                      {l.reference || row?.advance_vr || "—"}
+                                    </p>
+                                  </div>
+                                  <div className="min-w-0">
+                                    <p className="text-[11px] uppercase tracking-wide text-muted-foreground md:hidden">Account</p>
+                                    <p className="whitespace-normal break-words">{account}</p>
+                                  </div>
+                                  <div>
+                                    <p className="text-[11px] uppercase tracking-wide text-muted-foreground md:hidden">Paid Type</p>
+                                    <span className="inline-flex rounded-full bg-slate-500/10 px-2 py-0.5 text-xs font-medium text-slate-700 dark:text-slate-300">
+                                      {l.paid_type === "Bank" ? "Bank Transfer" : l.paid_type}
+                                    </span>
+                                  </div>
+                                  <div className="text-right">
+                                    <p className="text-[11px] uppercase tracking-wide text-muted-foreground md:hidden">Amount</p>
+                                    <p className="font-medium tabular-nums text-emerald-600 dark:text-emerald-400">
+                                      {formatMoney(l.amount)}
+                                    </p>
+                                  </div>
+                                </div>
+                                {meta.length > 0 ? (
+                                  <div className="flex flex-wrap gap-x-4 gap-y-1 bg-muted/30 px-3 py-1.5 text-xs text-muted-foreground">
+                                    {meta.map((item) => (
+                                      <span key={item.label} className="min-w-0 break-words">
+                                        <span className="font-medium text-foreground/70">{item.label}:</span>{" "}
+                                        {item.value}
+                                      </span>
+                                    ))}
+                                  </div>
+                                ) : null}
+                              </div>
+                            );
+                          })}
+
+                          {lines.length >= 2 ? (
+                            <div className="flex items-center justify-between border-t border-border/60 bg-muted/40 px-3 py-2 text-sm font-semibold">
+                              <span>Grand Total Amount</span>
+                              <span className="tabular-nums text-emerald-600 dark:text-emerald-400">
+                                {formatMoney(v.amount)}
+                              </span>
+                            </div>
+                          ) : null}
+                        </div>
+                      );
+                    })}
+                  </div>
+                ) : (
+                  <p className="text-sm text-muted-foreground">No Advance Receipt Vouchers yet</p>
+                )}
               </div>
             </>
           ) : (
@@ -1144,6 +1250,24 @@ export function AdvancePaymentDrawer({ request, onClose, onSaved }: Props) {
           setVisible(false);
         }}
         onCancel={() => setConfirmDiscard(false)}
+      />
+      <ConfirmDialog
+        open={confirmDeleteReceipt !== null}
+        title={`Delete ${confirmDeleteReceipt?.receipt_vr ?? "Advance Receipt Voucher"}?`}
+        description="Its Cash Book / Director Office Book entry will be removed and the Advance Payment balance recalculated."
+        confirmText="Delete"
+        variant="destructive"
+        onConfirm={async () => {
+          const voucher = confirmDeleteReceipt;
+          setConfirmDeleteReceipt(null);
+          if (!voucher || !advanceId) return;
+          const res = await deleteReceiptVoucher(advanceId, voucher.id);
+          if (res !== null) {
+            await refetchRow();
+            onSaved();
+          }
+        }}
+        onCancel={() => setConfirmDeleteReceipt(null)}
       />
     </div>,
     document.body,

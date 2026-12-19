@@ -119,16 +119,6 @@ const OPERATION_GROUP_OPTIONS = [
   { value: "Key Account Sale", label: "Key Account Sale" },
 ];
 
-/** Append a legacy stored value as an extra option so it stays visible/selectable. */
-function withLegacyOption(
-  options: readonly { value: string; label: string }[],
-  value: string | null | undefined,
-): { value: string; label: string }[] {
-  return value && !options.some((o) => o.value === value)
-    ? [...options, { value, label: value }]
-    : [...options];
-}
-
 const REASON_ROWS = [
   { key: "normal", label: "ပုံမှန်အရောင်း" },
   { key: "promotion", label: "Promotion အရောင်း" },
@@ -140,15 +130,17 @@ function Field({
   required,
   errKey,
   error,
+  className,
 }: {
   label: string;
   children: React.ReactNode;
   required?: boolean;
   errKey?: string;
   error?: string;
+  className?: string;
 }) {
   return (
-    <div className="space-y-1" data-vfield={errKey}>
+    <div className={cn("space-y-1", className)} data-vfield={errKey}>
       <Label className="text-xs text-muted-foreground">
         {label} {required ? <span className="text-destructive">*</span> : null}
       </Label>
@@ -1873,9 +1865,12 @@ export function SalesInvoiceDrawer({ request, onClose, onSaved }: Props) {
                       {editable ? (
                         <SegmentedPillToggle
                           variant="wide"
-                          value={row.operation_group}
+                          value={row.operation_group || "Operation Sale"}
                           onChange={(v) => patch({ operation_group: v })}
-                          options={withLegacyOption(OPERATION_GROUP_OPTIONS, row.operation_group).map((o) => ({ value: o.value, label: trField(o.label) }))}
+                          options={OPERATION_GROUP_OPTIONS.map((o) => ({
+                            value: o.value,
+                            label: trField(o.label),
+                          }))}
                         />
                       ) : (
                         <ReadOnly value={row.operation_group} />
