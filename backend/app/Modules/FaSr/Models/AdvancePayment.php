@@ -74,7 +74,7 @@ class AdvancePayment extends Model
     }
 
     /**
-     * 2% Fine — Math.round(balance × 0.02) when overdue with balance left.
+     * 2% Fine per overdue day — Math.round(balance × 0.02 × overdue_days).
      * Manual fine_override always wins. Settled on/before due → 0; settled
      * late keeps the override (recorded fine) when present.
      */
@@ -86,8 +86,9 @@ class AdvancePayment extends Model
 
         $balance = (float) $this->balance;
         if ($balance > 0.005) {
-            return $this->overdue_days > 0
-                ? (float) round($balance * 0.02, 0)
+            $days = $this->overdue_days;
+            return $days > 0
+                ? (float) round($balance * 0.02 * $days, 0)
                 : 0.0;
         }
 

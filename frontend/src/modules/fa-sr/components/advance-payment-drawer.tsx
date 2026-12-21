@@ -120,9 +120,11 @@ const receiptMetaItems = (
 };
 
 /**
- * Live 2% fine preview. Always shows Math.round(target × 0.02); applied
- * (DB / table / KPI) is 0 until overdue — unless a manual override is set.
- * targetAmount = Advance Payment Amount on create, Balance on open/edit rows.
+ * Live 2%-per-day fine preview. The daily fine is Math.round(target × 0.02);
+ * while overdue it accrues — applied = round(target × 0.02 × overdue_days).
+ * Applied (DB / table / KPI) is 0 until overdue — unless a manual override
+ * is set. targetAmount = Advance Payment Amount on create, Balance on
+ * open/edit rows.
  */
 const computeFinePreview = (opts: {
   targetAmount: number;
@@ -133,7 +135,17 @@ const computeFinePreview = (opts: {
 }): { previewFine: number; appliedFine: number; state: FinePreviewState; helper: string } => {
   const due = (opts.dueDate ?? "").trim();
   const today = todayYmdYangon();
-  const previewBase = Math.round(Math.max(0, opts.targetAmount) * 0.02);
+  const dailyFine = Math.round(Math.max(0, opts.targetAmount) * 0.02);
+  const overdueDays =
+    due && today > due
+      ? Math.max(
+          1,
+          Math.round(
+            (Date.parse(`${today}T00:00:00Z`) - Date.parse(`${due}T00:00:00Z`)) /
+              86400000,
+          ),
+        )
+      : 0;
 
   if (opts.fineOverride != null && Number.isFinite(opts.fineOverride)) {
     const n = Math.round(opts.fineOverride);
@@ -160,19 +172,20 @@ const computeFinePreview = (opts: {
   }
 
   if (due && today > due) {
+    const fine = Math.round(Math.max(0, opts.targetAmount) * 0.02 * overdueDays);
     return {
-      previewFine: previewBase,
-      appliedFine: previewBase,
+      previewFine: fine,
+      appliedFine: fine,
       state: "overdue",
-      helper: "Overdue — 2% fine applied",
+      helper: `Overdue ${overdueDays}d — 2% × ${overdueDays} applied`,
     };
   }
 
   return {
-    previewFine: previewBase,
+    previewFine: dailyFine,
     appliedFine: 0,
     state: "pending",
-    helper: due ? `Applies if overdue after ${due}` : "",
+    helper: due ? `Applies 2% per day if overdue after ${due}` : "",
   };
 };
 

@@ -1764,7 +1764,7 @@ export interface FaSrAdvancePayment {
   /** Derived — Advance Payment Amount − Advance Receipt Amount. */
   balance: number;
   overdue_days: number;
-  /** Math.round(balance × 0.02) when overdue, or the manual override. */
+  /** Math.round(balance × 0.02 × overdue_days) when overdue, or the manual override. */
   fine_amount: number;
   /** "overdue" overrides open/partial when past the due date. */
   effective_status: FaSrAdvanceStatus | "overdue";
