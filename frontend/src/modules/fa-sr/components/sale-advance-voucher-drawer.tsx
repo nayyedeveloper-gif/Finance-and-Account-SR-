@@ -524,6 +524,8 @@ export function SaleAdvanceVoucherDrawer({ request, onClose, onSaved }: Props) {
     if (!draft.entry_date) errors.date = trField("ရက်စွဲ is required.");
     if (!draft.customer_name.trim())
       errors.customer = trField("ဝယ်ယူသူအမည် is required.");
+    if (!draft.phone?.trim())
+      errors.phone = trField("ဖုန်းနံမှတ် is required.");
     const lines = draft.lines.filter((l) => (l.receipt_amount ?? 0) > 0);
     if (!lines.length) {
       errors.lines = trField("Add at least one line with a receipt amount");
@@ -775,10 +777,10 @@ export function SaleAdvanceVoucherDrawer({ request, onClose, onSaved }: Props) {
                       <ReadOnly value={draft.customer_name} />
                     )}
                   </Field>
-                  <Field label={trField("ဖုန်းနံမှတ်")}>
+                  <Field label={trField("ဖုန်းနံမှတ်")} required errKey="phone" error={ferr("phone")}>
                     {editable ? (
                       <Input
-                        className={inputCls}
+                        className={cn(inputCls, ferr("phone") && errCls)}
                         value={draft.phone ?? ""}
                         onChange={(e) =>
                           patch({ phone: e.target.value.replace(PHONE_CHARS, "") || null })

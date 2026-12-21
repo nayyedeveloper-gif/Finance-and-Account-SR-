@@ -1925,10 +1925,10 @@ export function PurchaseVoucherDrawer({ request, onClose, onSaved }: Props) {
                         );
                       })()}
                     </div>
-                    <Field label="ဖုန်းနံမှတ်">
+                    <Field label="ဖုန်းနံမှတ်" required errKey="phone_no" error={ferr("phone_no")}>
                       {editable ? (
                         <Input
-                          className={inputCls}
+                          className={cn(inputCls, ferr("phone_no") && errCls)}
                           value={draft.phone_no ?? ""}
                           onChange={(e) =>
                             patch({

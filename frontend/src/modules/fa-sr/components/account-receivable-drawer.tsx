@@ -386,6 +386,10 @@ export function AccountReceivableDrawer({ request, onClose, onSaved }: Props) {
       toast.error("Credit Sale must be greater than zero");
       return;
     }
+    if (!invoiceLinked && !draft.phone_no?.trim()) {
+      toast.error("Phone No is required");
+      return;
+    }
     setBusy(true);
     try {
       const payload: FaSrAccountReceivableInput = {
@@ -715,7 +719,7 @@ export function AccountReceivableDrawer({ request, onClose, onSaved }: Props) {
                       <ReadOnly value={row?.customer_name} />
                     )}
                   </Field>
-                  <Field label={trField("Phone No")}>
+                  <Field label={trField("Phone No")} required={!invoiceLinked}>
                     {editable && !invoiceLinked ? (
                       <Input
                         className={inputCls}

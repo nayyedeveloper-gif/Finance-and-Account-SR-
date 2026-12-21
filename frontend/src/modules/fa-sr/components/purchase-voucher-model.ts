@@ -726,6 +726,7 @@ export function validateDraft(d: PVDraft, dv: Derived): Record<string, string> {
   if (!d.voucher_no?.trim()) errors.voucher_no = "ပြေစာအမှတ် is required.";
   if (!d.voucher_date) errors.voucher_date = "ရက်စွဲ is required.";
   if (!d.customer_name?.trim()) errors.customer_name = "ဝယ်ယူသူအမည် is required.";
+  if (!d.phone_no?.trim()) errors.phone_no = "ဖုန်းနံမှတ် is required.";
   if (!(d.item.item_code as string | null)?.trim())
     errors.item_code = "Item Code is required.";
   if (

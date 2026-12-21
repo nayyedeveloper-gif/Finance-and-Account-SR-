@@ -821,6 +821,8 @@ export function SalesInvoiceDrawer({ request, onClose, onSaved }: Props) {
     if (!row.book_type?.trim()) errors.book_type = trField("Enter the book type");
     if (!row.customer_name?.trim())
       errors.customer_name = trField("Enter the customer name (ဝယ်ယူသူအမည်)");
+    if (!row.customer_phone?.trim())
+      errors.customer_phone = trField("Enter the phone number (ဖုန်းနံမှတ်)");
     if (!row.item_code?.trim()) errors.item_code = trField("Select the item code");
     if (!(row.sale_reason?.normal?.on || row.sale_reason?.promotion?.on))
       errors.sale_reason = trField("Select an အကြောင်းအရာ option");
@@ -1330,10 +1332,10 @@ export function SalesInvoiceDrawer({ request, onClose, onSaved }: Props) {
                         );
                       })()}
                     </div>
-                    <Field label={trField("ဖုန်းနံမှတ်")}>
+                    <Field label={trField("ဖုန်းနံမှတ်")} required errKey="customer_phone" error={verr("customer_phone")}>
                       {editable ? (
                         <Input
-                          className={inputCls}
+                          className={cn(inputCls, verr("customer_phone") && errCls)}
                           value={row.customer_phone ?? ""}
                           onChange={(e) =>
                             patch({

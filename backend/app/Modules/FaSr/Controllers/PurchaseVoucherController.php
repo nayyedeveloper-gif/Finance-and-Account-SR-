@@ -696,7 +696,7 @@ class PurchaseVoucherController extends Controller
             'sale_invoice_date' => ['nullable', 'date'],
             'customer_name' => ['required', 'string', 'max:160'],
             'nrc_no' => ['nullable', 'string', 'max:120'],
-            'phone_no' => ['nullable', 'string', 'max:40'],
+            'phone_no' => ['required', 'string', 'max:40'],
             'township' => ['nullable', 'string', 'max:120'],
             'state_region' => ['nullable', 'string', 'max:120'],
             'address' => ['nullable', 'string', 'max:1000'],

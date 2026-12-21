@@ -638,7 +638,7 @@ class SaleAdvanceVoucherController extends Controller
             ],
             'customer_name' => ['required', 'string', 'max:160'],
             'nrc_no' => ['nullable', 'string', 'max:120'],
-            'phone' => ['nullable', 'string', 'max:40'],
+            'phone' => ['required', 'string', 'max:40'],
             'township' => ['nullable', 'string', 'max:120'],
             'region' => ['nullable', 'string', 'max:120'],
             'address' => ['nullable', 'string', 'max:1000'],

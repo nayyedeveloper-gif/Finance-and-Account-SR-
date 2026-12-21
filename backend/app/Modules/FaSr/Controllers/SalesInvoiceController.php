@@ -1046,7 +1046,7 @@ class SalesInvoiceController extends Controller
             'book_type' => ['required', 'string', 'max:60'],
             'book_target' => ['nullable', 'string', Rule::in(['cash_book', 'director_office_book'])],
             'customer_name' => ['required', 'string', 'max:160'],
-            'customer_phone' => ['nullable', 'string', 'max:40'],
+            'customer_phone' => ['required', 'string', 'max:40'],
             'nrc_no' => ['nullable', 'string', 'max:120'],
             'township' => ['nullable', 'string', 'max:120'],
             'state_region' => ['nullable', 'string', 'max:120'],
