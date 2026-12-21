@@ -480,7 +480,7 @@ final class DiamondInventoryAdjustmentTest extends TestCase
         }
     }
 
-    public function test_branch_id_filter_includes_unlinked_legacy_rows_with_matching_name(): void
+    public function test_branch_id_filter_excludes_rows_without_a_current_stock_location(): void
     {
         $main = Branch::where('organization_id', 'org-a')->where('name', 'Main')->sole();
         $linked = $this->controller->purchase(Request::create('/', 'POST', [
@@ -499,7 +499,7 @@ final class DiamondInventoryAdjustmentTest extends TestCase
             ->getData(true)['data'];
         $codes = array_column($rows, 'item_code');
         sort($codes);
-        self::assertSame(['MEE-FLT-1', 'MEE-FLT-LEGACY'], $codes);
+        self::assertSame(['MEE-FLT-1'], $codes);
         self::assertSame($main->id, $linked['branch_id']);
     }
 
@@ -731,7 +731,7 @@ final class DiamondInventoryAdjustmentTest extends TestCase
         self::assertEquals(250.5, $second->fresh()->adjustment);
 
         // Deleting clears the row's derived amount.
-        $controller->destroy((string) $adj->id);
+        $controller->destroy(Request::create('/', 'DELETE'), (string) $adj->id);
         self::assertNull($second->fresh()->adjustment);
     }
 
