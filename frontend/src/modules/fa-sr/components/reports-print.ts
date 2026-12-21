@@ -90,12 +90,39 @@ function movementTable(
   grand: Omit<FaSrReportMovementRow, "category">,
   openLabel: string,
   closeLabel: string,
+  goldWeightBreakdown = false,
 ): string {
   const visibleRows = filterMovementRows(rows);
   const p = visibleMovementBranches(d.purchase_columns, grand, "purchase");
   const s = visibleMovementBranches(d.sale_columns, grand, "sale");
-  const emptyColSpan = 1 + 1 + (p.length + 1) + (s.length + 1) + 4;
-  const top = `<tr>
+  const emptyColSpan = goldWeightBreakdown
+    ? 1 + 4 * (1 + p.length + 1 + s.length + 1 + 4)
+    : 1 + 1 + (p.length + 1) + (s.length + 1) + 4;
+  const weightParts = (gram: number) => {
+    const kyatTotal = Number(gram || 0) / 16.329;
+    const kyat = Math.trunc(kyatTotal);
+    const peTotal = (kyatTotal - kyat) * 16;
+    const pe = Math.trunc(peTotal);
+    return [kyat, pe, (peTotal - pe) * 8, Number(gram || 0)];
+  };
+  const measureCells = (gram: number) =>
+    goldWeightBreakdown
+      ? weightParts(gram).map((v) => `<td class="num">${fmt(v)}</td>`).join("")
+      : `<td class="num">${fmt(gram)}</td>`;
+  const weightHeads = (rowSpan = 1) =>
+    ["ကျပ်", "ပဲ", "ရွေး", "Gram"].map((label) => `<th${rowSpan > 1 ? ` rowspan="${rowSpan}"` : ""}>${label}</th>`).join("");
+  const top = goldWeightBreakdown
+    ? `<tr>
+      <th class="cat" rowspan="3">Item Category</th><th colspan="4">${esc(openLabel)}</th>
+      <th colspan="${(p.length + 1) * 4}">Internal Purchase</th>
+      <th colspan="${(s.length + 1) * 4}">Internal Sale</th>
+      <th colspan="4">Melting</th><th colspan="4">Recreation</th>
+      <th colspan="4">Sold</th><th colspan="4">${esc(closeLabel)}</th></tr>
+    <tr>${weightHeads(2)}${p.map((c) => `<th colspan="4">${esc(c)}</th>`).join("")}<th colspan="4">Total Inter Purchase</th>
+      ${s.map((c) => `<th colspan="4">${esc(c)}</th>`).join("")}<th colspan="4">Total Inter Sale</th>
+      ${weightHeads(2)}${weightHeads(2)}${weightHeads(2)}${weightHeads(2)}</tr>
+    <tr>${p.map(() => weightHeads()).join("")}${weightHeads()}${s.map(() => weightHeads()).join("")}${weightHeads()}</tr>`
+    : `<tr>
       <th class="cat" rowspan="2">Item Category</th><th rowspan="2">${esc(openLabel)}</th>
       <th colspan="${p.length + 1}">Internal Purchase</th>
       <th colspan="${s.length + 1}">Internal Sale</th>
@@ -104,11 +131,11 @@ function movementTable(
     <tr>${p.map((c) => `<th>${esc(c)}</th>`).join("")}<th>Total Inter Purchase</th>
       ${s.map((c) => `<th>${esc(c)}</th>`).join("")}<th>Total Inter Sale</th></tr>`;
   const row = (cat: string, r: Omit<FaSrReportMovementRow, "category">) => `<tr>
-      <td class="cat">${esc(cat)}</td><td class="num">${fmt(r.opening)}</td>
-      ${p.map((c) => `<td class="num">${fmt(r.purchase[c])}</td>`).join("")}<td class="num">${fmt(r.total_purchase)}</td>
-      ${s.map((c) => `<td class="num">${fmt(r.sale[c])}</td>`).join("")}<td class="num">${fmt(r.total_sale)}</td>
-      <td class="num">${fmt(r.melting)}</td><td class="num">${fmt(r.recreation)}</td>
-      <td class="num">${fmt(r.sold)}</td><td class="num">${fmt(r.closing)}</td></tr>`;
+      <td class="cat">${esc(cat)}</td>${measureCells(r.opening)}
+      ${p.map((c) => measureCells(r.purchase[c] ?? 0)).join("")}${measureCells(r.total_purchase)}
+      ${s.map((c) => measureCells(r.sale[c] ?? 0)).join("")}${measureCells(r.total_sale)}
+      ${measureCells(r.melting)}${measureCells(r.recreation)}
+      ${measureCells(r.sold)}${measureCells(r.closing)}</tr>`;
   const body =
     visibleRows.length === 0
       ? `<tr><td colspan="${emptyColSpan}" style="text-align:center;padding:12px">${esc(REPORT_EMPTY_MESSAGE)}</td></tr>`
@@ -299,7 +326,7 @@ export function printGoldReport(
     const section = opts?.section ?? "qty";
     if (section === "amount") {
       content = head(meta, d.amount_title)
-        + movementTable(d, d.amount_rows, d.amount_grand_total, "Opening Gram", "Closing Gram")
+        + movementTable(d, d.amount_rows, d.amount_grand_total, "Opening Gram", "Closing Gram", true)
         + signatures(["Prepared By", "Checked By", "Reviewed By"]);
     } else {
       content = head(meta, d.qty_title)

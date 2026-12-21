@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { BookOpen, Building2, Factory, Gauge, Hammer, Landmark, Palette, Tags, Workflow } from "lucide-react";
+import { BookOpen, Building2, Factory, Gauge, Hammer, Landmark, Palette, Tags } from "lucide-react";
 import { useI18n } from "@/lib/i18n/i18n-store";
 
 const ITEMS = [
@@ -34,12 +34,6 @@ const ITEMS = [
     titleKey: "nav.faSrDensity",
     descKey: "faSr.densityMasterDesc",
     icon: Gauge,
-  },
-  {
-    href: "/dashboard/fa-sr/master/transaction-type",
-    titleKey: "nav.faSrTransactionType",
-    descKey: "faSr.transactionTypeMasterDesc",
-    icon: Workflow,
   },
   {
     href: "/dashboard/fa-sr/master/smith-name",

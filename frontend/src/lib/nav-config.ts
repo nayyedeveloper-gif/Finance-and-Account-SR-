@@ -19,7 +19,6 @@ import {
   Shield,
   Tags,
   Users,
-  Workflow,
   type LucideIcon,
 } from "lucide-react";
 import type { ComponentType, SVGProps } from "react";
@@ -104,13 +103,6 @@ export const navItems: NavItem[] = [
             icon: Gauge,
             module: "fa_sr",
             i18nKey: "nav.faSrDensity",
-          },
-          {
-            label: "Transaction Type",
-            href: "/dashboard/fa-sr/master/transaction-type",
-            icon: Workflow,
-            module: "fa_sr",
-            i18nKey: "nav.faSrTransactionType",
           },
           {
             label: "Smith Name",
@@ -364,4 +356,3 @@ export const navItems: NavItem[] = [
   },
   { label: "User Management", href: "/dashboard/admin", icon: Shield, module: "auth", superAdminOnly: true, i18nKey: "nav.userManagement" },
 ];
-

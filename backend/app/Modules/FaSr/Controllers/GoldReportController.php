@@ -1022,31 +1022,88 @@ class GoldReportController extends Controller
 
     private function sheetMovement(string $header, array $meta, array $d, string $section = ''): array
     {
-        $build = function (string $title, array $rowsData, array $grand, string $open, string $close) use ($header, $meta, $d) {
+        $build = function (
+            string $title,
+            array $rowsData,
+            array $grand,
+            string $open,
+            string $close,
+            bool $weightBreakdown = false,
+        ) use ($header, $meta, $d) {
             $rows = [];
             $pCols = $this->visibleMovementBranches($d['purchase_columns'], $grand, 'purchase');
             $sCols = $this->visibleMovementBranches($d['sale_columns'], $grand, 'sale');
+            $parts = ['ကျပ်', 'ပဲ', 'ရွေး', 'Gram'];
+            $measure = function ($value) use ($weightBreakdown): array {
+                if (! $weightBreakdown) {
+                    return [$this->num($value)];
+                }
+                $parts = GoldWeight::decompose((float) $value) ?? ['kyat' => 0, 'pe' => 0, 'ywe' => 0];
+
+                return [
+                    $this->num($parts['kyat']),
+                    $this->num($parts['pe']),
+                    $this->num($parts['ywe']),
+                    $this->num($value),
+                ];
+            };
+            $groupHeader = fn (string $label, int $width) => [$label, ...array_fill(0, max(0, $width - 1), '')];
+            $branchHeader = fn (array $columns) => collect($columns)->flatMap(
+                fn ($column) => $groupHeader($column, 4)
+            )->all();
             $rows[] = [$header, $meta['date_label']];
             $rows[] = [$title];
-            $rows[] = ['Item Category', $open, 'Internal Purchase', ...array_fill(0, count($pCols), ''), 'Internal Sale', ...array_fill(0, count($sCols), ''), 'Melting', 'Recreation', 'Sold', $close];
-            $rows[] = ['', '', ...$pCols, 'Total Inter Purchase', ...$sCols, 'Total Inter Sale', '', '', '', ''];
+            if ($weightBreakdown) {
+                $rows[] = [
+                    'Item Category',
+                    ...$groupHeader($open, 4),
+                    ...$groupHeader('Internal Purchase', (count($pCols) + 1) * 4),
+                    ...$groupHeader('Internal Sale', (count($sCols) + 1) * 4),
+                    ...$groupHeader('Melting', 4),
+                    ...$groupHeader('Recreation', 4),
+                    ...$groupHeader('Sold', 4),
+                    ...$groupHeader($close, 4),
+                ];
+                $rows[] = [
+                    '',
+                    ...$parts,
+                    ...$branchHeader($pCols),
+                    ...$groupHeader('Total Inter Purchase', 4),
+                    ...$branchHeader($sCols),
+                    ...$groupHeader('Total Inter Sale', 4),
+                    ...$parts,
+                    ...$parts,
+                    ...$parts,
+                    ...$parts,
+                ];
+                $rows[] = [
+                    '',
+                    ...array_fill(0, 4, ''),
+                    ...collect([...$pCols, 'Total Inter Purchase'])->flatMap(fn () => $parts)->all(),
+                    ...collect([...$sCols, 'Total Inter Sale'])->flatMap(fn () => $parts)->all(),
+                    ...array_fill(0, 16, ''),
+                ];
+            } else {
+                $rows[] = ['Item Category', $open, 'Internal Purchase', ...array_fill(0, count($pCols), ''), 'Internal Sale', ...array_fill(0, count($sCols), ''), 'Melting', 'Recreation', 'Sold', $close];
+                $rows[] = ['', '', ...$pCols, 'Total Inter Purchase', ...$sCols, 'Total Inter Sale', '', '', '', ''];
+            }
             if ($rowsData === []) {
                 $rows[] = [self::EMPTY_MESSAGE];
             } else {
                 foreach ($rowsData as $r) {
                     $rows[] = [
-                        $r['category'], $this->num($r['opening']),
-                        ...array_map(fn ($c) => $this->num($r['purchase'][$c] ?? 0), $pCols), $this->num($r['total_purchase']),
-                        ...array_map(fn ($c) => $this->num($r['sale'][$c] ?? 0), $sCols), $this->num($r['total_sale']),
-                        $this->num($r['melting']), $this->num($r['recreation']), $this->num($r['sold']), $this->num($r['closing']),
+                        $r['category'], ...$measure($r['opening']),
+                        ...array_merge(...array_map(fn ($c) => $measure($r['purchase'][$c] ?? 0), $pCols)), ...$measure($r['total_purchase']),
+                        ...array_merge(...array_map(fn ($c) => $measure($r['sale'][$c] ?? 0), $sCols)), ...$measure($r['total_sale']),
+                        ...$measure($r['melting']), ...$measure($r['recreation']), ...$measure($r['sold']), ...$measure($r['closing']),
                     ];
                 }
             }
             $rows[] = [
-                'Grand Total', $this->num($grand['opening']),
-                ...array_map(fn ($c) => $this->num($grand['purchase'][$c] ?? 0), $pCols), $this->num($grand['total_purchase']),
-                ...array_map(fn ($c) => $this->num($grand['sale'][$c] ?? 0), $sCols), $this->num($grand['total_sale']),
-                $this->num($grand['melting']), $this->num($grand['recreation']), $this->num($grand['sold']), $this->num($grand['closing']),
+                'Grand Total', ...$measure($grand['opening']),
+                ...array_merge(...array_map(fn ($c) => $measure($grand['purchase'][$c] ?? 0), $pCols)), ...$measure($grand['total_purchase']),
+                ...array_merge(...array_map(fn ($c) => $measure($grand['sale'][$c] ?? 0), $sCols)), ...$measure($grand['total_sale']),
+                ...$measure($grand['melting']), ...$measure($grand['recreation']), ...$measure($grand['sold']), ...$measure($grand['closing']),
             ];
             $rows[] = [];
             $rows[] = ['Prepared By', 'Checked By', 'Reviewed By'];
@@ -1055,7 +1112,7 @@ class GoldReportController extends Controller
         };
 
         $qty = $build($d['qty_title'], $d['qty_rows'], $d['qty_grand_total'], 'Opening Qty', 'Closing Qty');
-        $amount = $build($d['amount_title'], $d['amount_rows'], $d['amount_grand_total'], 'Opening Gram', 'Closing Gram');
+        $amount = $build($d['amount_title'], $d['amount_rows'], $d['amount_grand_total'], 'Opening Gram', 'Closing Gram', true);
 
         if ($section === 'qty') {
             return $qty;

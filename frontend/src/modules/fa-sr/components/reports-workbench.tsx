@@ -280,9 +280,9 @@ function ReportSectionBar({
   return (
     <div className="mb-3 flex flex-col gap-2">
       {extra ? <div className="flex justify-end">{extra}</div> : null}
-      <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
+      <div className="flex flex-col gap-2.5 lg:flex-row lg:items-center lg:justify-between">
         <h3 className="text-sm font-semibold leading-snug">{title}</h3>
-        <div className="flex items-center gap-2 sm:ml-auto">
+        <div className="flex items-center gap-2 lg:ml-auto">
           <Button
             type="button"
             size="sm"
@@ -573,71 +573,130 @@ function MovementTable({
   grand,
   openLabel,
   closeLabel,
+  goldWeightBreakdown = false,
 }: {
   d: FaSrReportMovementData;
   rows: FaSrReportMovementRow[];
   grand: Omit<FaSrReportMovementRow, "category">;
   openLabel: string;
   closeLabel: string;
+  goldWeightBreakdown?: boolean;
 }) {
   const visibleRows = filterMovementRows(rows);
   const p = visibleMovementBranches(d.purchase_columns, grand, "purchase");
   const s = visibleMovementBranches(d.sale_columns, grand, "sale");
-  const emptyColSpan = 1 + 1 + (p.length + 1) + (s.length + 1) + 4;
-  const th = (label: string, hd?: string, key?: string) => (
-    <TableHead
-      key={key ?? label}
-      className={cn(hd ? `${TH_POS2} ${hd}` : TH2, "whitespace-nowrap text-center text-xs font-medium uppercase tracking-wide")}
-    >
-      {label}
-    </TableHead>
-  );
+  const isAmount = openLabel.includes("Amount") || openLabel.includes("Gram");
+  const isGoldGram = goldWeightBreakdown && isAmount;
+  const measureWidth = isGoldGram ? 4 : 1;
+  const emptyColSpan = 1 + measureWidth * (1 + p.length + 1 + s.length + 1 + 4);
+  const weightParts = (gram: number) => {
+    const kyatTotal = Number(gram || 0) / 16.329;
+    const kyat = Math.trunc(kyatTotal);
+    const peTotal = (kyatTotal - kyat) * 16;
+    const pe = Math.trunc(peTotal);
+    const ywe = (peTotal - pe) * 8;
+    return [kyat, pe, ywe, Number(gram || 0)] as const;
+  };
+  const weightSubHeads = (hd: string, key: string, rowSpan = 1) =>
+    (["ကျပ်", "ပဲ", "ရွေး", "Gram"] as const).map((label) => (
+      <TableHead
+        key={`${key}-${label}`}
+        rowSpan={rowSpan}
+        className={cn(TH2, hd, "whitespace-nowrap text-center text-xs")}
+      >
+        {label}
+      </TableHead>
+    ));
+  const valueCells = (value: number, bg: string, color: string, key: string, amount: boolean, bold = false) => {
+    const classes = cn(bg, color, "text-right text-sm tabular-nums", bold && "font-semibold");
+    if (!isGoldGram) {
+      return <TableCell key={key} className={classes}>{cell(value, amount)}</TableCell>;
+    }
+    const parts = weightParts(value);
+    return (
+      <Fragment key={key}>
+        <TableCell className={classes}>{cell(parts[0])}</TableCell>
+        <TableCell className={classes}>{cell(parts[1])}</TableCell>
+        <TableCell className={classes}>{cell(parts[2])}</TableCell>
+        <TableCell className={cn(classes, "border-r border-slate-200/80 dark:border-slate-700/80")}>{cell(parts[3], true)}</TableCell>
+      </Fragment>
+    );
+  };
 
   const renderCells = (r: Omit<FaSrReportMovementRow, "category">, amount: boolean, bold = false) => (
     <>
-      <TableCell className={cn(C_OPEN, "text-right text-sm", bold && "font-semibold")}>{cell(r.opening, amount)}</TableCell>
-      {p.map((c) => (
-        <TableCell key={`p-${c}`} className={cn(C_PURCHASE, V_EMERALD, "text-right text-sm", bold && "font-semibold")}>{cell(r.purchase[c] ?? 0, amount)}</TableCell>
-      ))}
-      <TableCell className={cn(C_PURCHASE, V_EMERALD, "border-l border-border/50 text-right text-sm", bold && "font-semibold")}>{cell(r.total_purchase, amount)}</TableCell>
-      {s.map((c) => (
-        <TableCell key={`s-${c}`} className={cn(C_SALE, V_AMBER, "text-right text-sm", bold && "font-semibold")}>{cell(r.sale[c] ?? 0, amount)}</TableCell>
-      ))}
-      <TableCell className={cn(C_SALE, V_AMBER, "border-l border-border/50 text-right text-sm", bold && "font-semibold")}>{cell(r.total_sale, amount)}</TableCell>
-      <TableCell className={cn(C_ADJUST, V_PURPLE, "border-l border-border/50 text-right text-sm", bold && "font-semibold")}>{cell(r.melting, amount)}</TableCell>
-      <TableCell className={cn(C_ADJUST, V_PURPLE, "text-right text-sm", bold && "font-semibold")}>{cell(r.recreation, amount)}</TableCell>
-      <TableCell className={cn(C_SOLD, V_ROSE, "text-right text-sm", bold && "font-semibold")}>{cell(r.sold, amount)}</TableCell>
-      <TableCell className={cn(C_CLOSE, V_BLUE, "border-l border-border/50 text-right text-sm", bold && "font-semibold")}>{cell(r.closing, amount)}</TableCell>
+      {valueCells(r.opening, C_OPEN, "", "opening", amount, bold)}
+      {p.map((c) => valueCells(r.purchase[c] ?? 0, C_PURCHASE, V_EMERALD, `p-${c}`, amount, bold))}
+      {valueCells(r.total_purchase, C_PURCHASE, V_EMERALD, "purchase-total", amount, bold)}
+      {s.map((c) => valueCells(r.sale[c] ?? 0, C_SALE, V_AMBER, `s-${c}`, amount, bold))}
+      {valueCells(r.total_sale, C_SALE, V_AMBER, "sale-total", amount, bold)}
+      {valueCells(r.melting, C_ADJUST, V_PURPLE, "melting", amount, bold)}
+      {valueCells(r.recreation, C_ADJUST, V_PURPLE, "recreation", amount, bold)}
+      {valueCells(r.sold, C_SOLD, V_ROSE, "sold", amount, bold)}
+      {valueCells(r.closing, C_CLOSE, V_BLUE, "closing", amount, bold)}
     </>
   );
-
-  const isAmount = openLabel.includes("Amount") || openLabel.includes("Gram");
 
   return (
     <Table containerClassName={TABLE_CONTAINER}>
       <thead className={THEAD}>
         <TableRow className="h-9 hover:bg-transparent">
-          <TableHead rowSpan={2} className={cn(TH1_CORNER, "text-xs font-medium uppercase tracking-wide")}>
+          <TableHead rowSpan={isGoldGram ? 3 : 2} className={cn(TH1_CORNER, "text-xs font-medium uppercase tracking-wide")}>
             Item Category
           </TableHead>
-          <TableHead rowSpan={2} className={cn(TH1_SPAN, "text-center text-xs font-medium uppercase tracking-wide")}>{openLabel}</TableHead>
-          <TableHead colSpan={p.length + 1} className={cn(TH_POS1, HD_EMERALD, "text-center text-xs font-medium uppercase tracking-wide")}>
+          {isGoldGram ? (
+            <TableHead colSpan={4} className={cn(TH1_SPAN, "text-center text-xs font-medium uppercase tracking-wide")}>{openLabel}</TableHead>
+          ) : (
+            <TableHead rowSpan={2} className={cn(TH1_SPAN, "text-center text-xs font-medium uppercase tracking-wide")}>{openLabel}</TableHead>
+          )}
+          <TableHead colSpan={(p.length + 1) * measureWidth} className={cn(TH_POS1, HD_EMERALD, "text-center text-xs font-medium uppercase tracking-wide")}>
             Internal Purchase
           </TableHead>
-          <TableHead colSpan={s.length + 1} className={cn(TH_POS1, HD_AMBER, "text-center text-xs font-medium uppercase tracking-wide")}>
+          <TableHead colSpan={(s.length + 1) * measureWidth} className={cn(TH_POS1, HD_AMBER, "text-center text-xs font-medium uppercase tracking-wide")}>
             Internal Sale
           </TableHead>
-          <TableHead rowSpan={2} className={cn(TH_POS1_SPAN, HD_PURPLE, "text-center text-xs font-medium uppercase tracking-wide")}>Melting</TableHead>
-          <TableHead rowSpan={2} className={cn(TH_POS1_SPAN, HD_PURPLE, "text-center text-xs font-medium uppercase tracking-wide")}>Recreation</TableHead>
-          <TableHead rowSpan={2} className={cn(TH_POS1_SPAN, HD_ROSE, "text-center text-xs font-medium uppercase tracking-wide")}>Sold</TableHead>
-          <TableHead rowSpan={2} className={cn(TH_POS1_SPAN, HD_BLUE, "text-center text-xs font-medium uppercase tracking-wide")}>{closeLabel}</TableHead>
+          {(["Melting", "Recreation", "Sold", closeLabel] as const).map((label, i) => (
+            <TableHead
+              key={label}
+              colSpan={isGoldGram ? 4 : 1}
+              rowSpan={isGoldGram ? 1 : 2}
+              className={cn(
+                TH_POS1_SPAN,
+                i < 2 ? HD_PURPLE : i === 2 ? HD_ROSE : HD_BLUE,
+                "text-center text-xs font-medium uppercase tracking-wide",
+              )}
+            >
+              {label}
+            </TableHead>
+          ))}
         </TableRow>
         <TableRow className="h-8 hover:bg-transparent">
-          {p.map((c) => th(c, HD_EMERALD, `mh-p-${c}`))}
-          {th("Total Inter Purchase", HD_EMERALD, "mh-p-total")}
-          {s.map((c) => th(c, HD_AMBER, `mh-s-${c}`))}
-          {th("Total Inter Sale", HD_AMBER, "mh-s-total")}
+          {isGoldGram ? weightSubHeads(TH1_SPAN, "sub-opening", 2) : null}
+          {p.map((c) => (
+            <TableHead key={`mh-p-${c}`} colSpan={measureWidth} className={cn(TH2, HD_EMERALD, "text-center text-xs")}>{c}</TableHead>
+          ))}
+          <TableHead colSpan={measureWidth} className={cn(TH2, HD_EMERALD, "text-center text-xs")}>Total Inter Purchase</TableHead>
+          {s.map((c) => (
+            <TableHead key={`mh-s-${c}`} colSpan={measureWidth} className={cn(TH2, HD_AMBER, "text-center text-xs")}>{c}</TableHead>
+          ))}
+          <TableHead colSpan={measureWidth} className={cn(TH2, HD_AMBER, "text-center text-xs")}>Total Inter Sale</TableHead>
+          {isGoldGram ? (
+            <>
+              {weightSubHeads(HD_PURPLE, "sub-melting", 2)}
+              {weightSubHeads(HD_PURPLE, "sub-recreation", 2)}
+              {weightSubHeads(HD_ROSE, "sub-sold", 2)}
+              {weightSubHeads(HD_BLUE, "sub-closing", 2)}
+            </>
+          ) : null}
         </TableRow>
+        {isGoldGram ? (
+          <TableRow className="h-7 hover:bg-transparent">
+            {p.map((c) => <Fragment key={`sub-p-${c}`}>{weightSubHeads(HD_EMERALD, `sub-p-${c}`)}</Fragment>)}
+            {weightSubHeads(HD_EMERALD, "sub-p-total")}
+            {s.map((c) => <Fragment key={`sub-s-${c}`}>{weightSubHeads(HD_AMBER, `sub-s-${c}`)}</Fragment>)}
+            {weightSubHeads(HD_AMBER, "sub-s-total")}
+          </TableRow>
+        ) : null}
       </thead>
       <TableBody>
         {visibleRows.length === 0 ? (
@@ -1312,6 +1371,7 @@ export function ReportsWorkbench() {
           {report === 2 ? (
             <MovementView
               d={data as FaSrReportMovementData}
+              goldWeightBreakdown={isGold}
               onExportSection={(section) => onExport(section)}
               onPrintSection={(section) => onPrint(section)}
               exportBusy={exportBusy}
@@ -1341,11 +1401,11 @@ export function ReportsWorkbench() {
                 disabled={loading || !payload}
                 extra={
                   editableUnitRate ? (
-                    <div className="flex w-full flex-col gap-3 md:flex-row md:items-center md:justify-between">
+                    <div className="flex w-full flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
                       <UnitRateNote />
                       <label
                         title="Edit 1 Gram Price (Ks) — recalculates the table"
-                        className="flex h-10 w-full items-center overflow-hidden rounded-md border border-input bg-card shadow-sm focus-within:ring-2 focus-within:ring-ring/30 dark:bg-input/30 md:h-9 md:w-auto md:shrink-0"
+                        className="flex h-10 w-full items-center overflow-hidden rounded-md border border-input bg-card shadow-sm focus-within:ring-2 focus-within:ring-ring/30 dark:bg-input/30 xl:h-9 xl:w-auto xl:shrink-0"
                       >
                       <span className="flex h-full shrink-0 items-center gap-1.5 whitespace-nowrap border-r border-input bg-muted/60 px-3 text-xs font-medium text-muted-foreground">
                         <Coins className="h-3.5 w-3.5" />
@@ -1365,7 +1425,7 @@ export function ReportsWorkbench() {
                         }}
                         onFocus={(e) => e.currentTarget.select()}
                         placeholder="0"
-                        className="h-full min-w-[140px] flex-1 bg-transparent px-3 text-right text-base font-semibold text-foreground tabular-nums outline-none [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none md:w-56 md:flex-none"
+                        className="h-full min-w-[140px] flex-1 bg-transparent px-3 text-right text-base font-semibold text-foreground tabular-nums outline-none [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none xl:w-56 xl:flex-none"
                       />
                       <span className="flex h-full shrink-0 select-none items-center whitespace-nowrap pr-3 text-xs font-medium text-muted-foreground">
                         Ks
@@ -1400,12 +1460,14 @@ export function ReportsWorkbench() {
 
 function MovementView({
   d,
+  goldWeightBreakdown,
   onExportSection,
   onPrintSection,
   exportBusy,
   disabled,
 }: {
   d: FaSrReportMovementData;
+  goldWeightBreakdown: boolean;
   onExportSection: (section: Report2Section) => void;
   onPrintSection: (section: Report2Section) => void;
   exportBusy: boolean;
@@ -1439,6 +1501,7 @@ function MovementView({
           grand={d.amount_grand_total}
           openLabel={isGram ? "Opening Gram" : "Opening Amount"}
           closeLabel={isGram ? "Closing Gram" : "Closing Amount"}
+          goldWeightBreakdown={goldWeightBreakdown}
         />
         <SignatureFooter labels={SIGS[2]} />
       </div>
