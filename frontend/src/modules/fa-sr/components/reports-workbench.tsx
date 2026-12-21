@@ -281,8 +281,8 @@ function ReportSectionBar({
     <div className="mb-3 flex flex-col gap-2">
       {extra ? <div className="flex justify-end">{extra}</div> : null}
       <div className="flex flex-col gap-2.5 lg:flex-row lg:items-center lg:justify-between">
-        <h3 className="text-sm font-semibold leading-snug">{title}</h3>
-        <div className="flex items-center gap-2 lg:ml-auto">
+        <h3 className="min-w-0 text-sm font-semibold leading-snug">{title}</h3>
+        <div className="flex shrink-0 items-center gap-2 self-end lg:self-auto">
           <Button
             type="button"
             size="sm"
