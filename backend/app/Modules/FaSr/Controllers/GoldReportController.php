@@ -978,7 +978,7 @@ class GoldReportController extends Controller
                 continue;
             }
             $key = $this->densityKey($row);
-            if (! isset($grandGroups[$key])) {
+            if ($key === '' || ! isset($grandGroups[$key])) {
                 continue;
             }
             $gram = $this->updateGram($row);
