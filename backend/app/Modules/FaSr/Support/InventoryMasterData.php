@@ -11,8 +11,8 @@ use Illuminate\Validation\ValidationException;
 use Normalizer;
 
 /**
- * Canonical, organization-scoped Master Data values used by inventory writes,
- * imports, and report ordering. Tables remain string-backed for compatibility.
+ * Canonical, organization-scoped Master Data links used by inventory writes,
+ * imports, and reports. String columns remain for compatibility and exports.
  */
 final class InventoryMasterData
 {
@@ -74,6 +74,30 @@ final class InventoryMasterData
     }
 
     /**
+     * Resolve a live inventory master link. A populated FK is authoritative;
+     * legacy string matching is used only while the FK is null.
+     */
+    public function resolveActiveRow(
+        string $organizationId,
+        string $metal,
+        string $field,
+        mixed $masterId,
+        mixed $rawValue,
+    ): ?object {
+        $rows = $this->activeRows($organizationId, $metal, $field);
+        if ($masterId !== null) {
+            return $rows->first(fn ($row) => (string) $row->id === (string) $masterId);
+        }
+
+        $normalized = $this->normalize((string) ($rawValue ?? ''));
+        if ($normalized === '') {
+            return null;
+        }
+
+        return $rows->first(fn ($row) => $this->normalize((string) $row->name) === $normalized);
+    }
+
+    /**
      * Validate and replace catalog strings with the exact Master Data labels.
      * Resolutions may explicitly map to an existing ID or create a new catalog
      * row; callers must invoke this with create resolutions inside a transaction.
@@ -96,6 +120,9 @@ final class InventoryMasterData
             $value = $raw === null ? '' : $this->normalize((string) $raw);
             if ($value === '') {
                 $attributes[$field] = null;
+                if (isset($config['foreign_key'])) {
+                    $attributes[$config['foreign_key']] = null;
+                }
                 if ($field === 'density') {
                     $attributes['density_prefix'] = null;
                 }
@@ -131,6 +158,9 @@ final class InventoryMasterData
             }
 
             $attributes[$field] = (string) $record->name;
+            if (isset($config['foreign_key'])) {
+                $attributes[$config['foreign_key']] = (string) $record->id;
+            }
             if ($field === 'density') {
                 $attributes['density_prefix'] = $record->{$config['prefix']} ?? null;
             }

@@ -30,6 +30,7 @@ use Illuminate\Contracts\Console\Kernel;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Validator;
@@ -176,6 +177,7 @@ final class ProjectValidationFeatureTest extends TestCase
             $table->softDeletes();
         });
         (require __DIR__.'/../app/Modules/FaSr/Migrations/2026_12_07_000018_create_fa_sr_gold_inventories_table.php')->up();
+        (require __DIR__.'/../app/Modules/FaSr/Migrations/2026_12_30_000001_add_master_data_foreign_keys_to_inventory_tables.php')->up();
         (require __DIR__.'/../app/Modules/FaSr/Migrations/2026_12_07_000019_create_fa_sr_gold_adjustments_table.php')->up();
         (require __DIR__.'/../app/Modules/FaSr/Migrations/2026_12_01_000007_create_fa_sr_item_masters_table.php')->up();
         (require __DIR__.'/../app/Modules/FaSr/Migrations/2026_12_01_000008_add_prices_to_fa_sr_item_masters_table.php')->up();
@@ -400,30 +402,52 @@ final class ProjectValidationFeatureTest extends TestCase
 
     public function test_inventory_manual_writes_canonicalize_catalog_values_and_reject_unknown_names(): void
     {
-        $this->insertCatalog('fa_sr_item_categories', 'Gold Ring');
-        $this->insertCatalog('fa_sr_densities', '15 Pe', '15');
+        $category = $this->insertCatalog('fa_sr_item_categories', 'Gold Ring');
+        $density = $this->insertCatalog('fa_sr_densities', '15 Pe', '15');
+        $itemType = $this->insertCatalog('fa_sr_item_types', 'Canonical Type');
+        $productionType = $this->insertCatalog('fa_sr_production_types', 'Canonical Production');
+        $smith = $this->insertCatalog('fa_sr_smith_names', 'Canonical Smith');
+        $whiteColour = DB::table('fa_sr_color_types')->where('organization_id', $this->orgA)->where('name', 'All White')->first();
+        $goldColour = DB::table('fa_sr_color_types')->where('organization_id', $this->orgA)->where('name', 'All Gold')->first();
 
         $diamond = app(DiamondInventoryController::class)->store($this->request([
             'item_code' => 'D-CANON',
             'item_category' => '  Gold   Ring ',
             'density' => ' 15   Pe ',
             'density_prefix' => '999',
+            'item_type' => 'Canonical Type',
+            'production_type' => 'Canonical Production',
+            'smith_name' => 'Canonical Smith',
         ]));
         self::assertSame(201, $diamond->getStatusCode());
         $diamondRow = DiamondInventory::where('item_code', 'D-CANON')->firstOrFail();
         self::assertSame('Gold Ring', $diamondRow->item_category);
+        self::assertSame($category->id, $diamondRow->item_category_id);
         self::assertSame('15 Pe', $diamondRow->density);
+        self::assertSame($density->id, $diamondRow->density_id);
         self::assertSame('15', $diamondRow->density_prefix);
+        self::assertSame($itemType->id, $diamondRow->item_type_id);
+        self::assertSame($productionType->id, $diamondRow->production_type_id);
+        self::assertSame($smith->id, $diamondRow->smith_id);
 
         $platinum = app(PlatinumInventoryController::class)->store($this->request([
             'item_code' => 'P-CANON',
             'item_category' => 'Gold Ring',
             'density' => '15 Pe',
             'density_prefix' => 'bad-prefix',
+            'item_type' => 'Canonical Type',
+            'production_type' => 'Canonical Production',
+            'smith_name' => 'Canonical Smith',
             'colour_type' => 'All White',
         ]));
         self::assertSame(201, $platinum->getStatusCode());
         $platinumRow = PlatinumInventory::where('item_code', 'P-CANON')->firstOrFail();
+        self::assertSame($category->id, $platinumRow->item_category_id);
+        self::assertSame($density->id, $platinumRow->density_id);
+        self::assertSame($itemType->id, $platinumRow->item_type_id);
+        self::assertSame($productionType->id, $platinumRow->production_type_id);
+        self::assertSame($smith->id, $platinumRow->smith_id);
+        self::assertSame($whiteColour->id, $platinumRow->colour_type_id);
         self::assertSame('15', (string) $platinumRow->density_prefix);
         self::assertSame('All White', $platinumRow->colour_type);
 
@@ -432,10 +456,28 @@ final class ProjectValidationFeatureTest extends TestCase
             'item_category' => 'Gold Ring',
             'density' => '15 Pe',
             'density_prefix' => 'bad-prefix',
+            'item_type' => 'Canonical Type',
+            'production_type' => 'Canonical Production',
+            'smith_name' => 'Canonical Smith',
             'colour_type' => 'All Gold',
         ]));
         self::assertSame(201, $gold->getStatusCode());
-        self::assertSame('15', (string) GoldInventory::where('item_code', 'G-CANON')->value('density_prefix'));
+        $goldRow = GoldInventory::where('item_code', 'G-CANON')->firstOrFail();
+        self::assertSame('15', (string) $goldRow->density_prefix);
+        self::assertSame($category->id, $goldRow->item_category_id);
+        self::assertSame($density->id, $goldRow->density_id);
+        self::assertSame($itemType->id, $goldRow->item_type_id);
+        self::assertSame($productionType->id, $goldRow->production_type_id);
+        self::assertSame($smith->id, $goldRow->smith_id);
+        self::assertSame($goldColour->id, $goldRow->colour_type_id);
+
+        $updatedCategory = $this->insertCatalog('fa_sr_item_categories', 'Updated Gold Ring');
+        $updateResponse = app(DiamondInventoryController::class)->update($this->request([
+            'item_code' => 'D-CANON',
+            'item_category' => 'Updated Gold Ring',
+        ]), (string) $diamondRow->id);
+        self::assertSame(200, $updateResponse->getStatusCode());
+        self::assertSame($updatedCategory->id, $diamondRow->fresh()->item_category_id);
 
         foreach ([
             app(DiamondInventoryController::class),
@@ -501,7 +543,12 @@ final class ProjectValidationFeatureTest extends TestCase
         self::assertSame(1, $response->getData(true)['data']['imported']);
         $inventory = DiamondInventory::where('item_code', 'D-IMPORT-CANON')->firstOrFail();
         self::assertSame('Mapped Category', $inventory->item_category);
+        self::assertSame($mappedCategory->id, $inventory->item_category_id);
         self::assertSame('New Density', $inventory->density);
+        self::assertSame(
+            DB::table('fa_sr_densities')->where('organization_id', $this->orgA)->where('name', 'New Density')->value('id'),
+            $inventory->density_id,
+        );
         self::assertSame('14', $inventory->density_prefix);
         $itemMaster = ItemMaster::where('item_code', 'D-IMPORT-CANON')->firstOrFail();
         self::assertSame('Mapped Category', $itemMaster->item_category);
@@ -512,7 +559,7 @@ final class ProjectValidationFeatureTest extends TestCase
     public function test_platinum_and_gold_imports_reject_unresolved_catalog_values_and_accept_resolutions(): void
     {
         $mappedCategory = $this->insertCatalog('fa_sr_item_categories', 'Mapped Import Category');
-        $this->insertCatalog('fa_sr_densities', 'Known Density', '15');
+        $knownDensity = $this->insertCatalog('fa_sr_densities', 'Known Density', '15');
 
         $platinumFile = $this->platinumWorkbook('Alias Platinum Category', 'New Platinum Density');
         $platinumController = app(PlatinumInventoryController::class);
@@ -534,7 +581,12 @@ final class ProjectValidationFeatureTest extends TestCase
         self::assertSame(1, $platinumResponse->getData(true)['data']['imported']);
         $platinumItem = PlatinumInventory::where('item_code', 'P-IMPORT-CANON')->firstOrFail();
         self::assertSame('Mapped Import Category', $platinumItem->item_category);
+        self::assertSame($mappedCategory->id, $platinumItem->item_category_id);
         self::assertSame('New Platinum Density', $platinumItem->density);
+        self::assertSame(
+            DB::table('fa_sr_densities')->where('organization_id', $this->orgA)->where('name', 'New Platinum Density')->value('id'),
+            $platinumItem->density_id,
+        );
         self::assertSame('15', $platinumItem->density_prefix);
         self::assertSame('Mapped Import Category', ItemMaster::where('item_code', 'P-IMPORT-CANON')->value('item_category'));
 
@@ -555,8 +607,47 @@ final class ProjectValidationFeatureTest extends TestCase
         self::assertSame(1, $goldResponse->getData(true)['data']['imported']);
         $goldItem = GoldInventory::where('item_code', 'G-IMPORT-CANON')->firstOrFail();
         self::assertSame('New Gold Category', $goldItem->item_category);
+        self::assertNotNull($goldItem->item_category_id);
+        self::assertSame($knownDensity->id, $goldItem->density_id);
         self::assertSame('15', $goldItem->density_prefix);
         self::assertSame('New Gold Category', ItemMaster::where('item_code', 'G-IMPORT-CANON')->value('item_category'));
+    }
+
+    public function test_master_id_backfill_is_idempotent_and_reports_unmatched_values(): void
+    {
+        $category = $this->insertCatalog('fa_sr_item_categories', 'Backfill Category');
+        $matched = DiamondInventory::create([
+            'organization_id' => $this->orgA,
+            'item_code' => 'BACKFILL-MATCHED',
+            'item_category' => '  Backfill   Category ',
+        ]);
+        $unmatched = DiamondInventory::create([
+            'organization_id' => $this->orgA,
+            'item_code' => 'BACKFILL-UNMATCHED',
+            'item_category' => 'Legacy Only Category',
+        ]);
+        $foreignOrg = DiamondInventory::create([
+            'organization_id' => $this->orgB,
+            'item_code' => 'BACKFILL-FOREIGN-ORG',
+            'item_category' => 'Backfill Category',
+        ]);
+
+        self::assertNull($matched->item_category_id);
+        self::assertNull($unmatched->item_category_id);
+
+        self::assertSame(0, Artisan::call('fa-sr:backfill-inventory-master-ids', [
+            '--organization' => $this->orgA,
+        ]));
+        $firstOutput = Artisan::output();
+        self::assertStringContainsString('Diamond item_category ('.$this->orgA.'): matched=1 still-unmatched=1', $firstOutput);
+        self::assertSame($category->id, $matched->fresh()->item_category_id);
+        self::assertNull($unmatched->fresh()->item_category_id);
+        self::assertNull($foreignOrg->fresh()->item_category_id);
+
+        self::assertSame(0, Artisan::call('fa-sr:backfill-inventory-master-ids', [
+            '--organization' => $this->orgA,
+        ]));
+        self::assertStringContainsString('Diamond item_category ('.$this->orgA.'): matched=1 still-unmatched=1 empty=0 updated=0', Artisan::output());
     }
 
     public function test_reports_use_only_ordered_master_categories_and_exclude_legacy_categories(): void
@@ -564,18 +655,35 @@ final class ProjectValidationFeatureTest extends TestCase
         Schema::table('fa_sr_item_categories', function (Blueprint $table) {
             $table->unsignedInteger('sort_order')->default(0);
         });
-        $this->insertCatalog('fa_sr_item_categories', 'Master Later', null, $this->orgA, 20);
-        $this->insertCatalog('fa_sr_item_categories', 'Master Earlier', null, $this->orgA, 10);
-        $this->insertCatalog('fa_sr_densities', 'Master Density', '15');
+        $masterLater = $this->insertCatalog('fa_sr_item_categories', 'Master Later', null, $this->orgA, 20);
+        $masterEarlier = $this->insertCatalog('fa_sr_item_categories', 'Master Earlier', null, $this->orgA, 10);
+        $masterDensity = $this->insertCatalog('fa_sr_densities', 'Master Density', '15');
 
         $diamondRows = collect([
             new DiamondInventory([
-                'id' => 'diamond-later', 'item_category' => 'Master Later', 'item_group' => 'Diamond',
+                'id' => 'diamond-later', 'item_category_id' => $masterLater->id,
+                'item_category' => 'Master Later', 'item_group' => 'Diamond',
                 'opening_qty' => 1, 'original_price' => 10,
             ]),
             new DiamondInventory([
-                'id' => 'diamond-earlier', 'item_category' => 'Master Earlier', 'item_group' => 'Diamond',
+                'id' => 'diamond-earlier', 'item_category_id' => $masterEarlier->id,
+                'item_category' => 'Master Earlier', 'item_group' => 'Diamond',
                 'opening_qty' => 1, 'original_price' => 10,
+            ]),
+            new DiamondInventory([
+                'id' => 'diamond-null-fk-known-name',
+                'item_category' => '  Master   Earlier ',
+                'item_group' => 'Diamond',
+                'opening_qty' => 1,
+                'original_price' => 10,
+            ]),
+            new DiamondInventory([
+                'id' => 'diamond-nonnull-stale-link',
+                'item_category_id' => 'not-an-active-category-id',
+                'item_category' => 'Master Earlier',
+                'item_group' => 'Diamond',
+                'opening_qty' => 1,
+                'original_price' => 10,
             ]),
             new DiamondInventory([
                 'id' => 'diamond-legacy', 'item_category' => 'Legacy Diamond', 'item_group' => 'Diamond',
@@ -586,15 +694,18 @@ final class ProjectValidationFeatureTest extends TestCase
             'rows' => $diamondRows, 'movements' => collect(), 'date' => now()->toDateString(),
         ]);
         self::assertSame(['Master Earlier', 'Master Later'], array_column($diamond['rows'], 'category'));
-        self::assertSame(2.0, $diamond['grand_total']['total']['qty']);
+        self::assertSame(3.0, $diamond['grand_total']['total']['qty']);
+        self::assertSame(2.0, $diamond['rows'][0]['total']['qty']);
 
         $platinumRows = collect([
             new PlatinumInventory([
-                'id' => 'platinum-later', 'item_category' => 'Master Later',
+                'id' => 'platinum-later', 'item_category_id' => $masterLater->id,
+                'item_category' => 'Master Later',
                 'opening_qty' => 1, 'original_gram' => 2,
             ]),
             new PlatinumInventory([
-                'id' => 'platinum-earlier', 'item_category' => 'Master Earlier',
+                'id' => 'platinum-earlier', 'item_category_id' => $masterEarlier->id,
+                'item_category' => 'Master Earlier',
                 'opening_qty' => 1, 'original_gram' => 2,
             ]),
             new PlatinumInventory([
@@ -610,11 +721,13 @@ final class ProjectValidationFeatureTest extends TestCase
 
         $goldRows = collect([
             new GoldInventory([
-                'id' => 'gold-later', 'item_category' => 'Master Later', 'density' => 'Master Density',
+                'id' => 'gold-later', 'item_category_id' => $masterLater->id, 'item_category' => 'Master Later',
+                'density_id' => $masterDensity->id, 'density' => 'Master Density',
                 'opening_qty' => 1, 'original_kyat' => 0, 'original_pe' => 1, 'original_ywe' => 0,
             ]),
             new GoldInventory([
-                'id' => 'gold-earlier', 'item_category' => 'Master Earlier', 'density' => 'Master Density',
+                'id' => 'gold-earlier', 'item_category_id' => $masterEarlier->id, 'item_category' => 'Master Earlier',
+                'density_id' => $masterDensity->id, 'density' => 'Master Density',
                 'opening_qty' => 1, 'original_kyat' => 0, 'original_pe' => 1, 'original_ywe' => 0,
             ]),
             new GoldInventory([
@@ -623,7 +736,8 @@ final class ProjectValidationFeatureTest extends TestCase
                 'original_pe' => 1, 'original_ywe' => 0,
             ]),
             new GoldInventory([
-                'id' => 'gold-legacy-density', 'item_category' => 'Master Earlier', 'density' => 'Unknown Alloy',
+                'id' => 'gold-legacy-density', 'item_category_id' => $masterEarlier->id,
+                'item_category' => 'Master Earlier', 'density' => 'Unknown Alloy',
                 'density_prefix' => '14', 'opening_qty' => 1, 'original_kyat' => 0,
                 'original_pe' => 1, 'original_ywe' => 0,
             ]),
@@ -636,6 +750,127 @@ final class ProjectValidationFeatureTest extends TestCase
         self::assertTrue($legacyDensityColumn['unmapped']);
         self::assertSame(3.0, $gold['grand_total']['total']['qty']);
         self::assertSame(1.0, $gold['grand_total']['groups']['__legacy_unmapped_density__']['qty']);
+    }
+
+    public function test_fk_backed_reports_follow_master_renames_without_mutating_financial_snapshots(): void
+    {
+        if (! Schema::hasColumn('fa_sr_item_categories', 'sort_order')) {
+            Schema::table('fa_sr_item_categories', function (Blueprint $table) {
+                $table->unsignedInteger('sort_order')->default(0);
+            });
+        }
+        $category = $this->insertCatalog('fa_sr_item_categories', 'Snapshot Category');
+        $density = $this->insertCatalog('fa_sr_densities', 'Snapshot Density', '15');
+        $smith = $this->insertCatalog('fa_sr_smith_names', 'Snapshot Smith');
+        $date = now()->toDateString();
+
+        $diamondRows = collect([
+            new DiamondInventory([
+                'id' => 'rename-diamond',
+                'item_category_id' => $category->id,
+                'item_category' => 'Snapshot Category',
+                'smith_id' => $smith->id,
+                'smith_name' => 'Snapshot Smith',
+                'item_group' => 'Diamond',
+                'opening_qty' => 1,
+                'original_price' => 10,
+            ]),
+        ]);
+        $platinumRows = collect([
+            new PlatinumInventory([
+                'id' => 'rename-platinum',
+                'item_category_id' => $category->id,
+                'item_category' => 'Snapshot Category',
+                'opening_qty' => 1,
+                'original_gram' => 2,
+            ]),
+        ]);
+        $goldRows = collect([
+            new GoldInventory([
+                'id' => 'rename-gold',
+                'item_category_id' => $category->id,
+                'item_category' => 'Snapshot Category',
+                'density_id' => $density->id,
+                'density' => 'Snapshot Density',
+                'density_prefix' => '15',
+                'opening_qty' => 1,
+                'original_kyat' => 0,
+                'original_pe' => 1,
+                'original_ywe' => 0,
+            ]),
+        ]);
+
+        Schema::create('fa_sr_sales_invoices', function (Blueprint $table) {
+            $table->uuid('id')->primary();
+            $table->uuid('organization_id');
+            $table->string('invoice_no', 60);
+            $table->string('item_code', 120);
+            $table->string('item_category', 120)->nullable();
+            $table->string('density', 120)->nullable();
+            $table->text('descriptions')->nullable();
+        });
+        Schema::table('fa_sr_ledger_entries', function (Blueprint $table) {
+            $table->string('product_code_ref', 160)->nullable();
+            $table->text('remark')->nullable();
+        });
+        $invoiceId = (string) \Illuminate\Support\Str::uuid();
+        DB::table('fa_sr_sales_invoices')->insert([
+            'id' => $invoiceId,
+            'organization_id' => $this->orgA,
+            'invoice_no' => 'SNAPSHOT-1',
+            'item_code' => 'SNAPSHOT-ITEM',
+            'item_category' => 'Snapshot Category',
+            'density' => 'Snapshot Density',
+            'descriptions' => 'Snapshot Smith',
+        ]);
+        $ledgerId = (string) \Illuminate\Support\Str::uuid();
+        DB::table('fa_sr_ledger_entries')->insert([
+            'id' => $ledgerId,
+            'organization_id' => $this->orgA,
+            'source_type' => 'sale_invoice',
+            'source_id' => $invoiceId,
+            'product_code_ref' => 'SNAPSHOT-ITEM',
+            'remark' => 'Snapshot Category | Snapshot Density | Snapshot Smith',
+        ]);
+
+        DB::table('fa_sr_item_categories')->where('id', $category->id)->update(['name' => 'Renamed Category']);
+        DB::table('fa_sr_densities')->where('id', $density->id)->update(['name' => 'Renamed Density']);
+        DB::table('fa_sr_smith_names')->where('id', $smith->id)->update(['name' => 'Renamed Smith']);
+
+        $diamond = $this->invokePrivate(app(DiamondReportController::class), 'buildBalance', [
+            'rows' => $diamondRows, 'movements' => collect(), 'date' => $date,
+        ]);
+        self::assertSame(['Renamed Category'], array_column($diamond['rows'], 'category'));
+
+        $platinum = $this->invokePrivate(app(PlatinumReportController::class), 'buildBalance', [
+            'rows' => $platinumRows, 'movements' => collect(), 'date' => $date, 'gram_price' => 1,
+        ]);
+        self::assertSame(['Renamed Category'], array_column($platinum['rows'], 'category'));
+
+        $gold = $this->invokePrivate(app(GoldReportController::class), 'buildBalance', [
+            'rows' => $goldRows, 'movements' => collect(), 'date' => $date, 'org' => $this->orgA,
+        ]);
+        self::assertSame(['Renamed Category'], array_column($gold['rows'], 'category'));
+        $densityColumn = collect($gold['density_columns'])->firstWhere('key', 'density:'.$density->id);
+        self::assertSame('Renamed Density', $densityColumn['label']);
+
+        $resolvedSmith = app(App\Modules\FaSr\Support\InventoryMasterData::class)->resolveActiveRow(
+            $this->orgA,
+            'diamond',
+            'smith_name',
+            $smith->id,
+            'Snapshot Smith',
+        );
+        self::assertSame('Renamed Smith', $resolvedSmith?->name);
+
+        self::assertSame('Snapshot Category', DB::table('fa_sr_sales_invoices')->where('id', $invoiceId)->value('item_category'));
+        self::assertSame('Snapshot Density', DB::table('fa_sr_sales_invoices')->where('id', $invoiceId)->value('density'));
+        self::assertSame(
+            'Snapshot Category | Snapshot Density | Snapshot Smith',
+            DB::table('fa_sr_ledger_entries')->where('id', $ledgerId)->value('remark'),
+        );
+        self::assertFalse(Schema::hasColumn('fa_sr_sales_invoices', 'item_category_id'));
+        self::assertFalse(Schema::hasColumn('fa_sr_ledger_entries', 'item_category_id'));
     }
 
     public function test_journal_rejects_missing_and_foreign_coa_ids_and_accepts_org_account_ids(): void

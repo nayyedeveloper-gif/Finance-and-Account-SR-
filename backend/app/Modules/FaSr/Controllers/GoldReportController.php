@@ -66,13 +66,8 @@ class GoldReportController extends Controller
 
     private const EMPTY_MESSAGE = 'No data found for the selected branch and date range.';
 
-    /** @var array<string, object> */
-    private array $densityMastersByName = [];
-
-    private bool $densityMastersLoaded = false;
-
     /** @var array<string, string> */
-    private array $categoryLabelByNormalized = [];
+    private array $categoryLabelById = [];
 
     public function __construct(
         private OrganizationContext $context,
@@ -354,9 +349,13 @@ class GoldReportController extends Controller
      */
     private function densityPe(GoldInventory $row): float
     {
-        $master = $this->densityMasterForName((string) ($row->density ?? ''));
+        $master = $this->densityMasterForRow($row);
         if ($master) {
             return $this->parseDensityPe((string) ($master->prefix ?? ''), (string) $master->name);
+        }
+
+        if ($row->density_id !== null) {
+            return 0.0;
         }
 
         return $this->parseDensityPe((string) ($row->density_prefix ?? ''), (string) ($row->density ?? ''));
@@ -400,13 +399,15 @@ class GoldReportController extends Controller
 
     private function densityKey(GoldInventory $row): string
     {
-        $label = trim((string) ($row->density ?? ''));
-        if ($label === '') {
+        $master = $this->densityMasterForRow($row);
+        if ($master) {
+            return 'density:'.(string) $master->id;
+        }
+        if ($row->density_id !== null) {
             return '';
         }
-        $master = $this->densityMasterForName($label);
 
-        return $master ? 'density:'.(string) $master->id : self::LEGACY_DENSITY_KEY;
+        return trim((string) ($row->density ?? '')) === '' ? '' : self::LEGACY_DENSITY_KEY;
     }
 
     /** @return array<int, object> */
@@ -427,36 +428,18 @@ class GoldReportController extends Controller
             return strcmp((string) $a->name, (string) $b->name);
         });
 
-        $unique = [];
-        $seen = [];
-        foreach ($masters as $master) {
-            $key = $this->masterData->normalize((string) $master->name);
-            if (isset($seen[$key])) {
-                continue;
-            }
-            $seen[$key] = true;
-            $unique[] = $master;
-        }
-
-        return $unique;
+        return $masters;
     }
 
-    private function densityMasterForName(string $name): ?object
+    private function densityMasterForRow(GoldInventory $row): ?object
     {
-        if (! $this->densityMastersLoaded) {
-            $this->densityMastersByName = [];
-            foreach ($this->masterData->activeRows(
-                (string) $this->context->organizationId(),
-                'gold',
-                'density',
-            ) as $master) {
-                $key = $this->masterData->normalize((string) $master->name);
-                $this->densityMastersByName[$key] ??= $master;
-            }
-            $this->densityMastersLoaded = true;
-        }
-
-        return $this->densityMastersByName[$this->masterData->normalize(trim($name))] ?? null;
+        return $this->masterData->resolveActiveRow(
+            (string) $this->context->organizationId(),
+            'gold',
+            'density',
+            $row->density_id,
+            $row->density,
+        );
     }
 
     /** Report-3 cells: Qty + decomposed K/P/Y + Gram. */
@@ -478,23 +461,35 @@ class GoldReportController extends Controller
     {
         $organizationId = (string) $this->context->organizationId();
         $order = [];
-        $this->categoryLabelByNormalized = [];
+        $this->categoryLabelById = [];
         foreach ($this->masterData->activeRows($organizationId, 'gold', 'item_category') as $master) {
-            $label = (string) $master->name;
-            $key = $this->masterData->normalize($label);
-            if (isset($this->categoryLabelByNormalized[$key])) {
+            $id = (string) $master->id;
+            if (isset($this->categoryLabelById[$id])) {
                 continue;
             }
-            $order[] = $label;
-            $this->categoryLabelByNormalized[$key] = $label;
+            $order[] = $id;
+            $this->categoryLabelById[$id] = (string) $master->name;
         }
 
         return $order;
     }
 
-    private function categoryForRow(mixed $value): ?string
+    private function categoryLabel(string $id): string
     {
-        return $this->categoryLabelByNormalized[$this->masterData->normalize(trim((string) $value))] ?? null;
+        return $this->categoryLabelById[$id] ?? '';
+    }
+
+    private function categoryForRow(GoldInventory $row): ?string
+    {
+        $master = $this->masterData->resolveActiveRow(
+            (string) $this->context->organizationId(),
+            'gold',
+            'item_category',
+            $row->item_category_id,
+            $row->item_category,
+        );
+
+        return $master ? (string) $master->id : null;
     }
 
     private function kpis(array $ctx): array
@@ -548,10 +543,10 @@ class GoldReportController extends Controller
         $cats = $this->categoryOrder();
         $rows = [];
 
-        foreach ($cats as $cat) {
+        foreach ($cats as $categoryId) {
             $buckets = array_map(fn () => ['qty' => 0.0, 'amount' => 0.0], self::TIERS);
             foreach ($ctx['rows'] as $row) {
-                if ($this->categoryForRow($row->item_category) !== $cat) {
+                if ($this->categoryForRow($row) !== $categoryId) {
                     continue;
                 }
                 $bal = $this->balanceAsOf($row, $ctx['movements'], $ctx['date']);
@@ -571,7 +566,7 @@ class GoldReportController extends Controller
                 }
             }
             $rows[] = [
-                'category' => $cat,
+                'category' => $this->categoryLabel($categoryId),
                 'buckets' => $buckets,
                 'total_qty' => array_sum(array_column($buckets, 'qty')),
                 'total_amount' => array_sum(array_column($buckets, 'amount')),
@@ -642,24 +637,24 @@ class GoldReportController extends Controller
 
         $qtyRows = [];
         $gramRows = [];
-        foreach ($cats as $cat) {
-            $meta = ['category' => $cat];
-            $qtyRows[$cat] = $meta + $blank();
-            $gramRows[$cat] = $meta + $blank();
+        foreach ($cats as $categoryId) {
+            $meta = ['category' => $this->categoryLabel($categoryId)];
+            $qtyRows[$categoryId] = $meta + $blank();
+            $gramRows[$categoryId] = $meta + $blank();
         }
 
         foreach ($ctx['rows'] as $row) {
-            $cat = $this->categoryForRow($row->item_category);
-            if ($cat === null || ! isset($qtyRows[$cat])) {
+            $categoryId = $this->categoryForRow($row);
+            if ($categoryId === null || ! isset($qtyRows[$categoryId])) {
                 continue;
             }
             $open = $this->balanceAsOf($row, $ctx['movements'], $ctx['prev_date']);
             $close = $this->balanceAsOf($row, $ctx['movements'], $ctx['to_date'] ?? $ctx['date']);
             $g = $this->updateGram($row);
-            $qtyRows[$cat]['opening'] += $open;
-            $qtyRows[$cat]['closing'] += $close;
-            $gramRows[$cat]['opening'] += $open * $g;
-            $gramRows[$cat]['closing'] += $close * $g;
+            $qtyRows[$categoryId]['opening'] += $open;
+            $qtyRows[$categoryId]['closing'] += $close;
+            $gramRows[$categoryId]['opening'] += $open * $g;
+            $gramRows[$categoryId]['closing'] += $close * $g;
         }
 
         foreach ($dayMovements as $m) {
@@ -667,8 +662,8 @@ class GoldReportController extends Controller
             if (! $inv) {
                 continue;
             }
-            $cat = $this->categoryForRow($inv->item_category);
-            if ($cat === null || ! isset($qtyRows[$cat])) {
+            $categoryId = $this->categoryForRow($inv);
+            if ($categoryId === null || ! isset($qtyRows[$categoryId])) {
                 continue;
             }
             $qty = (float) $m->quantity;
@@ -676,25 +671,25 @@ class GoldReportController extends Controller
             $shop = $this->movementShopLabel($m, $rowsById, $dayMovements, $labels);
 
             if (in_array($m->movement_type, ['purchase', 'transfer_in'], true) && $shop !== null) {
-                $qtyRows[$cat]['purchase'][$shop] = ($qtyRows[$cat]['purchase'][$shop] ?? 0) + $qty;
-                $qtyRows[$cat]['total_purchase'] += $qty;
-                $gramRows[$cat]['purchase'][$shop] = ($gramRows[$cat]['purchase'][$shop] ?? 0) + $gram;
-                $gramRows[$cat]['total_purchase'] += $gram;
+                $qtyRows[$categoryId]['purchase'][$shop] = ($qtyRows[$categoryId]['purchase'][$shop] ?? 0) + $qty;
+                $qtyRows[$categoryId]['total_purchase'] += $qty;
+                $gramRows[$categoryId]['purchase'][$shop] = ($gramRows[$categoryId]['purchase'][$shop] ?? 0) + $gram;
+                $gramRows[$categoryId]['total_purchase'] += $gram;
             } elseif ($m->movement_type === 'transfer_out' && $shop !== null) {
-                $qtyRows[$cat]['sale'][$shop] = ($qtyRows[$cat]['sale'][$shop] ?? 0) + $qty;
-                $qtyRows[$cat]['total_sale'] += $qty;
-                $gramRows[$cat]['sale'][$shop] = ($gramRows[$cat]['sale'][$shop] ?? 0) + $gram;
-                $gramRows[$cat]['total_sale'] += $gram;
+                $qtyRows[$categoryId]['sale'][$shop] = ($qtyRows[$categoryId]['sale'][$shop] ?? 0) + $qty;
+                $qtyRows[$categoryId]['total_sale'] += $qty;
+                $gramRows[$categoryId]['sale'][$shop] = ($gramRows[$categoryId]['sale'][$shop] ?? 0) + $gram;
+                $gramRows[$categoryId]['total_sale'] += $gram;
             } elseif ($m->movement_type === 'sale') {
                 if ($this->isMelting($m)) {
-                    $qtyRows[$cat]['melting'] += $qty;
-                    $gramRows[$cat]['melting'] += $gram;
+                    $qtyRows[$categoryId]['melting'] += $qty;
+                    $gramRows[$categoryId]['melting'] += $gram;
                 } elseif ($this->isRecreation($m)) {
-                    $qtyRows[$cat]['recreation'] += $qty;
-                    $gramRows[$cat]['recreation'] += $gram;
+                    $qtyRows[$categoryId]['recreation'] += $qty;
+                    $gramRows[$categoryId]['recreation'] += $gram;
                 } else {
-                    $qtyRows[$cat]['sold'] += $qty;
-                    $gramRows[$cat]['sold'] += $gram;
+                    $qtyRows[$categoryId]['sold'] += $qty;
+                    $gramRows[$categoryId]['sold'] += $gram;
                 }
             }
         }
@@ -889,7 +884,7 @@ class GoldReportController extends Controller
 
         $legacyDensityLabels = [];
         foreach ($ctx['rows'] as $row) {
-            if ($this->categoryForRow($row->item_category) !== null
+            if ($this->categoryForRow($row) !== null
                 && trim((string) ($row->density ?? '')) !== ''
                 && $this->densityKey($row) === self::LEGACY_DENSITY_KEY) {
                 $legacyDensityLabels[$this->masterData->normalize((string) $row->density)] = trim((string) $row->density);
@@ -916,12 +911,12 @@ class GoldReportController extends Controller
         };
 
         $rows = [];
-        foreach ($cats as $cat) {
+        foreach ($cats as $categoryId) {
             $groups = $blankGroups();
             $totalQty = 0.0;
             $totalGram16 = 0.0;
             foreach ($ctx['rows'] as $row) {
-                if ($this->categoryForRow($row->item_category) !== $cat) {
+                if ($this->categoryForRow($row) !== $categoryId) {
                     continue;
                 }
                 $bal = $this->balanceAsOf($row, $ctx['movements'], $ctx['date']);
@@ -944,7 +939,7 @@ class GoldReportController extends Controller
                 $cells[$key] = $this->weightCells($g['qty'], $g['gram']);
             }
             $rows[] = [
-                'category' => $cat,
+                'category' => $this->categoryLabel($categoryId),
                 'groups' => $cells,
                 'total' => $this->weightCells($totalQty, $totalGram16),
             ];
@@ -954,7 +949,7 @@ class GoldReportController extends Controller
         $grandQty = 0.0;
         $grandGram16 = 0.0;
         foreach ($ctx['rows'] as $row) {
-            if ($this->categoryForRow($row->item_category) === null) {
+            if ($this->categoryForRow($row) === null) {
                 continue;
             }
             $bal = $this->balanceAsOf($row, $ctx['movements'], $ctx['date']);

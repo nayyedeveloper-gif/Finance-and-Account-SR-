@@ -14,6 +14,7 @@ return Application::configure(basePath: dirname(__DIR__))
     )
     ->withCommands([
         \App\Console\Commands\AuditUnmappedInventoryMasterData::class,
+        \App\Console\Commands\BackfillInventoryMasterDataIds::class,
     ])
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->alias([

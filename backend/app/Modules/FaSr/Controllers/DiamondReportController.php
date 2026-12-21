@@ -52,7 +52,7 @@ class DiamondReportController extends Controller
     private const EMPTY_MESSAGE = 'No data found for the selected branch and date range.';
 
     /** @var array<string, string> */
-    private array $categoryLabelByNormalized = [];
+    private array $categoryLabelById = [];
 
     public function __construct(
         private OrganizationContext $context,
@@ -329,23 +329,35 @@ class DiamondReportController extends Controller
     {
         $organizationId = (string) $this->context->organizationId();
         $order = [];
-        $this->categoryLabelByNormalized = [];
+        $this->categoryLabelById = [];
         foreach ($this->masterData->activeRows($organizationId, 'diamond', 'item_category') as $master) {
-            $label = (string) $master->name;
-            $key = $this->masterData->normalize($label);
-            if (isset($this->categoryLabelByNormalized[$key])) {
+            $id = (string) $master->id;
+            if (isset($this->categoryLabelById[$id])) {
                 continue;
             }
-            $order[] = $label;
-            $this->categoryLabelByNormalized[$key] = $label;
+            $order[] = $id;
+            $this->categoryLabelById[$id] = (string) $master->name;
         }
 
         return $order;
     }
 
-    private function categoryForRow(mixed $value): ?string
+    private function categoryLabel(string $id): string
     {
-        return $this->categoryLabelByNormalized[$this->masterData->normalize(trim((string) $value))] ?? null;
+        return $this->categoryLabelById[$id] ?? '';
+    }
+
+    private function categoryForRow(DiamondInventory $row): ?string
+    {
+        $master = $this->masterData->resolveActiveRow(
+            (string) $this->context->organizationId(),
+            'diamond',
+            'item_category',
+            $row->item_category_id,
+            $row->item_category,
+        );
+
+        return $master ? (string) $master->id : null;
     }
 
     /* ------------------------------------------------------------------ */
@@ -409,10 +421,10 @@ class DiamondReportController extends Controller
         $cats = $this->categoryOrder();
         $rows = [];
 
-        foreach ($cats as $cat) {
+        foreach ($cats as $categoryId) {
             $buckets = array_map(fn () => ['qty' => 0.0, 'amount' => 0.0], self::TIERS);
             foreach ($ctx['rows'] as $row) {
-                if ($this->categoryForRow($row->item_category) !== $cat) {
+                if ($this->categoryForRow($row) !== $categoryId) {
                     continue;
                 }
                 $bal = $this->balanceAsOf($row, $ctx['movements'], $ctx['date']);
@@ -431,7 +443,7 @@ class DiamondReportController extends Controller
                 }
             }
             $rows[] = [
-                'category' => $cat,
+                'category' => $this->categoryLabel($categoryId),
                 'buckets' => $buckets,
                 'total_qty' => array_sum(array_column($buckets, 'qty')),
                 'total_amount' => array_sum(array_column($buckets, 'amount')),
@@ -506,23 +518,24 @@ class DiamondReportController extends Controller
 
         $qtyRows = [];
         $amtRows = [];
-        foreach ($cats as $cat) {
-            $qtyRows[$cat] = ['category' => $cat] + $blank();
-            $amtRows[$cat] = ['category' => $cat] + $blank();
+        foreach ($cats as $categoryId) {
+            $category = $this->categoryLabel($categoryId);
+            $qtyRows[$categoryId] = ['category' => $category] + $blank();
+            $amtRows[$categoryId] = ['category' => $category] + $blank();
         }
 
         // Opening (strictly before from_date) + Closing (as of to_date) per category.
         foreach ($ctx['rows'] as $row) {
-            $cat = $this->categoryForRow($row->item_category);
-            if ($cat === null || ! isset($qtyRows[$cat])) {
+            $categoryId = $this->categoryForRow($row);
+            if ($categoryId === null || ! isset($qtyRows[$categoryId])) {
                 continue;
             }
             $open = $this->balanceAsOf($row, $ctx['movements'], $ctx['prev_date']);
             $close = $this->balanceAsOf($row, $ctx['movements'], $ctx['to_date'] ?? $ctx['date']);
-            $qtyRows[$cat]['opening'] += $open;
-            $qtyRows[$cat]['closing'] += $close;
-            $amtRows[$cat]['opening'] += $open * $this->rts($row);
-            $amtRows[$cat]['closing'] += $close * $this->rts($row);
+            $qtyRows[$categoryId]['opening'] += $open;
+            $qtyRows[$categoryId]['closing'] += $close;
+            $amtRows[$categoryId]['opening'] += $open * $this->rts($row);
+            $amtRows[$categoryId]['closing'] += $close * $this->rts($row);
         }
 
         // Range movements per category ([from_date, to_date]).
@@ -531,8 +544,8 @@ class DiamondReportController extends Controller
             if (! $inv) {
                 continue;
             }
-            $cat = $this->categoryForRow($inv->item_category);
-            if ($cat === null || ! isset($qtyRows[$cat])) {
+            $categoryId = $this->categoryForRow($inv);
+            if ($categoryId === null || ! isset($qtyRows[$categoryId])) {
                 continue;
             }
             $qty = (float) $m->quantity;
@@ -540,25 +553,25 @@ class DiamondReportController extends Controller
             $shop = $this->movementShopLabel($m, $rowsById, $dayMovements, $labels);
 
             if (in_array($m->movement_type, ['purchase', 'transfer_in'], true) && $shop !== null) {
-                $qtyRows[$cat]['purchase'][$shop] = ($qtyRows[$cat]['purchase'][$shop] ?? 0) + $qty;
-                $qtyRows[$cat]['total_purchase'] += $qty;
-                $amtRows[$cat]['purchase'][$shop] = ($amtRows[$cat]['purchase'][$shop] ?? 0) + $amt;
-                $amtRows[$cat]['total_purchase'] += $amt;
+                $qtyRows[$categoryId]['purchase'][$shop] = ($qtyRows[$categoryId]['purchase'][$shop] ?? 0) + $qty;
+                $qtyRows[$categoryId]['total_purchase'] += $qty;
+                $amtRows[$categoryId]['purchase'][$shop] = ($amtRows[$categoryId]['purchase'][$shop] ?? 0) + $amt;
+                $amtRows[$categoryId]['total_purchase'] += $amt;
             } elseif ($m->movement_type === 'transfer_out' && $shop !== null) {
-                $qtyRows[$cat]['sale'][$shop] = ($qtyRows[$cat]['sale'][$shop] ?? 0) + $qty;
-                $qtyRows[$cat]['total_sale'] += $qty;
-                $amtRows[$cat]['sale'][$shop] = ($amtRows[$cat]['sale'][$shop] ?? 0) + $amt;
-                $amtRows[$cat]['total_sale'] += $amt;
+                $qtyRows[$categoryId]['sale'][$shop] = ($qtyRows[$categoryId]['sale'][$shop] ?? 0) + $qty;
+                $qtyRows[$categoryId]['total_sale'] += $qty;
+                $amtRows[$categoryId]['sale'][$shop] = ($amtRows[$categoryId]['sale'][$shop] ?? 0) + $amt;
+                $amtRows[$categoryId]['total_sale'] += $amt;
             } elseif ($m->movement_type === 'sale') {
                 if ($this->isMelting($m)) {
-                    $qtyRows[$cat]['melting'] += $qty;
-                    $amtRows[$cat]['melting'] += $amt;
+                    $qtyRows[$categoryId]['melting'] += $qty;
+                    $amtRows[$categoryId]['melting'] += $amt;
                 } elseif ($this->isRecreation($m)) {
-                    $qtyRows[$cat]['recreation'] += $qty;
-                    $amtRows[$cat]['recreation'] += $amt;
+                    $qtyRows[$categoryId]['recreation'] += $qty;
+                    $amtRows[$categoryId]['recreation'] += $amt;
                 } else {
-                    $qtyRows[$cat]['sold'] += $qty;
-                    $amtRows[$cat]['sold'] += $amt;
+                    $qtyRows[$categoryId]['sold'] += $qty;
+                    $amtRows[$categoryId]['sold'] += $amt;
                 }
             }
         }
@@ -746,13 +759,13 @@ class DiamondReportController extends Controller
         $rows = [];
         $groups = ['diamond' => 'Diamond', 'gia' => 'Diamond (GIA)', 'gem' => 'Gem'];
 
-        foreach ($cats as $cat) {
-            $entry = ['category' => $cat];
+        foreach ($cats as $categoryId) {
+            $entry = ['category' => $this->categoryLabel($categoryId)];
             foreach ($groups as $k => $g) {
                 $entry[$k] = ['qty' => 0.0, 'amount' => 0.0];
             }
             foreach ($ctx['rows'] as $row) {
-                if ($this->categoryForRow($row->item_category) !== $cat) {
+                if ($this->categoryForRow($row) !== $categoryId) {
                     continue;
                 }
                 $bal = $this->balanceAsOf($row, $ctx['movements'], $ctx['date']);

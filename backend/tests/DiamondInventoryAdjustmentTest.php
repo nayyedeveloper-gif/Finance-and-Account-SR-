@@ -93,6 +93,7 @@ final class DiamondInventoryAdjustmentTest extends TestCase
             }
             DB::table($table)->insert($catalogRow);
         }
+        (require __DIR__.'/../app/Modules/FaSr/Migrations/2026_12_30_000001_add_master_data_foreign_keys_to_inventory_tables.php')->up();
         $context = new OrganizationContext;
         $context->setOrganizationId('org-a');
         app()->instance(OrganizationContext::class, $context);

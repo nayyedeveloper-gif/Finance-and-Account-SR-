@@ -186,14 +186,17 @@ class DiamondInventoryController extends Controller
         $validated = app(InventoryMasterData::class)->canonicalize($orgId, 'diamond', $validated);
         $validated = $this->syncBranchFields($orgId, $validated);
         $validated = $this->syncStockBranchFields($orgId, $validated, true);
-        $maxSort = (int) $this->orgQuery()->max('sort_order');
+        $row = DB::transaction(function () use ($validated, $orgId) {
+            $maxSort = (int) $this->orgQuery()->max('sort_order');
+            $row = DiamondInventory::create([
+                ...$validated,
+                'organization_id' => $orgId,
+                'sort_order' => $validated['sort_order'] ?? ($maxSort + 10),
+            ]);
+            $this->syncImportedAdjustment($orgId, $row, $validated);
 
-        $row = DiamondInventory::create([
-            ...$validated,
-            'organization_id' => $orgId,
-            'sort_order' => $validated['sort_order'] ?? ($maxSort + 10),
-        ]);
-        $this->syncImportedAdjustment($orgId, $row, $validated);
+            return $row;
+        });
 
         return response()->json([
             'success' => true,
@@ -217,8 +220,10 @@ class DiamondInventoryController extends Controller
         $validated = app(InventoryMasterData::class)->canonicalize($orgId, 'diamond', $validated);
         $validated = $this->syncBranchFields($orgId, $validated);
         $validated = $this->syncStockBranchFields($orgId, $validated, false);
-        $row->update($validated);
-        $this->syncImportedAdjustment($orgId, $row, $validated);
+        DB::transaction(function () use ($row, $validated, $orgId): void {
+            $row->update($validated);
+            $this->syncImportedAdjustment($orgId, $row, $validated);
+        });
 
         return response()->json([
             'success' => true,
@@ -806,8 +811,10 @@ class DiamondInventoryController extends Controller
 
             $maxSort = (int) $this->orgQuery()->max('sort_order');
             $attrs = $source->only([
-                'item_code', 'item_group', 'item_type', 'item_category', 'item_name',
-                'density', 'density_prefix', 'production_type', 'smith_name',
+                'item_code', 'item_group', 'item_type', 'item_type_id',
+                'item_category', 'item_category_id', 'item_name',
+                'density', 'density_id', 'density_prefix',
+                'production_type', 'production_type_id', 'smith_name', 'smith_id',
                 'every_long_string_ring', 'diamond_qty', 'gem_qty', 'diamond_carat',
                 'gem_carat', 'total_gram',
             ]);

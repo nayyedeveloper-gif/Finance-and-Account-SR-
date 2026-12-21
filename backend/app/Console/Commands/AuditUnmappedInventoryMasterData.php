@@ -24,13 +24,19 @@ class AuditUnmappedInventoryMasterData extends Command
                 continue;
             }
 
-            foreach ($masterData->fields($metal) as $field => $_config) {
+            foreach ($masterData->fields($metal) as $field => $config) {
                 if (! Schema::hasColumn($inventoryTable, $field)) {
                     continue;
                 }
+                $foreignKey = $config['foreign_key'] ?? null;
+                $hasForeignKey = $foreignKey && Schema::hasColumn($inventoryTable, $foreignKey);
 
                 $query = DB::table($inventoryTable)
-                    ->select('organization_id', $field)
+                    ->select(['organization_id', $field]);
+                if ($hasForeignKey) {
+                    $query->addSelect($foreignKey);
+                }
+                $query
                     ->selectRaw('COUNT(*) as row_count')
                     ->whereNotNull($field)
                     ->where($field, '!=', '');
@@ -41,9 +47,24 @@ class AuditUnmappedInventoryMasterData extends Command
                     $query->where('organization_id', $organizationId);
                 }
 
-                foreach ($query->groupBy('organization_id', $field)->orderBy($field)->get() as $row) {
+                $groupBy = ['organization_id', $field];
+                if ($hasForeignKey) {
+                    $groupBy[] = $foreignKey;
+                }
+
+                foreach ($query->groupBy($groupBy)->orderBy($field)->get() as $row) {
                     $value = trim((string) $row->{$field});
-                    if ($value === '' || $masterData->isKnown(
+                    $linkedMasterIsActive = $hasForeignKey
+                        && $row->{$foreignKey} !== null
+                        && $masterData->resolveActiveRow(
+                            (string) $row->organization_id,
+                            $metal,
+                            $field,
+                            $row->{$foreignKey},
+                            null,
+                        ) !== null;
+                    $canFallbackToString = ! $hasForeignKey || $row->{$foreignKey} === null;
+                    if ($value === '' || $linkedMasterIsActive || $canFallbackToString && $masterData->isKnown(
                         (string) $row->organization_id,
                         $metal,
                         $field,
