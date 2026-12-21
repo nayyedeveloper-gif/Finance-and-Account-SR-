@@ -32,6 +32,11 @@ import {
   normalizePhone,
   PHONE_CHARS,
 } from "@/modules/fa-sr/components/sales-invoice-model";
+import { assessPhone } from "@/modules/fa-sr/phone";
+import {
+  PhoneHelper,
+  PhoneOverrideCheck,
+} from "@/modules/fa-sr/components/phone-field";
 import type {
   FaSrBranch,
   FaSrPurchaseJewelleryType,
@@ -339,6 +344,7 @@ export function PurchaseVoucherDrawer({ request, onClose, onSaved }: Props) {
   const [dirty, setDirty] = useState(false);
   const [confirmDiscard, setConfirmDiscard] = useState(false);
   const [ferrs, setFerrs] = useState<Record<string, string>>({});
+  const [phoneOverride, setPhoneOverride] = useState(false);
   const ferr = (k: string) => ferrs[k];
   const lastLookupRef = useRef<string>("");
   const [nrc, setNrc] = useState<NrcParts>({ state: "", township: "", citizenship: "", digits: "" });
@@ -513,6 +519,7 @@ export function PurchaseVoucherDrawer({ request, onClose, onSaved }: Props) {
     } else {
       setDraft(null);
     }
+    setPhoneOverride(false);
   }, [rendered, request?.id, request?.mode, request?.metal, lockedBranchId]);
 
   // Staff: Return / Return Old / Repurchase always post at their shop.
@@ -527,6 +534,7 @@ export function PurchaseVoucherDrawer({ request, onClose, onSaved }: Props) {
       const next = fromApi(row);
       setDraft(next);
       syncNrc(next.nrc_no);
+      setPhoneOverride(assessPhone(next.phone_no) === "unusual");
     }
   }, [rendered, isNew, row, draft]);
 
@@ -652,7 +660,7 @@ export function PurchaseVoucherDrawer({ request, onClose, onSaved }: Props) {
 
   const save = async () => {
     if (!draft || !dv) return;
-    const errors = validateDraft(draft, dv);
+    const errors = validateDraft(draft, dv, phoneOverride);
     setFerrs(errors);
     if (Object.keys(errors).length) {
       scrollToFirstError(errors);
@@ -1927,19 +1935,28 @@ export function PurchaseVoucherDrawer({ request, onClose, onSaved }: Props) {
                     </div>
                     <Field label="ဖုန်းနံမှတ်" required errKey="phone_no" error={ferr("phone_no")}>
                       {editable ? (
-                        <Input
-                          className={cn(inputCls, ferr("phone_no") && errCls)}
-                          value={draft.phone_no ?? ""}
-                          onChange={(e) =>
-                            patch({
-                              phone_no:
-                                e.target.value.replace(PHONE_CHARS, "") || null,
-                            })
-                          }
-                          onBlur={(e) =>
-                            patch({ phone_no: normalizePhone(e.target.value) })
-                          }
-                        />
+                        <>
+                          <Input
+                            className={cn(inputCls, ferr("phone_no") && errCls)}
+                            value={draft.phone_no ?? ""}
+                            onChange={(e) =>
+                              patch({
+                                phone_no:
+                                  e.target.value.replace(PHONE_CHARS, "") || null,
+                              })
+                            }
+                            onBlur={(e) =>
+                              patch({ phone_no: normalizePhone(e.target.value) })
+                            }
+                          />
+                          <PhoneHelper />
+                          {assessPhone(draft.phone_no) === "unusual" ? (
+                            <PhoneOverrideCheck
+                              checked={phoneOverride}
+                              onChange={setPhoneOverride}
+                            />
+                          ) : null}
+                        </>
                       ) : (
                         <ReadOnly value={draft.phone_no} />
                       )}

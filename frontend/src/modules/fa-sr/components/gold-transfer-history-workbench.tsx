@@ -130,6 +130,26 @@ export function GoldTransferHistoryWorkbench() {
     }
   };
 
+  const filtersActive =
+    draftSearch.trim() !== "" ||
+    fromBranchKey !== ALL_BRANCHES ||
+    toBranchKey !== ALL_BRANCHES ||
+    direction !== "all" ||
+    fromDate !== "" ||
+    toDate !== "" ||
+    statusKey !== ALL_STATUSES;
+
+  const resetFilters = () => {
+    setDraftSearch("");
+    setSearch("");
+    setFromBranchKey(ALL_BRANCHES);
+    setToBranchKey(ALL_BRANCHES);
+    setDirection("all");
+    setFromDate("");
+    setToDate("");
+    setStatusKey(ALL_STATUSES);
+  };
+
   const activeFromBranch =
     !isBranchLocked && fromBranchKey !== ALL_BRANCHES
       ? fromBranchKey.startsWith("name:")
@@ -477,11 +497,22 @@ export function GoldTransferHistoryWorkbench() {
               </button>
             ))}
           </div>
-          <p className="self-center whitespace-nowrap text-xs text-slate-500 dark:text-slate-400">
-            {loading && !rows.length
-              ? t("faSr.searching")
-              : t("faSr.filterFoundCount", { count: rows.length })}
-          </p>
+          <div className="flex items-center gap-3 self-center">
+            <p className="whitespace-nowrap text-xs text-slate-500 dark:text-slate-400">
+              {loading && !rows.length
+                ? t("faSr.searching")
+                : t("faSr.filterFoundCount", { count: rows.length })}
+            </p>
+            {filtersActive ? (
+              <button
+                type="button"
+                onClick={resetFilters}
+                className="text-xs font-medium text-muted-foreground underline-offset-2 hover:text-foreground hover:underline"
+              >
+                {t("common.clearFilters")}
+              </button>
+            ) : null}
+          </div>
         </div>
       </FilterBar>
 

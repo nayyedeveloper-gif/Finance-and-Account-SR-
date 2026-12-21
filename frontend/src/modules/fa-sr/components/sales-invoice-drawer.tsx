@@ -55,6 +55,11 @@ import {
   withMetalComputed,
   withPlatinumWeights,
 } from "@/modules/fa-sr/components/sales-invoice-model";
+import { assessPhone } from "@/modules/fa-sr/phone";
+import {
+  PhoneHelper,
+  PhoneOverrideCheck,
+} from "@/modules/fa-sr/components/phone-field";
 import type { FaSrInvoiceMetal } from "@/modules/fa-sr/types";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -210,7 +215,13 @@ export function SalesInvoiceDrawer({ request, onClose, onSaved }: Props) {
   const [confirmDiscard, setConfirmDiscard] = useState(false);
   const [advanceReq, setAdvanceReq] = useState<SaleAdvanceDrawerRequest | null>(null);
   const [verrs, setVerrs] = useState<Record<string, string>>({});
+  const [phoneOverride, setPhoneOverride] = useState(false);
   const verr = (k: string) => verrs[k];
+
+  useEffect(() => {
+    setPhoneOverride(assessPhone(row?.customer_phone) === "unusual");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [row?.id]);
   const errCls = "border-rose-500 focus-visible:ring-rose-500/40";
   const scrollToFirstError = (errors: Record<string, string>) => {
     const first = Object.keys(errors)[0];
@@ -821,8 +832,17 @@ export function SalesInvoiceDrawer({ request, onClose, onSaved }: Props) {
     if (!row.book_type?.trim()) errors.book_type = trField("Enter the book type");
     if (!row.customer_name?.trim())
       errors.customer_name = trField("Enter the customer name (ဝယ်ယူသူအမည်)");
-    if (!row.customer_phone?.trim())
+    const phoneStatus = assessPhone(row.customer_phone);
+    if (phoneStatus === "empty")
       errors.customer_phone = trField("Enter the phone number (ဖုန်းနံမှတ်)");
+    else if (phoneStatus === "invalid")
+      errors.customer_phone = trField(
+        "Invalid phone number (e.g. 09xxxxxxxxx or +959xxxxxxxxx)",
+      );
+    else if (phoneStatus === "unusual" && !phoneOverride)
+      errors.customer_phone = trField(
+        "ဖုန်းနံပါတ်ပုံစံ ထူးဆန်းနေပါသည် — အတည်ပြုပါ",
+      );
     if (!row.item_code?.trim()) errors.item_code = trField("Select the item code");
     if (!(row.sale_reason?.normal?.on || row.sale_reason?.promotion?.on))
       errors.sale_reason = trField("Select an အကြောင်းအရာ option");
@@ -1334,19 +1354,28 @@ export function SalesInvoiceDrawer({ request, onClose, onSaved }: Props) {
                     </div>
                     <Field label={trField("ဖုန်းနံမှတ်")} required errKey="customer_phone" error={verr("customer_phone")}>
                       {editable ? (
-                        <Input
-                          className={cn(inputCls, verr("customer_phone") && errCls)}
-                          value={row.customer_phone ?? ""}
-                          onChange={(e) =>
-                            patch({
-                              customer_phone:
-                                e.target.value.replace(PHONE_CHARS, "") || null,
-                            })
-                          }
-                          onBlur={(e) =>
-                            patch({ customer_phone: normalizePhone(e.target.value) })
-                          }
-                        />
+                        <>
+                          <Input
+                            className={cn(inputCls, verr("customer_phone") && errCls)}
+                            value={row.customer_phone ?? ""}
+                            onChange={(e) =>
+                              patch({
+                                customer_phone:
+                                  e.target.value.replace(PHONE_CHARS, "") || null,
+                              })
+                            }
+                            onBlur={(e) =>
+                              patch({ customer_phone: normalizePhone(e.target.value) })
+                            }
+                          />
+                          <PhoneHelper />
+                          {assessPhone(row.customer_phone) === "unusual" ? (
+                            <PhoneOverrideCheck
+                              checked={phoneOverride}
+                              onChange={setPhoneOverride}
+                            />
+                          ) : null}
+                        </>
                       ) : (
                         <ReadOnly value={row.customer_phone} />
                       )}

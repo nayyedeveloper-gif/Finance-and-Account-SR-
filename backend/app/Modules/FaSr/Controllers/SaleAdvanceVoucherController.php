@@ -7,6 +7,7 @@ use App\Modules\FaSr\Models\SaleAdvanceRefund;
 use App\Modules\FaSr\Models\SaleAdvanceVoucher;
 use App\Modules\FaSr\Models\SalesInvoicePayment;
 use App\Modules\FaSr\Support\Nrc;
+use App\Modules\FaSr\Support\PhoneNumber;
 use App\Modules\FaSr\Support\SaleAdvanceService;
 use App\Modules\FaSr\Support\StaffEditWindow;
 use App\Modules\FaSr\Support\StaffStockBranch;
@@ -194,7 +195,7 @@ class SaleAdvanceVoucherController extends Controller
                 'branch_id' => $branchId,
                 'customer_name' => $this->importStr($row[4] ?? null, 160),
                 'nrc_no' => Nrc::normalizeBurmese($this->importStr($row[5] ?? null, 120)),
-                'phone' => $this->importStr($row[6] ?? null, 40),
+                'phone' => PhoneNumber::normalize($row[6] ?? null),
                 'township' => $this->importStr($row[7] ?? null, 120),
                 'region' => $this->importStr($row[8] ?? null, 120),
                 'address' => $this->importStr($row[9] ?? null, 1000),
@@ -385,7 +386,7 @@ class SaleAdvanceVoucherController extends Controller
         $row = $this->orgQuery()->findOrFail($id);
         StaffStockBranch::abortUnlessBranchAllowed($request, $row->branch_id);
         StaffEditWindow::assertEditable($request, $row->created_at);
-        [$validated, $lines] = $this->validatePayload($request, $orgId);
+        [$validated, $lines] = $this->validatePayload($request, $orgId, $row->phone);
 
         DB::transaction(function () use ($row, $validated, $lines, $orgId) {
             // Editing money lines is unsafe once the advance is in play.
@@ -626,8 +627,21 @@ class SaleAdvanceVoucherController extends Controller
     }
 
     /** @return array{0: array<string, mixed>, 1: array<int, array<string, mixed>>} */
-    private function validatePayload(Request $request, string $orgId): array
-    {
+    private function validatePayload(
+        Request $request,
+        string $orgId,
+        ?string $existingPhone = null,
+    ): array {
+        // Normalize before validation; an unchanged legacy value skips the
+        // format rule so historical rows stay editable.
+        $incomingPhone = PhoneNumber::normalize($request->input('phone'));
+        $phoneUnchanged = $existingPhone !== null
+            && $incomingPhone !== null
+            && $incomingPhone === PhoneNumber::normalize($existingPhone);
+        if ($request->exists('phone')) {
+            $request->merge(['phone' => $incomingPhone]);
+        }
+
         $validated = $request->validate([
             'coa_id' => ['required', 'string', Rule::in(['2003', '2037'])],
             'jewellery_type' => ['required', 'string', Rule::in(SaleAdvanceVoucher::JEWELLERY_TYPES)],
@@ -638,7 +652,10 @@ class SaleAdvanceVoucherController extends Controller
             ],
             'customer_name' => ['required', 'string', 'max:160'],
             'nrc_no' => ['nullable', 'string', 'max:120'],
-            'phone' => ['required', 'string', 'max:40'],
+            'phone' => array_filter([
+                'required', 'string', 'max:40',
+                $phoneUnchanged ? null : PhoneNumber::rule(),
+            ]),
             'township' => ['nullable', 'string', 'max:120'],
             'region' => ['nullable', 'string', 'max:120'],
             'address' => ['nullable', 'string', 'max:1000'],

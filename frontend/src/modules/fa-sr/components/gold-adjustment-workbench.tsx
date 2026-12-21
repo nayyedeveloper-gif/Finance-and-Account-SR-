@@ -114,6 +114,12 @@ export function GoldAdjustmentWorkbench() {
     const timer = window.setTimeout(() => setSearch(draftSearch.trim()), 300);
     return () => window.clearTimeout(timer);
   }, [draftSearch]);
+
+  const filtersActive = draftSearch.trim() !== "";
+  const resetFilters = () => {
+    setDraftSearch("");
+    setSearch("");
+  };
   const [rows, setRows] = useState<DraftRow[]>([]);
   const [drawerReq, setDrawerReq] = useState<AdjustmentDrawerRequest | null>(null);
   const [flashKey, setFlashKey] = useState<string | null>(null);
@@ -196,20 +202,31 @@ export function GoldAdjustmentWorkbench() {
       />
 
       <FilterBar>
-          <FilterField label={t("common.search")}>
-            <Input
-              id="pa-search"
-              placeholder={t("faSr.adjSearchPh")}
-              value={draftSearch}
-              onChange={(e) => setDraftSearch(e.target.value)}
-            />
-            <p className="text-xs text-muted-foreground">
-              {loading && !rows.length
-                ? t("common.loading")
-                : t("faSr.filterFoundCount", { count: rows.length })}
-            </p>
-          </FilterField>
-        </FilterBar>
+        <FilterField label={t("common.search")}>
+          <Input
+            id="pa-search"
+            placeholder={t("faSr.adjSearchPh")}
+            value={draftSearch}
+            onChange={(e) => setDraftSearch(e.target.value)}
+          />
+        </FilterField>
+        <div className="flex items-center justify-between gap-3 sm:col-span-2 lg:col-span-12">
+          <p className="text-xs text-muted-foreground">
+            {loading && !rows.length
+              ? t("common.loading")
+              : t("faSr.filterFoundCount", { count: rows.length })}
+          </p>
+          {filtersActive ? (
+            <button
+              type="button"
+              onClick={resetFilters}
+              className="text-xs font-medium text-muted-foreground underline-offset-2 hover:text-foreground hover:underline"
+            >
+              {t("common.clearFilters")}
+            </button>
+          ) : null}
+        </div>
+      </FilterBar>
 
       <Table
         className="min-w-[140rem] border-separate border-spacing-0"

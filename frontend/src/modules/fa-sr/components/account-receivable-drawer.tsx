@@ -20,8 +20,15 @@ import {
 import { SegmentedPillToggle } from "@/modules/fa-sr/components/segmented-pill-toggle";
 import {
   formatMoney,
+  normalizePhone,
   parseAmountInput,
+  PHONE_CHARS,
 } from "@/modules/fa-sr/components/sales-invoice-model";
+import { assessPhone } from "@/modules/fa-sr/phone";
+import {
+  PhoneHelper,
+  PhoneOverrideCheck,
+} from "@/modules/fa-sr/components/phone-field";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { SearchableSelect } from "@/components/ui/searchable-select";
@@ -231,6 +238,7 @@ export function AccountReceivableDrawer({ request, onClose, onSaved }: Props) {
       setDraft(null);
     }
     setDirty(false);
+    setPhoneOverride(false);
     const t = requestAnimationFrame(() => setVisible(true));
     return () => cancelAnimationFrame(t);
   }, [request, lockedBranchId]);
@@ -261,6 +269,7 @@ export function AccountReceivableDrawer({ request, onClose, onSaved }: Props) {
       manager: row.manager ?? "",
     });
     setDirty(false);
+    setPhoneOverride(assessPhone(row.phone_no) === "unusual");
   }, [row, arId]);
 
   useEffect(() => {
@@ -329,6 +338,7 @@ export function AccountReceivableDrawer({ request, onClose, onSaved }: Props) {
     );
 
   const [ferrs, setFerrs] = useState<Record<string, string>>({});
+  const [phoneOverride, setPhoneOverride] = useState(false);
   const ferr = (k: string) => ferrs[k];
   const errCls = "border-rose-500 focus-visible:ring-rose-500/40";
   const scrollToFirstError = (errors: Record<string, string>) => {
@@ -386,9 +396,20 @@ export function AccountReceivableDrawer({ request, onClose, onSaved }: Props) {
       toast.error("Credit Sale must be greater than zero");
       return;
     }
-    if (!invoiceLinked && !draft.phone_no?.trim()) {
-      toast.error("Phone No is required");
-      return;
+    if (!invoiceLinked) {
+      const phoneStatus = assessPhone(draft.phone_no);
+      if (phoneStatus === "empty") {
+        toast.error("Phone No is required");
+        return;
+      }
+      if (phoneStatus === "invalid") {
+        toast.error("Invalid phone number (e.g. 09xxxxxxxxx or +959xxxxxxxxx)");
+        return;
+      }
+      if (phoneStatus === "unusual" && !phoneOverride) {
+        toast.error("ဖုန်းနံပါတ်ပုံစံ ထူးဆန်းနေပါသည် — အတည်ပြုပါ");
+        return;
+      }
     }
     setBusy(true);
     try {
@@ -721,11 +742,28 @@ export function AccountReceivableDrawer({ request, onClose, onSaved }: Props) {
                   </Field>
                   <Field label={trField("Phone No")} required={!invoiceLinked}>
                     {editable && !invoiceLinked ? (
-                      <Input
-                        className={inputCls}
-                        value={draft.phone_no ?? ""}
-                        onChange={(e) => patch({ phone_no: e.target.value })}
-                      />
+                      <>
+                        <Input
+                          className={inputCls}
+                          value={draft.phone_no ?? ""}
+                          onChange={(e) =>
+                            patch({
+                              phone_no:
+                                e.target.value.replace(PHONE_CHARS, "") || null,
+                            })
+                          }
+                          onBlur={(e) =>
+                            patch({ phone_no: normalizePhone(e.target.value) })
+                          }
+                        />
+                        <PhoneHelper />
+                        {assessPhone(draft.phone_no) === "unusual" ? (
+                          <PhoneOverrideCheck
+                            checked={phoneOverride}
+                            onChange={setPhoneOverride}
+                          />
+                        ) : null}
+                      </>
                     ) : (
                       <ReadOnly value={row?.phone_no} />
                     )}

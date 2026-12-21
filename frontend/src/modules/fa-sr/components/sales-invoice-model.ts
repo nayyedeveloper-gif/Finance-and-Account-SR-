@@ -1,5 +1,6 @@
 import { decompose } from "@/modules/fa-sr/components/gold-adjustment-model";
-import { normalizeBurmeseNrc, toEnDigits } from "@/modules/fa-sr/nrc-data";
+import { normalizeBurmeseNrc } from "@/modules/fa-sr/nrc-data";
+import { normalizePhone, PHONE_CHARS } from "@/modules/fa-sr/phone";
 import type {
   FaSrSalesInvoice,
   FaSrSalesInvoiceInput,
@@ -497,23 +498,7 @@ export function patchPayment(row: DraftRow, key: string, partial: Partial<Paymen
   };
 }
 
-/** Characters allowed while typing a phone number. */
-export const PHONE_CHARS = /[^0-9၀-၉+\s\-().]/g;
-
-/**
- * Normalize a phone number: Myanmar digits → ASCII, drop separators and
- * any non-digit characters, +959… / 959… → 09…. Null for blank input.
- */
-export function normalizePhone(raw: string | null | undefined): string | null {
-  const stripped = toEnDigits((raw ?? "").trim()).replace(/[^\d+]/g, "");
-  if (!stripped) return null;
-  const v = stripped.startsWith("+")
-    ? "+" + stripped.slice(1).replace(/\+/g, "")
-    : stripped.replace(/\+/g, "");
-  if (!v || v === "+") return null;
-  // +95… / 95… country code → leading 0 (the 9… after it is the local number).
-  return v.replace(/^\+?95/, "0");
-}
+export { normalizePhone, PHONE_CHARS };
 
 export function payloadOf(row: DraftRow): FaSrSalesInvoiceInput {
   const { id: _id, payments, ...rest } = row;

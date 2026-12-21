@@ -9,6 +9,7 @@ use App\Modules\FaSr\Models\StockMovement;
 use App\Modules\FaSr\Models\LedgerEntry;
 use App\Modules\FaSr\StockTypes;
 use App\Modules\FaSr\Support\Nrc;
+use App\Modules\FaSr\Support\PhoneNumber;
 use App\Modules\FaSr\Support\SaleInvoiceLedgerService;
 use App\Modules\FaSr\Support\StaffEditWindow;
 use App\Modules\FaSr\Support\StaffStockBranch;
@@ -157,7 +158,7 @@ class SalesInvoiceController extends Controller
             abort(403, 'You can only edit sale invoices for your assigned branch.');
         }
         StaffEditWindow::assertEditable($request, $row->created_at);
-        $validated = $this->validatePayload($request, $orgId, $row->id);
+        $validated = $this->validatePayload($request, $orgId, $row->id, $row->customer_phone);
         $this->assertStaffSaleScope($request, $orgId, $validated);
         $payments = $this->validatedPayments($request);
         if ($payments !== null && count($payments) === 0) {
@@ -1020,8 +1021,12 @@ class SalesInvoiceController extends Controller
         }
     }
 
-    private function validatePayload(Request $request, string $orgId, ?string $ignoreId = null): array
-    {
+    private function validatePayload(
+        Request $request,
+        string $orgId,
+        ?string $ignoreId = null,
+        ?string $existingPhone = null,
+    ): array {
         $metal = StockTypes::normalizeMetalKey((string) $request->input('metal_type', 'diamond'));
         if (! StockTypes::isJewelleryMetal($metal)) {
             throw ValidationException::withMessages([
@@ -1029,6 +1034,16 @@ class SalesInvoiceController extends Controller
             ]);
         }
         $inventoryTable = StockTypes::inventoryTable($metal);
+
+        // Normalize before validation; an unchanged legacy value skips the
+        // format rule so historical rows stay editable.
+        $incomingPhone = PhoneNumber::normalize($request->input('customer_phone'));
+        $phoneUnchanged = $existingPhone !== null
+            && $incomingPhone !== null
+            && $incomingPhone === PhoneNumber::normalize($existingPhone);
+        if ($request->exists('customer_phone')) {
+            $request->merge(['customer_phone' => $incomingPhone]);
+        }
 
         $validated = $request->validate([
             'invoice_no' => [
@@ -1046,7 +1061,10 @@ class SalesInvoiceController extends Controller
             'book_type' => ['required', 'string', 'max:60'],
             'book_target' => ['nullable', 'string', Rule::in(['cash_book', 'director_office_book'])],
             'customer_name' => ['required', 'string', 'max:160'],
-            'customer_phone' => ['required', 'string', 'max:40'],
+            'customer_phone' => array_filter([
+                'required', 'string', 'max:40',
+                $phoneUnchanged ? null : PhoneNumber::rule(),
+            ]),
             'nrc_no' => ['nullable', 'string', 'max:120'],
             'township' => ['nullable', 'string', 'max:120'],
             'state_region' => ['nullable', 'string', 'max:120'],
@@ -1237,24 +1255,10 @@ class SalesInvoiceController extends Controller
             ->where('organization_id', $this->context->organizationId());
     }
 
-    /**
-     * Myanmar digits → ASCII, strip separators, +959… / 959… → 09….
-     */
+    /** Myanmar digits → ASCII, `00…`/`95…` international → `+…`, etc. */
     private function normalizePhone(mixed $raw): ?string
     {
-        $v = strtr(trim((string) ($raw ?? '')), [
-            '၀' => '0', '၁' => '1', '၂' => '2', '၃' => '3', '၄' => '4',
-            '၅' => '5', '၆' => '6', '၇' => '7', '၈' => '8', '၉' => '9',
-        ]);
-        $v = preg_replace('/[^\d+]/', '', $v) ?? '';
-        $v = str_starts_with($v, '+')
-            ? '+'.str_replace('+', '', substr($v, 1))
-            : str_replace('+', '', $v);
-        if ($v === '' || $v === '+') {
-            return null;
-        }
-
-        return mb_substr((string) preg_replace('/^\+?95/', '0', $v, 1), 0, 40);
+        return PhoneNumber::normalize($raw);
     }
 
     private function nullableStr(mixed $raw, int $max): ?string

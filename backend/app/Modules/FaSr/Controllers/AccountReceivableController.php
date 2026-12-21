@@ -5,6 +5,7 @@ namespace App\Modules\FaSr\Controllers;
 use App\Modules\FaSr\Models\AccountReceivable;
 use App\Modules\FaSr\Models\AccountReceivableReceipt;
 use App\Modules\FaSr\Support\AccountReceivableService;
+use App\Modules\FaSr\Support\PhoneNumber;
 use App\Modules\FaSr\Support\StaffEditWindow;
 use App\Modules\FaSr\Support\StaffStockBranch;
 use App\Support\OrganizationContext;
@@ -104,7 +105,7 @@ class AccountReceivableController extends Controller
         $row = $this->orgQuery()->findOrFail($id);
         StaffStockBranch::abortUnlessBranchAllowed($request, $row->branch_id);
         StaffEditWindow::assertEditable($request, $row->created_at);
-        $validated = $this->validatePayload($request, $orgId, $row->id);
+        $validated = $this->validatePayload($request, $orgId, $row->id, $row->phone_no);
 
         if ($row->sales_invoice_id) {
             // Invoice-owned fields stay driven by the invoice; only manual
@@ -491,8 +492,22 @@ class AccountReceivableController extends Controller
         return $query;
     }
 
-    private function validatePayload(Request $request, string $orgId, ?string $ignoreId = null): array
-    {
+    private function validatePayload(
+        Request $request,
+        string $orgId,
+        ?string $ignoreId = null,
+        ?string $existingPhone = null,
+    ): array {
+        // Normalize before validation; an unchanged legacy value skips the
+        // format rule so historical rows stay editable.
+        $incomingPhone = PhoneNumber::normalize($request->input('phone_no'));
+        $phoneUnchanged = $existingPhone !== null
+            && $incomingPhone !== null
+            && $incomingPhone === PhoneNumber::normalize($existingPhone);
+        if ($request->exists('phone_no')) {
+            $request->merge(['phone_no' => $incomingPhone]);
+        }
+
         $validated = $request->validate([
             'book_target' => ['required', 'string', Rule::in(['cash_book', 'director_office_book'])],
             'branch_id' => [
@@ -505,7 +520,10 @@ class AccountReceivableController extends Controller
             'item_category' => ['nullable', 'string', 'max:120'],
             'inventory_type' => ['nullable', 'string', 'max:40'],
             'customer_name' => ['nullable', 'string', 'max:160'],
-            'phone_no' => ['nullable', 'string', 'max:60'],
+            'phone_no' => array_filter([
+                'nullable', 'string', 'max:60',
+                $phoneUnchanged ? null : PhoneNumber::rule(),
+            ]),
             'invoice_amount' => ['nullable', 'numeric', 'min:0'],
             'credit_sale' => ['required', 'numeric', 'gt:0'],
             'sale_name' => ['nullable', 'string', 'max:160'],

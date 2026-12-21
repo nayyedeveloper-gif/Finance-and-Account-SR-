@@ -8,6 +8,7 @@ use App\Modules\FaSr\Models\PurchaseVoucherPayment;
 use App\Modules\FaSr\Models\SalesInvoice;
 use App\Modules\FaSr\StockTypes;
 use App\Modules\FaSr\Support\Nrc;
+use App\Modules\FaSr\Support\PhoneNumber;
 use App\Modules\FaSr\Support\PurchaseVoucherService;
 use App\Modules\FaSr\Support\PurchaseModeRules;
 use App\Modules\FaSr\Support\StaffEditWindow;
@@ -240,7 +241,7 @@ class PurchaseVoucherController extends Controller
             abort(403, 'You can only edit purchase vouchers for your assigned branch.');
         }
         StaffEditWindow::assertEditable($request, $row->created_at);
-        $validated = $this->validatePayload($request, $orgId, $row->id);
+        $validated = $this->validatePayload($request, $orgId, $row->id, $row->phone_no);
         $payments = $this->validatedPayments($request);
         $this->validateFinancials($validated, $payments);
         if (empty($validated['voucher_no'])) {
@@ -506,7 +507,7 @@ class PurchaseVoucherController extends Controller
                 'sale_invoice_number' => $payload['sale_invoice_number'] ?? null,
                 'branch_id' => $payload['branch_id'],
                 'customer_name' => $this->nullableStr($candidate['customer'], 160),
-                'phone_no' => $this->nullableStr($candidate['phone'], 40),
+                'phone_no' => PhoneNumber::normalize($candidate['phone'] ?? null),
                 'item_code' => $this->nullableStr($candidate['item_code'], 120),
                 'total_due_voucher' => (float) ($payload['total_due_voucher'] ?? 0),
                 'net_payable_voucher' => (float) ($payload['net_payable_voucher'] ?? 0),
@@ -673,8 +674,22 @@ class PurchaseVoucherController extends Controller
         }
     }
 
-    private function validatePayload(Request $request, string $orgId, ?string $ignoreId = null): array
-    {
+    private function validatePayload(
+        Request $request,
+        string $orgId,
+        ?string $ignoreId = null,
+        ?string $existingPhone = null,
+    ): array {
+        // Normalize before validation; an unchanged legacy value skips the
+        // format rule so historical rows stay editable.
+        $incomingPhone = PhoneNumber::normalize($request->input('phone_no'));
+        $phoneUnchanged = $existingPhone !== null
+            && $incomingPhone !== null
+            && $incomingPhone === PhoneNumber::normalize($existingPhone);
+        if ($request->exists('phone_no')) {
+            $request->merge(['phone_no' => $incomingPhone]);
+        }
+
         $validated = $request->validate([
             'jewellery_type' => ['required', 'string', Rule::in(PurchaseVoucher::jewelleryTypes())],
             'purchase_mode' => PurchaseModeRules::mode(),
@@ -696,7 +711,10 @@ class PurchaseVoucherController extends Controller
             'sale_invoice_date' => ['nullable', 'date'],
             'customer_name' => ['required', 'string', 'max:160'],
             'nrc_no' => ['nullable', 'string', 'max:120'],
-            'phone_no' => ['required', 'string', 'max:40'],
+            'phone_no' => array_filter([
+                'required', 'string', 'max:40',
+                $phoneUnchanged ? null : PhoneNumber::rule(),
+            ]),
             'township' => ['nullable', 'string', 'max:120'],
             'state_region' => ['nullable', 'string', 'max:120'],
             'address' => ['nullable', 'string', 'max:1000'],

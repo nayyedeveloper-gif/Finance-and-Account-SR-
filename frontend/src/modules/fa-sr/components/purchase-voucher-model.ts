@@ -10,6 +10,7 @@ import type {
 import { decompose } from "@/modules/fa-sr/components/gold-adjustment-model";
 import { normalizeBurmeseNrc } from "@/modules/fa-sr/nrc-data";
 import { normalizePhone } from "@/modules/fa-sr/components/sales-invoice-model";
+import { assessPhone } from "@/modules/fa-sr/phone";
 import {
   densityPrefixFor,
   type DensityOptionRow,
@@ -720,13 +721,22 @@ export function payloadOf(d: PVDraft, dv: Derived): FaSrPurchaseVoucherInput {
 }
 
 /** Client-side version of the backend financial rules. */
-export function validateDraft(d: PVDraft, dv: Derived): Record<string, string> {
+export function validateDraft(
+  d: PVDraft,
+  dv: Derived,
+  phoneOverride = false,
+): Record<string, string> {
   const errors: Record<string, string> = {};
   if (!d.branch_id) errors.branch_id = "ဆိုင်ခွဲအမှတ် is required.";
   if (!d.voucher_no?.trim()) errors.voucher_no = "ပြေစာအမှတ် is required.";
   if (!d.voucher_date) errors.voucher_date = "ရက်စွဲ is required.";
   if (!d.customer_name?.trim()) errors.customer_name = "ဝယ်ယူသူအမည် is required.";
-  if (!d.phone_no?.trim()) errors.phone_no = "ဖုန်းနံမှတ် is required.";
+  const phoneStatus = assessPhone(d.phone_no);
+  if (phoneStatus === "empty") errors.phone_no = "ဖုန်းနံမှတ် is required.";
+  else if (phoneStatus === "invalid")
+    errors.phone_no = "Invalid phone number (e.g. 09xxxxxxxxx or +959xxxxxxxxx).";
+  else if (phoneStatus === "unusual" && !phoneOverride)
+    errors.phone_no = "ဖုန်းနံပါတ်ပုံစံ ထူးဆန်းနေပါသည် — အတည်ပြုပါ";
   if (!(d.item.item_code as string | null)?.trim())
     errors.item_code = "Item Code is required.";
   if (

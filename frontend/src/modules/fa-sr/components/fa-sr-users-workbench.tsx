@@ -44,6 +44,7 @@ import {
   Users,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { tStatic } from "@/lib/i18n/i18n-store";
 import { toast } from "sonner";
 
 const inputCls =
@@ -52,6 +53,7 @@ const inputCls =
 const branchLabel = (b: FaSrBranch) => b.mtl_shop_no?.trim() || b.name;
 
 export function FaSrUsersWorkbench() {
+  const t = tStatic;
   const { lockedBranchId, isBranchLocked } = useInventoryBranchScope();
   const [filters, setFilters] = useState<FaSrUserFilters>({});
   const [searchText, setSearchText] = useState("");
@@ -72,6 +74,17 @@ export function FaSrUsersWorkbench() {
     );
     return () => clearTimeout(t);
   }, [searchText]);
+
+  const filtersActive =
+    searchText.trim() !== "" ||
+    !!filters.role ||
+    !!filters.status ||
+    (!isBranchLocked && !!filters.branchId);
+
+  const resetFilters = () => {
+    setSearchText("");
+    setFilters(isBranchLocked && lockedBranchId ? { branchId: lockedBranchId } : {});
+  };
 
   const { data, loading, refetch } = useFaSrUsers(filters);
   const { data: branches } = useFaSrBranches();
@@ -195,6 +208,17 @@ export function FaSrUsersWorkbench() {
             searchThreshold={99}
           />
         </FilterField>
+        {filtersActive ? (
+          <div className="flex items-center justify-end sm:col-span-2 lg:col-span-12">
+            <button
+              type="button"
+              onClick={resetFilters}
+              className="text-xs font-medium text-muted-foreground underline-offset-2 hover:text-foreground hover:underline"
+            >
+              {t("common.clearFilters")}
+            </button>
+          </div>
+        ) : null}
       </FilterBar>
 
       <div className="overflow-hidden rounded-lg border border-border bg-card">

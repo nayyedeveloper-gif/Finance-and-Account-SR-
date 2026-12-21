@@ -38,6 +38,11 @@ import {
   parseAmountInput,
   PHONE_CHARS,
 } from "@/modules/fa-sr/components/sales-invoice-model";
+import { assessPhone } from "@/modules/fa-sr/phone";
+import {
+  PhoneHelper,
+  PhoneOverrideCheck,
+} from "@/modules/fa-sr/components/phone-field";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -300,6 +305,7 @@ export function SaleAdvanceVoucherDrawer({ request, onClose, onSaved }: Props) {
   const [invoiceReq, setInvoiceReq] = useState<SalesInvoiceDrawerRequest | null>(null);
   const dirtyRef = useRef(false);
   const [ferrs, setFerrs] = useState<Record<string, string>>({});
+  const [phoneOverride, setPhoneOverride] = useState(false);
   const ferr = (k: string) => ferrs[k];
   const errCls = "border-rose-500 focus-visible:ring-rose-500/40";
   const scrollToFirstError = (errors: Record<string, string>) => {
@@ -342,6 +348,7 @@ export function SaleAdvanceVoucherDrawer({ request, onClose, onSaved }: Props) {
     setVoucherNo(null);
     setNrc({ state: "", township: "", citizenship: "", digits: "" });
     setNrcMode("registered");
+    setPhoneOverride(false);
     dirtyRef.current = false;
     const t = requestAnimationFrame(() => setVisible(true));
     return () => cancelAnimationFrame(t);
@@ -378,6 +385,7 @@ export function SaleAdvanceVoucherDrawer({ request, onClose, onSaved }: Props) {
           emptyLine({ ...l, clientKey: l.id ?? `l-${i}` }),
         ),
       });
+      setPhoneOverride(assessPhone(voucher.phone) === "unusual");
       const parsed = parseNrc(voucher.nrc_no);
       setNrc(parsed ?? { state: "", township: "", citizenship: "", digits: "" });
       setNrcMode(parsed || !voucher.nrc_no?.trim() ? "registered" : "other");
@@ -524,8 +532,15 @@ export function SaleAdvanceVoucherDrawer({ request, onClose, onSaved }: Props) {
     if (!draft.entry_date) errors.date = trField("ရက်စွဲ is required.");
     if (!draft.customer_name.trim())
       errors.customer = trField("ဝယ်ယူသူအမည် is required.");
-    if (!draft.phone?.trim())
+    const phoneStatus = assessPhone(draft.phone);
+    if (phoneStatus === "empty")
       errors.phone = trField("ဖုန်းနံမှတ် is required.");
+    else if (phoneStatus === "invalid")
+      errors.phone = trField(
+        "Invalid phone number (e.g. 09xxxxxxxxx or +959xxxxxxxxx)",
+      );
+    else if (phoneStatus === "unusual" && !phoneOverride)
+      errors.phone = trField("ဖုန်းနံပါတ်ပုံစံ ထူးဆန်းနေပါသည် — အတည်ပြုပါ");
     const lines = draft.lines.filter((l) => (l.receipt_amount ?? 0) > 0);
     if (!lines.length) {
       errors.lines = trField("Add at least one line with a receipt amount");
@@ -779,14 +794,23 @@ export function SaleAdvanceVoucherDrawer({ request, onClose, onSaved }: Props) {
                   </Field>
                   <Field label={trField("ဖုန်းနံမှတ်")} required errKey="phone" error={ferr("phone")}>
                     {editable ? (
-                      <Input
-                        className={cn(inputCls, ferr("phone") && errCls)}
-                        value={draft.phone ?? ""}
-                        onChange={(e) =>
-                          patch({ phone: e.target.value.replace(PHONE_CHARS, "") || null })
-                        }
-                        onBlur={(e) => patch({ phone: normalizePhone(e.target.value) })}
-                      />
+                      <>
+                        <Input
+                          className={cn(inputCls, ferr("phone") && errCls)}
+                          value={draft.phone ?? ""}
+                          onChange={(e) =>
+                            patch({ phone: e.target.value.replace(PHONE_CHARS, "") || null })
+                          }
+                          onBlur={(e) => patch({ phone: normalizePhone(e.target.value) })}
+                        />
+                        <PhoneHelper />
+                        {assessPhone(draft.phone) === "unusual" ? (
+                          <PhoneOverrideCheck
+                            checked={phoneOverride}
+                            onChange={setPhoneOverride}
+                          />
+                        ) : null}
+                      </>
                     ) : (
                       <ReadOnly value={draft.phone} />
                     )}
