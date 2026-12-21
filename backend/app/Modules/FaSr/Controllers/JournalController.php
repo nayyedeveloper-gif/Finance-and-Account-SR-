@@ -8,6 +8,7 @@ use App\Modules\FaSr\Support\JournalService;
 use App\Modules\FaSr\Support\StaffEditWindow;
 use App\Modules\FaSr\Support\StaffStockBranch;
 use App\Support\OrganizationContext;
+use App\Support\OrganizationValidationRules;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
@@ -286,7 +287,7 @@ class JournalController extends Controller
         $shift = $legacyBookColumn ? 1 : 0;
 
         $groups = [];
-        $current = null;
+        $currentIndex = null;
         foreach ($rows as $i => $row) {
             $first = trim((string) ($row[0] ?? ''));
             $jrNo = trim((string) ($row[2 + $shift] ?? ''));
@@ -300,10 +301,6 @@ class JournalController extends Controller
 
             $debit = (float) ($this->numOf($row[5 + $shift]) ?? 0);
             $credit = (float) ($this->numOf($row[6 + $shift]) ?? 0);
-            if ($debit <= 0 && $credit <= 0) {
-                $skipped++;
-                continue;
-            }
 
             $line = [
                 'product_code_ref' => $this->strOf($row[3 + $shift], 120),
@@ -316,27 +313,25 @@ class JournalController extends Controller
                 'remark' => $this->strOf($row[10 + $shift], 500),
             ];
 
-            if ($jrNo !== '' || $current === null) {
-                $current = [
+            if ($currentIndex === null || ($jrNo !== '' && $jrNo !== ($groups[$currentIndex]['jr_no'] ?? ''))) {
+                $groups[] = [
                     'jr_no' => $jrNo !== '' ? $jrNo : null,
                     'branch_ref' => $first,
                     'date' => $this->dateOf($row[1] ?? null),
+                    'source_row' => $i + 1,
                     'lines' => [],
                 ];
-                $groups[] = &$current;
+                $currentIndex = array_key_last($groups);
             }
-            $current['lines'][] = $line;
+            $groups[$currentIndex]['lines'][] = $line;
         }
-        unset($current);
 
-        foreach ($groups as &$group) {
-            if (count($group['lines']) < 2
-                || round(collect($group['lines'])->sum('debit'), 2)
-                    !== round(collect($group['lines'])->sum('credit'), 2)) {
-                $skipped += count($group['lines']);
-                continue;
-            }
-
+        // Validate every grouped journal before writing any of them. This
+        // keeps imports atomic from the user's perspective and reuses the
+        // same COA, branch, line, and balance rules as manual entry.
+        $validatedGroups = [];
+        $errors = [];
+        foreach ($groups as $group) {
             $branchId = null;
             $branchRef = trim((string) ($group['branch_ref'] ?? ''));
             if ($branchRef !== '') {
@@ -344,24 +339,60 @@ class JournalController extends Controller
                     ->where('organization_id', $orgId)
                     ->where(fn ($q) => $q->where('mtl_shop_no', $branchRef)->orWhere('name', $branchRef))
                     ->value('id');
+                if ($branchId === null) {
+                    $errors["rows.{$group['source_row']}.branch_id"] = ['Branch does not exist in this organization.'];
+                    continue;
+                }
             }
 
-            DB::transaction(function () use ($group, $orgId, $branchId, $request, &$imported) {
-                $journalDate = $group['date'] ?? now()->toDateString();
-                $jrNo = $group['jr_no'] ?: $this->service->nextJrNo(
-                    $orgId, $branchId, $journalDate,
-                );
+            $journalDate = $group['date'] ?? now()->toDateString();
+            $existing = $group['jr_no']
+                ? $this->orgQuery()->where('jr_no', $group['jr_no'])->first()
+                : null;
+            $payloadRequest = Request::create('/', 'POST', [
+                'branch_id' => $branchId,
+                'journal_date' => $journalDate,
+                'jr_no' => $group['jr_no'],
+                'lines' => $group['lines'],
+            ]);
+            $payloadRequest->setUserResolver(fn () => $request->user());
+            try {
+                $validated = $this->validatePayload($payloadRequest, $orgId, $existing?->id);
+                $validatedGroups[] = [
+                    'validated' => $validated,
+                    'existing_id' => $existing?->id,
+                    'source_row' => $group['source_row'],
+                ];
+            } catch (ValidationException $exception) {
+                foreach ($exception->errors() as $field => $messages) {
+                    $errors["rows.{$group['source_row']}.{$field}"] = $messages;
+                }
+            }
+        }
+        if ($errors !== []) {
+            throw ValidationException::withMessages($errors);
+        }
 
-                $journal = $this->orgQuery()->where('jr_no', $jrNo)->first()
-                    ?? new Journal(['organization_id' => $orgId, 'jr_no' => $jrNo]);
+        foreach ($validatedGroups as $candidate) {
+            $validated = $candidate['validated'];
+            DB::transaction(function () use ($validated, $candidate, $orgId, $request, &$imported) {
+                $branchId = $validated['branch_id'] ?? null;
+                $journalDate = $validated['journal_date'];
+                $jrNo = trim((string) ($validated['jr_no'] ?? '')) !== ''
+                    ? trim((string) $validated['jr_no'])
+                    : $this->service->nextJrNo($orgId, $branchId, $journalDate);
+
+                $journal = $candidate['existing_id']
+                    ? $this->orgQuery()->findOrFail($candidate['existing_id'])
+                    : new Journal(['organization_id' => $orgId, 'jr_no' => $jrNo]);
                 $journal->fill([
                     'branch_id' => $branchId,
                     'journal_date' => $journalDate,
-                    'total_debit' => collect($group['lines'])->sum('debit'),
-                    'total_credit' => collect($group['lines'])->sum('credit'),
+                    'total_debit' => collect($validated['lines'])->sum('debit'),
+                    'total_credit' => collect($validated['lines'])->sum('credit'),
                     'created_by' => $journal->created_by ?? $request->user()?->id,
                 ])->save();
-                $this->replaceLines($journal, $group['lines']);
+                $this->replaceLines($journal, $validated['lines']);
                 $this->service->syncLedger($journal->fresh('lines'));
                 $imported++;
             });
@@ -409,7 +440,7 @@ class JournalController extends Controller
         $data = $request->validate([
             'branch_id' => [
                 'nullable', 'uuid',
-                Rule::exists('branches', 'id')->where('organization_id', $orgId),
+                OrganizationValidationRules::exists('branches', 'id', $orgId, true),
             ],
             'journal_date' => ['required', 'date'],
             'jr_no' => [
@@ -419,12 +450,17 @@ class JournalController extends Controller
                     ->ignore($ignoreId),
             ],
             'remark' => ['nullable', 'string', 'max:500'],
-            'lines' => ['required', 'array', 'min:2'],
+            'lines' => ['required', 'array', 'min:2', 'max:500'],
             'lines.*.product_code_ref' => ['nullable', 'string', 'max:120'],
             'lines.*.description' => ['nullable', 'string', 'max:500'],
             'lines.*.debit' => ['nullable', 'numeric', 'min:0'],
             'lines.*.credit' => ['nullable', 'numeric', 'min:0'],
-            'lines.*.coa_id' => ['required', 'string', 'max:40', 'not_in:—'],
+            // COA accounts have no active/deleted flag; the org-scoped row is
+            // the allowed account record, and journal lines store account_id.
+            'lines.*.coa_id' => [
+                'required', 'string', 'max:40', 'not_in:—',
+                OrganizationValidationRules::exists('fa_sr_chart_of_accounts', 'account_id', $orgId),
+            ],
             'lines.*.coa_name' => ['nullable', 'string', 'max:160'],
             'lines.*.cf' => ['nullable', 'boolean'],
             'lines.*.remark' => ['nullable', 'string', 'max:500'],

@@ -9,9 +9,11 @@ use App\Modules\FaSr\Models\SalesInvoice;
 use App\Modules\FaSr\StockTypes;
 use App\Modules\FaSr\Support\Nrc;
 use App\Modules\FaSr\Support\PurchaseVoucherService;
+use App\Modules\FaSr\Support\PurchaseModeRules;
 use App\Modules\FaSr\Support\StaffEditWindow;
 use App\Modules\FaSr\Support\StaffStockBranch;
 use App\Support\OrganizationContext;
+use App\Support\OrganizationValidationRules;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
@@ -19,6 +21,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
+use Illuminate\Support\Facades\Validator;
 use PhpOffice\PhpSpreadsheet\IOFactory;
 use PhpOffice\PhpSpreadsheet\Writer\Csv as CsvWriter;
 use PhpOffice\PhpSpreadsheet\Writer\Xlsx as XlsxWriter;
@@ -356,19 +359,41 @@ class PurchaseVoucherController extends Controller
         $rows = IOFactory::load($request->file('file')->getRealPath())
             ->getActiveSheet()->toArray(null, true, true, false);
 
+        $saleInvoiceColumn = null;
+        foreach (($rows[0] ?? []) as $column => $header) {
+            if (in_array(strtolower(trim((string) $header)), [
+                'sale invoice number', 'sale invoice no', 'sale_invoice_number',
+            ], true)) {
+                $saleInvoiceColumn = $column;
+                break;
+            }
+        }
+
         $orgId = $this->context->organizationId();
         $imported = 0;
+        $pending = [];
+        $errors = [];
+        $seenVoucherNos = [];
         foreach ($rows as $i => $row) {
+            $rowNumber = $i + 1;
             $voucherNo = trim((string) ($row[0] ?? ''));
-            if ($voucherNo === '' || ($i === 0 && strcasecmp($voucherNo, 'ပြေစာအမှတ်') === 0)) {
+            if ($voucherNo === '' || ($i === 0 && (
+                strcasecmp($voucherNo, 'ပြေစာအမှတ်') === 0
+                || strcasecmp($voucherNo, 'Voucher No') === 0
+                || strcasecmp($voucherNo, 'voucher_no') === 0
+            ))) {
                 continue;
             }
-            if (PurchaseVoucher::where('organization_id', $orgId)->where('voucher_no', $voucherNo)->exists()) {
+            if (isset($seenVoucherNos[$voucherNo])) {
                 continue;
             }
+            $seenVoucherNos[$voucherNo] = true;
 
             [$date, $branchName, $mode, $type, $customer, $phone, $itemCode,
                 $totalDue, $netPayable, $netPaid] = array_pad(array_slice($row, 1, 10), 10, null);
+            $saleInvoiceNumber = $saleInvoiceColumn === null
+                ? null
+                : trim((string) ($row[$saleInvoiceColumn] ?? ''));
 
             $branchId = null;
             $name = trim((string) $branchName);
@@ -377,26 +402,116 @@ class PurchaseVoucherController extends Controller
                     ->where('organization_id', $orgId)
                     ->where(fn ($q) => $q->where('name', $name)->orWhere('mtl_shop_no', $name)->orWhere('code', $name))
                     ->value('id');
+                if ($branchId === null) {
+                    $errors["rows.{$rowNumber}.branch_id"] = ['Branch does not exist in this organization.'];
+                    continue;
+                }
             }
 
+            $parsedDate = $this->nullableDate($date);
+            if ($date !== null && trim((string) $date) !== '' && $parsedDate === null) {
+                $errors["rows.{$rowNumber}.voucher_date"] = ['Must be a valid date.'];
+                continue;
+            }
+            $numericValues = [
+                'total_due_voucher' => $totalDue,
+                'net_payable_voucher' => $netPayable,
+                'net_paid_amount' => $netPaid,
+            ];
+            foreach ($numericValues as $field => $raw) {
+                if ($raw !== null && trim((string) $raw) !== '' && $this->nullableNum($raw) === null) {
+                    $errors["rows.{$rowNumber}.{$field}"] = ['Must be a valid number.'];
+                }
+            }
+            if (collect(array_keys($numericValues))->contains(fn ($field) => isset($errors["rows.{$rowNumber}.{$field}"]))) {
+                continue;
+            }
+
+            // Blank mode keeps the legacy import default; nonblank invalid
+            // modes are rejected instead of being silently converted to Return.
+            $purchaseMode = trim((string) ($mode ?? '')) ?: 'Return';
+            $payload = [
+                'voucher_no' => $voucherNo,
+                'voucher_date' => $parsedDate ?? now()->toDateString(),
+                'branch_id' => $branchId,
+                'purchase_mode' => $purchaseMode,
+                'total_due_voucher' => $this->nullableNum($totalDue),
+                'net_payable_voucher' => $this->nullableNum($netPayable),
+            ];
+            if ($saleInvoiceColumn !== null) {
+                $payload['sale_invoice_number'] = $saleInvoiceNumber;
+            }
+            $validator = Validator::make($payload, [
+                'voucher_no' => [
+                    'required', 'string', 'max:60',
+                    OrganizationValidationRules::unique(
+                        'fa_sr_purchase_vouchers', 'voucher_no', $orgId, null, true,
+                    ),
+                ],
+                'voucher_date' => ['required', 'date'],
+                'branch_id' => [
+                    'nullable', 'uuid',
+                    OrganizationValidationRules::exists('branches', 'id', $orgId, true),
+                ],
+                'purchase_mode' => PurchaseModeRules::mode(),
+                'sale_invoice_number' => ['nullable', 'string', 'max:60'],
+                'total_due_voucher' => ['nullable', 'numeric'],
+                'net_payable_voucher' => ['nullable', 'numeric', 'gt:0'],
+            ]);
+            if ($validator->fails()) {
+                $messages = $validator->errors()->messages();
+                if (array_keys($messages) === ['voucher_no']) {
+                    continue;
+                }
+                foreach ($messages as $field => $fieldMessages) {
+                    $errors["rows.{$rowNumber}.{$field}"] = $fieldMessages;
+                }
+                continue;
+            }
+            try {
+                $payload = PurchaseModeRules::normalize($payload, $saleInvoiceColumn !== null);
+            } catch (ValidationException $exception) {
+                foreach ($exception->errors() as $field => $fieldMessages) {
+                    $errors["rows.{$rowNumber}.{$field}"] = $fieldMessages;
+                }
+                continue;
+            }
+
+            $pending[] = [
+                'payload' => $payload,
+                'type' => $type,
+                'customer' => $customer,
+                'phone' => $phone,
+                'item_code' => $itemCode,
+                'net_paid' => $this->nullableNum($netPaid),
+            ];
+        }
+
+        if ($errors !== []) {
+            throw ValidationException::withMessages($errors);
+        }
+
+        foreach ($pending as $candidate) {
+            $payload = $candidate['payload'];
             $voucher = PurchaseVoucher::create([
                 'organization_id' => $orgId,
                 'sort_order' => ((int) $this->orgQuery()->max('sort_order')) + 10,
                 'jewellery_type' => StockTypes::isJewelleryMetal((string) $request->query('metal'))
                     ? StockTypes::jewelleryType((string) $request->query('metal'))
                     : StockTypes::jewelleryType('diamond'),
-                'purchase_mode' => in_array($mode, PurchaseVoucher::MODES, true) ? $mode : 'Return',
-                'purchase_type' => $this->nullableStr($type, 60),
-                'voucher_no' => $voucherNo,
-                'voucher_date' => $this->nullableDate($date) ?? now()->toDateString(),
-                'branch_id' => $branchId,
-                'customer_name' => $this->nullableStr($customer, 160),
-                'phone_no' => $this->nullableStr($phone, 40),
-                'item_code' => $this->nullableStr($itemCode, 120),
-                'total_due_voucher' => (float) ($this->nullableNum($totalDue) ?? 0),
-                'net_payable_voucher' => (float) ($this->nullableNum($netPayable) ?? 0),
-                'net_payment_amount' => (float) ($this->nullableNum($netPayable) ?? 0),
-                'net_paid_amount' => (float) ($this->nullableNum($netPaid) ?? 0),
+                'purchase_mode' => $payload['purchase_mode'],
+                'purchase_type' => $this->nullableStr($candidate['type'], 60),
+                'voucher_no' => $payload['voucher_no'],
+                'voucher_date' => $payload['voucher_date'],
+                'sale_invoice_number' => $payload['sale_invoice_number'] ?? null,
+                'branch_id' => $payload['branch_id'],
+                'customer_name' => $this->nullableStr($candidate['customer'], 160),
+                'phone_no' => $this->nullableStr($candidate['phone'], 40),
+                'item_code' => $this->nullableStr($candidate['item_code'], 120),
+                'total_due_voucher' => (float) ($payload['total_due_voucher'] ?? 0),
+                'net_payable_voucher' => (float) ($payload['net_payable_voucher'] ?? 0),
+                'net_payment_amount' => (float) ($payload['net_payable_voucher'] ?? 0),
+                'net_paid_amount' => (float) ($candidate['net_paid'] ?? 0),
                 'status' => 'issued',
                 'created_by' => $request->user()?->id,
             ]);
@@ -562,19 +677,18 @@ class PurchaseVoucherController extends Controller
     {
         $validated = $request->validate([
             'jewellery_type' => ['required', 'string', Rule::in(PurchaseVoucher::jewelleryTypes())],
-            'purchase_mode' => ['required', 'string', Rule::in(PurchaseVoucher::MODES)],
+            'purchase_mode' => PurchaseModeRules::mode(),
             'purchase_type' => ['nullable', 'string', 'max:60'],
             'exchange_action' => ['nullable', 'string', Rule::in(['ပြန်လဲ', 'ပြန်ရောင်း'])],
             'branch_id' => [
                 'required', 'uuid',
-                Rule::exists('branches', 'id')->where('organization_id', $orgId),
+                OrganizationValidationRules::exists('branches', 'id', $orgId, true),
             ],
             'voucher_no' => [
                 'required', 'string', 'max:60',
-                Rule::unique('fa_sr_purchase_vouchers', 'voucher_no')
-                    ->where('organization_id', $orgId)
-                    ->whereNull('deleted_at')
-                    ->ignore($ignoreId),
+                OrganizationValidationRules::unique(
+                    'fa_sr_purchase_vouchers', 'voucher_no', $orgId, $ignoreId, true,
+                ),
             ],
             'voucher_date' => ['required', 'date'],
             'online_offline' => ['nullable', 'string', Rule::in(['Online', 'Offline', 'online', 'offline'])],
@@ -605,18 +719,7 @@ class PurchaseVoucherController extends Controller
             'notes' => ['nullable', 'string', 'max:2000'],
         ]);
 
-        $mode = $validated['purchase_mode'];
-        if (in_array($mode, ['Return', 'Return Old'], true)
-            && trim((string) ($validated['sale_invoice_number'] ?? '')) === '') {
-            throw ValidationException::withMessages([
-                'sale_invoice_number' => ['Sale Invoice Number is required for '.$mode.'.'],
-            ]);
-        }
-        if ($mode === 'Repurchase') {
-            $validated['sale_invoice_number'] = null;
-            $validated['sale_invoice_date'] = null;
-            $validated['exchange_action'] = null;
-        }
+        $validated = PurchaseModeRules::normalize($validated);
 
         foreach (['purchase_type', 'exchange_action', 'online_offline', 'sale_invoice_number',
             'customer_name', 'nrc_no', 'phone_no', 'township', 'state_region',

@@ -13,6 +13,7 @@ use App\Modules\FaSr\Support\SaleInvoiceLedgerService;
 use App\Modules\FaSr\Support\StaffEditWindow;
 use App\Modules\FaSr\Support\StaffStockBranch;
 use App\Support\OrganizationContext;
+use App\Support\OrganizationValidationRules;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
@@ -21,6 +22,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
+use Illuminate\Support\Facades\Validator;
 use PhpOffice\PhpSpreadsheet\IOFactory;
 use PhpOffice\PhpSpreadsheet\Cell\DataType;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
@@ -530,7 +532,11 @@ class SalesInvoiceController extends Controller
 
         $orgId = $this->context->organizationId();
         $imported = 0;
+        $pending = [];
+        $errors = [];
+        $seenInvoiceNos = [];
         foreach ($rows as $i => $row) {
+            $rowNumber = $i + 1;
             $invoiceNo = trim((string) ($row[0] ?? ''));
             if ($invoiceNo === '' || ($i === 0 && strcasecmp($invoiceNo, 'ပြေစာအမှတ်') === 0)) {
                 continue;
@@ -541,9 +547,10 @@ class SalesInvoiceController extends Controller
                 array_slice($row, 1, 13), 13, null
             );
 
-            if (SalesInvoice::where('organization_id', $orgId)->where('invoice_no', $invoiceNo)->exists()) {
+            if (isset($seenInvoiceNos[$invoiceNo])) {
                 continue;
             }
+            $seenInvoiceNos[$invoiceNo] = true;
 
             $branchId = null;
             $name = trim((string) $branchName);
@@ -552,24 +559,93 @@ class SalesInvoiceController extends Controller
                     ->where('organization_id', $orgId)
                     ->where(fn ($q) => $q->where('name', $name)->orWhere('code', $name))
                     ->value('id');
+                if ($branchId === null) {
+                    $errors["rows.{$rowNumber}.branch_id"] = ['Branch does not exist in this organization.'];
+                    continue;
+                }
             }
 
-            $invoice = SalesInvoice::create([
-                'organization_id' => $orgId,
+            $parsedDate = $this->nullableDate($invoiceDate);
+            if ($invoiceDate !== null && trim((string) $invoiceDate) !== '' && $parsedDate === null) {
+                $errors["rows.{$rowNumber}.invoice_date"] = ['Must be a valid date.'];
+                continue;
+            }
+            foreach (['sale_amount' => $saleAmount, 'discount_amount' => $discountAmount] as $field => $raw) {
+                if ($raw !== null && trim((string) $raw) !== '' && $this->nullableNum($raw) === null) {
+                    $errors["rows.{$rowNumber}.{$field}"] = ['Must be a valid number.'];
+                }
+            }
+            if (isset($errors["rows.{$rowNumber}.sale_amount"]) || isset($errors["rows.{$rowNumber}.discount_amount"])) {
+                continue;
+            }
+
+            $payload = [
                 'invoice_no' => $invoiceNo,
-                'invoice_date' => $this->nullableDate($invoiceDate) ?? now()->toDateString(),
                 'branch_id' => $branchId,
-                'channel' => strtolower(trim((string) $channel)) === 'online' ? 'online' : 'offline',
-                'book_type' => LedgerEntry::BOOK_LABELS[LedgerEntry::bookTargetOf($bookType)],
-                'book_target' => LedgerEntry::bookTargetOf($bookType),
-                'customer_name' => $this->nullableStr($customerName, 160),
-                'customer_phone' => $this->normalizePhone($customerPhone),
-                'nrc_no' => Nrc::normalizeBurmese($this->nullableStr($nrcNo, 120)),
-                'item_code' => $this->nullableStr($itemCode, 120),
-                'item_category' => $this->nullableStr($itemCategory, 120),
+                'invoice_date' => $parsedDate ?? now()->toDateString(),
                 'sale_amount' => $this->nullableNum($saleAmount),
                 'discount_amount' => $this->nullableNum($discountAmount),
-                'notes' => $this->nullableStr($remark, 2000),
+            ];
+            $validator = Validator::make($payload, [
+                'invoice_no' => [
+                    'required', 'string', 'max:60',
+                    OrganizationValidationRules::unique(
+                        'fa_sr_sales_invoices', 'invoice_no', $orgId, null, true,
+                    ),
+                ],
+                'branch_id' => [
+                    'nullable', 'uuid',
+                    OrganizationValidationRules::exists('branches', 'id', $orgId, true),
+                ],
+                'invoice_date' => ['required', 'date'],
+                'sale_amount' => ['nullable', 'numeric'],
+                'discount_amount' => ['nullable', 'numeric', 'min:0'],
+            ]);
+            if ($validator->fails()) {
+                $messages = $validator->errors()->messages();
+                if (array_keys($messages) === ['invoice_no']) {
+                    continue;
+                }
+                foreach ($messages as $field => $fieldMessages) {
+                    $errors["rows.{$rowNumber}.{$field}"] = $fieldMessages;
+                }
+                continue;
+            }
+            $pending[] = [
+                'payload' => $payload,
+                'channel' => $channel,
+                'book_type' => $bookType,
+                'customer_name' => $customerName,
+                'customer_phone' => $customerPhone,
+                'nrc_no' => $nrcNo,
+                'item_code' => $itemCode,
+                'item_category' => $itemCategory,
+                'remark' => $remark,
+            ];
+        }
+
+        if ($errors !== []) {
+            throw ValidationException::withMessages($errors);
+        }
+
+        foreach ($pending as $candidate) {
+            $payload = $candidate['payload'];
+            $invoice = SalesInvoice::create([
+                'organization_id' => $orgId,
+                'invoice_no' => $payload['invoice_no'],
+                'invoice_date' => $payload['invoice_date'],
+                'branch_id' => $payload['branch_id'],
+                'channel' => strtolower(trim((string) $candidate['channel'])) === 'online' ? 'online' : 'offline',
+                'book_type' => LedgerEntry::BOOK_LABELS[LedgerEntry::bookTargetOf($candidate['book_type'])],
+                'book_target' => LedgerEntry::bookTargetOf($candidate['book_type']),
+                'customer_name' => $this->nullableStr($candidate['customer_name'], 160),
+                'customer_phone' => $this->normalizePhone($candidate['customer_phone']),
+                'nrc_no' => Nrc::normalizeBurmese($this->nullableStr($candidate['nrc_no'], 120)),
+                'item_code' => $this->nullableStr($candidate['item_code'], 120),
+                'item_category' => $this->nullableStr($candidate['item_category'], 120),
+                'sale_amount' => $payload['sale_amount'],
+                'discount_amount' => $payload['discount_amount'],
+                'notes' => $this->nullableStr($candidate['remark'], 2000),
                 'status' => 'issued',
                 'created_by' => $request->user()?->id,
             ]);
@@ -957,14 +1033,13 @@ class SalesInvoiceController extends Controller
         $validated = $request->validate([
             'invoice_no' => [
                 'required', 'string', 'max:60',
-                Rule::unique('fa_sr_sales_invoices', 'invoice_no')
-                    ->where('organization_id', $orgId)
-                    ->whereNull('deleted_at')
-                    ->ignore($ignoreId),
+                OrganizationValidationRules::unique(
+                    'fa_sr_sales_invoices', 'invoice_no', $orgId, $ignoreId, true,
+                ),
             ],
             'branch_id' => [
                 'required', 'uuid',
-                Rule::exists('branches', 'id')->where('organization_id', $orgId),
+                OrganizationValidationRules::exists('branches', 'id', $orgId, true),
             ],
             'invoice_date' => ['required', 'date'],
             'channel' => ['nullable', 'string', Rule::in(['online', 'offline'])],
@@ -979,7 +1054,7 @@ class SalesInvoiceController extends Controller
             'metal_type' => ['nullable', 'string', Rule::in(StockTypes::metalKeys())],
             'inventory_id' => [
                 'nullable', 'uuid',
-                Rule::exists($inventoryTable, 'id')->where('organization_id', $orgId),
+                OrganizationValidationRules::exists($inventoryTable, 'id', $orgId, true),
             ],
             'item_code' => ['required', 'string', 'max:120'],
             'item_category' => ['nullable', 'string', 'max:120'],

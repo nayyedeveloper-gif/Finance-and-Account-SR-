@@ -8,6 +8,7 @@ use App\Modules\FaSr\Models\GoldInventory;
 use App\Modules\FaSr\Models\StockMovement;
 use App\Modules\FaSr\Support\GoldWeight;
 use App\Support\OrganizationContext;
+use App\Support\OrganizationValidationRules;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
 use Illuminate\Support\Collection;
@@ -77,6 +78,7 @@ class GoldReportController extends Controller
         $no = (int) $report;
         abort_unless(in_array($no, [1, 2, 3], true), 404);
 
+        $this->validateReportFilters($request);
         $ctx = $this->resolveContext($request);
         $payload = [
             'meta' => $ctx['meta'],
@@ -97,6 +99,7 @@ class GoldReportController extends Controller
         $no = (int) $report;
         abort_unless(in_array($no, [1, 2, 3], true), 404);
 
+        $this->validateReportFilters($request);
         $ctx = $this->resolveContext($request);
         $meta = $ctx['meta'];
         $section = strtolower((string) $request->query('section', ''));
@@ -226,6 +229,29 @@ class GoldReportController extends Controller
                 'date_label' => $dateLabel,
             ],
         ];
+    }
+
+    private function validateReportFilters(Request $request): void
+    {
+        $request->validate([
+            'date' => ['nullable', 'date'],
+            'from_date' => ['nullable', 'date'],
+            'to_date' => ['nullable', 'date'],
+        ]);
+
+        $branchId = trim((string) $request->query('branch_id', ''));
+        if ($branchId === '' || strtolower($branchId) === 'all') {
+            return;
+        }
+
+        $request->validate([
+            'branch_id' => [
+                'required', 'uuid',
+                OrganizationValidationRules::exists(
+                    'branches', 'id', $this->context->organizationId(), true,
+                ),
+            ],
+        ]);
     }
 
     /** Movements within [from_date, to_date] for the filtered branch's inventory rows. */

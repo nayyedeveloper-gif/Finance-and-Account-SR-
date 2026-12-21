@@ -3,16 +3,11 @@
 namespace App\Modules\Auth\Controllers;
 
 use App\Modules\Audit\Services\AuditService;
-use App\Modules\Auth\Models\Module;
-use App\Modules\Auth\Models\Permission;
-use App\Modules\Auth\Models\Section;
 use App\Modules\Auth\Models\User;
 use App\Modules\Auth\Services\PermissionService;
-use App\Modules\Core\Models\Branch;
+use App\Modules\Auth\Support\AssignableCatalogRules;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
-use Illuminate\Support\Facades\Hash;
-use Illuminate\Validation\Rule;
 
 class UserController extends Controller
 {
@@ -36,8 +31,9 @@ class UserController extends Controller
 
     public function store(Request $request)
     {
+        $orgId = (string) $request->user()->organization_id;
         $validated = $request->validate([
-            'branch_id' => ['required', 'uuid', 'exists:branches,id'],
+            'branch_id' => ['required', 'uuid', AssignableCatalogRules::branch($orgId)],
             'name' => ['required', 'string', 'max:255'],
             'username' => ['nullable', 'string', 'max:100'],
             'email' => ['nullable', 'email', 'max:255'],
@@ -46,17 +42,17 @@ class UserController extends Controller
             'is_super_admin' => ['boolean'],
             'status' => ['string', 'in:active,inactive,suspended'],
             'role_ids' => ['array'],
-            'role_ids.*' => ['uuid', 'exists:roles,id'],
+            'role_ids.*' => ['uuid', 'distinct:strict', AssignableCatalogRules::role($orgId)],
             'permission_ids' => ['array'],
-            'permission_ids.*' => ['uuid', 'exists:permissions,id'],
+            'permission_ids.*' => ['uuid', 'distinct:strict', AssignableCatalogRules::permission($orgId)],
             'module_ids' => ['array'],
-            'module_ids.*' => ['uuid', 'exists:modules,id'],
+            'module_ids.*' => ['uuid', 'distinct:strict', AssignableCatalogRules::module($orgId)],
             'section_ids' => ['array'],
-            'section_ids.*' => ['uuid', 'exists:sections,id'],
+            'section_ids.*' => ['uuid', 'distinct:strict', AssignableCatalogRules::section($orgId)],
         ]);
 
         $user = User::create([
-            'organization_id' => $request->user()->organization_id,
+            'organization_id' => $orgId,
             'branch_id' => $validated['branch_id'],
             'name' => $validated['name'],
             'username' => $validated['username'] ?? null,
@@ -131,11 +127,12 @@ class UserController extends Controller
 
     public function update(Request $request, string $id)
     {
-        $user = User::where('organization_id', $request->user()->organization_id)
+        $orgId = (string) $request->user()->organization_id;
+        $user = User::where('organization_id', $orgId)
             ->findOrFail($id);
 
         $validated = $request->validate([
-            'branch_id' => ['sometimes', 'uuid', 'exists:branches,id'],
+            'branch_id' => ['sometimes', 'uuid', AssignableCatalogRules::branch($orgId)],
             'name' => ['sometimes', 'string', 'max:255'],
             'username' => ['sometimes', 'nullable', 'string', 'max:100'],
             'email' => ['sometimes', 'nullable', 'email', 'max:255'],
@@ -144,13 +141,13 @@ class UserController extends Controller
             'is_super_admin' => ['sometimes', 'boolean'],
             'status' => ['sometimes', 'string', 'in:active,inactive,suspended'],
             'role_ids' => ['sometimes', 'array'],
-            'role_ids.*' => ['uuid', 'exists:roles,id'],
+            'role_ids.*' => ['uuid', 'distinct:strict', AssignableCatalogRules::role($orgId)],
             'permission_ids' => ['sometimes', 'array'],
-            'permission_ids.*' => ['uuid', 'exists:permissions,id'],
+            'permission_ids.*' => ['uuid', 'distinct:strict', AssignableCatalogRules::permission($orgId)],
             'module_ids' => ['sometimes', 'array'],
-            'module_ids.*' => ['uuid', 'exists:modules,id'],
+            'module_ids.*' => ['uuid', 'distinct:strict', AssignableCatalogRules::module($orgId)],
             'section_ids' => ['sometimes', 'array'],
-            'section_ids.*' => ['uuid', 'exists:sections,id'],
+            'section_ids.*' => ['uuid', 'distinct:strict', AssignableCatalogRules::section($orgId)],
         ]);
 
         $oldValues = $user->toArray();
@@ -241,13 +238,14 @@ class UserController extends Controller
 
     public function assignRoles(Request $request, string $id)
     {
-        $user = User::where('organization_id', $request->user()->organization_id)
+        $orgId = (string) $request->user()->organization_id;
+        $user = User::where('organization_id', $orgId)
             ->findOrFail($id);
 
         $validated = $request->validate([
             'role_ids' => ['required', 'array'],
-            'role_ids.*' => ['uuid', 'exists:roles,id'],
-            'branch_id' => ['nullable', 'uuid', 'exists:branches,id'],
+            'role_ids.*' => ['uuid', 'distinct:strict', AssignableCatalogRules::role($orgId)],
+            'branch_id' => ['nullable', 'uuid', AssignableCatalogRules::branch($orgId)],
         ]);
 
         $user->roles()->detach();

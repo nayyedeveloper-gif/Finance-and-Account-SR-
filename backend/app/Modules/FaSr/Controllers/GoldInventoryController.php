@@ -10,12 +10,14 @@ use App\Modules\FaSr\Models\GoldInventory;
 use App\Modules\FaSr\Models\ItemMaster;
 use App\Modules\FaSr\Models\StockMovement;
 use App\Modules\FaSr\Support\GoldWeight;
+use App\Modules\FaSr\Support\GoldWeightRules;
 use App\Modules\FaSr\Support\StaffEditWindow;
 use App\Support\OrganizationContext;
 use Carbon\CarbonInterface;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use PhpOffice\PhpSpreadsheet\IOFactory;
@@ -1159,12 +1161,14 @@ class GoldInventoryController extends Controller
 
         $orgId = $this->context->organizationId();
         $imported = 0;
-        $maxSort = (int) $this->orgQuery()->max('sort_order');
+        $pending = [];
+        $errors = [];
 
         foreach ($rows as $i => $row) {
             if ($i === 0) {
                 continue;
             }
+            $rowNumber = $i + 1;
             $code = trim((string) ($row[$itemCodeIndex] ?? ''));
             if ($code === '' || mb_strlen($code) > 120) {
                 continue;
@@ -1173,6 +1177,11 @@ class GoldInventoryController extends Controller
             $attrs = ['item_code' => $code];
             foreach ($headerMap as $col => [$attr, $type]) {
                 $raw = $row[$col] ?? null;
+                if ($type === 'num' && $raw !== null && trim((string) $raw) !== ''
+                    && $this->nullableNum($raw) === null) {
+                    $errors["rows.{$rowNumber}.{$attr}"] = ['Must be a valid number.'];
+                    continue;
+                }
                 $attrs[$attr] = match ($type) {
                     'date' => $this->nullableDate($raw),
                     'num' => $this->nullableNum($raw),
@@ -1183,8 +1192,34 @@ class GoldInventoryController extends Controller
             $attrs['transfer_out_qty'] = null;
 
             // Link to a branch UUID only when the name is unambiguous in this org.
-            $attrs = $this->syncBranchFields($orgId, $attrs);
-            $attrs = $this->syncStockBranchFields($orgId, $attrs, true);
+            try {
+                $attrs = $this->syncBranchFields($orgId, $attrs);
+                $attrs = $this->syncStockBranchFields($orgId, $attrs, true);
+            } catch (ValidationException $exception) {
+                foreach ($exception->errors() as $field => $messages) {
+                    $errors["rows.{$rowNumber}.{$field}"] = $messages;
+                }
+                continue;
+            }
+
+            $validator = Validator::make($attrs, GoldWeightRules::inventory());
+            if ($validator->fails()) {
+                foreach ($validator->errors()->messages() as $field => $messages) {
+                    $errors["rows.{$rowNumber}.{$field}"] = $messages;
+                }
+                continue;
+            }
+            $pending[] = ['code' => $code, 'attrs' => $attrs];
+        }
+
+        if ($errors !== []) {
+            throw ValidationException::withMessages($errors);
+        }
+
+        $maxSort = (int) $this->orgQuery()->max('sort_order');
+        foreach ($pending as $candidate) {
+            $code = $candidate['code'];
+            $attrs = $candidate['attrs'];
 
             $originalGram = GoldWeight::gramOf($attrs['original_kyat'] ?? null, $attrs['original_pe'] ?? null, $attrs['original_ywe'] ?? null);
 
@@ -1612,36 +1647,12 @@ class GoldInventoryController extends Controller
             'smith_name' => ['nullable', 'string', 'max:120'],
             'colour_type' => ['nullable', 'string', 'max:120'],
             'every_long_string_ring' => ['nullable', 'string', 'max:120'],
-            'original_kyat' => ['nullable', 'numeric'],
-            'original_pe' => ['nullable', 'numeric'],
-            'original_ywe' => ['nullable', 'numeric'],
-            'adjustment_gram' => ['nullable', 'numeric'],
-            'pan_theim_kyat' => ['nullable', 'numeric'],
-            'pan_theim_pe' => ['nullable', 'numeric'],
-            'pan_theim_ywe' => ['nullable', 'numeric'],
-            'let_khar_kyat' => ['nullable', 'numeric'],
-            'let_khar_pe' => ['nullable', 'numeric'],
-            'let_khar_ywe' => ['nullable', 'numeric'],
-            'let_lee_kyat' => ['nullable', 'numeric'],
-            'let_lee_pe' => ['nullable', 'numeric'],
-            'let_lee_ywe' => ['nullable', 'numeric'],
-            'pan_theim_fee' => ['nullable', 'numeric'],
-            'let_khar_fee' => ['nullable', 'numeric'],
-            'let_lee_fee' => ['nullable', 'numeric'],
-            'gem_opening' => ['nullable', 'numeric'],
-            'gem_amount' => ['nullable', 'numeric'],
-            'plate_fee' => ['nullable', 'numeric'],
-            'gold_price' => ['nullable', 'numeric'],
+            ...GoldWeightRules::inventory(),
             'internal_purchase' => ['nullable', 'string', 'max:120'],
             'branch_id' => ['nullable', 'string', 'max:64'],
             'stock_branch' => ['nullable', 'string', 'max:120'],
             'stock_branch_id' => ['nullable', 'string', 'max:64'],
-            'opening_qty' => ['nullable', 'numeric'],
-            'purchase_qty' => ['nullable', 'numeric'],
-            'transfer_in_qty' => ['nullable', 'numeric'],
-            'transfer_out_qty' => ['nullable', 'numeric'],
             'out_of_date' => ['nullable', 'date'],
-            'out_qty' => ['nullable', 'numeric'],
             'out_type' => ['nullable', 'string', 'max:120'],
         ]);
 

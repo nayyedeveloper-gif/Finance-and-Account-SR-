@@ -3,10 +3,10 @@
 namespace App\Modules\Auth\Controllers;
 
 use App\Modules\Audit\Services\AuditService;
-use App\Modules\Auth\Models\Permission;
 use App\Modules\Auth\Models\Role;
 use App\Modules\Auth\Models\User;
 use App\Modules\Auth\Services\PermissionService;
+use App\Modules\Auth\Support\AssignableCatalogRules;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
 
@@ -32,18 +32,19 @@ class RoleController extends Controller
 
     public function store(Request $request)
     {
+        $orgId = (string) $request->user()->organization_id;
         $validated = $request->validate([
-            'branch_id' => ['nullable', 'uuid', 'exists:branches,id'],
+            'branch_id' => ['nullable', 'uuid', AssignableCatalogRules::branch($orgId)],
             'name' => ['required', 'string', 'max:100'],
             'display_name' => ['nullable', 'string', 'max:255'],
             'description' => ['nullable', 'string'],
             'sort_order' => ['integer'],
             'permission_ids' => ['array'],
-            'permission_ids.*' => ['uuid', 'exists:permissions,id'],
+            'permission_ids.*' => ['uuid', 'distinct:strict', AssignableCatalogRules::permission($orgId)],
         ]);
 
         $role = Role::create([
-            'organization_id' => $request->user()->organization_id,
+            'organization_id' => $orgId,
             'branch_id' => $validated['branch_id'] ?? null,
             'name' => $validated['name'],
             'display_name' => $validated['display_name'] ?? null,
@@ -78,11 +79,12 @@ class RoleController extends Controller
 
     public function update(Request $request, string $id)
     {
-        $role = Role::where('organization_id', $request->user()->organization_id)
+        $orgId = (string) $request->user()->organization_id;
+        $role = Role::where('organization_id', $orgId)
             ->findOrFail($id);
 
         $validated = $request->validate([
-            'branch_id' => ['sometimes', 'nullable', 'uuid', 'exists:branches,id'],
+            'branch_id' => ['sometimes', 'nullable', 'uuid', AssignableCatalogRules::branch($orgId)],
             'name' => ['sometimes', 'string', 'max:100'],
             'display_name' => ['sometimes', 'nullable', 'string', 'max:255'],
             'description' => ['sometimes', 'nullable', 'string'],
@@ -126,12 +128,13 @@ class RoleController extends Controller
 
     public function assignPermissions(Request $request, string $id)
     {
-        $role = Role::where('organization_id', $request->user()->organization_id)
+        $orgId = (string) $request->user()->organization_id;
+        $role = Role::where('organization_id', $orgId)
             ->findOrFail($id);
 
         $validated = $request->validate([
             'permission_ids' => ['required', 'array'],
-            'permission_ids.*' => ['uuid', 'exists:permissions,id'],
+            'permission_ids.*' => ['uuid', 'distinct:strict', AssignableCatalogRules::permission($orgId)],
         ]);
 
         $role->permissions()->sync($validated['permission_ids']);
