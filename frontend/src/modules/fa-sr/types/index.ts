@@ -1899,7 +1899,6 @@ export interface FaSrReportPriceRangeData {
   value_label?: "Amount" | "Gram";
   rows: Array<{
     category: string;
-    unmapped?: boolean;
     buckets: Array<{ qty: number; amount: number }>;
     total_qty: number;
     total_amount: number;
@@ -1914,7 +1913,6 @@ export interface FaSrReportPriceRangeData {
 /** Report-2: grouped movement columns (qty table + amount table). */
 export interface FaSrReportMovementRow {
   category: string;
-  unmapped?: boolean;
   opening: number;
   purchase: Record<string, number>;
   total_purchase: number;
@@ -1942,7 +1940,6 @@ export interface FaSrReportMovementData {
 /** Report-3: closing stock grouped by Item Group. */
 export interface FaSrReportBalanceRow {
   category: string;
-  unmapped?: boolean;
   diamond: { qty: number; amount: number };
   gia: { qty: number; amount: number };
   gem: { qty: number; amount: number };
@@ -1965,7 +1962,6 @@ export type FaSrUserRole = "administrator" | "staff";
 /** Report-3 Platinum: Platinum (Qty/Gram) + Total (Qty/Amount = Gram × 1G price). */
 export interface FaSrPlatinumBalanceRow {
   category: string;
-  unmapped?: boolean;
   platinum: { qty: number; gram: number };
   total: { qty: number; amount: number };
 }
@@ -1993,7 +1989,6 @@ export interface FaSrGoldBalanceGroup {
 
 export interface FaSrGoldBalanceRow {
   category: string;
-  unmapped?: boolean;
   /** Keyed by density column key (density name, or "—" when blank). */
   groups: Record<string, FaSrGoldBalanceGroup>;
   /** Convert-to-16-density total (pure gold content in gram). */

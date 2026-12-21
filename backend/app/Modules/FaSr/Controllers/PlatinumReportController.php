@@ -56,9 +56,6 @@ class PlatinumReportController extends Controller
     /** @var array<string, string> */
     private array $categoryLabelByNormalized = [];
 
-    /** @var array<string, bool> */
-    private array $unmappedCategoryKeys = [];
-
     public function __construct(
         private OrganizationContext $context,
         private InventoryMasterData $masterData,
@@ -313,12 +310,12 @@ class PlatinumReportController extends Controller
         return (float) ($row->ready_to_sale_gram ?? 0);
     }
 
-    private function categoryOrder(Collection $rows): array
+    /** Active organization categories define every category row and its order. */
+    private function categoryOrder(): array
     {
         $organizationId = (string) $this->context->organizationId();
         $order = [];
         $this->categoryLabelByNormalized = [];
-        $this->unmappedCategoryKeys = [];
         foreach ($this->masterData->activeRows($organizationId, 'platinum', 'item_category') as $master) {
             $label = (string) $master->name;
             $key = $this->masterData->normalize($label);
@@ -329,27 +326,12 @@ class PlatinumReportController extends Controller
             $this->categoryLabelByNormalized[$key] = $label;
         }
 
-        $found = $rows->pluck('item_category')->map(fn ($c) => trim((string) $c))->filter()->unique()->values();
-        foreach ($found as $cat) {
-            $key = $this->masterData->normalize((string) $cat);
-            if (! isset($this->categoryLabelByNormalized[$key])) {
-                $order[] = $cat;
-                $this->categoryLabelByNormalized[$key] = $cat;
-                $this->unmappedCategoryKeys[$key] = true;
-            }
-        }
-
         return $order;
     }
 
     private function categoryForRow(mixed $value): ?string
     {
         return $this->categoryLabelByNormalized[$this->masterData->normalize(trim((string) $value))] ?? null;
-    }
-
-    private function categoryIsUnmapped(string $category): bool
-    {
-        return $this->unmappedCategoryKeys[$this->masterData->normalize($category)] ?? false;
     }
 
     private function kpis(array $ctx): array
@@ -397,7 +379,7 @@ class PlatinumReportController extends Controller
 
     private function buildWeightRange(array $ctx): array
     {
-        $cats = $this->categoryOrder($ctx['rows']);
+        $cats = $this->categoryOrder();
         $rows = [];
 
         foreach ($cats as $cat) {
@@ -423,7 +405,6 @@ class PlatinumReportController extends Controller
             }
             $rows[] = [
                 'category' => $cat,
-                'unmapped' => $this->categoryIsUnmapped($cat),
                 'buckets' => $buckets,
                 'total_qty' => array_sum(array_column($buckets, 'qty')),
                 'total_amount' => array_sum(array_column($buckets, 'amount')),
@@ -450,7 +431,7 @@ class PlatinumReportController extends Controller
 
     private function buildMovement(array $ctx): array
     {
-        $cats = $this->categoryOrder($ctx['rows']);
+        $cats = $this->categoryOrder();
         $rowsById = $ctx['rows']->keyBy(fn ($r) => (string) $r->id);
         $dayMovements = $ctx['day_movements'];
         $labels = $this->branchDisplayMap((string) $ctx['org']);
@@ -495,7 +476,7 @@ class PlatinumReportController extends Controller
         $qtyRows = [];
         $gramRows = [];
         foreach ($cats as $cat) {
-            $meta = ['category' => $cat, 'unmapped' => $this->categoryIsUnmapped($cat)];
+            $meta = ['category' => $cat];
             $qtyRows[$cat] = $meta + $blank();
             $gramRows[$cat] = $meta + $blank();
         }
@@ -718,7 +699,7 @@ class PlatinumReportController extends Controller
 
     private function buildBalance(array $ctx): array
     {
-        $cats = $this->categoryOrder($ctx['rows']);
+        $cats = $this->categoryOrder();
         $price = (float) $ctx['gram_price'];
         $rows = [];
 
@@ -738,7 +719,6 @@ class PlatinumReportController extends Controller
             }
             $rows[] = [
                 'category' => $cat,
-                'unmapped' => $this->categoryIsUnmapped($cat),
                 'platinum' => ['qty' => $qty, 'gram' => $gram],
                 'total' => ['qty' => $qty, 'amount' => $gram * $price],
             ];

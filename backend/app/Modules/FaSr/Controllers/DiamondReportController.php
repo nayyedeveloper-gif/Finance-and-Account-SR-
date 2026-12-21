@@ -54,9 +54,6 @@ class DiamondReportController extends Controller
     /** @var array<string, string> */
     private array $categoryLabelByNormalized = [];
 
-    /** @var array<string, bool> */
-    private array $unmappedCategoryKeys = [];
-
     public function __construct(
         private OrganizationContext $context,
         private InventoryMasterData $masterData,
@@ -327,13 +324,12 @@ class DiamondReportController extends Controller
         return trim((string) ($row->stock_branch ?: $row->internal_purchase));
     }
 
-    /** Master Data order first, followed by legacy unmapped values. */
-    private function categoryOrder(Collection $rows): array
+    /** Active organization categories define every category row and its order. */
+    private function categoryOrder(): array
     {
         $organizationId = (string) $this->context->organizationId();
         $order = [];
         $this->categoryLabelByNormalized = [];
-        $this->unmappedCategoryKeys = [];
         foreach ($this->masterData->activeRows($organizationId, 'diamond', 'item_category') as $master) {
             $label = (string) $master->name;
             $key = $this->masterData->normalize($label);
@@ -344,27 +340,12 @@ class DiamondReportController extends Controller
             $this->categoryLabelByNormalized[$key] = $label;
         }
 
-        $found = $rows->pluck('item_category')->map(fn ($c) => trim((string) $c))->filter()->unique()->values();
-        foreach ($found as $cat) {
-            $key = $this->masterData->normalize((string) $cat);
-            if (! isset($this->categoryLabelByNormalized[$key])) {
-                $order[] = $cat;
-                $this->categoryLabelByNormalized[$key] = $cat;
-                $this->unmappedCategoryKeys[$key] = true;
-            }
-        }
-
         return $order;
     }
 
     private function categoryForRow(mixed $value): ?string
     {
         return $this->categoryLabelByNormalized[$this->masterData->normalize(trim((string) $value))] ?? null;
-    }
-
-    private function categoryIsUnmapped(string $category): bool
-    {
-        return $this->unmappedCategoryKeys[$this->masterData->normalize($category)] ?? false;
     }
 
     /* ------------------------------------------------------------------ */
@@ -425,7 +406,7 @@ class DiamondReportController extends Controller
 
     private function buildPriceRange(array $ctx): array
     {
-        $cats = $this->categoryOrder($ctx['rows']);
+        $cats = $this->categoryOrder();
         $rows = [];
 
         foreach ($cats as $cat) {
@@ -451,7 +432,6 @@ class DiamondReportController extends Controller
             }
             $rows[] = [
                 'category' => $cat,
-                'unmapped' => $this->categoryIsUnmapped($cat),
                 'buckets' => $buckets,
                 'total_qty' => array_sum(array_column($buckets, 'qty')),
                 'total_amount' => array_sum(array_column($buckets, 'amount')),
@@ -481,7 +461,7 @@ class DiamondReportController extends Controller
 
     private function buildMovement(array $ctx): array
     {
-        $cats = $this->categoryOrder($ctx['rows']);
+        $cats = $this->categoryOrder();
         $rowsById = $ctx['rows']->keyBy(fn ($r) => (string) $r->id);
         $dayMovements = $ctx['day_movements'];
         $labels = $this->branchDisplayMap((string) $ctx['org']);
@@ -527,8 +507,8 @@ class DiamondReportController extends Controller
         $qtyRows = [];
         $amtRows = [];
         foreach ($cats as $cat) {
-            $qtyRows[$cat] = ['category' => $cat, 'unmapped' => $this->categoryIsUnmapped($cat)] + $blank();
-            $amtRows[$cat] = ['category' => $cat, 'unmapped' => $this->categoryIsUnmapped($cat)] + $blank();
+            $qtyRows[$cat] = ['category' => $cat] + $blank();
+            $amtRows[$cat] = ['category' => $cat] + $blank();
         }
 
         // Opening (strictly before from_date) + Closing (as of to_date) per category.
@@ -762,12 +742,12 @@ class DiamondReportController extends Controller
 
     private function buildBalance(array $ctx): array
     {
-        $cats = $this->categoryOrder($ctx['rows']);
+        $cats = $this->categoryOrder();
         $rows = [];
         $groups = ['diamond' => 'Diamond', 'gia' => 'Diamond (GIA)', 'gem' => 'Gem'];
 
         foreach ($cats as $cat) {
-            $entry = ['category' => $cat, 'unmapped' => $this->categoryIsUnmapped($cat)];
+            $entry = ['category' => $cat];
             foreach ($groups as $k => $g) {
                 $entry[$k] = ['qty' => 0.0, 'amount' => 0.0];
             }

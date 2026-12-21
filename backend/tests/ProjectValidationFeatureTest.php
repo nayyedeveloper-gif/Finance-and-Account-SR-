@@ -559,7 +559,7 @@ final class ProjectValidationFeatureTest extends TestCase
         self::assertSame('New Gold Category', ItemMaster::where('item_code', 'G-IMPORT-CANON')->value('item_category'));
     }
 
-    public function test_reports_use_master_order_and_keep_legacy_categories_in_grand_totals(): void
+    public function test_reports_use_only_ordered_master_categories_and_exclude_legacy_categories(): void
     {
         Schema::table('fa_sr_item_categories', function (Blueprint $table) {
             $table->unsignedInteger('sort_order')->default(0);
@@ -585,9 +585,8 @@ final class ProjectValidationFeatureTest extends TestCase
         $diamond = $this->invokePrivate(app(DiamondReportController::class), 'buildBalance', [
             'rows' => $diamondRows, 'movements' => collect(), 'date' => now()->toDateString(),
         ]);
-        self::assertSame(['Master Earlier', 'Master Later', 'Legacy Diamond'], array_column($diamond['rows'], 'category'));
-        self::assertTrue($diamond['rows'][2]['unmapped']);
-        self::assertSame(3.0, $diamond['grand_total']['total']['qty']);
+        self::assertSame(['Master Earlier', 'Master Later'], array_column($diamond['rows'], 'category'));
+        self::assertSame(2.0, $diamond['grand_total']['total']['qty']);
 
         $platinumRows = collect([
             new PlatinumInventory([
@@ -606,9 +605,8 @@ final class ProjectValidationFeatureTest extends TestCase
         $platinum = $this->invokePrivate(app(PlatinumReportController::class), 'buildBalance', [
             'rows' => $platinumRows, 'movements' => collect(), 'date' => now()->toDateString(), 'gram_price' => 1,
         ]);
-        self::assertSame(['Master Earlier', 'Master Later', 'Legacy Platinum'], array_column($platinum['rows'], 'category'));
-        self::assertTrue($platinum['rows'][2]['unmapped']);
-        self::assertSame(3.0, $platinum['grand_total']['platinum']['qty']);
+        self::assertSame(['Master Earlier', 'Master Later'], array_column($platinum['rows'], 'category'));
+        self::assertSame(2.0, $platinum['grand_total']['platinum']['qty']);
 
         $goldRows = collect([
             new GoldInventory([
@@ -624,12 +622,16 @@ final class ProjectValidationFeatureTest extends TestCase
                 'density_prefix' => '14', 'opening_qty' => 1, 'original_kyat' => 0,
                 'original_pe' => 1, 'original_ywe' => 0,
             ]),
+            new GoldInventory([
+                'id' => 'gold-legacy-density', 'item_category' => 'Master Earlier', 'density' => 'Unknown Alloy',
+                'density_prefix' => '14', 'opening_qty' => 1, 'original_kyat' => 0,
+                'original_pe' => 1, 'original_ywe' => 0,
+            ]),
         ]);
         $gold = $this->invokePrivate(app(GoldReportController::class), 'buildBalance', [
             'rows' => $goldRows, 'movements' => collect(), 'date' => now()->toDateString(), 'org' => $this->orgA,
         ]);
-        self::assertSame(['Master Earlier', 'Master Later', 'ဖိချူး'], array_column($gold['rows'], 'category'));
-        self::assertTrue($gold['rows'][2]['unmapped']);
+        self::assertSame(['Master Earlier', 'Master Later'], array_column($gold['rows'], 'category'));
         $legacyDensityColumn = end($gold['density_columns']);
         self::assertTrue($legacyDensityColumn['unmapped']);
         self::assertSame(3.0, $gold['grand_total']['total']['qty']);

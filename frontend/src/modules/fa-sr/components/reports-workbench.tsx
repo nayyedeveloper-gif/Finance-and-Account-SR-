@@ -182,22 +182,6 @@ const fmtAmt = (n: number) => formatMoney(Number(n || 0));
 const cell = (n: number, amount = false) =>
   Number(n || 0) === 0 ? "" : amount ? fmtAmt(n) : fmtQty(n);
 
-function CategoryLabel({ value, unmapped = false }: { value: string; unmapped?: boolean }) {
-  return (
-    <span className="inline-flex items-center gap-1.5">
-      {value}
-      {unmapped ? (
-        <span
-          title="This category is not in Master Data"
-          className="rounded-full bg-amber-100 px-1.5 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-amber-800 dark:bg-amber-950/60 dark:text-amber-300"
-        >
-          Unmapped
-        </span>
-      ) : null}
-    </span>
-  );
-}
-
 /** Report-3 Amount = Gram × unit rate. Grand Total follows the visible rows. */
 function applyUnitRate(data: FaSrPlatinumBalanceData, price: number): FaSrPlatinumBalanceData {
   const rows = data.rows.map((row) => ({
@@ -498,7 +482,7 @@ function PriceRangeTable({ d }: { d: FaSrReportPriceRangeData }) {
         ) : (
           rows.map((r) => (
             <TableRow key={r.category}>
-              <TableCell className={cn(TD_FIRST, "text-sm font-medium")}><CategoryLabel value={r.category} unmapped={r.unmapped} /></TableCell>
+              <TableCell className={cn(TD_FIRST, "text-sm font-medium")}>{r.category}</TableCell>
               {r.buckets.map((b, i) => (
                 <GroupCells key={i} qty={b.qty} amount={b.amount} asMoney={asMoney} amountMinWidth={amtWEstimate} />
               ))}
@@ -665,7 +649,7 @@ function MovementTable({
         ) : (
           visibleRows.map((r) => (
             <TableRow key={r.category}>
-              <TableCell className={cn(TD_FIRST, "text-sm font-medium")}><CategoryLabel value={r.category} unmapped={r.unmapped} /></TableCell>
+              <TableCell className={cn(TD_FIRST, "text-sm font-medium")}>{r.category}</TableCell>
               {renderCells(r, isAmount)}
             </TableRow>
           ))
@@ -726,7 +710,7 @@ function BalanceTable({ d }: { d: FaSrReportBalanceData }) {
         ) : (
           rows.map((r) => (
             <TableRow key={r.category}>
-              <TableCell className={cn(TD_FIRST, "text-sm font-medium")}><CategoryLabel value={r.category} unmapped={r.unmapped} /></TableCell>
+              <TableCell className={cn(TD_FIRST, "text-sm font-medium")}>{r.category}</TableCell>
               {cells(r.diamond, C_SKY, "")}
               {cells(r.gia, C_INDIGO, "")}
               {cells(r.gem, C_TEAL, "")}
@@ -789,7 +773,7 @@ function PlatinumBalanceTable({ d }: { d: FaSrPlatinumBalanceData }) {
         ) : (
           rows.map((r) => (
             <TableRow key={r.category}>
-              <TableCell className={cn(TD_FIRST, "text-sm font-medium")}><CategoryLabel value={r.category} unmapped={r.unmapped} /></TableCell>
+              <TableCell className={cn(TD_FIRST, "text-sm font-medium")}>{r.category}</TableCell>
               {ptCells(r.platinum)}
               {totalCells(r.total, true)}
             </TableRow>
@@ -879,7 +863,7 @@ function GoldBalanceTable({ d }: { d: FaSrGoldBalanceData }) {
         ) : (
           rows.map((r) => (
             <TableRow key={r.category}>
-              <TableCell className={cn(TD_FIRST, "text-sm font-medium")}><CategoryLabel value={r.category} unmapped={r.unmapped} /></TableCell>
+              <TableCell className={cn(TD_FIRST, "text-sm font-medium")}>{r.category}</TableCell>
               {cols.map((c, i) => (
                 <Fragment key={c.key}>{weightCells(r.groups[c.key] ?? empty, PALETTE[i % PALETTE.length].bg)}</Fragment>
               ))}
