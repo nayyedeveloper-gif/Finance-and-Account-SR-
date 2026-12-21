@@ -33,6 +33,7 @@ import type {
   FaSrDiamondInventory,
   FaSrDiamondInventoryInput,
   FaSrGiaPrice,
+  FaSrInventoryMasterResolution,
   FaSrStockMovement,
 } from "@/modules/fa-sr/types";
 import { ImportExportButtons } from "@/modules/fa-sr/components/import-export-buttons";
@@ -639,6 +640,7 @@ export function DiamondInventoryWorkbench() {
     downloadTemplate,
     exportInventories,
     importInventories,
+    preflightImport,
     busy: ioBusy,
   } = useFaSrDiamondInventoryImportExport();
 
@@ -1163,11 +1165,12 @@ export function DiamondInventoryWorkbench() {
     </TableHead>
   );
 
-  const onImportFile = async (file: File) => {
-    const result = await importInventories(file);
+  const onImportFile = async (file: File, resolutions?: FaSrInventoryMasterResolution[]) => {
+    const result = await importInventories(file, {}, resolutions);
     // Import can seed placeholder GIA cards — refresh the shared list so the
     // client-side GIA Price column sees them without a page remount.
     if (result) await Promise.all([refetch(), refetchGiaPrices()]);
+    return !!result;
   };
 
   const saveInlineMaster = async () => {
@@ -1352,6 +1355,7 @@ export function DiamondInventoryWorkbench() {
             busy={ioBusy}
             onDownloadTemplate={() => downloadTemplate()}
             onImportFile={onImportFile}
+            onPreflightImport={preflightImport}
             onExport={() =>
               exportInventories(
                 "xlsx",

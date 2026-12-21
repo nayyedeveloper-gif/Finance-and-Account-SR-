@@ -10,12 +10,19 @@ use App\Modules\Auth\Models\User;
 use App\Modules\Core\Models\Branch;
 use App\Modules\FaSr\Controllers\GoldInventoryController;
 use App\Modules\FaSr\Controllers\GoldReportController;
+use App\Modules\FaSr\Controllers\DiamondInventoryController;
+use App\Modules\FaSr\Controllers\DiamondReportController;
+use App\Modules\FaSr\Controllers\PlatinumInventoryController;
+use App\Modules\FaSr\Controllers\PlatinumReportController;
 use App\Modules\FaSr\Controllers\JournalController;
 use App\Modules\FaSr\Controllers\PurchaseVoucherController;
 use App\Modules\FaSr\Controllers\SalesInvoiceController;
 use App\Modules\FaSr\Models\ChartOfAccount;
 use App\Modules\FaSr\Models\GoldAdjustment;
 use App\Modules\FaSr\Models\GoldInventory;
+use App\Modules\FaSr\Models\DiamondInventory;
+use App\Modules\FaSr\Models\PlatinumInventory;
+use App\Modules\FaSr\Models\ItemMaster;
 use App\Modules\FaSr\Support\PurchaseModeRules;
 use App\Support\OrganizationContext;
 use App\Support\OrganizationValidationRules;
@@ -134,9 +141,48 @@ final class ProjectValidationFeatureTest extends TestCase
             'status' => 'active',
         ]);
 
+        foreach ([
+            '2026_11_28_000002_create_fa_sr_master_lookups_table.php',
+            '2026_11_30_000003_recreate_fa_sr_item_categories_table.php',
+            '2026_11_30_000004_create_fa_sr_item_types_table.php',
+            '2026_11_30_000005_create_fa_sr_densities_table.php',
+            '2026_12_01_000001_create_fa_sr_production_types_table.php',
+            '2026_12_01_000002_create_fa_sr_color_types_table.php',
+            '2026_12_01_000003_create_fa_sr_smith_names_table.php',
+        ] as $migration) {
+            (require __DIR__.'/../app/Modules/FaSr/Migrations/'.$migration)->up();
+        }
+        (require __DIR__.'/../app/Modules/FaSr/Migrations/2026_12_01_000009_create_fa_sr_diamond_inventories_table.php')->up();
+        Schema::table('fa_sr_diamond_inventories', function (Blueprint $table) {
+            $table->decimal('transfer_in_qty', 18, 4)->nullable();
+            $table->decimal('transfer_out_qty', 18, 4)->nullable();
+            $table->uuid('branch_id')->nullable();
+            $table->string('stock_branch', 120)->nullable();
+            $table->uuid('stock_branch_id')->nullable();
+            $table->softDeletes();
+        });
+        (require __DIR__.'/../app/Modules/FaSr/Migrations/2026_12_05_000016_create_fa_sr_platinum_inventories_table.php')->up();
+        Schema::table('fa_sr_platinum_inventories', function (Blueprint $table) {
+            $table->softDeletes();
+        });
+        (require __DIR__.'/../app/Modules/FaSr/Migrations/2026_12_01_000004_create_fa_sr_diamond_adjustments_table.php')->up();
+        Schema::table('fa_sr_diamond_adjustments', function (Blueprint $table) {
+            $table->uuid('inventory_id')->nullable()->index();
+            $table->softDeletes();
+        });
+        (require __DIR__.'/../app/Modules/FaSr/Migrations/2026_12_05_000017_create_fa_sr_platinum_adjustments_table.php')->up();
+        Schema::table('fa_sr_platinum_adjustments', function (Blueprint $table) {
+            $table->uuid('inventory_id')->nullable()->index();
+            $table->softDeletes();
+        });
         (require __DIR__.'/../app/Modules/FaSr/Migrations/2026_12_07_000018_create_fa_sr_gold_inventories_table.php')->up();
         (require __DIR__.'/../app/Modules/FaSr/Migrations/2026_12_07_000019_create_fa_sr_gold_adjustments_table.php')->up();
         (require __DIR__.'/../app/Modules/FaSr/Migrations/2026_12_01_000007_create_fa_sr_item_masters_table.php')->up();
+        (require __DIR__.'/../app/Modules/FaSr/Migrations/2026_12_01_000008_add_prices_to_fa_sr_item_masters_table.php')->up();
+        (require __DIR__.'/../app/Modules/FaSr/Migrations/2026_12_01_000006_create_fa_sr_gia_prices_tables.php')->up();
+        Schema::table('fa_sr_gia_prices', function (Blueprint $table) {
+            $table->softDeletes();
+        });
         Schema::table('fa_sr_gold_adjustments', function (Blueprint $table) {
             $table->uuid('inventory_id')->nullable()->index();
         });
@@ -337,15 +383,257 @@ final class ProjectValidationFeatureTest extends TestCase
         self::assertSame(0, GoldInventory::where('item_code', 'G-IMPORT-BAD')->count());
 
         $validImport = $this->uploadedWorkbook([
-            ['Item Code', 'Adjustment Gram', 'Adjustment ရွေး'],
-            ['CGPC-5970', -0.58, -4.5465],
+            ['Item Code', 'Item Category', 'Density', 'Density Prefix', 'Adjustment Gram', 'Adjustment ရွေး'],
+            ['CGPC-5970', 'လက်စွပ်', '၁၅ ပဲရည်', '99', -0.58, -4.5465],
         ]);
         $response = $controller->import($this->fileRequest($validImport));
         self::assertSame(1, $response->getData(true)['data']['imported']);
         $item = GoldInventory::where('item_code', 'CGPC-5970')->firstOrFail();
         self::assertSame(-0.58, (float) $item->adjustment_gram);
+        self::assertSame('15', (string) $item->density_prefix);
+        $itemMaster = ItemMaster::where('item_code', 'CGPC-5970')->firstOrFail();
+        self::assertSame('လက်စွပ်', $itemMaster->item_category);
+        self::assertSame('၁၅ ပဲရည်', $itemMaster->density);
         $adjustment = GoldAdjustment::where('inventory_id', $item->id)->firstOrFail();
         self::assertEqualsWithDelta(-4.5465, (float) $adjustment->finish_ywe, 0.0001);
+    }
+
+    public function test_inventory_manual_writes_canonicalize_catalog_values_and_reject_unknown_names(): void
+    {
+        $this->insertCatalog('fa_sr_item_categories', 'Gold Ring');
+        $this->insertCatalog('fa_sr_densities', '15 Pe', '15');
+
+        $diamond = app(DiamondInventoryController::class)->store($this->request([
+            'item_code' => 'D-CANON',
+            'item_category' => '  Gold   Ring ',
+            'density' => ' 15   Pe ',
+            'density_prefix' => '999',
+        ]));
+        self::assertSame(201, $diamond->getStatusCode());
+        $diamondRow = DiamondInventory::where('item_code', 'D-CANON')->firstOrFail();
+        self::assertSame('Gold Ring', $diamondRow->item_category);
+        self::assertSame('15 Pe', $diamondRow->density);
+        self::assertSame('15', $diamondRow->density_prefix);
+
+        $platinum = app(PlatinumInventoryController::class)->store($this->request([
+            'item_code' => 'P-CANON',
+            'item_category' => 'Gold Ring',
+            'density' => '15 Pe',
+            'density_prefix' => 'bad-prefix',
+            'colour_type' => 'All White',
+        ]));
+        self::assertSame(201, $platinum->getStatusCode());
+        $platinumRow = PlatinumInventory::where('item_code', 'P-CANON')->firstOrFail();
+        self::assertSame('15', (string) $platinumRow->density_prefix);
+        self::assertSame('All White', $platinumRow->colour_type);
+
+        $gold = app(GoldInventoryController::class)->store($this->request([
+            'item_code' => 'G-CANON',
+            'item_category' => 'Gold Ring',
+            'density' => '15 Pe',
+            'density_prefix' => 'bad-prefix',
+            'colour_type' => 'All Gold',
+        ]));
+        self::assertSame(201, $gold->getStatusCode());
+        self::assertSame('15', (string) GoldInventory::where('item_code', 'G-CANON')->value('density_prefix'));
+
+        foreach ([
+            app(DiamondInventoryController::class),
+            app(PlatinumInventoryController::class),
+            app(GoldInventoryController::class),
+        ] as $index => $controller) {
+            $this->assertValidationError(
+                fn () => $controller->store($this->request([
+                    'item_code' => 'UNKNOWN-'.$index,
+                    'item_category' => 'Not In Master Data',
+                ])),
+                'item_category',
+                'Master Data'
+            );
+        }
+    }
+
+    public function test_diamond_import_preflight_map_and_create_is_explicit_and_atomic(): void
+    {
+        $mappedCategory = $this->insertCatalog('fa_sr_item_categories', 'Mapped Category');
+        $this->insertCatalog('fa_sr_densities', 'Known Density', '15');
+        $workbook = $this->diamondWorkbook('Alias Category', 'New Density');
+        $controller = app(DiamondInventoryController::class);
+
+        $preflight = $controller->preflightImport($this->fileRequest($workbook));
+        self::assertSame(200, $preflight->getStatusCode());
+        $unknowns = $preflight->getData(true)['data']['unknown_values'];
+        self::assertSame(
+            ['item_category', 'density'],
+            array_column($unknowns, 'field'),
+        );
+        self::assertSame([2], $unknowns[0]['rows']);
+        self::assertSame(0, DiamondInventory::where('item_code', 'D-IMPORT-CANON')->count());
+        self::assertSame(0, ItemMaster::where('item_code', 'D-IMPORT-CANON')->count());
+        self::assertSame(0, DB::table('fa_sr_densities')->where('name', 'New Density')->count());
+
+        $this->assertValidationError(
+            fn () => $controller->import($this->fileRequest($workbook)),
+            'rows.2.item_category',
+            'Master Data'
+        );
+        self::assertSame(0, DiamondInventory::where('item_code', 'D-IMPORT-CANON')->count());
+
+        $this->assertValidationError(
+            fn () => $controller->import($this->fileRequest($workbook, [
+                'resolutions' => json_encode([
+                    ['field' => 'item_category', 'raw_value' => 'Alias Category', 'action' => 'create', 'name' => 'Rollback Category'],
+                    ['field' => 'density', 'raw_value' => 'New Density', 'action' => 'create', 'name' => 'New Density'],
+                ]),
+            ])),
+            'rows.2.density',
+            'Master Data'
+        );
+        self::assertSame(0, DB::table('fa_sr_item_categories')->where('name', 'Rollback Category')->count());
+        self::assertSame(0, DiamondInventory::where('item_code', 'D-IMPORT-CANON')->count());
+
+        $response = $controller->import($this->fileRequest($workbook, [
+            'resolutions' => json_encode([
+                ['field' => 'item_category', 'raw_value' => 'Alias Category', 'action' => 'map', 'master_id' => $mappedCategory->id],
+                ['field' => 'density', 'raw_value' => 'New Density', 'action' => 'create', 'name' => 'New Density', 'prefix' => '14'],
+            ]),
+        ]));
+        self::assertSame(1, $response->getData(true)['data']['imported']);
+        $inventory = DiamondInventory::where('item_code', 'D-IMPORT-CANON')->firstOrFail();
+        self::assertSame('Mapped Category', $inventory->item_category);
+        self::assertSame('New Density', $inventory->density);
+        self::assertSame('14', $inventory->density_prefix);
+        $itemMaster = ItemMaster::where('item_code', 'D-IMPORT-CANON')->firstOrFail();
+        self::assertSame('Mapped Category', $itemMaster->item_category);
+        self::assertSame('New Density', $itemMaster->density);
+        self::assertSame('14', $itemMaster->density_prefix);
+    }
+
+    public function test_platinum_and_gold_imports_reject_unresolved_catalog_values_and_accept_resolutions(): void
+    {
+        $mappedCategory = $this->insertCatalog('fa_sr_item_categories', 'Mapped Import Category');
+        $this->insertCatalog('fa_sr_densities', 'Known Density', '15');
+
+        $platinumFile = $this->platinumWorkbook('Alias Platinum Category', 'New Platinum Density');
+        $platinumController = app(PlatinumInventoryController::class);
+        $preflight = $platinumController->preflightImport($this->fileRequest($platinumFile));
+        $unknowns = $preflight->getData(true)['data']['unknown_values'];
+        self::assertSame(['item_category', 'density'], array_column($unknowns, 'field'));
+        self::assertSame([2], $unknowns[0]['rows']);
+        $this->assertValidationError(
+            fn () => $platinumController->import($this->fileRequest($platinumFile)),
+            'rows.2.item_category',
+            'Master Data'
+        );
+        $platinumResponse = $platinumController->import($this->fileRequest($platinumFile, [
+            'resolutions' => json_encode([
+                ['field' => 'item_category', 'raw_value' => 'Alias Platinum Category', 'action' => 'map', 'master_id' => $mappedCategory->id],
+                ['field' => 'density', 'raw_value' => 'New Platinum Density', 'action' => 'create', 'name' => 'New Platinum Density', 'prefix' => '15'],
+            ]),
+        ]));
+        self::assertSame(1, $platinumResponse->getData(true)['data']['imported']);
+        $platinumItem = PlatinumInventory::where('item_code', 'P-IMPORT-CANON')->firstOrFail();
+        self::assertSame('Mapped Import Category', $platinumItem->item_category);
+        self::assertSame('New Platinum Density', $platinumItem->density);
+        self::assertSame('15', $platinumItem->density_prefix);
+        self::assertSame('Mapped Import Category', ItemMaster::where('item_code', 'P-IMPORT-CANON')->value('item_category'));
+
+        $goldFile = $this->goldWorkbook('New Gold Category', 'Known Density');
+        $goldController = app(GoldInventoryController::class);
+        $goldPreflight = $goldController->preflightImport($this->fileRequest($goldFile));
+        self::assertSame(['item_category'], array_column($goldPreflight->getData(true)['data']['unknown_values'], 'field'));
+        $this->assertValidationError(
+            fn () => $goldController->import($this->fileRequest($goldFile)),
+            'rows.2.item_category',
+            'Master Data'
+        );
+        $goldResponse = $goldController->import($this->fileRequest($goldFile, [
+            'resolutions' => json_encode([
+                ['field' => 'item_category', 'raw_value' => 'New Gold Category', 'action' => 'create', 'name' => 'New Gold Category'],
+            ]),
+        ]));
+        self::assertSame(1, $goldResponse->getData(true)['data']['imported']);
+        $goldItem = GoldInventory::where('item_code', 'G-IMPORT-CANON')->firstOrFail();
+        self::assertSame('New Gold Category', $goldItem->item_category);
+        self::assertSame('15', $goldItem->density_prefix);
+        self::assertSame('New Gold Category', ItemMaster::where('item_code', 'G-IMPORT-CANON')->value('item_category'));
+    }
+
+    public function test_reports_use_master_order_and_keep_legacy_categories_in_grand_totals(): void
+    {
+        Schema::table('fa_sr_item_categories', function (Blueprint $table) {
+            $table->unsignedInteger('sort_order')->default(0);
+        });
+        $this->insertCatalog('fa_sr_item_categories', 'Master Later', null, $this->orgA, 20);
+        $this->insertCatalog('fa_sr_item_categories', 'Master Earlier', null, $this->orgA, 10);
+        $this->insertCatalog('fa_sr_densities', 'Master Density', '15');
+
+        $diamondRows = collect([
+            new DiamondInventory([
+                'id' => 'diamond-later', 'item_category' => 'Master Later', 'item_group' => 'Diamond',
+                'opening_qty' => 1, 'original_price' => 10,
+            ]),
+            new DiamondInventory([
+                'id' => 'diamond-earlier', 'item_category' => 'Master Earlier', 'item_group' => 'Diamond',
+                'opening_qty' => 1, 'original_price' => 10,
+            ]),
+            new DiamondInventory([
+                'id' => 'diamond-legacy', 'item_category' => 'Legacy Diamond', 'item_group' => 'Diamond',
+                'opening_qty' => 1, 'original_price' => 10,
+            ]),
+        ]);
+        $diamond = $this->invokePrivate(app(DiamondReportController::class), 'buildBalance', [
+            'rows' => $diamondRows, 'movements' => collect(), 'date' => now()->toDateString(),
+        ]);
+        self::assertSame(['Master Earlier', 'Master Later', 'Legacy Diamond'], array_column($diamond['rows'], 'category'));
+        self::assertTrue($diamond['rows'][2]['unmapped']);
+        self::assertSame(3.0, $diamond['grand_total']['total']['qty']);
+
+        $platinumRows = collect([
+            new PlatinumInventory([
+                'id' => 'platinum-later', 'item_category' => 'Master Later',
+                'opening_qty' => 1, 'original_gram' => 2,
+            ]),
+            new PlatinumInventory([
+                'id' => 'platinum-earlier', 'item_category' => 'Master Earlier',
+                'opening_qty' => 1, 'original_gram' => 2,
+            ]),
+            new PlatinumInventory([
+                'id' => 'platinum-legacy', 'item_category' => 'Legacy Platinum',
+                'opening_qty' => 1, 'original_gram' => 2,
+            ]),
+        ]);
+        $platinum = $this->invokePrivate(app(PlatinumReportController::class), 'buildBalance', [
+            'rows' => $platinumRows, 'movements' => collect(), 'date' => now()->toDateString(), 'gram_price' => 1,
+        ]);
+        self::assertSame(['Master Earlier', 'Master Later', 'Legacy Platinum'], array_column($platinum['rows'], 'category'));
+        self::assertTrue($platinum['rows'][2]['unmapped']);
+        self::assertSame(3.0, $platinum['grand_total']['platinum']['qty']);
+
+        $goldRows = collect([
+            new GoldInventory([
+                'id' => 'gold-later', 'item_category' => 'Master Later', 'density' => 'Master Density',
+                'opening_qty' => 1, 'original_kyat' => 0, 'original_pe' => 1, 'original_ywe' => 0,
+            ]),
+            new GoldInventory([
+                'id' => 'gold-earlier', 'item_category' => 'Master Earlier', 'density' => 'Master Density',
+                'opening_qty' => 1, 'original_kyat' => 0, 'original_pe' => 1, 'original_ywe' => 0,
+            ]),
+            new GoldInventory([
+                'id' => 'gold-legacy', 'item_category' => 'ဖိချူး', 'density' => 'Unknown Alloy',
+                'density_prefix' => '14', 'opening_qty' => 1, 'original_kyat' => 0,
+                'original_pe' => 1, 'original_ywe' => 0,
+            ]),
+        ]);
+        $gold = $this->invokePrivate(app(GoldReportController::class), 'buildBalance', [
+            'rows' => $goldRows, 'movements' => collect(), 'date' => now()->toDateString(), 'org' => $this->orgA,
+        ]);
+        self::assertSame(['Master Earlier', 'Master Later', 'ဖိချူး'], array_column($gold['rows'], 'category'));
+        self::assertTrue($gold['rows'][2]['unmapped']);
+        $legacyDensityColumn = end($gold['density_columns']);
+        self::assertTrue($legacyDensityColumn['unmapped']);
+        self::assertSame(3.0, $gold['grand_total']['total']['qty']);
+        self::assertSame(1.0, $gold['grand_total']['groups']['__legacy_unmapped_density__']['qty']);
     }
 
     public function test_journal_rejects_missing_and_foreign_coa_ids_and_accepts_org_account_ids(): void
@@ -538,14 +826,105 @@ final class ProjectValidationFeatureTest extends TestCase
         return Request::create('/', $method, $payload);
     }
 
-    private function fileRequest(string $path): Request
+    private function fileRequest(string $path, array $fields = []): Request
     {
-        $request = Request::create('/', 'POST', [], [], [
+        $request = Request::create('/', 'POST', $fields, [], [
             'file' => new UploadedFile($path, basename($path), null, null, true),
         ]);
         $request->setUserResolver(fn () => $this->actor);
 
         return $request;
+    }
+
+    private function insertCatalog(
+        string $table,
+        string $name,
+        ?string $prefix = null,
+        ?string $organizationId = null,
+        ?int $sortOrder = null,
+    ): object {
+        $id = (string) \Illuminate\Support\Str::uuid();
+        $now = now();
+        $row = [
+            'id' => $id,
+            'organization_id' => $organizationId ?? $this->orgA,
+            'name' => $name,
+            'created_at' => $now,
+            'updated_at' => $now,
+        ];
+        if ($prefix !== null && Schema::hasColumn($table, 'prefix')) {
+            $row['prefix'] = $prefix;
+        }
+        if ($sortOrder !== null && Schema::hasColumn($table, 'sort_order')) {
+            $row['sort_order'] = $sortOrder;
+        }
+        DB::table($table)->insert($row);
+
+        return DB::table($table)->where('id', $id)->first();
+    }
+
+    private function diamondWorkbook(string $category, string $density): string
+    {
+        return $this->uploadedWorkbook([
+            [
+                'Register Date', 'Goldsmith Date', 'Item Code', 'Item Group', 'Item Type',
+                'Item Category', 'Item Name', 'Density', 'Density Prefix', 'Production Type',
+                'Smith Name', 'Every long string/ring', 'Diamond Qty', 'Gem Qty',
+                'Diamond Carat', 'Gem Carat', 'Total Gram', 'Original Price', 'Adjustment',
+                'Internal Purchase', 'Stock Branch', 'Opening Qty', 'Purchase Qty',
+                'Out Of Date', 'Out Qty', 'Out Type',
+            ],
+            [
+                '2026-12-01', '', 'D-IMPORT-CANON', 'Diamond', 'Jewellery', $category,
+                'Item', $density, 'not-canonical', 'Internal - New', 'U Tun Tun Win', '',
+                0, 0, 0, 0, 1.25, 100, null, 'Branch A', 'Branch A', 1, 0, '', 0, '',
+            ],
+        ]);
+    }
+
+    private function platinumWorkbook(string $category, string $density): string
+    {
+        return $this->uploadedWorkbook([
+            [
+                'Register Date', 'Goldsmith Date', 'Item Code', 'Item Group', 'Item Type',
+                'Item Category', 'Item Name', 'Density', 'Density Prefix', 'Production Type',
+                'Smith Name', 'Colour Type', 'Every long string/ring', 'Original Gram',
+                'Adjustment Gram', '1 Gram Price', 'Purchase Amount', 'Internal Purchase',
+                'Stock Branch', 'Opening Qty', 'Purchase Qty', 'Out Of Date', 'Out Qty',
+                'Out Type', 'Closing Qty', 'Closing Gram',
+            ],
+            [
+                '2026-12-01', '', 'P-IMPORT-CANON', 'Platinum', 'Jewellery', $category,
+                'Platinum Item', $density, 'wrong', 'Internal - New', 'U Tun Tun Win',
+                'All White', '', 5.5, 0, 3500, 0, 'Branch A', 'Branch A', 1, 0, '', 0, '', 1, 5.5,
+            ],
+        ]);
+    }
+
+    private function goldWorkbook(string $category, string $density): string
+    {
+        return $this->uploadedWorkbook([
+            [
+                'Register Date', 'Goldsmith Date', 'Item Code', 'Item Group', 'Item Type',
+                'Item Category', 'Item Name', 'Density', 'Density Prefix', 'Production Type',
+                'Smith Name', 'Colour Type', 'Every long string/ring', 'Original ကျပ်',
+                'Original ပဲ', 'Original ရွေး', 'Adjustment Gram', 'Internal Purchase',
+                'Stock Branch', 'Opening Qty', 'Purchase Qty', 'Out Of Date', 'Out Qty', 'Out Type',
+            ],
+            [
+                '2026-12-01', '', 'G-IMPORT-CANON', 'Gold', 'Jewellery', $category,
+                'Gold Item', $density, 'wrong', 'Internal - New', 'U Tun Tun Win',
+                'All Gold', '', 0, 1, 0, 0, 'Branch A', 'Branch A', 1, 0, '', 0, '',
+            ],
+        ]);
+    }
+
+    private function invokePrivate(object $target, string $method, array $arguments): mixed
+    {
+        $reflection = new \ReflectionMethod($target, $method);
+        $reflection->setAccessible(true);
+
+        return $reflection->invokeArgs($target, [$arguments]);
     }
 
     private function uploadedWorkbook(array $rows): string

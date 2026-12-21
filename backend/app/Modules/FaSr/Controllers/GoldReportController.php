@@ -7,6 +7,7 @@ use App\Modules\FaSr\Models\GoldAdjustment;
 use App\Modules\FaSr\Models\GoldInventory;
 use App\Modules\FaSr\Models\StockMovement;
 use App\Modules\FaSr\Support\GoldWeight;
+use App\Modules\FaSr\Support\InventoryMasterData;
 use App\Support\OrganizationContext;
 use App\Support\OrganizationValidationRules;
 use Illuminate\Http\Request;
@@ -26,12 +27,6 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
  */
 class GoldReportController extends Controller
 {
-    private const CATEGORIES = [
-        'နားကပ်', 'နားကွင်း', 'နားဆွဲ', 'ဆွဲသီး', 'ဆွဲကြိုး', 'ဘယက်ကြိုး',
-        'လက်ကောက်', 'ဟန်းချိန်း', 'လက်စွပ်', 'ဖုချိန်း', 'ကလစ်', 'နာရီ',
-        'ဆံထိုး', 'ရင်ထိုး',
-    ];
-
     /**
      * Report-1 weight tiers from the workbook — item's total weight in pe
      * (1 kyat = 16 pe). Bounds are [min, max); the last tier is open-ended.
@@ -67,11 +62,25 @@ class GoldReportController extends Controller
 
     private const TOTAL_GROUP_LABEL = 'စုစုပေါင်း ( Convert to 16 Density )';
 
-    private const NO_DENSITY = '—';
+    private const LEGACY_DENSITY_KEY = '__legacy_unmapped_density__';
 
     private const EMPTY_MESSAGE = 'No data found for the selected branch and date range.';
 
-    public function __construct(private OrganizationContext $context) {}
+    /** @var array<string, object> */
+    private array $densityMastersByName = [];
+
+    private bool $densityMastersLoaded = false;
+
+    /** @var array<string, string> */
+    private array $categoryLabelByNormalized = [];
+
+    /** @var array<string, bool> */
+    private array $unmappedCategoryKeys = [];
+
+    public function __construct(
+        private OrganizationContext $context,
+        private InventoryMasterData $masterData,
+    ) {}
 
     public function show(Request $request, int|string $report)
     {
@@ -348,7 +357,17 @@ class GoldReportController extends Controller
      */
     private function densityPe(GoldInventory $row): float
     {
-        foreach ([$row->density_prefix ?? '', $row->density ?? ''] as $candidate) {
+        $master = $this->densityMasterForName((string) ($row->density ?? ''));
+        if ($master) {
+            return $this->parseDensityPe((string) ($master->prefix ?? ''), (string) $master->name);
+        }
+
+        return $this->parseDensityPe((string) ($row->density_prefix ?? ''), (string) ($row->density ?? ''));
+    }
+
+    private function parseDensityPe(string $prefix, string $label): float
+    {
+        foreach ([$prefix, $label] as $candidate) {
             $raw = $this->normalizeDigits(trim((string) $candidate));
             if ($raw === '') {
                 continue;
@@ -385,8 +404,62 @@ class GoldReportController extends Controller
     private function densityKey(GoldInventory $row): string
     {
         $label = trim((string) ($row->density ?? ''));
+        if ($label === '') {
+            return '';
+        }
+        $master = $this->densityMasterForName($label);
 
-        return $label !== '' ? $label : self::NO_DENSITY;
+        return $master ? 'density:'.(string) $master->id : self::LEGACY_DENSITY_KEY;
+    }
+
+    /** @return array<int, object> */
+    private function orderedDensityMasters(string $organizationId): array
+    {
+        $masters = $this->masterData->activeRows($organizationId, 'gold', 'density')->all();
+        usort($masters, function ($a, $b) {
+            $peOrder = $this->parseDensityPe((string) ($a->prefix ?? ''), (string) $a->name)
+                <=> $this->parseDensityPe((string) ($b->prefix ?? ''), (string) $b->name);
+            if ($peOrder !== 0) {
+                return $peOrder;
+            }
+            $sortOrder = ((int) ($a->sort_order ?? 0)) <=> ((int) ($b->sort_order ?? 0));
+            if ($sortOrder !== 0) {
+                return $sortOrder;
+            }
+
+            return strcmp((string) $a->name, (string) $b->name);
+        });
+
+        $unique = [];
+        $seen = [];
+        foreach ($masters as $master) {
+            $key = $this->masterData->normalize((string) $master->name);
+            if (isset($seen[$key])) {
+                continue;
+            }
+            $seen[$key] = true;
+            $unique[] = $master;
+        }
+
+        return $unique;
+    }
+
+    private function densityMasterForName(string $name): ?object
+    {
+        if (! $this->densityMastersLoaded) {
+            $this->densityMastersByName = [];
+            foreach ($this->masterData->activeRows(
+                (string) $this->context->organizationId(),
+                'gold',
+                'density',
+            ) as $master) {
+                $key = $this->masterData->normalize((string) $master->name);
+                $this->densityMastersByName[$key] ??= $master;
+            }
+            $this->densityMastersLoaded = true;
+        }
+
+        return $this->densityMastersByName[$this->masterData->normalize(trim($name))] ?? null;
     }
 
     /** Report-3 cells: Qty + decomposed K/P/Y + Gram. */
@@ -405,15 +478,41 @@ class GoldReportController extends Controller
 
     private function categoryOrder(Collection $rows): array
     {
-        $order = self::CATEGORIES;
+        $organizationId = (string) $this->context->organizationId();
+        $order = [];
+        $this->categoryLabelByNormalized = [];
+        $this->unmappedCategoryKeys = [];
+        foreach ($this->masterData->activeRows($organizationId, 'gold', 'item_category') as $master) {
+            $label = (string) $master->name;
+            $key = $this->masterData->normalize($label);
+            if (isset($this->categoryLabelByNormalized[$key])) {
+                continue;
+            }
+            $order[] = $label;
+            $this->categoryLabelByNormalized[$key] = $label;
+        }
+
         $found = $rows->pluck('item_category')->map(fn ($c) => trim((string) $c))->filter()->unique()->values();
         foreach ($found as $cat) {
-            if (! in_array($cat, $order, true)) {
+            $key = $this->masterData->normalize((string) $cat);
+            if (! isset($this->categoryLabelByNormalized[$key])) {
                 $order[] = $cat;
+                $this->categoryLabelByNormalized[$key] = $cat;
+                $this->unmappedCategoryKeys[$key] = true;
             }
         }
 
         return $order;
+    }
+
+    private function categoryForRow(mixed $value): ?string
+    {
+        return $this->categoryLabelByNormalized[$this->masterData->normalize(trim((string) $value))] ?? null;
+    }
+
+    private function categoryIsUnmapped(string $category): bool
+    {
+        return $this->unmappedCategoryKeys[$this->masterData->normalize($category)] ?? false;
     }
 
     private function kpis(array $ctx): array
@@ -470,7 +569,7 @@ class GoldReportController extends Controller
         foreach ($cats as $cat) {
             $buckets = array_map(fn () => ['qty' => 0.0, 'amount' => 0.0], self::TIERS);
             foreach ($ctx['rows'] as $row) {
-                if (trim((string) $row->item_category) !== $cat) {
+                if ($this->categoryForRow($row->item_category) !== $cat) {
                     continue;
                 }
                 $bal = $this->balanceAsOf($row, $ctx['movements'], $ctx['date']);
@@ -491,6 +590,7 @@ class GoldReportController extends Controller
             }
             $rows[] = [
                 'category' => $cat,
+                'unmapped' => $this->categoryIsUnmapped($cat),
                 'buckets' => $buckets,
                 'total_qty' => array_sum(array_column($buckets, 'qty')),
                 'total_amount' => array_sum(array_column($buckets, 'amount')),
@@ -562,13 +662,14 @@ class GoldReportController extends Controller
         $qtyRows = [];
         $gramRows = [];
         foreach ($cats as $cat) {
-            $qtyRows[$cat] = ['category' => $cat] + $blank();
-            $gramRows[$cat] = ['category' => $cat] + $blank();
+            $meta = ['category' => $cat, 'unmapped' => $this->categoryIsUnmapped($cat)];
+            $qtyRows[$cat] = $meta + $blank();
+            $gramRows[$cat] = $meta + $blank();
         }
 
         foreach ($ctx['rows'] as $row) {
-            $cat = trim((string) $row->item_category);
-            if (! isset($qtyRows[$cat])) {
+            $cat = $this->categoryForRow($row->item_category);
+            if ($cat === null || ! isset($qtyRows[$cat])) {
                 continue;
             }
             $open = $this->balanceAsOf($row, $ctx['movements'], $ctx['prev_date']);
@@ -585,8 +686,8 @@ class GoldReportController extends Controller
             if (! $inv) {
                 continue;
             }
-            $cat = trim((string) $inv->item_category);
-            if (! isset($qtyRows[$cat])) {
+            $cat = $this->categoryForRow($inv->item_category);
+            if ($cat === null || ! isset($qtyRows[$cat])) {
                 continue;
             }
             $qty = (float) $m->quantity;
@@ -791,19 +892,36 @@ class GoldReportController extends Controller
     {
         $cats = $this->categoryOrder($ctx['rows']);
 
-        // Density column set from the data, ordered by pe value.
-        $peByKey = [];
-        foreach ($ctx['rows'] as $row) {
-            $key = $this->densityKey($row);
-            $peByKey[$key] = max($peByKey[$key] ?? 0.0, $this->densityPe($row));
-        }
-        uasort($peByKey, fn ($a, $b) => $a <=> $b);
+        // Active Master Data densities are the primary columns; orphan strings
+        // share a single trailing bucket until legacy rows are cleaned up.
         $densityColumns = [];
-        foreach ($peByKey as $key => $pe) {
-            $densityColumns[] = ['key' => $key, 'label' => $key, 'pe' => round($pe, 4)];
+        foreach ($this->orderedDensityMasters((string) $ctx['org']) as $master) {
+            $key = 'density:'.(string) $master->id;
+            $densityColumns[] = [
+                'key' => $key,
+                'label' => (string) $master->name,
+                'prefix' => (string) ($master->prefix ?? ''),
+                'pe' => round($this->parseDensityPe((string) ($master->prefix ?? ''), (string) $master->name), 4),
+                'unmapped' => false,
+            ];
         }
-        if ($densityColumns === []) {
-            $densityColumns[] = ['key' => self::NO_DENSITY, 'label' => self::NO_DENSITY, 'pe' => 16.0];
+
+        $legacyDensityLabels = [];
+        foreach ($ctx['rows'] as $row) {
+            if (trim((string) ($row->density ?? '')) !== ''
+                && $this->densityKey($row) === self::LEGACY_DENSITY_KEY) {
+                $legacyDensityLabels[$this->masterData->normalize((string) $row->density)] = trim((string) $row->density);
+            }
+        }
+        if ($legacyDensityLabels !== []) {
+            $densityColumns[] = [
+                'key' => self::LEGACY_DENSITY_KEY,
+                'label' => 'Unmapped / legacy',
+                'prefix' => null,
+                'pe' => null,
+                'unmapped' => true,
+                'legacy_values' => array_values($legacyDensityLabels),
+            ];
         }
 
         $blankGroups = function () use ($densityColumns) {
@@ -821,7 +939,7 @@ class GoldReportController extends Controller
             $totalQty = 0.0;
             $totalGram16 = 0.0;
             foreach ($ctx['rows'] as $row) {
-                if (trim((string) $row->item_category) !== $cat) {
+                if ($this->categoryForRow($row->item_category) !== $cat) {
                     continue;
                 }
                 $bal = $this->balanceAsOf($row, $ctx['movements'], $ctx['date']);
@@ -829,7 +947,7 @@ class GoldReportController extends Controller
                     continue;
                 }
                 $key = $this->densityKey($row);
-                if (! isset($groups[$key])) {
+                if ($key === '' || ! isset($groups[$key])) {
                     continue;
                 }
                 $gram = $this->updateGram($row);
@@ -845,6 +963,7 @@ class GoldReportController extends Controller
             }
             $rows[] = [
                 'category' => $cat,
+                'unmapped' => $this->categoryIsUnmapped($cat),
                 'groups' => $cells,
                 'total' => $this->weightCells($totalQty, $totalGram16),
             ];

@@ -60,6 +60,8 @@ import type {
   FaSrGoldInventory,
   FaSrGoldInventoryInput,
   FaSrGoldInventoryLookup,
+  FaSrInventoryImportPreflight,
+  FaSrInventoryMasterResolution,
   FaSrGoldStockTransfer,
   FaSrJewelleryType,
   FaSrPurchaseJewelleryType,
@@ -160,8 +162,27 @@ function useMasterFileIo(path: string, fallbackName: string) {
     [download, fallbackName, path],
   );
 
+  const importErrorMessage = (error: unknown) => {
+    if (!(error instanceof ApiError)) return "Import failed";
+    const details = Object.entries(error.errors ?? {}).flatMap(([key, messages]) => {
+      const row = key.match(/^rows\.(\d+)\.(.+)$/);
+      const reason = messages.join(", ");
+      if (!row) return [`${key}: ${reason}`];
+      const field = row[2]
+        .split(".")
+        .map((part) => part.replace(/_/g, " "))
+        .join(" · ");
+      return [`Row ${row[1]} · ${field}: ${reason}`];
+    });
+    return details.length ? details.slice(0, 8).join("; ") : error.message;
+  };
+
   const importFile = useCallback(
-    async (file: File, extraFields: Record<string, string> = {}) => {
+    async (
+      file: File,
+      extraFields: Record<string, string> = {},
+      resolutions?: FaSrInventoryMasterResolution[],
+    ) => {
       setBusy(true);
       try {
         const body = new FormData();
@@ -169,12 +190,12 @@ function useMasterFileIo(path: string, fallbackName: string) {
         for (const [key, value] of Object.entries(extraFields)) {
           body.append(key, value);
         }
+        if (resolutions) body.append("resolutions", JSON.stringify(resolutions));
         const res = await api.post<{ imported: number; mode?: string }>(`${path}/import`, body);
         toast.success(res.message || `Imported ${res.data?.imported ?? 0} row(s)`);
         return res.data;
       } catch (e) {
-        const msg = e instanceof ApiError ? e.message : "Import failed";
-        toast.error(msg);
+        toast.error(importErrorMessage(e));
         return null;
       } finally {
         setBusy(false);
@@ -183,7 +204,25 @@ function useMasterFileIo(path: string, fallbackName: string) {
     [path],
   );
 
-  return { downloadTemplate, exportFile, importFile, busy };
+  const preflightImport = useCallback(
+    async (file: File): Promise<FaSrInventoryImportPreflight | null> => {
+      setBusy(true);
+      try {
+        const body = new FormData();
+        body.append("file", file);
+        const res = await api.post<FaSrInventoryImportPreflight>(`${path}/import/preflight`, body);
+        return res.data;
+      } catch (e) {
+        toast.error(importErrorMessage(e));
+        return null;
+      } finally {
+        setBusy(false);
+      }
+    },
+    [path],
+  );
+
+  return { downloadTemplate, exportFile, importFile, preflightImport, busy };
 }
 
 /** Standalone xlsx/csv export for endpoints without template/import (vouchers, transfer history). */
@@ -866,7 +905,7 @@ export function useFaSrDiamondInventoryMutations() {
 }
 
 export function useFaSrDiamondInventoryImportExport() {
-  const { downloadTemplate, exportFile, importFile, busy } = useMasterFileIo(
+  const { downloadTemplate, exportFile, importFile, preflightImport, busy } = useMasterFileIo(
     "/fa-sr/diamond-inventories",
     "diamond-inventory",
   );
@@ -875,6 +914,7 @@ export function useFaSrDiamondInventoryImportExport() {
     downloadTemplate,
     exportInventories: exportFile,
     importInventories: importFile,
+    preflightImport,
     busy,
   };
 }
@@ -1075,7 +1115,7 @@ export function useFaSrPlatinumInventoryMutations() {
 }
 
 export function useFaSrPlatinumInventoryImportExport() {
-  const { downloadTemplate, exportFile, importFile, busy } = useMasterFileIo(
+  const { downloadTemplate, exportFile, importFile, preflightImport, busy } = useMasterFileIo(
     "/fa-sr/platinum-inventories",
     "platinum-inventory",
   );
@@ -1084,6 +1124,7 @@ export function useFaSrPlatinumInventoryImportExport() {
     downloadTemplate,
     exportInventories: exportFile,
     importInventories: importFile,
+    preflightImport,
     busy,
   };
 }
@@ -1258,7 +1299,7 @@ export function useFaSrGoldInventoryMutations() {
 }
 
 export function useFaSrGoldInventoryImportExport() {
-  const { downloadTemplate, exportFile, importFile, busy } = useMasterFileIo(
+  const { downloadTemplate, exportFile, importFile, preflightImport, busy } = useMasterFileIo(
     "/fa-sr/gold-inventories",
     "gold-inventory",
   );
@@ -1267,6 +1308,7 @@ export function useFaSrGoldInventoryImportExport() {
     downloadTemplate,
     exportInventories: exportFile,
     importInventories: importFile,
+    preflightImport,
     busy,
   };
 }

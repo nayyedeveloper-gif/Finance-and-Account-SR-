@@ -33,6 +33,7 @@ import type {
   FaSrBranch,
   FaSrPlatinumInventory,
   FaSrPlatinumInventoryInput,
+  FaSrInventoryMasterResolution,
   FaSrStockMovement,
 } from "@/modules/fa-sr/types";
 import { ImportExportButtons } from "@/modules/fa-sr/components/import-export-buttons";
@@ -660,6 +661,7 @@ export function PlatinumInventoryWorkbench() {
     downloadTemplate,
     exportInventories,
     importInventories,
+    preflightImport,
     busy: ioBusy,
   } = useFaSrPlatinumInventoryImportExport();
 
@@ -1169,9 +1171,10 @@ export function PlatinumInventoryWorkbench() {
     </TableHead>
   );
 
-  const onImportFile = async (file: File) => {
-    const result = await importInventories(file);
+  const onImportFile = async (file: File, resolutions?: FaSrInventoryMasterResolution[]) => {
+    const result = await importInventories(file, {}, resolutions);
     if (result) await refetch();
+    return !!result;
   };
 
   const saveInlineMaster = async () => {
@@ -1358,6 +1361,7 @@ export function PlatinumInventoryWorkbench() {
             busy={ioBusy}
             onDownloadTemplate={() => downloadTemplate()}
             onImportFile={onImportFile}
+            onPreflightImport={preflightImport}
             onExport={() =>
               exportInventories(
                 "xlsx",

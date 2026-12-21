@@ -9,6 +9,7 @@ use App\Modules\FaSr\Models\ItemMaster;
 use App\Modules\FaSr\Models\PlatinumAdjustment;
 use App\Modules\FaSr\Models\PlatinumInventory;
 use App\Modules\FaSr\Models\StockMovement;
+use App\Modules\FaSr\Support\InventoryMasterData;
 use App\Modules\FaSr\Support\StaffEditWindow;
 use App\Support\OrganizationContext;
 use Carbon\CarbonInterface;
@@ -163,6 +164,7 @@ class PlatinumInventoryController extends Controller
     {
         $orgId = $this->context->organizationId();
         $validated = $this->validatePayload($request);
+        $validated = app(InventoryMasterData::class)->canonicalize($orgId, 'platinum', $validated);
         $validated = $this->syncBranchFields($orgId, $validated);
         $validated = $this->syncStockBranchFields($orgId, $validated, true);
         $maxSort = (int) $this->orgQuery()->max('sort_order');
@@ -193,6 +195,7 @@ class PlatinumInventoryController extends Controller
         $validated = $this->validatePayload($request);
         unset($validated['transfer_in_qty'], $validated['transfer_out_qty']);
         $orgId = $this->context->organizationId();
+        $validated = app(InventoryMasterData::class)->canonicalize($orgId, 'platinum', $validated);
         $validated = $this->syncBranchFields($orgId, $validated);
         $validated = $this->syncStockBranchFields($orgId, $validated, false);
         $row->update($validated);
@@ -581,6 +584,7 @@ class PlatinumInventoryController extends Controller
         ]);
         $orgId = $this->context->organizationId();
         $validated = $this->validatePayload($request);
+        $validated = app(InventoryMasterData::class)->canonicalize($orgId, 'platinum', $validated);
         $validated = $this->syncBranchFields($orgId, $validated);
         $validated = $this->syncStockBranchFields($orgId, $validated, true);
         if (trim((string) ($validated['internal_purchase'] ?? '')) === '') {
@@ -958,6 +962,16 @@ class PlatinumInventoryController extends Controller
 
     public function import(Request $request)
     {
+        return $this->processImport($request, false);
+    }
+
+    public function preflightImport(Request $request)
+    {
+        return $this->processImport($request, true);
+    }
+
+    private function processImport(Request $request, bool $preflight)
+    {
         $request->validate([
             'file' => ['required', 'file', 'mimes:xlsx,xls,csv,txt', 'max:10240'],
         ]);
@@ -966,10 +980,33 @@ class PlatinumInventoryController extends Controller
             ->getActiveSheet()
             ->toArray(null, true, true, false);
 
+        $headerProbe = trim((string) ($rows[0][15] ?? ''));
+        $exportLayout = strcasecmp($headerProbe, 'Ready to Sale Gram') === 0;
+        $importLayout = strcasecmp($headerProbe, '1 Gram Price') === 0;
+        if (! $exportLayout && ! $importLayout) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Unrecognized column layout. Expected the platinum inventory export format or the import template.',
+                'data' => [
+                    'expected' => self::EXPORT_HEADERS,
+                    'export_headers' => self::EXPORT_HEADERS,
+                ],
+            ], 422);
+        }
+
         $orgId = $this->context->organizationId();
+        $catalog = app(InventoryMasterData::class);
+        $resolutions = $catalog->parseResolutions($request->input('resolutions'));
+        $unknownGroups = [];
+        $errors = [];
         $imported = 0;
         $maxSort = (int) $this->orgQuery()->max('sort_order');
 
+        if (! $preflight) {
+            DB::beginTransaction();
+        }
+
+        try {
         foreach ($rows as $i => $row) {
             $first = trim((string) ($row[0] ?? ''));
             $code = trim((string) ($row[2] ?? ''));
@@ -985,6 +1022,7 @@ class PlatinumInventoryController extends Controller
             if ($code === '' || mb_strlen($code) > 120) {
                 continue;
             }
+            $rowNumber = $i + 1;
 
             $attrs = [
                 'register_date' => $this->nullableDate($row[0] ?? null),
@@ -1007,21 +1045,6 @@ class PlatinumInventoryController extends Controller
             // Template: [15]=1 Gram Price, [16]=Internal Purchase [, Stock Branch], Opening…
             // Export:   [15]=Ready to Sale Gram(computed), [16]=1 Gram Price, [17]=Purchase Amount(computed),
             //           [18]=Internal Purchase [, Stock Branch], Opening…
-            $headerProbe = trim((string) ($rows[0][15] ?? ''));
-            $exportLayout = strcasecmp($headerProbe, 'Ready to Sale Gram') === 0;
-            $importLayout = strcasecmp($headerProbe, '1 Gram Price') === 0;
-
-            if (! $exportLayout && ! $importLayout) {
-                return response()->json([
-                    'success' => false,
-                    'message' => 'Unrecognized column layout. Expected the platinum inventory export format or the import template.',
-                    'data' => [
-                        'expected' => self::EXPORT_HEADERS,
-                        'export_headers' => self::EXPORT_HEADERS,
-                    ],
-                ], 422);
-            }
-
             $stockHeaderIndex = $exportLayout ? 19 : 17;
             $hasStockBranchCol = strcasecmp(trim((string) ($rows[0][$stockHeaderIndex] ?? '')), 'Stock Branch') === 0;
             $stockOffset = $hasStockBranchCol ? 1 : 0;
@@ -1051,8 +1074,32 @@ class PlatinumInventoryController extends Controller
             $attrs['transfer_out_qty'] = null;
 
             // Link to a branch UUID only when the name is unambiguous in this org.
-            $attrs = $this->syncBranchFields($orgId, $attrs);
-            $attrs = $this->syncStockBranchFields($orgId, $attrs, true);
+            try {
+                $attrs = $this->syncBranchFields($orgId, $attrs);
+                $attrs = $this->syncStockBranchFields($orgId, $attrs, true);
+            } catch (ValidationException $exception) {
+                foreach ($exception->errors() as $field => $messages) {
+                    $errors["rows.{$rowNumber}.{$field}"] = $messages;
+                }
+                continue;
+            }
+
+            $catalog->collectUnknowns(
+                $unknownGroups,
+                $catalog->unknownValues($orgId, 'platinum', $attrs),
+                $rowNumber,
+            );
+            if ($preflight) {
+                continue;
+            }
+            try {
+                $attrs = $catalog->canonicalize($orgId, 'platinum', $attrs, $resolutions);
+            } catch (ValidationException $exception) {
+                foreach ($exception->errors() as $field => $messages) {
+                    $errors["rows.{$rowNumber}.{$field}"] = $messages;
+                }
+                continue;
+            }
 
             $itemMaster = ItemMaster::firstOrNew([
                 'organization_id' => $orgId,
@@ -1091,6 +1138,30 @@ class PlatinumInventoryController extends Controller
             if ($wasNew) {
                 $imported++;
             }
+        }
+
+        if ($preflight) {
+            if ($errors !== []) {
+                throw ValidationException::withMessages($errors);
+            }
+
+            return response()->json([
+                'success' => true,
+                'data' => [
+                    'preflight' => true,
+                    'unknown_values' => $catalog->formatUnknownGroups($orgId, 'platinum', $unknownGroups),
+                ],
+            ]);
+        }
+        if ($errors !== []) {
+            throw ValidationException::withMessages($errors);
+        }
+        DB::commit();
+        } catch (\Throwable $exception) {
+            if (! $preflight && DB::transactionLevel() > 0) {
+                DB::rollBack();
+            }
+            throw $exception;
         }
 
         return response()->json([

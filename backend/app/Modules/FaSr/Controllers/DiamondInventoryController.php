@@ -11,6 +11,7 @@ use App\Modules\FaSr\Models\GiaPrice;
 use App\Modules\FaSr\Models\GiaPriceCard;
 use App\Modules\FaSr\Models\ItemMaster;
 use App\Modules\FaSr\Models\StockMovement;
+use App\Modules\FaSr\Support\InventoryMasterData;
 use App\Modules\FaSr\Support\StaffEditWindow;
 use App\Support\OrganizationContext;
 use Carbon\CarbonInterface;
@@ -182,6 +183,7 @@ class DiamondInventoryController extends Controller
     {
         $orgId = $this->context->organizationId();
         $validated = $this->validatePayload($request);
+        $validated = app(InventoryMasterData::class)->canonicalize($orgId, 'diamond', $validated);
         $validated = $this->syncBranchFields($orgId, $validated);
         $validated = $this->syncStockBranchFields($orgId, $validated, true);
         $maxSort = (int) $this->orgQuery()->max('sort_order');
@@ -212,6 +214,7 @@ class DiamondInventoryController extends Controller
         $validated = $this->validatePayload($request);
         unset($validated['transfer_in_qty'], $validated['transfer_out_qty']);
         $orgId = $this->context->organizationId();
+        $validated = app(InventoryMasterData::class)->canonicalize($orgId, 'diamond', $validated);
         $validated = $this->syncBranchFields($orgId, $validated);
         $validated = $this->syncStockBranchFields($orgId, $validated, false);
         $row->update($validated);
@@ -638,6 +641,7 @@ class DiamondInventoryController extends Controller
         ]);
         $orgId = $this->context->organizationId();
         $validated = $this->validatePayload($request);
+        $validated = app(InventoryMasterData::class)->canonicalize($orgId, 'diamond', $validated);
         $validated = $this->syncBranchFields($orgId, $validated);
         $validated = $this->syncStockBranchFields($orgId, $validated, true);
         if (trim((string) ($validated['internal_purchase'] ?? '')) === '') {
@@ -1036,6 +1040,16 @@ class DiamondInventoryController extends Controller
 
     public function import(Request $request)
     {
+        return $this->processImport($request, false);
+    }
+
+    public function preflightImport(Request $request)
+    {
+        return $this->processImport($request, true);
+    }
+
+    private function processImport(Request $request, bool $preflight)
+    {
         $request->validate([
             'file' => ['required', 'file', 'mimes:xlsx,xls,csv,txt', 'max:10240'],
         ]);
@@ -1045,9 +1059,18 @@ class DiamondInventoryController extends Controller
             ->toArray(null, true, true, false);
 
         $orgId = $this->context->organizationId();
+        $catalog = app(InventoryMasterData::class);
+        $resolutions = $catalog->parseResolutions($request->input('resolutions'));
+        $unknownGroups = [];
+        $errors = [];
         $imported = 0;
         $maxSort = (int) $this->orgQuery()->max('sort_order');
 
+        if (! $preflight) {
+            DB::beginTransaction();
+        }
+
+        try {
         foreach ($rows as $i => $row) {
             $first = trim((string) ($row[0] ?? ''));
             $code = trim((string) ($row[2] ?? ''));
@@ -1065,6 +1088,7 @@ class DiamondInventoryController extends Controller
             if ($code === '' || mb_strlen($code) > 120) {
                 continue;
             }
+            $rowNumber = $i + 1;
 
             $attrs = [
                 'register_date' => $this->nullableDate($row[0] ?? null),
@@ -1139,8 +1163,15 @@ class DiamondInventoryController extends Controller
             }
 
             // Link to a branch UUID only when the name is unambiguous in this org.
-            $attrs = $this->syncBranchFields($orgId, $attrs);
-            $attrs = $this->syncStockBranchFields($orgId, $attrs, true);
+            try {
+                $attrs = $this->syncBranchFields($orgId, $attrs);
+                $attrs = $this->syncStockBranchFields($orgId, $attrs, true);
+            } catch (ValidationException $exception) {
+                foreach ($exception->errors() as $field => $messages) {
+                    $errors["rows.{$rowNumber}.{$field}"] = $messages;
+                }
+                continue;
+            }
 
             if ($transferIn !== null) {
                 $attrs['purchase_qty'] = (float) ($attrs['purchase_qty'] ?? 0) + (float) $transferIn;
@@ -1150,6 +1181,23 @@ class DiamondInventoryController extends Controller
             }
             $attrs['transfer_in_qty'] = null;
             $attrs['transfer_out_qty'] = null;
+
+            $catalog->collectUnknowns(
+                $unknownGroups,
+                $catalog->unknownValues($orgId, 'diamond', $attrs),
+                $rowNumber,
+            );
+            if ($preflight) {
+                continue;
+            }
+            try {
+                $attrs = $catalog->canonicalize($orgId, 'diamond', $attrs, $resolutions);
+            } catch (ValidationException $exception) {
+                foreach ($exception->errors() as $field => $messages) {
+                    $errors["rows.{$rowNumber}.{$field}"] = $messages;
+                }
+                continue;
+            }
 
             $itemMaster = ItemMaster::firstOrNew([
                 'organization_id' => $orgId,
@@ -1196,6 +1244,30 @@ class DiamondInventoryController extends Controller
             if ($wasNew) {
                 $imported++;
             }
+        }
+
+        if ($preflight) {
+            if ($errors !== []) {
+                throw ValidationException::withMessages($errors);
+            }
+
+            return response()->json([
+                'success' => true,
+                'data' => [
+                    'preflight' => true,
+                    'unknown_values' => $catalog->formatUnknownGroups($orgId, 'diamond', $unknownGroups),
+                ],
+            ]);
+        }
+        if ($errors !== []) {
+            throw ValidationException::withMessages($errors);
+        }
+        DB::commit();
+        } catch (\Throwable $exception) {
+            if (! $preflight && DB::transactionLevel() > 0) {
+                DB::rollBack();
+            }
+            throw $exception;
         }
 
         return response()->json([

@@ -241,6 +241,8 @@ Route::middleware(['auth:sanctum', 'org.context'])->prefix('fa-sr')->group(funct
         ->middleware('permission:fa_sr.diamond_stock.view');
     Route::post('diamond-inventories/import', [DiamondInventoryController::class, 'import'])
         ->middleware('permission:fa_sr.diamond_stock.create');
+    Route::post('diamond-inventories/import/preflight', [DiamondInventoryController::class, 'preflightImport'])
+        ->middleware('permission:fa_sr.diamond_stock.create');
     Route::post('diamond-inventories/purchase', [DiamondInventoryController::class, 'purchase'])
         ->middleware('permission:fa_sr.diamond_stock.create');
     Route::post('diamond-inventories/{id}/transfer', [DiamondInventoryController::class, 'transfer'])
@@ -302,6 +304,8 @@ Route::middleware(['auth:sanctum', 'org.context'])->prefix('fa-sr')->group(funct
         ->middleware('permission:fa_sr.platinum_stock.view');
     Route::post('platinum-inventories/import', [PlatinumInventoryController::class, 'import'])
         ->middleware('permission:fa_sr.platinum_stock.create');
+    Route::post('platinum-inventories/import/preflight', [PlatinumInventoryController::class, 'preflightImport'])
+        ->middleware('permission:fa_sr.platinum_stock.create');
     Route::post('platinum-inventories/purchase', [PlatinumInventoryController::class, 'purchase'])
         ->middleware('permission:fa_sr.platinum_stock.create');
     Route::post('platinum-inventories/{id}/transfer', [PlatinumInventoryController::class, 'transfer'])
@@ -362,6 +366,8 @@ Route::middleware(['auth:sanctum', 'org.context'])->prefix('fa-sr')->group(funct
     Route::get('gold-inventories/lookup', [GoldInventoryController::class, 'lookup'])
         ->middleware('permission:fa_sr.gold_stock.view');
     Route::post('gold-inventories/import', [GoldInventoryController::class, 'import'])
+        ->middleware('permission:fa_sr.gold_stock.create');
+    Route::post('gold-inventories/import/preflight', [GoldInventoryController::class, 'preflightImport'])
         ->middleware('permission:fa_sr.gold_stock.create');
     Route::post('gold-inventories/purchase', [GoldInventoryController::class, 'purchase'])
         ->middleware('permission:fa_sr.gold_stock.create');

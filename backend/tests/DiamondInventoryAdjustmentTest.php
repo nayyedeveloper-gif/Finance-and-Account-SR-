@@ -62,6 +62,37 @@ final class DiamondInventoryAdjustmentTest extends TestCase
             'created_at' => now(),
             'updated_at' => now(),
         ]);
+        foreach ([
+            '2026_11_28_000002_create_fa_sr_master_lookups_table.php',
+            '2026_11_30_000003_recreate_fa_sr_item_categories_table.php',
+            '2026_11_30_000004_create_fa_sr_item_types_table.php',
+            '2026_11_30_000005_create_fa_sr_densities_table.php',
+            '2026_12_01_000001_create_fa_sr_production_types_table.php',
+            '2026_12_01_000002_create_fa_sr_color_types_table.php',
+            '2026_12_01_000003_create_fa_sr_smith_names_table.php',
+        ] as $migration) {
+            (require __DIR__.'/../app/Modules/FaSr/Migrations/'.$migration)->up();
+        }
+        foreach ([
+            ['fa_sr_item_categories', 'Ring', null],
+            ['fa_sr_item_categories', 'Category', null],
+            ['fa_sr_item_types', 'Type', null],
+            ['fa_sr_densities', 'Density', '12'],
+            ['fa_sr_production_types', 'Production', null],
+            ['fa_sr_smith_names', 'Smith', null],
+        ] as [$table, $name, $prefix]) {
+            $catalogRow = [
+                'id' => (string) \Illuminate\Support\Str::uuid(),
+                'organization_id' => 'org-a',
+                'name' => $name,
+                'created_at' => now(),
+                'updated_at' => now(),
+            ];
+            if ($prefix !== null) {
+                $catalogRow['prefix'] = $prefix;
+            }
+            DB::table($table)->insert($catalogRow);
+        }
         $context = new OrganizationContext;
         $context->setOrganizationId('org-a');
         app()->instance(OrganizationContext::class, $context);

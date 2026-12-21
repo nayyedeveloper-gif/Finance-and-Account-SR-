@@ -1899,6 +1899,7 @@ export interface FaSrReportPriceRangeData {
   value_label?: "Amount" | "Gram";
   rows: Array<{
     category: string;
+    unmapped?: boolean;
     buckets: Array<{ qty: number; amount: number }>;
     total_qty: number;
     total_amount: number;
@@ -1913,6 +1914,7 @@ export interface FaSrReportPriceRangeData {
 /** Report-2: grouped movement columns (qty table + amount table). */
 export interface FaSrReportMovementRow {
   category: string;
+  unmapped?: boolean;
   opening: number;
   purchase: Record<string, number>;
   total_purchase: number;
@@ -1940,6 +1942,7 @@ export interface FaSrReportMovementData {
 /** Report-3: closing stock grouped by Item Group. */
 export interface FaSrReportBalanceRow {
   category: string;
+  unmapped?: boolean;
   diamond: { qty: number; amount: number };
   gia: { qty: number; amount: number };
   gem: { qty: number; amount: number };
@@ -1962,6 +1965,7 @@ export type FaSrUserRole = "administrator" | "staff";
 /** Report-3 Platinum: Platinum (Qty/Gram) + Total (Qty/Amount = Gram × 1G price). */
 export interface FaSrPlatinumBalanceRow {
   category: string;
+  unmapped?: boolean;
   platinum: { qty: number; gram: number };
   total: { qty: number; amount: number };
 }
@@ -1989,6 +1993,7 @@ export interface FaSrGoldBalanceGroup {
 
 export interface FaSrGoldBalanceRow {
   category: string;
+  unmapped?: boolean;
   /** Keyed by density column key (density name, or "—" when blank). */
   groups: Record<string, FaSrGoldBalanceGroup>;
   /** Convert-to-16-density total (pure gold content in gram). */
@@ -1996,12 +2001,47 @@ export interface FaSrGoldBalanceRow {
 }
 
 export interface FaSrGoldBalanceData {
-  density_columns: Array<{ key: string; label: string; pe: number }>;
+  density_columns: Array<{
+    key: string;
+    label: string;
+    prefix?: string | null;
+    pe: number | null;
+    unmapped?: boolean;
+    legacy_values?: string[];
+  }>;
   rows: FaSrGoldBalanceRow[];
   grand_total: {
     groups: Record<string, FaSrGoldBalanceGroup>;
     total: FaSrGoldBalanceGroup;
   };
+}
+
+export interface FaSrInventoryMasterOption {
+  id: string;
+  name: string;
+  prefix?: string;
+}
+
+export interface FaSrInventoryImportUnknown {
+  field: string;
+  raw_value: string;
+  rows: number[];
+  options: FaSrInventoryMasterOption[];
+  suggested_prefix?: string | null;
+}
+
+export interface FaSrInventoryImportPreflight {
+  preflight: true;
+  unknown_values: FaSrInventoryImportUnknown[];
+}
+
+export interface FaSrInventoryMasterResolution {
+  field: string;
+  raw_value: string;
+  action: "map" | "create";
+  master_id?: string;
+  name?: string;
+  prefix?: string;
 }
 
 export interface FaSrGoldReportKpis {

@@ -34,6 +34,7 @@ import type {
   FaSrBranch,
   FaSrGoldInventory,
   FaSrGoldInventoryInput,
+  FaSrInventoryMasterResolution,
   FaSrStockMovement,
 } from "@/modules/fa-sr/types";
 import { ImportExportButtons } from "@/modules/fa-sr/components/import-export-buttons";
@@ -791,6 +792,7 @@ export function GoldInventoryWorkbench() {
     downloadTemplate,
     exportInventories,
     importInventories,
+    preflightImport,
     busy: ioBusy,
   } = useFaSrGoldInventoryImportExport();
 
@@ -1323,9 +1325,10 @@ export function GoldInventoryWorkbench() {
     </TableHead>
   );
 
-  const onImportFile = async (file: File) => {
-    const result = await importInventories(file);
+  const onImportFile = async (file: File, resolutions?: FaSrInventoryMasterResolution[]) => {
+    const result = await importInventories(file, {}, resolutions);
     if (result) await refetch();
+    return !!result;
   };
 
   const saveInlineMaster = async () => {
@@ -1509,6 +1512,7 @@ export function GoldInventoryWorkbench() {
             busy={ioBusy}
             onDownloadTemplate={() => downloadTemplate()}
             onImportFile={onImportFile}
+            onPreflightImport={preflightImport}
             onExport={() =>
               exportInventories(
                 "xlsx",

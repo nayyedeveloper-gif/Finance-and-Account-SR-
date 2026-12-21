@@ -6,6 +6,7 @@ use App\Modules\Core\Models\Branch;
 use App\Modules\FaSr\Models\PlatinumAdjustment;
 use App\Modules\FaSr\Models\PlatinumInventory;
 use App\Modules\FaSr\Models\StockMovement;
+use App\Modules\FaSr\Support\InventoryMasterData;
 use App\Support\OrganizationContext;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
@@ -24,12 +25,6 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
  */
 class PlatinumReportController extends Controller
 {
-    private const CATEGORIES = [
-        'နားကပ်', 'နားကွင်း', 'နားဆွဲ', 'ဆွဲသီး', 'ဆွဲကြိုး', 'ဘယက်ကြိုး',
-        'လက်ကောက်', 'ဟန်းချိန်း', 'လက်စွပ်', 'ဖုချိန်း', 'ကလစ်', 'နာရီ',
-        'ဆံထိုး', 'ရင်ထိုး',
-    ];
-
     /** Report-1's 14 exact Ready-to-Sale Gram weight tiers. */
     private const TIERS = [
         ['label' => '1G အောက်', 'min' => null, 'max' => 0.999999],
@@ -58,7 +53,16 @@ class PlatinumReportController extends Controller
 
     private const EMPTY_MESSAGE = 'No data found for the selected branch and date range.';
 
-    public function __construct(private OrganizationContext $context) {}
+    /** @var array<string, string> */
+    private array $categoryLabelByNormalized = [];
+
+    /** @var array<string, bool> */
+    private array $unmappedCategoryKeys = [];
+
+    public function __construct(
+        private OrganizationContext $context,
+        private InventoryMasterData $masterData,
+    ) {}
 
     public function show(Request $request, int|string $report)
     {
@@ -311,15 +315,41 @@ class PlatinumReportController extends Controller
 
     private function categoryOrder(Collection $rows): array
     {
-        $order = self::CATEGORIES;
+        $organizationId = (string) $this->context->organizationId();
+        $order = [];
+        $this->categoryLabelByNormalized = [];
+        $this->unmappedCategoryKeys = [];
+        foreach ($this->masterData->activeRows($organizationId, 'platinum', 'item_category') as $master) {
+            $label = (string) $master->name;
+            $key = $this->masterData->normalize($label);
+            if (isset($this->categoryLabelByNormalized[$key])) {
+                continue;
+            }
+            $order[] = $label;
+            $this->categoryLabelByNormalized[$key] = $label;
+        }
+
         $found = $rows->pluck('item_category')->map(fn ($c) => trim((string) $c))->filter()->unique()->values();
         foreach ($found as $cat) {
-            if (! in_array($cat, $order, true)) {
+            $key = $this->masterData->normalize((string) $cat);
+            if (! isset($this->categoryLabelByNormalized[$key])) {
                 $order[] = $cat;
+                $this->categoryLabelByNormalized[$key] = $cat;
+                $this->unmappedCategoryKeys[$key] = true;
             }
         }
 
         return $order;
+    }
+
+    private function categoryForRow(mixed $value): ?string
+    {
+        return $this->categoryLabelByNormalized[$this->masterData->normalize(trim((string) $value))] ?? null;
+    }
+
+    private function categoryIsUnmapped(string $category): bool
+    {
+        return $this->unmappedCategoryKeys[$this->masterData->normalize($category)] ?? false;
     }
 
     private function kpis(array $ctx): array
@@ -373,7 +403,7 @@ class PlatinumReportController extends Controller
         foreach ($cats as $cat) {
             $buckets = array_map(fn () => ['qty' => 0.0, 'amount' => 0.0], self::TIERS);
             foreach ($ctx['rows'] as $row) {
-                if (trim((string) $row->item_category) !== $cat) {
+                if ($this->categoryForRow($row->item_category) !== $cat) {
                     continue;
                 }
                 $bal = $this->balanceAsOf($row, $ctx['movements'], $ctx['date']);
@@ -393,6 +423,7 @@ class PlatinumReportController extends Controller
             }
             $rows[] = [
                 'category' => $cat,
+                'unmapped' => $this->categoryIsUnmapped($cat),
                 'buckets' => $buckets,
                 'total_qty' => array_sum(array_column($buckets, 'qty')),
                 'total_amount' => array_sum(array_column($buckets, 'amount')),
@@ -464,13 +495,14 @@ class PlatinumReportController extends Controller
         $qtyRows = [];
         $gramRows = [];
         foreach ($cats as $cat) {
-            $qtyRows[$cat] = ['category' => $cat] + $blank();
-            $gramRows[$cat] = ['category' => $cat] + $blank();
+            $meta = ['category' => $cat, 'unmapped' => $this->categoryIsUnmapped($cat)];
+            $qtyRows[$cat] = $meta + $blank();
+            $gramRows[$cat] = $meta + $blank();
         }
 
         foreach ($ctx['rows'] as $row) {
-            $cat = trim((string) $row->item_category);
-            if (! isset($qtyRows[$cat])) {
+            $cat = $this->categoryForRow($row->item_category);
+            if ($cat === null || ! isset($qtyRows[$cat])) {
                 continue;
             }
             $open = $this->balanceAsOf($row, $ctx['movements'], $ctx['prev_date']);
@@ -487,8 +519,8 @@ class PlatinumReportController extends Controller
             if (! $inv) {
                 continue;
             }
-            $cat = trim((string) $inv->item_category);
-            if (! isset($qtyRows[$cat])) {
+            $cat = $this->categoryForRow($inv->item_category);
+            if ($cat === null || ! isset($qtyRows[$cat])) {
                 continue;
             }
             $qty = (float) $m->quantity;
@@ -694,7 +726,7 @@ class PlatinumReportController extends Controller
             $qty = 0.0;
             $gram = 0.0;
             foreach ($ctx['rows'] as $row) {
-                if (trim((string) $row->item_category) !== $cat) {
+                if ($this->categoryForRow($row->item_category) !== $cat) {
                     continue;
                 }
                 $bal = $this->balanceAsOf($row, $ctx['movements'], $ctx['date']);
@@ -706,6 +738,7 @@ class PlatinumReportController extends Controller
             }
             $rows[] = [
                 'category' => $cat,
+                'unmapped' => $this->categoryIsUnmapped($cat),
                 'platinum' => ['qty' => $qty, 'gram' => $gram],
                 'total' => ['qty' => $qty, 'amount' => $gram * $price],
             ];

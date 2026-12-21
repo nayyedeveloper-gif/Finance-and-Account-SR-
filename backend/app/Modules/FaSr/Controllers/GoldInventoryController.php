@@ -11,6 +11,7 @@ use App\Modules\FaSr\Models\ItemMaster;
 use App\Modules\FaSr\Models\StockMovement;
 use App\Modules\FaSr\Support\GoldWeight;
 use App\Modules\FaSr\Support\GoldWeightRules;
+use App\Modules\FaSr\Support\InventoryMasterData;
 use App\Modules\FaSr\Support\StaffEditWindow;
 use App\Support\OrganizationContext;
 use Carbon\CarbonInterface;
@@ -260,6 +261,7 @@ class GoldInventoryController extends Controller
     {
         $orgId = $this->context->organizationId();
         $validated = $this->validatePayload($request);
+        $validated = app(InventoryMasterData::class)->canonicalize($orgId, 'gold', $validated);
         $validated = $this->syncBranchFields($orgId, $validated);
         $validated = $this->syncStockBranchFields($orgId, $validated, true);
         $maxSort = (int) $this->orgQuery()->max('sort_order');
@@ -290,6 +292,7 @@ class GoldInventoryController extends Controller
         $validated = $this->validatePayload($request);
         unset($validated['transfer_in_qty'], $validated['transfer_out_qty']);
         $orgId = $this->context->organizationId();
+        $validated = app(InventoryMasterData::class)->canonicalize($orgId, 'gold', $validated);
         $validated = $this->syncBranchFields($orgId, $validated);
         $validated = $this->syncStockBranchFields($orgId, $validated, false);
         $row->update($validated);
@@ -678,6 +681,7 @@ class GoldInventoryController extends Controller
         ]);
         $orgId = $this->context->organizationId();
         $validated = $this->validatePayload($request);
+        $validated = app(InventoryMasterData::class)->canonicalize($orgId, 'gold', $validated);
         $validated = $this->syncBranchFields($orgId, $validated);
         $validated = $this->syncStockBranchFields($orgId, $validated, true);
         if (trim((string) ($validated['internal_purchase'] ?? '')) === '') {
@@ -1127,6 +1131,16 @@ class GoldInventoryController extends Controller
 
     public function import(Request $request)
     {
+        return $this->processImport($request, false);
+    }
+
+    public function preflightImport(Request $request)
+    {
+        return $this->processImport($request, true);
+    }
+
+    private function processImport(Request $request, bool $preflight)
+    {
         $request->validate([
             'file' => ['required', 'file', 'mimes:xlsx,xls,csv,txt', 'max:10240'],
         ]);
@@ -1160,9 +1174,12 @@ class GoldInventoryController extends Controller
         }
 
         $orgId = $this->context->organizationId();
+        $catalog = app(InventoryMasterData::class);
+        $resolutions = $catalog->parseResolutions($request->input('resolutions'));
         $imported = 0;
         $pending = [];
         $errors = [];
+        $unknownGroups = [];
 
         foreach ($rows as $i => $row) {
             if ($i === 0) {
@@ -1209,57 +1226,94 @@ class GoldInventoryController extends Controller
                 }
                 continue;
             }
-            $pending[] = ['code' => $code, 'attrs' => $attrs];
+            $catalog->collectUnknowns(
+                $unknownGroups,
+                $catalog->unknownValues($orgId, 'gold', $attrs),
+                $rowNumber,
+            );
+            if ($preflight) {
+                continue;
+            }
+            $pending[] = ['code' => $code, 'attrs' => $attrs, 'row_number' => $rowNumber];
         }
 
         if ($errors !== []) {
             throw ValidationException::withMessages($errors);
         }
+        if ($preflight) {
+            return response()->json([
+                'success' => true,
+                'data' => [
+                    'preflight' => true,
+                    'unknown_values' => $catalog->formatUnknownGroups($orgId, 'gold', $unknownGroups),
+                ],
+            ]);
+        }
 
         $maxSort = (int) $this->orgQuery()->max('sort_order');
-        foreach ($pending as $candidate) {
-            $code = $candidate['code'];
-            $attrs = $candidate['attrs'];
+        DB::beginTransaction();
+        try {
+            foreach ($pending as $candidate) {
+                $code = $candidate['code'];
+                $attrs = $candidate['attrs'];
+                try {
+                    $attrs = $catalog->canonicalize($orgId, 'gold', $attrs, $resolutions);
+                } catch (ValidationException $exception) {
+                    foreach ($exception->errors() as $field => $messages) {
+                        $errors["rows.{$candidate['row_number']}.{$field}"] = $messages;
+                    }
+                    continue;
+                }
 
-            $originalGram = GoldWeight::gramOf($attrs['original_kyat'] ?? null, $attrs['original_pe'] ?? null, $attrs['original_ywe'] ?? null);
+                $originalGram = GoldWeight::gramOf($attrs['original_kyat'] ?? null, $attrs['original_pe'] ?? null, $attrs['original_ywe'] ?? null);
 
-            $itemMaster = ItemMaster::firstOrNew([
-                'organization_id' => $orgId,
-                'item_code' => $code,
-            ]);
-            if (! $itemMaster->exists) {
-                $itemMaster->fill([
-                    'item_group' => $attrs['item_group'] ?? null,
-                    'item_type' => $attrs['item_type'] ?? null,
-                    'item_category' => $attrs['item_category'] ?? null,
-                    'item_name' => $attrs['item_name'] ?? null,
-                    'density' => $attrs['density'] ?? null,
-                    'density_prefix' => $attrs['density_prefix'] ?? null,
-                    'production_type' => $attrs['production_type'] ?? null,
-                    'smith_name' => $attrs['smith_name'] ?? null,
-                    'every_long_string_ring' => $attrs['every_long_string_ring'] ?? null,
-                    'total_gram' => $originalGram,
+                $itemMaster = ItemMaster::firstOrNew([
+                    'organization_id' => $orgId,
+                    'item_code' => $code,
                 ]);
-                $itemMaster->save();
-            }
+                if (! $itemMaster->exists) {
+                    $itemMaster->fill([
+                        'item_group' => $attrs['item_group'] ?? null,
+                        'item_type' => $attrs['item_type'] ?? null,
+                        'item_category' => $attrs['item_category'] ?? null,
+                        'item_name' => $attrs['item_name'] ?? null,
+                        'density' => $attrs['density'] ?? null,
+                        'density_prefix' => $attrs['density_prefix'] ?? null,
+                        'production_type' => $attrs['production_type'] ?? null,
+                        'smith_name' => $attrs['smith_name'] ?? null,
+                        'every_long_string_ring' => $attrs['every_long_string_ring'] ?? null,
+                        'total_gram' => $originalGram,
+                    ]);
+                    $itemMaster->save();
+                }
 
-            $branch = $attrs['internal_purchase'] ?? '';
-            $item = GoldInventory::firstOrNew([
-                'organization_id' => $orgId,
-                'item_code' => $code,
-                'internal_purchase' => $branch === '' ? null : $branch,
-            ]);
-            $wasNew = ! $item->exists;
-            if ($wasNew) {
-                $maxSort += 10;
-                $item->sort_order = $maxSort;
+                $branch = $attrs['internal_purchase'] ?? '';
+                $item = GoldInventory::firstOrNew([
+                    'organization_id' => $orgId,
+                    'item_code' => $code,
+                    'internal_purchase' => $branch === '' ? null : $branch,
+                ]);
+                $wasNew = ! $item->exists;
+                if ($wasNew) {
+                    $maxSort += 10;
+                    $item->sort_order = $maxSort;
+                }
+                $item->fill($attrs);
+                $item->save();
+                $this->syncImportedAdjustment($orgId, $item, $attrs);
+                if ($wasNew) {
+                    $imported++;
+                }
             }
-            $item->fill($attrs);
-            $item->save();
-            $this->syncImportedAdjustment($orgId, $item, $attrs);
-            if ($wasNew) {
-                $imported++;
+            if ($errors !== []) {
+                throw ValidationException::withMessages($errors);
             }
+        DB::commit();
+        } catch (\Throwable $exception) {
+            if (DB::transactionLevel() > 0) {
+                DB::rollBack();
+            }
+            throw $exception;
         }
 
         return response()->json([
