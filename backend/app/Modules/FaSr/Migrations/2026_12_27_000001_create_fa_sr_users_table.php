@@ -31,6 +31,7 @@ return new class extends Migration
         foreach (DB::table('organizations')->pluck('id') as $orgId) {
             $branches = DB::table('branches')
                 ->where('organization_id', $orgId)
+                ->whereNull('deleted_at')
                 ->orderBy('created_at')
                 ->orderBy('name')
                 ->get(['id', 'name', 'mtl_shop_no']);
