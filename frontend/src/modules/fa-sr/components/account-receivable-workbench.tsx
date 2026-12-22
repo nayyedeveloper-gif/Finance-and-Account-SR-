@@ -394,22 +394,24 @@ export function AccountReceivableWorkbench() {
                 onChange={(e) => setFilters((d) => ({ ...d, dateTo: e.target.value }))}
               />
             </FilterField>
-            {hasFilters ? (
-              <Button
-                size="sm"
-                variant="outline"
-                className="h-9 shrink-0"
-                onClick={() => {
-                  setSearchText("");
-                  setFilters(lockedBranchId ? { branchId: lockedBranchId } : {});
-                }}
-              >
-                <RotateCcw className="mr-1.5 h-3.5 w-3.5" />
-                {trField("Reset")}
-              </Button>
-            ) : null}
           </div>
         </div>
+        {hasFilters ? (
+          <div className="flex justify-end">
+            <Button
+              size="sm"
+              variant="outline"
+              className="h-9 shrink-0"
+              onClick={() => {
+                setSearchText("");
+                setFilters(lockedBranchId ? { branchId: lockedBranchId } : {});
+              }}
+            >
+              <RotateCcw className="mr-1.5 h-3.5 w-3.5" />
+              {trField("Reset")}
+            </Button>
+          </div>
+        ) : null}
       </FilterBar>
 
       <KpiGrid columns={5}>
