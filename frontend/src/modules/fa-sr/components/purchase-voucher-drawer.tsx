@@ -539,6 +539,45 @@ export function PurchaseVoucherDrawer({ request, onClose, onSaved }: Props) {
     }
   }, [rendered, isNew, row, draft]);
 
+  // Reopened Diamond / Platinum returns still need the sale invoice's
+  // Change and Return percents so staff can check them again.
+  useEffect(() => {
+    if (isNew || !draft || draft.purchase_mode === "Repurchase") return;
+    if (draft.jewellery_type !== "Diamond" && draft.jewellery_type !== "Platinum") return;
+    const no = draft.sale_invoice_number?.trim();
+    if (!no) return;
+    if (num(draft.item.sale_change_pct) != null || num(draft.item.sale_return_pct) != null) return;
+    let cancelled = false;
+    void lookupSaleInvoiceForReturn(no, draft.jewellery_type).then((inv) => {
+      if (cancelled || !inv) return;
+      const percents = saleReasonPercents(inv.sale_reason);
+      if (!percents) return;
+      setDraft((d) => {
+        if (!d || d.sale_invoice_number?.trim() !== no) return d;
+        return {
+          ...d,
+          sale_reason: inv.sale_reason ?? d.sale_reason,
+          item: {
+            ...d.item,
+            sale_change_pct: percents.change_pct,
+            sale_return_pct: percents.return_pct,
+            sale_reason_kind: percents.kind,
+          },
+        };
+      });
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [
+    draft?.jewellery_type,
+    draft?.purchase_mode,
+    draft?.sale_invoice_number,
+    draft?.item.sale_change_pct,
+    draft?.item.sale_return_pct,
+    isNew,
+  ]);
+
   const patch = (p: Partial<PVDraft>) => {
     setDirty(true);
     setDraft((d) => (d ? { ...d, ...p } : d));
@@ -553,19 +592,32 @@ export function PurchaseVoucherDrawer({ request, onClose, onSaved }: Props) {
         const match = (densityRows ?? []).find((row) => row.name === name);
         item.density_prefix = name ? (match?.prefix ?? null) : null;
       }
-      if (key === "exchange_action" && d.purchase_mode !== "Repurchase") {
-        const filled = exchangeFromSaleReason(
-          d.jewellery_type,
-          d.sale_reason,
-          typeof v === "string" ? v : null,
-        );
-        if (filled && filled.exchange_action === v) {
-          item.exchange_pct = filled.exchange_pct;
-          if (filled.purchase_type) item.purchase_type = filled.purchase_type;
-        } else if (v === "ပြန်လဲ" || v === "ပြန်ရောင်း") {
-          const carried = v === "ပြန်လဲ" ? num(d.item.sale_change_pct) : num(d.item.sale_return_pct);
-          if (carried != null) item.exchange_pct = carried;
-          item.purchase_type = `${d.jewellery_type} ${v === "ပြန်လဲ" ? "Change" : "Return"}`;
+      if (d.purchase_mode !== "Repurchase") {
+        const actionFromType =
+          typeof v === "string" && v === `${d.jewellery_type} Change`
+            ? "ပြန်လဲ"
+            : typeof v === "string" && v === `${d.jewellery_type} Return`
+              ? "ပြန်ရောင်း"
+              : null;
+        const action =
+          key === "exchange_action" && (v === "ပြန်လဲ" || v === "ပြန်ရောင်း")
+            ? v
+            : key === "purchase_type"
+              ? actionFromType
+              : null;
+        if (action) {
+          item.exchange_action = action;
+          item.purchase_type = `${d.jewellery_type} ${action === "ပြန်လဲ" ? "Change" : "Return"}`;
+          const filled = exchangeFromSaleReason(d.jewellery_type, d.sale_reason, action);
+          const carried =
+            filled?.exchange_action === action
+              ? filled.exchange_pct
+              : action === "ပြန်လဲ"
+                ? num(d.item.sale_change_pct)
+                : num(d.item.sale_return_pct);
+          // Switching Change / Return refills the matching sale percent.
+          // A later manual edit of Return/Change % is kept until the side changes again.
+          item.exchange_pct = carried;
         }
       }
       return { ...d, item };
@@ -708,6 +760,7 @@ export function PurchaseVoucherDrawer({ request, onClose, onSaved }: Props) {
         value={(item.exchange_action as string) ?? ""}
         onChange={(v) => patchItem("exchange_action", v || null)}
         options={EXCHANGE_OPTIONS}
+        selectFirstWhenEmpty={false}
       />
     );
 
@@ -715,29 +768,19 @@ export function PurchaseVoucherDrawer({ request, onClose, onSaved }: Props) {
     if (metal !== "Diamond" && metal !== "Platinum") return null;
     const change = iNum("sale_change_pct");
     const ret = iNum("sale_return_pct");
-    if (change == null && ret == null) {
-      const fromReason = saleReasonPercents(draft?.sale_reason);
-      if (!fromReason) return null;
-      return (
-        <p className="text-[11px] leading-4 text-muted-foreground">
-          {[
-            fromReason.kind === "promotion" ? "Promotion sale" : fromReason.kind === "normal" ? "Normal sale" : null,
-            `Change ${fromReason.change_pct == null ? "—" : `${fromReason.change_pct}%`}`,
-            `Return ${fromReason.return_pct == null ? "—" : `${fromReason.return_pct}%`}`,
-          ]
-            .filter(Boolean)
-            .join(" · ")}
-        </p>
-      );
-    }
-    const kind = item.sale_reason_kind === "promotion" ? "Promotion sale" : item.sale_reason_kind === "normal" ? "Normal sale" : null;
+    const fromReason = change == null && ret == null ? saleReasonPercents(draft?.sale_reason) : null;
+    if (change == null && ret == null && !fromReason) return null;
+    const changePct = fromReason ? fromReason.change_pct : change;
+    const returnPct = fromReason ? fromReason.return_pct : ret;
+    const kindSource = fromReason?.kind ?? item.sale_reason_kind;
+    const kind = kindSource === "promotion" ? "Promotion sale" : kindSource === "normal" ? "Normal sale" : null;
+    const changeLabel = `Change ${changePct == null ? "—" : `${changePct}%`}`;
+    const returnLabel = `Return ${returnPct == null ? "—" : `${returnPct}%`}`;
+    const returnFirst =
+      returnPct != null && returnPct !== 0 && (changePct == null || changePct === 0);
     return (
       <p className="text-[11px] leading-4 text-muted-foreground">
-        {[
-          kind,
-          `Change ${change == null ? "—" : `${change}%`}`,
-          `Return ${ret == null ? "—" : `${ret}%`}`,
-        ]
+        {[kind, ...(returnFirst ? [returnLabel, changeLabel] : [changeLabel, returnLabel])]
           .filter(Boolean)
           .join(" · ")}
       </p>

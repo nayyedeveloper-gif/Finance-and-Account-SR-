@@ -18,6 +18,11 @@ interface SegmentedPillToggleProps {
   variant?: "compact" | "wide";
   /** Stretch to the container width with equal-width segments. */
   fill?: boolean;
+  /**
+   * When nothing is stored, highlight the first option.
+   * Turn off when an empty value means the user has not chosen yet.
+   */
+  selectFirstWhenEmpty?: boolean;
   className?: string;
 }
 
@@ -29,6 +34,7 @@ export function SegmentedPillToggle({
   disabled = false,
   variant = "compact",
   fill = false,
+  selectFirstWhenEmpty = true,
   className,
 }: SegmentedPillToggleProps) {
   const wide = variant === "wide";
@@ -36,7 +42,9 @@ export function SegmentedPillToggle({
   const selected =
     value && options.some((o) => o.value === value)
       ? value
-      : (options[0]?.value ?? "");
+      : selectFirstWhenEmpty
+        ? (options[0]?.value ?? "")
+        : "";
 
   return (
     <div

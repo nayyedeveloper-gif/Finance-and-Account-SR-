@@ -486,8 +486,8 @@ export function saleReasonPercents(
 ): SaleReasonPercents | null {
   const row = activeSaleReason(reason);
   if (!row) return null;
-  const changePct = row.exchange_pct ?? null;
-  const returnPct = row.sale_pct ?? null;
+  const changePct = num(row.exchange_pct as ItemField);
+  const returnPct = num(row.sale_pct as ItemField);
   if (changePct == null && returnPct == null) return null;
   return {
     kind: reason?.normal?.on ? "normal" : reason?.promotion?.on ? "promotion" : null,
@@ -496,10 +496,17 @@ export function saleReasonPercents(
   };
 }
 
+/** A carried percent counts as the default side when it is present and not zero. */
+function hasSaleNumber(pct: number | null): boolean {
+  return pct != null && pct !== 0;
+}
+
 /**
  * Map the sale invoice's ပစ္စည်းအလဲ / ပစ္စည်းအရောင်း percentages onto
  * ပြန်လဲ / ပြန်ရောင်း, Return/Change %, and Purchase Type.
- * When both percentages exist, keep both and wait for the staff choice.
+ * Diamond / Platinum default to the side that has the non-zero percent
+ * (Change 0% and Return 4% opens as Return). Gold still prefers ပြန်လဲ
+ * when both sides exist.
  */
 export function exchangeFromSaleReason(
   metal: FaSrPurchaseJewelleryType,
@@ -520,6 +527,9 @@ export function exchangeFromSaleReason(
   if (preferred === "ပြန်လဲ" || preferred === "ပြန်ရောင်း") action = preferred;
   else if (changePct != null && returnPct == null) action = "ပြန်လဲ";
   else if (returnPct != null && changePct == null) action = "ပြန်ရောင်း";
+  else if (metal === "Gold") action = "ပြန်လဲ";
+  else if (hasSaleNumber(returnPct) && !hasSaleNumber(changePct)) action = "ပြန်ရောင်း";
+  else if (hasSaleNumber(changePct) && !hasSaleNumber(returnPct)) action = "ပြန်လဲ";
 
   return {
     exchange_action: action,
@@ -568,6 +578,7 @@ export function applyInvoiceLookup(d: PVDraft, inv: FaSrPurchaseInvoiceLookup): 
 
   // Carry this invoice's အကြောင်းအရာ percentages into Return/Change.
   // Keep both Change and Return values so staff can check them again.
+  // Diamond / Platinum open on the side that has the non-zero percent.
   // If the sale has none, leave % / ပြန်လဲ empty so the previous invoice's
   // Return/Change % does not stay on the form.
   const filled = exchangeFromSaleReason(metal, inv.sale_reason, null);
