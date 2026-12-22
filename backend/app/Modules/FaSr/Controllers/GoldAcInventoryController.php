@@ -419,6 +419,133 @@ class GoldAcInventoryController extends Controller
         });
     }
 
+    public function movements(Request $request, string $id)
+    {
+        $orgId = $this->context->organizationId();
+        $row = GoldAcInventory::withTrashed()
+            ->where('organization_id', $orgId)
+            ->findOrFail($id);
+        $this->abortUnlessRowAllowed($request, $row);
+
+        $ids = [$row->id];
+        $transfers = collect();
+        do {
+            $found = GoldAcTransfer::query()
+                ->where('organization_id', $orgId)
+                ->where(function ($query) use ($ids) {
+                    $query->whereIn('source_inventory_id', $ids)
+                        ->orWhereIn('target_inventory_id', $ids);
+                })
+                ->orderBy('transfer_date')
+                ->orderBy('created_at')
+                ->get();
+            $before = count($ids);
+            foreach ($found as $transfer) {
+                if ($transfer->source_inventory_id) {
+                    $ids[] = $transfer->source_inventory_id;
+                }
+                if ($transfer->target_inventory_id) {
+                    $ids[] = $transfer->target_inventory_id;
+                }
+            }
+            $ids = array_values(array_unique($ids));
+            $transfers = $found;
+        } while (count($ids) > $before);
+
+        $rows = GoldAcInventory::withTrashed()
+            ->where('organization_id', $orgId)
+            ->whereIn('id', $ids)
+            ->get()
+            ->keyBy('id');
+
+        $targetIds = $transfers->pluck('target_inventory_id')->filter()->all();
+        $movements = [];
+
+        foreach ($rows as $inventory) {
+            if (in_array($inventory->id, $targetIds, true)) {
+                continue;
+            }
+            $qty = (float) ($inventory->purchase_qty ?? $inventory->opening_qty ?? 0);
+            $movements[] = [
+                'id' => 'purchase-'.$inventory->id,
+                'inventory_id' => $inventory->id,
+                'item_code' => (string) ($inventory->item_code ?? ''),
+                'branch' => $inventory->internal_purchase ?: $inventory->branch_name,
+                'branch_id' => $inventory->branch_id,
+                'movement_type' => 'purchase',
+                'quantity' => $qty > 0 ? $qty : 1,
+                'movement_date' => $this->dateString($inventory->register_date),
+                'created_at' => optional($inventory->created_at)?->toIso8601String(),
+            ];
+        }
+
+        foreach ($transfers as $transfer) {
+            $group = $transfer->transfer_group ?: $transfer->id;
+            $date = $this->dateString($transfer->transfer_date);
+            $created = optional($transfer->created_at)?->toIso8601String();
+            $qty = (float) ($transfer->quantity ?? 1);
+            $movements[] = [
+                'id' => 'transfer-out-'.$transfer->id,
+                'inventory_id' => $transfer->source_inventory_id,
+                'item_code' => (string) ($transfer->item_code ?? ''),
+                'branch' => $transfer->from_branch,
+                'branch_id' => $transfer->from_branch_id,
+                'movement_type' => 'transfer_out',
+                'quantity' => $qty,
+                'transfer_group' => $group,
+                'movement_date' => $date,
+                'reference_no' => $transfer->reference_no,
+                'notes' => $transfer->notes,
+                'meta' => ['destination_branch' => $transfer->to_branch],
+                'created_at' => $created,
+            ];
+            $movements[] = [
+                'id' => 'transfer-in-'.$transfer->id,
+                'inventory_id' => $transfer->target_inventory_id,
+                'item_code' => (string) ($transfer->item_code ?? ''),
+                'branch' => $transfer->to_branch,
+                'branch_id' => $transfer->to_branch_id,
+                'movement_type' => 'transfer_in',
+                'quantity' => $qty,
+                'transfer_group' => $group,
+                'movement_date' => $date,
+                'reference_no' => $transfer->reference_no,
+                'notes' => $transfer->notes,
+                'meta' => ['source_branch' => $transfer->from_branch],
+                'created_at' => $created,
+            ];
+        }
+
+        foreach ($rows as $inventory) {
+            $closing = $inventory->closing_qty;
+            $sold = ($closing === null || (float) $closing <= 0)
+                && strcasecmp((string) $inventory->out_type, 'Transferred') !== 0
+                && (float) ($inventory->out_qty ?? 0) > 0;
+            if (! $sold) {
+                continue;
+            }
+            $movements[] = [
+                'id' => 'sale-'.$inventory->id,
+                'inventory_id' => $inventory->id,
+                'item_code' => (string) ($inventory->item_code ?? ''),
+                'branch' => $inventory->branch_name ?: $inventory->internal_purchase,
+                'branch_id' => $inventory->branch_id,
+                'movement_type' => 'sale',
+                'quantity' => (float) $inventory->out_qty,
+                'movement_date' => $this->dateString($inventory->out_of_date),
+                'meta' => ['out_type' => $inventory->out_type ?: 'Sale'],
+                'created_at' => optional($inventory->updated_at)?->toIso8601String(),
+            ];
+        }
+
+        usort($movements, function (array $a, array $b) {
+            return [$a['movement_date'] ?? '', $a['created_at'] ?? '', $a['id']]
+                <=> [$b['movement_date'] ?? '', $b['created_at'] ?? '', $b['id']];
+        });
+
+        return response()->json(['success' => true, 'data' => array_values($movements)]);
+    }
+
     public function export(Request $request): StreamedResponse
     {
         $format = strtolower((string) $request->query('format', 'xlsx'));
@@ -780,7 +907,7 @@ class GoldAcInventoryController extends Controller
     private function stockViewMode(Request $request): string
     {
         $mode = strtolower(trim((string) $request->query('stock_view', '')));
-        if (in_array($mode, ['all', 'in_stock', 'sold_out', 'transferred', 'deleted'], true)) {
+        if (in_array($mode, ['all', 'in_stock', 'sold_out', 'transferred', 'transferred_out', 'deleted'], true)) {
             return $mode;
         }
 
@@ -798,6 +925,7 @@ class GoldAcInventoryController extends Controller
         return match ($mode) {
             'sold_out' => $soldOut,
             'transferred' => $inStock && $moved,
+            'transferred_out' => $transferredOut,
             'deleted' => true,
             'all' => $inStock || $soldOut || $transferredOut,
             default => $inStock,
@@ -941,6 +1069,16 @@ class GoldAcInventoryController extends Controller
             'out_type' => $row->out_type,
             'deletable' => $transfers === 0,
         ];
+    }
+
+    private function dateString(mixed $value): ?string
+    {
+        if ($value instanceof \DateTimeInterface) {
+            return $value->format('Y-m-d');
+        }
+        $text = trim((string) $value);
+
+        return $text !== '' ? substr($text, 0, 10) : null;
     }
 
     private function nullableStr(mixed $raw, int $max): ?string

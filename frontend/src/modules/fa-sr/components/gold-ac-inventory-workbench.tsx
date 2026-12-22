@@ -4,6 +4,8 @@ import { useEffect, useMemo, useRef, useState, type ComponentProps, type ReactNo
 import {
   bulkDeleteFaSrInventories,
   fetchFaSrInventoryBulkDeleteCheck,
+  getGoldAcInventoryMovements,
+  restoreFaSrInventory,
   useFaSrBranches,
   useFaSrDensities,
   useFaSrGoldAcInventories,
@@ -17,7 +19,14 @@ import {
   useFaSrItemTypes,
   useFaSrItemTypeMutations,
 } from "@/modules/fa-sr/hooks";
-import type { FaSrGoldAcInventory, FaSrGoldAcInventoryInput } from "@/modules/fa-sr/types";
+import type { FaSrGoldAcInventory, FaSrGoldAcInventoryInput, FaSrStockMovement } from "@/modules/fa-sr/types";
+import {
+  buildHistoryEvents,
+  deriveHistorySummary,
+  formatHistoryDateTime,
+  HISTORY_KIND_STYLES,
+  type HistoryEvent,
+} from "@/modules/fa-sr/components/movement-history";
 import { ImportExportButtons } from "@/modules/fa-sr/components/import-export-buttons";
 import { InventoryBulkActionBar, InventoryBulkDeleteDialog } from "@/modules/fa-sr/components/inventory-bulk-delete-dialog";
 import { useAuthStore } from "@/lib/auth-store";
@@ -46,6 +55,7 @@ import {
 import {
   Dialog,
   DialogContent,
+  DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
@@ -57,7 +67,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { ArrowRightLeft, ChevronDown, ChevronUp, Eye, Loader2, MoreHorizontal, Pencil, Plus, ShoppingBag, Trash2, X } from "lucide-react";
+import { ArrowRightLeft, ChevronDown, ChevronUp, Eye, History, Loader2, MoreHorizontal, Pencil, Plus, RotateCcw, ShoppingBag, Trash2, X } from "lucide-react";
 import { tStatic, trField } from "@/lib/i18n/i18n-store";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
@@ -66,6 +76,11 @@ import { densitySelectOptions } from "@/modules/fa-sr/density-options";
 
 const ALL = "__all__";
 const GRAM_PER_KYAT = 16.329;
+// Only ITEM NAME stays pinned on the left; the columns before it scroll with the table.
+const ITEM_NAME_HEAD =
+  "!sticky !left-9 !top-0 !z-20 w-[220px] min-w-[220px] max-w-[220px] h-[4.5rem] !bg-slate-50 dark:!bg-slate-900 !border-r !border-slate-200 dark:!border-slate-700 text-center text-xs tracking-wide";
+const ITEM_NAME_CELL =
+  "!sticky !left-9 !z-10 w-[220px] min-w-[220px] max-w-[220px] !border-r !border-slate-200 dark:!border-slate-700 p-1.5 bg-card font-medium group-hover:bg-muted";
 const CHECK_HEAD =
   "!sticky !left-0 !top-0 !z-20 w-9 min-w-9 max-w-9 h-[4.5rem] !bg-slate-50 dark:!bg-slate-900 !border-r !border-slate-200 dark:!border-slate-700 text-center";
 const CHECK_CELL =
@@ -389,13 +404,16 @@ function emptyDraft(): FaSrGoldAcInventoryInput {
 export function GoldAcInventoryWorkbench() {
   const t = tStatic;
   const { lockedBranchId, isBranchLocked } = useInventoryBranchScope();
+  const [draftSearch, setDraftSearch] = useState("");
   const [search, setSearch] = useState("");
   const [branchId, setBranchId] = useState(lockedBranchId ?? "");
-  const [stockView, setStockView] = useState<"in_stock" | "all" | "sold_out" | "transferred">("in_stock");
-  const { data, initialLoading, refetch } = useFaSrGoldAcInventories({
+  const [stockView, setStockView] = useState<"all" | "in_stock" | "sold_out" | "transferred" | "transferred_out" | "deleted">(
+    () => (lockedBranchId ? "in_stock" : "all"),
+  );
+  const { data, loading, initialLoading, refetch } = useFaSrGoldAcInventories({
     search: search || undefined,
     branchId: (isBranchLocked ? lockedBranchId : branchId) || undefined,
-    stockView,
+    stockView: stockView === "deleted" ? "deleted" : "all",
   });
   const { data: branches } = useFaSrBranches();
   const { data: itemGroups, refetch: refetchItemGroups } = useFaSrItemGroups();
@@ -414,19 +432,54 @@ export function GoldAcInventoryWorkbench() {
   const [draft, setDraft] = useState<FaSrGoldAcInventoryInput>(emptyDraft());
   const [viewRow, setViewRow] = useState<FaSrGoldAcInventory | null>(null);
   const [transferRow, setTransferRow] = useState<FaSrGoldAcInventory | null>(null);
-  const [destBranchId, setDestBranchId] = useState("");
+  const [transferForm, setTransferForm] = useState({ destination_branch_id: "", movement_date: "", reference_no: "", notes: "" });
+  const [transferSaving, setTransferSaving] = useState(false);
   const [sellRow, setSellRow] = useState<FaSrGoldAcInventory | null>(null);
   const [deleteRow, setDeleteRow] = useState<FaSrGoldAcInventory | null>(null);
+  const [historyRow, setHistoryRow] = useState<FaSrGoldAcInventory | null>(null);
+  const [movements, setMovements] = useState<FaSrStockMovement[]>([]);
+  const [historyLoading, setHistoryLoading] = useState(false);
   const [selectedIds, setSelectedIds] = useState<ReadonlySet<string>>(new Set());
   const [bulkDeleteOpen, setBulkDeleteOpen] = useState(false);
   const [bulkBusy, setBulkBusy] = useState(false);
   const headerCheckRef = useRef<HTMLInputElement>(null);
   const authUser = useAuthStore((s) => s.user);
+  const canManageDeleted =
+    !!authUser?.is_super_admin ||
+    (authUser?.permissions ?? []).includes("fa_sr.gold_stock.delete");
   const [inlineMasterKey, setInlineMasterKey] = useState<
     "item_group" | "item_type" | "item_category" | "density" | null
   >(null);
   const [inlineMasterForm, setInlineMasterForm] = useState({ name: "", prefix: "" });
   const [inlineMasterSaving, setInlineMasterSaving] = useState(false);
+
+  const openHistory = async (row: FaSrGoldAcInventory) => {
+    if (!row.id) return;
+    setHistoryRow(row);
+    setMovements([]);
+    setHistoryLoading(true);
+    try {
+      setMovements(await getGoldAcInventoryMovements(row.id));
+    } finally {
+      setHistoryLoading(false);
+    }
+  };
+
+  const historyEvents = useMemo<HistoryEvent[]>(
+    () =>
+      buildHistoryEvents(movements, {
+        purchase: t("faSr.kindPurchase"),
+        out: (type) => t("faSr.kindOut", { type }),
+        adjustment: t("faSr.kindAdjustment"),
+        transfer: t("faSr.kindTransfer"),
+      }),
+    [movements, t],
+  );
+
+  const historySummary = useMemo(
+    () => deriveHistorySummary(historyEvents),
+    [historyEvents],
+  );
 
   const previewGram = gramOf(draft.original_k, draft.original_p, draft.original_y);
   const previewAmount =
@@ -439,9 +492,66 @@ export function GoldAcInventoryWorkbench() {
       : Number(draft.opening_qty ?? 0) + Number(draft.purchase_qty ?? 0) - Number(draft.out_qty ?? 0);
 
   const rows = data ?? [];
-  const selectableIds = useMemo(
-    () => new Set(rows.filter((row) => row.id && !row.deleted_at).map((row) => row.id)),
+
+  // Lock BRANCH to the staff assignment and default STOCK VIEW to In Stock.
+  useEffect(() => {
+    if (lockedBranchId) {
+      setBranchId(lockedBranchId);
+      setStockView("in_stock");
+      return;
+    }
+    setBranchId((prev) => (prev === "" ? prev : ""));
+  }, [lockedBranchId]);
+
+  const handleBranchChange = (value: string) => {
+    if (isBranchLocked) return;
+    setBranchId(value === ALL ? "" : value);
+    if (value !== ALL) setStockView("in_stock");
+  };
+
+  const isZeroClosing = (row: FaSrGoldAcInventory) =>
+    row.closing_qty == null || Number(row.closing_qty) <= 0;
+  const isMoved = (row: FaSrGoldAcInventory) => {
+    if (isZeroClosing(row)) return false;
+    const stock = (row.branch_name ?? "").trim();
+    const purchase = (row.internal_purchase ?? "").trim();
+    return stock !== "" && purchase !== "" && stock.toLowerCase() !== purchase.toLowerCase();
+  };
+  const isSoldOut = (row: FaSrGoldAcInventory) =>
+    isZeroClosing(row) && row.out_type !== "Transferred" && Number(row.out_qty ?? 0) > 0;
+  const isTransferredOut = (row: FaSrGoldAcInventory) =>
+    isZeroClosing(row) && row.out_type === "Transferred";
+
+  const stockViewCounts = useMemo(
+    () => ({
+      in_stock: rows.filter((row) => !isZeroClosing(row)).length,
+      sold_out: rows.filter(isSoldOut).length,
+      transferred: rows.filter(isMoved).length,
+      transferred_out: rows.filter(isTransferredOut).length,
+    }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
     [rows],
+  );
+
+  const visibleRows = useMemo(() => {
+    if (stockView === "deleted") return rows;
+    if (stockView === "in_stock") return rows.filter((row) => !isZeroClosing(row));
+    if (stockView === "sold_out") return rows.filter(isSoldOut);
+    if (stockView === "transferred") return rows.filter(isMoved);
+    if (stockView === "transferred_out") return rows.filter(isTransferredOut);
+    return rows;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [rows, stockView]);
+
+  const isDeletedView = stockView === "deleted";
+  const selectableIds = useMemo(
+    () =>
+      new Set(
+        visibleRows
+          .filter((row) => row.id && (!row.deleted_at || (isDeletedView && canManageDeleted)))
+          .map((row) => row.id),
+      ),
+    [visibleRows, isDeletedView, canManageDeleted],
   );
   const selectedVisible = useMemo(
     () => [...selectedIds].filter((id) => selectableIds.has(id)),
@@ -469,6 +579,47 @@ export function GoldAcInventoryWorkbench() {
       else next.add(id);
       return next;
     });
+  };
+
+  const defaultStockView = branchId || isBranchLocked ? "in_stock" : "all";
+  const filtersActive =
+    draftSearch.trim() !== "" ||
+    (!isBranchLocked && branchId !== "") ||
+    stockView !== defaultStockView;
+  const resetFilters = () => {
+    setDraftSearch("");
+    setSearch("");
+    setBranchId(lockedBranchId ?? "");
+    setStockView(lockedBranchId ? "in_stock" : "all");
+  };
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => setSearch(draftSearch.trim()), 300);
+    return () => window.clearTimeout(timer);
+  }, [draftSearch]);
+
+  const confirmRestore = async (row: FaSrGoldAcInventory) => {
+    if (!row.id) return;
+    const ok = await mutations.restoreInventory(row.id);
+    if (ok) await refetch();
+  };
+
+  const confirmBulkRestore = async () => {
+    if (!selectedVisible.length || bulkBusy) return;
+    setBulkBusy(true);
+    try {
+      let restored = 0;
+      for (const id of selectedVisible) {
+        if (await restoreFaSrInventory("gold-ac", id)) restored += 1;
+      }
+      setSelectedIds(new Set());
+      if (restored > 0) {
+        toast.success(t("faSr.restoredNRows", { count: restored }));
+      }
+      await refetch();
+    } finally {
+      setBulkBusy(false);
+    }
   };
 
   const toggleAllVisible = () => {
@@ -742,6 +893,31 @@ export function GoldAcInventoryWorkbench() {
     setDraft((prev) => ({ ...prev, [key]: value }));
   };
 
+  const openTransfer = (row: FaSrGoldAcInventory) => {
+    const today = new Date().toISOString().slice(0, 10);
+    setTransferForm({ destination_branch_id: "", movement_date: today, reference_no: "", notes: "" });
+    setTransferRow(row);
+  };
+
+  const saveTransfer = async () => {
+    if (!transferRow?.id || transferSaving) return;
+    setTransferSaving(true);
+    try {
+      const ok = await mutations.transferInventory(transferRow.id, {
+        destination_branch_id: transferForm.destination_branch_id,
+        movement_date: transferForm.movement_date || null,
+        reference_no: transferForm.reference_no || null,
+        notes: transferForm.notes || null,
+      });
+      if (ok) {
+        setTransferRow(null);
+        await refetch();
+      }
+    } finally {
+      setTransferSaving(false);
+    }
+  };
+
   const isNewPurchase = !editingId;
   const intakeBranchId =
     branchOptions.find((b) => b.name === draft.internal_purchase || b.label === draft.internal_purchase)?.id ?? "";
@@ -794,16 +970,16 @@ export function GoldAcInventoryWorkbench() {
 
       <FilterBar>
         <FilterField label={t("common.search")}>
-          <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder={t("common.search")} />
+          <Input value={draftSearch} onChange={(e) => setDraftSearch(e.target.value)} placeholder={t("common.search")} />
         </FilterField>
         {!isBranchLocked ? (
-          <FilterField label="Branch">
-            <Select value={branchId || ALL} onValueChange={(v) => setBranchId(v === ALL ? "" : v)}>
+          <FilterField label={t("faSr.branch")}>
+            <Select value={branchId || ALL} onValueChange={handleBranchChange}>
               <SelectTrigger>
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value={ALL}>All Branches</SelectItem>
+                <SelectItem value={ALL}>{t("faSr.allBranches")}</SelectItem>
                 {branchOptions.map((b) => (
                   <SelectItem key={b.id} value={b.id}>
                     {b.label}
@@ -813,19 +989,46 @@ export function GoldAcInventoryWorkbench() {
             </Select>
           </FilterField>
         ) : null}
-        <FilterField label="Stock view">
-          <Select value={stockView} onValueChange={(v) => setStockView(v as typeof stockView)}>
+        <FilterField label={t("faSr.stockView")}>
+          <Select
+            value={stockView}
+            onValueChange={(v) =>
+              setStockView(v as "all" | "in_stock" | "sold_out" | "transferred" | "transferred_out" | "deleted")
+            }
+          >
             <SelectTrigger>
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="in_stock">In stock</SelectItem>
-              <SelectItem value="all">All</SelectItem>
-              <SelectItem value="sold_out">Sold out</SelectItem>
-              <SelectItem value="transferred">Transferred</SelectItem>
+              <SelectItem value="all">{t("faSr.optAll")} ({rows.length})</SelectItem>
+              <SelectItem value="in_stock">{t("faSr.optInStock")} ({stockViewCounts.in_stock})</SelectItem>
+              <SelectItem value="sold_out">{t("faSr.optSoldOut")} ({stockViewCounts.sold_out})</SelectItem>
+              <SelectItem value="transferred">{t("faSr.optTransferred")} ({stockViewCounts.transferred})</SelectItem>
+              <SelectItem value="transferred_out">{t("faSr.optTransferredOut")} ({stockViewCounts.transferred_out})</SelectItem>
+              {canManageDeleted ? (
+                <SelectItem value="deleted">
+                  {t("faSr.stockViewDeleted")}{stockView === "deleted" ? ` (${rows.length})` : ""}
+                </SelectItem>
+              ) : null}
             </SelectContent>
           </Select>
         </FilterField>
+        <div className="mt-1 flex items-center justify-between border-t border-slate-200 pt-3 sm:col-span-2 md:col-span-3 lg:col-span-12 dark:border-slate-800/80">
+          <p className="text-xs text-slate-500 dark:text-slate-400">
+            {loading && !visibleRows.length
+              ? t("faSr.searching")
+              : t("faSr.filterFoundCount", { count: visibleRows.length })}
+          </p>
+          {filtersActive ? (
+            <button
+              type="button"
+              onClick={resetFilters}
+              className="text-xs font-medium text-muted-foreground underline-offset-2 hover:text-foreground hover:underline"
+            >
+              {t("common.clearFilters")}
+            </button>
+          ) : null}
+        </div>
       </FilterBar>
 
       <div className="overflow-x-auto rounded-xl border border-border/80">
@@ -848,10 +1051,15 @@ export function GoldAcInventoryWorkbench() {
                 "Item Group",
                 "Item Type",
                 "Item Category",
-                "Item Name",
-                "Density",
-                "Density Prefix",
               ].map((h) => (
+                <TableHead key={h} rowSpan={2} className="h-[4.5rem] whitespace-pre-line border-r text-center text-xs tracking-wide">
+                  {h}
+                </TableHead>
+              ))}
+              <TableHead rowSpan={2} className={ITEM_NAME_HEAD}>
+                Item Name
+              </TableHead>
+              {["Density", "Density Prefix"].map((h) => (
                 <TableHead key={h} rowSpan={2} className="h-[4.5rem] whitespace-pre-line border-r text-center text-xs tracking-wide">
                   {h}
                 </TableHead>
@@ -902,22 +1110,27 @@ export function GoldAcInventoryWorkbench() {
                   {t("common.loading")}
                 </TableCell>
               </TableRow>
-            ) : rows.length === 0 ? (
+            ) : visibleRows.length === 0 ? (
               <TableRow>
                 <TableCell colSpan={24} className="py-16 text-center text-muted-foreground">
                   {t("common.noData")}
                 </TableCell>
               </TableRow>
             ) : (
-              rows.map((row) => {
+              visibleRows.map((row) => {
                 const busy = mutations.loading || io.busy;
                 const zeroClosing = row.closing_qty != null && Number(row.closing_qty) <= 0;
+                const transferred = zeroClosing && row.out_type === "Transferred";
                 const deleted = !!row.deleted_at;
+                const soldOut = zeroClosing && !transferred && Number(row.out_qty ?? 0) > 0;
                 const selected = !!row.id && selectedIds.has(row.id);
-                const rowBg = selected ? "bg-blue-50/70 dark:bg-blue-500/10" : "";
-                const stickyBg = selected ? "bg-blue-50 dark:bg-blue-950" : "";
+                const rowBg = transferred || deleted ? "bg-slate-50 dark:bg-slate-800/40" : selected ? "bg-blue-50/70 dark:bg-blue-500/10" : "";
+                const stickyBg = transferred || deleted ? "bg-slate-100 dark:bg-slate-800" : selected ? "bg-blue-50 dark:bg-blue-950" : "";
                 return (
-                  <TableRow key={row.id} className={cn("group", rowBg)}>
+                  <TableRow
+                    key={row.id}
+                    className={cn("group", rowBg, (transferred || deleted) && "text-slate-400 dark:text-slate-500")}
+                  >
                     <TableCell className={cn(CHECK_CELL, stickyBg)}>
                       {row.id && selectableIds.has(row.id) ? (
                         <input
@@ -934,7 +1147,24 @@ export function GoldAcInventoryWorkbench() {
                     <TableCell>{row.item_group || "—"}</TableCell>
                     <TableCell>{row.item_type || "—"}</TableCell>
                     <TableCell>{row.item_category || "—"}</TableCell>
-                    <TableCell>{row.item_name || "—"}</TableCell>
+                    <TableCell className={cn(ITEM_NAME_CELL, stickyBg)}>
+                      <div className="flex items-center gap-1.5">
+                        <span>{row.item_name || "—"}</span>
+                        {deleted ? (
+                          <span className="rounded-full bg-rose-100 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-rose-700 dark:bg-rose-500/15 dark:text-rose-300">
+                            {t("faSr.badgeDeleted")}
+                          </span>
+                        ) : soldOut ? (
+                          <span className="rounded-full bg-destructive/15 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-destructive">
+                            {t("faSr.badgeSold")}
+                          </span>
+                        ) : transferred ? (
+                          <span className="rounded-full bg-slate-200/80 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-slate-600 dark:bg-slate-700/60 dark:text-slate-300">
+                            {t("faSr.badgeTransferredOut")}
+                          </span>
+                        ) : null}
+                      </div>
+                    </TableCell>
                     <TableCell>{row.density || "—"}</TableCell>
                     <TableCell>{row.density_prefix || "—"}</TableCell>
                     <TableCell className="tabular-nums">{row.original_k ?? "—"}</TableCell>
@@ -943,8 +1173,21 @@ export function GoldAcInventoryWorkbench() {
                     <TableCell className="tabular-nums">{row.original_gram != null ? Number(row.original_gram).toFixed(2) : "—"}</TableCell>
                     <TableCell className="tabular-nums">{row.gold_price ?? "—"}</TableCell>
                     <TableCell className="tabular-nums">{row.purchase_amount != null ? Number(row.purchase_amount).toFixed(2) : "—"}</TableCell>
-                    <TableCell>{row.internal_purchase || "—"}</TableCell>
-                    <TableCell>{row.branch_name || "—"}</TableCell>
+                    <TableCell className="min-w-[10rem]">{row.internal_purchase || "—"}</TableCell>
+                    <TableCell className="min-w-[230px]">
+                      {(() => {
+                        const purchase = (row.internal_purchase ?? "").trim();
+                        const stock = (row.branch_name ?? "").trim();
+                        const moved = !!stock && stock !== purchase;
+                        return moved ? (
+                          <span className="mx-2 inline-flex items-center whitespace-nowrap rounded-full border border-blue-200 bg-blue-50 px-2 py-0.5 text-xs font-medium text-blue-700 dark:border-blue-500/30 dark:bg-blue-500/10 dark:text-blue-300">
+                            ⇄ {stock}
+                          </span>
+                        ) : (
+                          stock || "—"
+                        );
+                      })()}
+                    </TableCell>
                     <TableCell className="tabular-nums">{row.opening_qty ?? "—"}</TableCell>
                     <TableCell className="tabular-nums">{row.purchase_qty ?? "—"}</TableCell>
                     <TableCell>{row.out_of_date || "—"}</TableCell>
@@ -981,11 +1224,8 @@ export function GoldAcInventoryWorkbench() {
                           size="icon"
                           variant="ghost"
                           className="h-8 w-8"
-                          disabled={busy || !row.id || Number(row.closing_qty ?? 0) < 1 || deleted}
-                          onClick={() => {
-                            setTransferRow(row);
-                            setDestBranchId("");
-                          }}
+                          disabled={busy || transferSaving || !row.id || Number(row.closing_qty ?? 0) < 1 || deleted}
+                          onClick={() => openTransfer(row)}
                           title={t("faSr.transferBranch")}
                         >
                           <ArrowRightLeft className="h-4 w-4" />
@@ -1013,6 +1253,19 @@ export function GoldAcInventoryWorkbench() {
                               <ShoppingBag className="h-4 w-4" />
                               {t("faSr.markSoldOut")}
                             </DropdownMenuItem>
+                            <DropdownMenuItem onClick={() => void openHistory(row)}>
+                              <History className="h-4 w-4" />
+                              {t("faSr.movementHistory")}
+                            </DropdownMenuItem>
+                            {deleted && canManageDeleted ? (
+                              <DropdownMenuItem
+                                disabled={busy}
+                                onClick={() => void confirmRestore(row)}
+                              >
+                                <RotateCcw className="h-4 w-4" />
+                                {t("faSr.restore")}
+                              </DropdownMenuItem>
+                            ) : null}
                             {!deleted ? (
                               <>
                                 <DropdownMenuSeparator />
@@ -1042,8 +1295,13 @@ export function GoldAcInventoryWorkbench() {
         count={selectedVisible.length}
         busy={bulkBusy || io.busy}
         onClear={() => setSelectedIds(new Set())}
-        onExport={() => io.exportInventories("xlsx", { ids: selectedVisible.join(",") })}
-        onDelete={() => setBulkDeleteOpen(true)}
+        onExport={
+          isDeletedView
+            ? undefined
+            : () => io.exportInventories("xlsx", { ids: selectedVisible.join(",") })
+        }
+        onDelete={isDeletedView ? undefined : () => setBulkDeleteOpen(true)}
+        onRestore={isDeletedView && canManageDeleted ? () => void confirmBulkRestore() : undefined}
       />
 
       <InventoryBulkDeleteDialog
@@ -1325,37 +1583,168 @@ export function GoldAcInventoryWorkbench() {
         </div>
       </InventoryDrawer>
 
-      <Dialog open={!!transferRow} onOpenChange={(o) => { if (!o) setTransferRow(null); }}>
-        <DialogContent>
+      <Dialog open={!!transferRow} onOpenChange={(open) => !open && !transferSaving && setTransferRow(null)}>
+        <DialogContent className="sm:max-w-xl">
           <DialogHeader>
-            <DialogTitle>Transfer AC Gold</DialogTitle>
+            <DialogTitle>{t("faSr.transferTitle", { code: transferRow?.item_code?.trim() || transferRow?.item_name || "" })}</DialogTitle>
+            <DialogDescription>
+              {t("faSr.transferDesc")}
+            </DialogDescription>
           </DialogHeader>
-          <Label>Destination Branch</Label>
-          <Select value={destBranchId} onValueChange={setDestBranchId}>
-            <SelectTrigger><SelectValue placeholder="Select" /></SelectTrigger>
-            <SelectContent>
-              {branchOptions.filter((b) => b.id !== transferRow?.branch_id).map((b) => (
-                <SelectItem key={b.id} value={b.id}>{b.label}</SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div className="space-y-1.5 sm:col-span-2">
+              <FieldLabel>Destination Branch</FieldLabel>
+              <SearchableSelect
+                value={transferForm.destination_branch_id}
+                disabled={transferSaving}
+                placeholder={t("faSr.selectBranchPh")}
+                searchPlaceholder={t("faSr.searchBranchPh")}
+                options={branchSelectOptions.filter((option) => {
+                  const currentStockId = transferRow?.branch_id;
+                  if (currentStockId) return option.value !== currentStockId;
+                  const currentStockName = (transferRow?.branch_name || transferRow?.internal_purchase || "").trim();
+                  return branchOptions.find((b) => b.id === option.value)?.name !== currentStockName;
+                })}
+                onChange={(value) => setTransferForm((form) => ({ ...form, destination_branch_id: value }))}
+              />
+            </div>
+            <div className="space-y-1.5">
+              <FieldLabel>Transfer Date</FieldLabel>
+              <Input type="date" value={transferForm.movement_date} disabled={transferSaving} onChange={(e) => setTransferForm((form) => ({ ...form, movement_date: e.target.value }))} />
+            </div>
+            <div className="space-y-1.5">
+              <FieldLabel>Reference No</FieldLabel>
+              <Input value={transferForm.reference_no} disabled={transferSaving} onChange={(e) => setTransferForm((form) => ({ ...form, reference_no: e.target.value }))} />
+            </div>
+            <div className="space-y-1.5 sm:col-span-2">
+              <FieldLabel>Notes</FieldLabel>
+              <Input value={transferForm.notes} disabled={transferSaving} onChange={(e) => setTransferForm((form) => ({ ...form, notes: e.target.value }))} />
+            </div>
+          </div>
           <DialogFooter>
-            <Button type="button" variant="outline" onClick={() => setTransferRow(null)}>{t("common.cancel")}</Button>
-            <Button
-              type="button"
-              disabled={!destBranchId || mutations.loading}
-              onClick={async () => {
-                if (!transferRow) return;
-                const ok = await mutations.transferInventory(transferRow.id, { destination_branch_id: destBranchId });
-                if (ok) {
-                  setTransferRow(null);
-                  await refetch();
-                }
-              }}
-            >
-              Transfer
+            <Button type="button" variant="outline" disabled={transferSaving} onClick={() => setTransferRow(null)}>{t("common.cancel")}</Button>
+            <Button type="button" disabled={transferSaving || !transferForm.destination_branch_id} onClick={() => void saveTransfer()}>
+              {transferSaving ? <Loader2 className="mr-1.5 h-4 w-4 animate-spin" /> : null}
+              {t("faSr.transferBranch")}
             </Button>
           </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={!!historyRow} onOpenChange={(open) => !open && setHistoryRow(null)}>
+        <DialogContent className="sm:max-w-3xl">
+          <DialogHeader>
+            <DialogTitle>{t("faSr.histTitle", { code: historyRow?.item_code || historyRow?.item_name || "" })}</DialogTitle>
+            <DialogDescription>{t("faSr.histDesc")}</DialogDescription>
+          </DialogHeader>
+          {historyRow ? (
+            <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5 rounded-lg border border-border/70 bg-muted/40 px-4 py-2.5">
+              <span className="flex items-center gap-2 text-sm">
+                <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                  {t("faSr.currentStatus")}:
+                </span>
+                <span
+                  className={cn(
+                    "rounded-full px-2 py-0.5 text-[11px] font-semibold",
+                    historySummary.status === "sold"
+                      ? "bg-red-500/15 text-red-700 dark:text-red-300"
+                      : historySummary.status === "transferred"
+                        ? "bg-blue-500/15 text-blue-700 dark:text-blue-300"
+                        : "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300",
+                  )}
+                >
+                  {historySummary.status === "sold"
+                    ? t("faSr.statusSoldOut")
+                    : historySummary.status === "transferred"
+                      ? t("faSr.statusTransferred")
+                      : t("faSr.statusInStock")}
+                </span>
+              </span>
+              <span className="text-sm">
+                <span className="text-xs text-muted-foreground">{t("faSr.lastBranch")}: </span>
+                <span className="font-medium">{historySummary.lastBranch || "—"}</span>
+              </span>
+              <span className="text-sm">
+                <span className="text-xs text-muted-foreground">{t("faSr.purchaseBranch")}: </span>
+                <span className="font-medium">{historyRow.internal_purchase || "—"}</span>
+              </span>
+            </div>
+          ) : null}
+          {historyLoading ? (
+            <div className="py-10 text-center text-muted-foreground"><Loader2 className="mx-auto mb-2 h-5 w-5 animate-spin" />{t("common.loading")}</div>
+          ) : historyEvents.length === 0 ? (
+            <p className="py-8 text-center text-sm text-muted-foreground">{t("common.noData")}</p>
+          ) : (
+            <div className="max-h-[55vh] overflow-y-auto pr-1">
+              <div className="relative ml-2 space-y-3 border-l-2 border-slate-200 pl-6 dark:border-slate-700">
+                {historyEvents.map((event) => {
+                  const styles = HISTORY_KIND_STYLES[event.kind];
+                  return (
+                    <div key={event.key} className="relative">
+                      <div
+                        className={cn(
+                          "absolute -left-[31px] top-1.5 h-2.5 w-2.5 rounded-full ring-4 ring-background",
+                          styles.dot,
+                        )}
+                      />
+                      <div className="flex items-start justify-between gap-3 rounded-lg border border-border/70 bg-card/60 p-3">
+                        <div className="min-w-0 flex-1">
+                          <span className={cn("rounded-full px-2 py-0.5 text-[11px] font-semibold", styles.badge)}>
+                            {event.label}
+                          </span>
+                          <div className="mt-1.5 text-sm">
+                            {event.kind === "transfer" ? (
+                              <span>
+                                {t("faSr.transferredRoute", { from: event.fromBranch || "—", to: event.toBranch || "—" })}
+                              </span>
+                            ) : event.kind === "sale" ? (
+                              <span>
+                                {t("faSr.soldAt", { branch: event.branch || "—" })}
+                              </span>
+                            ) : event.kind === "purchase" ? (
+                              <span>
+                                {t("faSr.purchasedAt", { branch: event.branch || "—" })}
+                              </span>
+                            ) : (
+                              <span className="text-muted-foreground">{event.branch || "—"}</span>
+                            )}
+                          </div>
+                          {(event.reference || event.notes) ? (
+                            <div className="mt-1 space-y-0.5 text-xs text-slate-500">
+                              {event.reference ? <div>{t("faSr.refShort")}: {event.reference}</div> : null}
+                              {event.notes ? <div>{event.notes}</div> : null}
+                            </div>
+                          ) : null}
+                        </div>
+                        <div className="shrink-0 text-right text-xs text-muted-foreground">
+                          {(() => {
+                            const { dateLabel, timeLabel } = formatHistoryDateTime(
+                              event.date,
+                              event.createdAt,
+                            );
+                            return (
+                              <div className="tabular-nums">
+                                <span>{dateLabel}</span>
+                                {timeLabel ? (
+                                  <span className="text-muted-foreground/70"> · {timeLabel}</span>
+                                ) : null}
+                              </div>
+                            );
+                          })()}
+                          {event.qty != null ? (
+                            <div className="mt-0.5 font-medium tabular-nums text-foreground">
+                              {t("faSr.qtyShort")}: {event.qty}
+                            </div>
+                          ) : null}
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+          <DialogFooter><Button type="button" variant="outline" onClick={() => setHistoryRow(null)}>{t("common.close")}</Button></DialogFooter>
         </DialogContent>
       </Dialog>
 

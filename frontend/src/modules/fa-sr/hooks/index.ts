@@ -1326,6 +1326,15 @@ export async function getGoldInventoryMovements(id: string): Promise<FaSrStockMo
   }
 }
 
+export async function getGoldAcInventoryMovements(id: string): Promise<FaSrStockMovement[]> {
+  try {
+    const res = await api.get<FaSrStockMovement[]>(`/fa-sr/gold-ac-inventories/${id}/movements`);
+    return res.data ?? [];
+  } catch {
+    return [];
+  }
+}
+
 export async function lookupGoldInventoryItem(
   itemCode: string,
 ): Promise<FaSrGoldInventoryLookup | null> {
@@ -2254,7 +2263,7 @@ export function useFaSrGoldAcInventories(
     search?: string;
     branch?: string;
     branchId?: string;
-    stockView?: "all" | "in_stock" | "sold_out" | "transferred" | "deleted";
+    stockView?: "all" | "in_stock" | "sold_out" | "transferred" | "transferred_out" | "deleted";
   } = {},
 ) {
   const qs = new URLSearchParams();
@@ -2299,7 +2308,10 @@ export function useFaSrGoldAcInventoryMutations() {
   const deleteInventory = (id: string) =>
     mutate<void>(`/fa-sr/gold-ac-inventories/${id}`, "DELETE", undefined, "Row deleted");
 
-  return { createInventory, transferInventory, sellInventory, updateInventory, deleteInventory, loading };
+  const restoreInventory = (id: string) =>
+    mutate<FaSrGoldAcInventory>(`/fa-sr/gold-ac-inventories/${id}/restore`, "POST", undefined, "Row restored");
+
+  return { createInventory, transferInventory, sellInventory, updateInventory, deleteInventory, restoreInventory, loading };
 }
 
 export function useFaSrGoldAcInventoryImportExport() {

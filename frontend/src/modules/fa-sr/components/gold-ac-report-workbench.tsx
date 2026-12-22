@@ -20,12 +20,22 @@ import {
   TableBody,
   TableCell,
   TableHead,
-  TableHeader,
   TableRow,
 } from "@/components/ui/table";
 import { useInventoryBranchScope } from "@/modules/fa-sr/use-inventory-branch-scope";
+import { cn } from "@/lib/utils";
 
 const ALL = "all";
+
+/* Shared TableHeader pins every th to top-0, which stacks the two header rows.
+   Row 1 stays at the top; row 2 sticks just below it. Branch stays pinned on the left. */
+const THEAD = "[&_tr]:border-b [&_tr]:hover:bg-transparent";
+const TH_BASE = "sticky z-20 border-b border-r border-border/70 bg-muted";
+const TH1 = `${TH_BASE} top-0 h-9`;
+const TH2 = `${TH_BASE} top-9 h-9`;
+const TH_CORNER = `${TH_BASE} left-0 top-0 z-30 h-[4.5rem] align-middle`;
+const TD_BRANCH = "sticky left-0 z-10 border-r border-border/70 bg-card";
+const TD_BRANCH_GT = "sticky left-0 z-10 border-r border-border/70 bg-muted";
 
 function todayIso(): string {
   const d = new Date();
@@ -132,27 +142,30 @@ export function GoldAcReportWorkbench() {
         </div>
       </div>
 
-      <div className="overflow-x-auto rounded-xl border border-border/80 print:border-0">
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead rowSpan={2} className="align-bottom">Branch</TableHead>
+      <div className="rounded-xl border border-border/80 print:border-0">
+        <Table
+          className="border-separate border-spacing-0"
+          containerClassName="max-h-[calc(100vh-22rem)] rounded-xl border-0 print:max-h-none"
+        >
+          <thead className={THEAD}>
+            <TableRow className="hover:bg-transparent">
+              <TableHead rowSpan={2} className={TH_CORNER}>Branch</TableHead>
               {["Opening", "Internal Purchase", "Internal Sale", "Sale", "Closing"].map((g) => (
-                <TableHead key={g} colSpan={5} className="text-center">
+                <TableHead key={g} colSpan={5} className={cn(TH1, "text-center")}>
                   {g}
                 </TableHead>
               ))}
             </TableRow>
-            <TableRow>
+            <TableRow className="hover:bg-transparent">
               {Array.from({ length: 5 }).flatMap((_, i) =>
                 ["Qty", "K", "P", "Y", "Gram"].map((h) => (
-                  <TableHead key={`${i}-${h}`} className="text-right text-xs">
+                  <TableHead key={`${i}-${h}`} className={cn(TH2, "text-right text-xs")}>
                     {h}
                   </TableHead>
                 )),
               )}
             </TableRow>
-          </TableHeader>
+          </thead>
           <TableBody>
             {report.initialLoading ? (
               <TableRow>
@@ -163,19 +176,27 @@ export function GoldAcReportWorkbench() {
               </TableRow>
             ) : (
               <>
-                {rows.map((row: FaSrGoldAcReportRow) => (
-                  <TableRow key={row.branch_id ?? row.branch}>
-                    <TableCell className="whitespace-nowrap font-medium">{row.branch}</TableCell>
-                    <MeasureCells m={row.opening} />
-                    <MeasureCells m={row.internal_purchase} />
-                    <MeasureCells m={row.internal_sale} />
-                    <MeasureCells m={row.sale} />
-                    <MeasureCells m={row.closing} />
+                {rows.length === 0 ? (
+                  <TableRow>
+                    <TableCell colSpan={26} className="py-6 text-center text-sm text-muted-foreground">
+                      No data found for the selected branch and date range.
+                    </TableCell>
                   </TableRow>
-                ))}
+                ) : (
+                  rows.map((row: FaSrGoldAcReportRow) => (
+                    <TableRow key={row.branch_id ?? row.branch}>
+                      <TableCell className={cn(TD_BRANCH, "whitespace-nowrap font-medium")}>{row.branch}</TableCell>
+                      <MeasureCells m={row.opening} />
+                      <MeasureCells m={row.internal_purchase} />
+                      <MeasureCells m={row.internal_sale} />
+                      <MeasureCells m={row.sale} />
+                      <MeasureCells m={row.closing} />
+                    </TableRow>
+                  ))
+                )}
                 {grand ? (
                   <TableRow className="font-semibold">
-                    <TableCell>Grand Total</TableCell>
+                    <TableCell className={TD_BRANCH_GT}>Grand Total</TableCell>
                     <MeasureCells m={grand.opening} />
                     <MeasureCells m={grand.internal_purchase} />
                     <MeasureCells m={grand.internal_sale} />

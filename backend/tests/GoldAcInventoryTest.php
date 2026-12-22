@@ -101,6 +101,7 @@ final class GoldAcInventoryTest extends TestCase
 
         $a = Branch::create(['organization_id' => 'org-a', 'name' => 'ဆိုင်အမှတ်-၁', 'code' => 'B1', 'status' => 'active']);
         $b = Branch::create(['organization_id' => 'org-a', 'name' => 'ဆိုင်အမှတ်-၂', 'code' => 'B2', 'status' => 'active']);
+        Branch::create(['organization_id' => 'org-a', 'name' => 'ဆိုင်အမှတ်-၃', 'code' => 'B3', 'status' => 'active']);
         $this->branchA = $a->id;
         $this->branchB = $b->id;
     }

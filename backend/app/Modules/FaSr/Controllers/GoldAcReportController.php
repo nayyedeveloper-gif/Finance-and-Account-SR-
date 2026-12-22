@@ -17,7 +17,7 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
  * Daily Gold AC Stock Quantity Movement & Balance Report.
- * One row per active organization branch, matching the AC Gold workbook.
+ * One row per active organization branch that has movement or balance data.
  */
 class GoldAcReportController extends Controller
 {
@@ -178,8 +178,10 @@ class GoldAcReportController extends Controller
                 // Closing = Opening + Internal Purchase − Internal Sale − Sale
             }
             $row['closing'] = $this->closingMeasure($row);
-            $rows[] = $row;
             $this->addRow($grand, $row);
+            if ($this->rowHasData($row)) {
+                $rows[] = $row;
+            }
         }
         $grand['closing'] = $this->closingMeasure($grand);
 
@@ -284,6 +286,20 @@ class GoldAcReportController extends Controller
         }
 
         return $close;
+    }
+
+    /** @param  array<string, mixed>  $row */
+    private function rowHasData(array $row): bool
+    {
+        foreach (['opening', 'internal_purchase', 'internal_sale', 'sale', 'closing'] as $bucket) {
+            foreach (['qty', 'k', 'p', 'y', 'gram'] as $key) {
+                if ((float) ($row[$bucket][$key] ?? 0) != 0.0) {
+                    return true;
+                }
+            }
+        }
+
+        return false;
     }
 
     private function addRow(array &$grand, array $row): void

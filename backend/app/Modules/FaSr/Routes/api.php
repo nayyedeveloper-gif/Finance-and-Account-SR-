@@ -418,6 +418,8 @@ Route::middleware(['auth:sanctum', 'org.context'])->prefix('fa-sr')->group(funct
         ->middleware('permission:fa_sr.gold_stock.update');
     Route::post('gold-ac-inventories/{id}/sell', [GoldAcInventoryController::class, 'sell'])
         ->middleware('permission:fa_sr.gold_stock.update');
+    Route::get('gold-ac-inventories/{id}/movements', [GoldAcInventoryController::class, 'movements'])
+        ->middleware('permission:fa_sr.gold_stock.view');
     Route::post('gold-ac-inventories', [GoldAcInventoryController::class, 'store'])
         ->middleware('permission:fa_sr.gold_stock.create');
     Route::put('gold-ac-inventories/{id}', [GoldAcInventoryController::class, 'update'])
