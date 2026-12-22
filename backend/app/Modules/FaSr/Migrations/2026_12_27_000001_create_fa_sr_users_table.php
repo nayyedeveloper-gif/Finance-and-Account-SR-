@@ -35,27 +35,20 @@ return new class extends Migration
                 ->orderBy('name')
                 ->get(['id', 'name', 'mtl_shop_no']);
 
-            // Prefer shops matching ဆိုင်အမှတ်(N) / ဆိုင်အမှတ် (N)
+            // First branch claiming each ဆိုင်အမှတ်(N) shop number —
+            // shops are numbered by their label, not by list position.
             $shopBranches = [];
-            foreach ([1, 2, 3, 4] as $n) {
-                $mm = $this->myanmarDigit($n);
-                $patterns = [
-                    "ဆိုင်အမှတ်({$mm})",
-                    "ဆိုင်အမှတ် ({$mm})",
-                    "ဆိုင်အမှတ်-{$mm}",
-                    "ဆိုင်အမှတ် {$mm}",
-                ];
-                $match = $branches->first(function ($b) use ($patterns) {
-                    $label = trim((string) ($b->mtl_shop_no ?: $b->name));
-
-                    return in_array($label, $patterns, true);
-                });
-                if ($match) {
-                    $shopBranches[] = $match;
+            foreach ($branches as $branch) {
+                $num = $this->shopNumber(
+                    trim((string) ($branch->mtl_shop_no ?: $branch->name))
+                );
+                if ($num !== null) {
+                    $shopBranches[$num] ??= $branch;
                 }
             }
+            ksort($shopBranches);
 
-            if (count($shopBranches) < 4) {
+            if (count($shopBranches) === 0) {
                 $shopBranches = $branches->take(4)->values()->all();
             }
 
@@ -72,8 +65,12 @@ return new class extends Migration
                 'updated_at' => $now,
             ]);
 
-            foreach ($shopBranches as $i => $branch) {
-                $n = $i + 1;
+            $pos = 0;
+            foreach ($shopBranches as $num => $branch) {
+                $pos++;
+                // Shops parsed from labels keep their real number
+                // (staff5@… = ဆိုင်အမှတ်-၅); unlabelled fallbacks count up.
+                $n = is_int($num) ? $num : $pos;
                 $mm = $this->myanmarDigit($n);
                 $label = trim((string) ($branch->mtl_shop_no ?: $branch->name))
                     ?: "ဆိုင်အမှတ်({$mm})";
@@ -97,6 +94,19 @@ return new class extends Migration
     public function down(): void
     {
         Schema::dropIfExists('fa_sr_users');
+    }
+
+    /** Extract the shop number from a ဆိုင်အမှတ်(N) / ဆိုင်အမှတ်-N label. */
+    private function shopNumber(string $label): ?int
+    {
+        if (! preg_match('/ဆိုင်အမှတ်[^၀-၉0-9]*([၀-၉0-9]+)/u', $label, $m)) {
+            return null;
+        }
+
+        return (int) strtr($m[1], [
+            '၀' => '0', '၁' => '1', '၂' => '2', '၃' => '3', '၄' => '4',
+            '၅' => '5', '၆' => '6', '၇' => '7', '၈' => '8', '၉' => '9',
+        ]);
     }
 
     private function myanmarDigit(int $n): string
