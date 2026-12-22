@@ -44,7 +44,15 @@ class FaSrUserController extends Controller
             $query->where('branch_id', $branchFilter);
         }
 
-        $rows = $query->get()->map(fn (FaSrUser $u) => $this->serialize($u));
+        // Sort shop staff by their ဆိုင်အမှတ်(N) number — plain name order
+        // would put ၁၀ before ၉.
+        $rows = $query->get()
+            ->sortBy(fn (FaSrUser $u) => [
+                $u->role === FaSrUser::ROLE_ADMINISTRATOR ? 0 : 1,
+                $this->shopNumber($u) ?? PHP_INT_MAX,
+                $u->name,
+            ])
+            ->map(fn (FaSrUser $u) => $this->serialize($u));
 
         return response()->json([
             'success' => true,
@@ -126,6 +134,20 @@ class FaSrUserController extends Controller
             ->where('organization_id', $this->context->organizationId())
             ->orderByRaw("CASE WHEN role = 'administrator' THEN 0 ELSE 1 END")
             ->orderBy('name');
+    }
+
+    /** Shop number from the assigned branch's ဆိုင်အမှတ်(N) label. */
+    private function shopNumber(FaSrUser $u): ?int
+    {
+        $label = (string) ($u->branch?->mtl_shop_no ?: $u->branch?->name ?: $u->name);
+        if (! preg_match('/ဆိုင်အမှတ်[^၀-၉0-9]*([၀-၉0-9]+)/u', $label, $m)) {
+            return null;
+        }
+
+        return (int) strtr($m[1], [
+            '၀' => '0', '၁' => '1', '၂' => '2', '၃' => '3', '၄' => '4',
+            '၅' => '5', '၆' => '6', '၇' => '7', '၈' => '8', '၉' => '9',
+        ]);
     }
 
     private function validatePayload(Request $request, string $orgId, ?string $ignoreId, bool $requirePassword): array
