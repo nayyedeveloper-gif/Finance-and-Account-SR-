@@ -63,6 +63,10 @@ import type {
   FaSrInventoryImportPreflight,
   FaSrInventoryMasterResolution,
   FaSrGoldStockTransfer,
+  FaSrGoldAcInventory,
+  FaSrGoldAcInventoryInput,
+  FaSrGoldAcStockTransfer,
+  FaSrGoldAcReportPayload,
   FaSrJewelleryType,
   FaSrPurchaseJewelleryType,
   FaSrEmployeeLookup,
@@ -2242,6 +2246,111 @@ export function useFaSrPlatinumReport(report: 1 | 2 | 3, filters: FaSrReportFilt
   const enabled = filters.enabled !== false;
   return useApi<FaSrPlatinumReportPayload>(
     enabled ? `/fa-sr/reports/platinum/${report}${query ? `?${query}` : ""}` : null,
+  );
+}
+
+export function useFaSrGoldAcInventories(
+  params: {
+    search?: string;
+    branch?: string;
+    branchId?: string;
+    stockView?: "all" | "in_stock" | "sold_out" | "transferred" | "deleted";
+  } = {},
+) {
+  const qs = new URLSearchParams();
+  if (params.search) qs.set("search", params.search);
+  if (params.branch) qs.set("branch", params.branch);
+  if (params.branchId) qs.set("branch_id", params.branchId);
+  if (params.stockView && params.stockView !== "in_stock") {
+    qs.set("stock_view", params.stockView);
+  }
+  const query = qs.toString();
+
+  return useApi<FaSrGoldAcInventory[]>(
+    `/fa-sr/gold-ac-inventories${query ? `?${query}` : ""}`,
+  );
+}
+
+export function useFaSrGoldAcInventoryMutations() {
+  const { mutate, loading } = useApiMutation();
+
+  const createInventory = (input: Partial<FaSrGoldAcInventoryInput>) =>
+    mutate<FaSrGoldAcInventory>("/fa-sr/gold-ac-inventories", "POST", input, "");
+
+  const transferInventory = (id: string, input: FaSrInventoryTransferInput) =>
+    mutate<{ source: FaSrGoldAcInventory; target: FaSrGoldAcInventory; transfer_group: string }>(
+      `/fa-sr/gold-ac-inventories/${id}/transfer`,
+      "POST",
+      input,
+      "Item transferred",
+    );
+
+  const sellInventory = (id: string, input: FaSrInventorySaleInput) =>
+    mutate<FaSrGoldAcInventory>(
+      `/fa-sr/gold-ac-inventories/${id}/sell`,
+      "POST",
+      input,
+      "Item marked as sold/out",
+    );
+
+  const updateInventory = (id: string, input: Partial<FaSrGoldAcInventoryInput>) =>
+    mutate<FaSrGoldAcInventory>(`/fa-sr/gold-ac-inventories/${id}`, "PUT", input, "");
+
+  const deleteInventory = (id: string) =>
+    mutate<void>(`/fa-sr/gold-ac-inventories/${id}`, "DELETE", undefined, "Row deleted");
+
+  return { createInventory, transferInventory, sellInventory, updateInventory, deleteInventory, loading };
+}
+
+export function useFaSrGoldAcInventoryImportExport() {
+  const { downloadTemplate, exportFile, importFile, preflightImport, busy } = useMasterFileIo(
+    "/fa-sr/gold-ac-inventories",
+    "gold-ac-inventory",
+  );
+
+  return {
+    downloadTemplate,
+    exportInventories: exportFile,
+    importInventories: importFile,
+    preflightImport,
+    busy,
+  };
+}
+
+export function useFaSrGoldAcStockTransfers(
+  params: {
+    search?: string;
+    branch?: string;
+    from_branch?: string;
+    to_branch?: string;
+    direction?: "all" | "out" | "in";
+    from_date?: string;
+    to_date?: string;
+  } = {},
+) {
+  const qs = new URLSearchParams();
+  if (params.search) qs.set("search", params.search);
+  if (params.branch) qs.set("branch", params.branch);
+  if (params.from_branch) qs.set("from_branch", params.from_branch);
+  if (params.to_branch) qs.set("to_branch", params.to_branch);
+  if (params.direction && params.direction !== "all") qs.set("direction", params.direction);
+  if (params.from_date) qs.set("from_date", params.from_date);
+  if (params.to_date) qs.set("to_date", params.to_date);
+  const query = qs.toString();
+
+  return useApi<FaSrGoldAcStockTransfer[]>(
+    `/fa-sr/gold-ac-stock-transfers${query ? `?${query}` : ""}`,
+  );
+}
+
+export function useFaSrGoldAcReport(filters: FaSrReportFilters = {}) {
+  const qs = new URLSearchParams();
+  if (filters.branchId) qs.set("branch_id", filters.branchId);
+  appendReportDateParams(qs, filters);
+  const query = qs.toString();
+  const enabled = filters.enabled !== false;
+  return useApi<FaSrGoldAcReportPayload>(
+    enabled ? `/fa-sr/reports/gold-ac${query ? `?${query}` : ""}` : null,
   );
 }
 

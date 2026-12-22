@@ -611,9 +611,22 @@ export function PurchaseVoucherDrawer({ request, onClose, onSaved }: Props) {
     if (!trimmed) {
       lastLookupRef.current = "";
       setDirty(true);
-      setDraft((d) =>
-        d ? { ...d, sale_invoice_number: null, sale_invoice_date: null } : d,
-      );
+      setDraft((d) => {
+        if (!d) return d;
+        const fresh = emptyDraft(d.jewellery_type, d.purchase_mode);
+        return {
+          ...fresh,
+          branch_id: d.branch_id,
+          voucher_no: d.voucher_no,
+          voucher_date: d.voucher_date,
+          online_offline: d.online_offline,
+          payments: d.payments,
+          operation_group: d.operation_group,
+          restock_to_inventory: d.restock_to_inventory,
+          notes: d.notes,
+        };
+      });
+      syncNrc(null);
       return;
     }
     // Skip only when this invoice is already loaded on the draft (not after a mode reset).

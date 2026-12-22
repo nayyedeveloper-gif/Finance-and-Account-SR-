@@ -460,8 +460,9 @@ export function derive(
 
 /**
  * Apply the sale-invoice lookup to a Return draft for any metal.
- * Fills item / branch / customer / weight-price block, then carries
- * အကြောင်းအရာ return/change % so derive() runs the same formulas.
+ * Replaces invoice-owned item / customer / weight fields with the newly
+ * selected invoice (including blanks), then carries that invoice's
+ * အကြောင်းအရာ return/change % when the sale actually has one.
  */
 function activeSaleReason(reason: FaSrSaleReason | null | undefined) {
   if (!reason) return null;
@@ -501,12 +502,15 @@ export function exchangeFromSaleReason(
 
 export function applyInvoiceLookup(d: PVDraft, inv: FaSrPurchaseInvoiceLookup): PVDraft {
   const metal = d.jewellery_type;
+  // Start from a blank item so values typed or carried from the previous
+  // sale invoice cannot survive when the new invoice leaves a field empty.
   const item: ItemBlock = {
-    ...d.item,
-    item_code: inv.item_code ?? d.item.item_code,
-    item_category: inv.item_category ?? inv.item_group ?? d.item.item_category,
-    density: inv.density ?? d.item.density,
-    sale_amount: inv.sale_amount ?? d.item.sale_amount,
+    ...emptyItem(),
+    purchase_type: defaultPurchaseType(metal, d.purchase_mode),
+    item_code: inv.item_code,
+    item_category: inv.item_category ?? inv.item_group ?? null,
+    density: inv.density,
+    sale_amount: inv.sale_amount,
   };
 
   // Metal-specific sale line fields (shared sale_amount already set).
@@ -532,9 +536,10 @@ export function applyInvoiceLookup(d: PVDraft, inv: FaSrPurchaseInvoiceLookup): 
     item.pur_let_khar = item.sale_let_khar;
   }
 
-  // Carry the invoice's အကြောင်းအရာ percentages into Return/Change so the
-  // clerk doesn't re-type them — they drive the derived purchase amounts.
-  const filled = exchangeFromSaleReason(metal, inv.sale_reason, d.item.exchange_action as string | null);
+  // Carry this invoice's အကြောင်းအရာ percentages into Return/Change.
+  // If the sale has none, leave % / ပြန်လဲ empty so the previous invoice's
+  // Return/Change % does not stay on the form.
+  const filled = exchangeFromSaleReason(metal, inv.sale_reason, null);
   if (filled) {
     item.exchange_action = filled.exchange_action;
     item.exchange_pct = filled.exchange_pct;
@@ -544,8 +549,7 @@ export function applyInvoiceLookup(d: PVDraft, inv: FaSrPurchaseInvoiceLookup): 
   // အလေးချိန်နှင့်ဈေးနှုန်းတွက်ချက်မှု — shared weight/rate block for all metals.
   const wGold =
     inv.w_gold_gram ??
-    (metal === "Platinum" ? inv.ready_to_sale_gram : null) ??
-    d.w_gold;
+    (metal === "Platinum" ? inv.ready_to_sale_gram : null);
 
   return {
     ...d,
@@ -553,19 +557,30 @@ export function applyInvoiceLookup(d: PVDraft, inv: FaSrPurchaseInvoiceLookup): 
     sale_invoice_number: inv.invoice_no,
     sale_invoice_date: inv.invoice_date,
     sale_reason: inv.sale_reason ?? null,
-    customer_name: inv.customer_name ?? d.customer_name,
-    phone_no: inv.customer_phone ?? d.phone_no,
-    nrc_no: inv.nrc_no ?? d.nrc_no,
-    township: inv.township ?? d.township,
-    state_region: inv.state_region ?? d.state_region,
-    address: inv.address ?? d.address,
-    w_dia: inv.w_diamond_gram ?? d.w_dia,
-    w_gold: wGold,
-    w_deduct: inv.w_deduction_gram ?? d.w_deduct,
-    gold_rate: inv.gold_rate ?? d.gold_rate,
-    cashier_name: inv.cashier_name ?? d.cashier_name,
-    branch_manager_name: inv.branch_manager_name ?? d.branch_manager_name,
-    sale_name: inv.sale_name ?? d.sale_name,
+    customer_name: inv.customer_name,
+    phone_no: inv.customer_phone,
+    nrc_no: inv.nrc_no,
+    township: inv.township,
+    state_region: inv.state_region,
+    address: inv.address,
+    w_dia: inv.w_diamond_gram ?? null,
+    w_gold: wGold ?? null,
+    w_deduct: inv.w_deduction_gram ?? null,
+    w_qty: null,
+    gold_rate: inv.gold_rate,
+    gold_due_voucher: null,
+    dia_due_calc: null,
+    dia_due_voucher: null,
+    deduct_due_voucher: null,
+    let_khar_voucher: null,
+    difference_amount: null,
+    adjustment_amount: null,
+    net_payment_amount: null,
+    // Carry တာဝန်ခံများ from this sale invoice. Use the invoice values even
+    // when blank so a previous invoice's staff does not stay on the form.
+    cashier_name: inv.cashier_name ?? null,
+    branch_manager_name: inv.branch_manager_name ?? null,
+    sale_name: inv.sale_name ?? null,
     item,
   };
 }

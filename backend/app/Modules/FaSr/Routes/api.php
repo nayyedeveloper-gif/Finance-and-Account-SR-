@@ -15,6 +15,9 @@ use App\Modules\FaSr\Controllers\DiamondStockTransferController;
 use App\Modules\FaSr\Controllers\FaSrUserController;
 use App\Modules\FaSr\Controllers\GiaPriceController;
 use App\Modules\FaSr\Controllers\GoldAdjustmentController;
+use App\Modules\FaSr\Controllers\GoldAcInventoryController;
+use App\Modules\FaSr\Controllers\GoldAcReportController;
+use App\Modules\FaSr\Controllers\GoldAcStockTransferController;
 use App\Modules\FaSr\Controllers\GoldInventoryController;
 use App\Modules\FaSr\Controllers\GoldReportController;
 use App\Modules\FaSr\Controllers\GoldStockTransferController;
@@ -396,6 +399,36 @@ Route::middleware(['auth:sanctum', 'org.context'])->prefix('fa-sr')->group(funct
     Route::post('gold-inventories/bulk-permanent', [GoldInventoryController::class, 'bulkPermanentDestroy'])
         ->middleware('permission:fa_sr.gold_stock.delete');
 
+    Route::get('gold-ac-stock-transfers', [GoldAcStockTransferController::class, 'index'])
+        ->middleware('permission:fa_sr.gold_stock.view');
+    Route::get('gold-ac-stock-transfers/export', [GoldAcStockTransferController::class, 'export'])
+        ->middleware('permission:fa_sr.gold_stock.view');
+
+    Route::get('gold-ac-inventories', [GoldAcInventoryController::class, 'index'])
+        ->middleware('permission:fa_sr.gold_stock.view');
+    Route::get('gold-ac-inventories/export', [GoldAcInventoryController::class, 'export'])
+        ->middleware('permission:fa_sr.gold_stock.view');
+    Route::get('gold-ac-inventories/template', [GoldAcInventoryController::class, 'template'])
+        ->middleware('permission:fa_sr.gold_stock.view');
+    Route::post('gold-ac-inventories/import', [GoldAcInventoryController::class, 'import'])
+        ->middleware('permission:fa_sr.gold_stock.create');
+    Route::post('gold-ac-inventories/import/preflight', [GoldAcInventoryController::class, 'preflightImport'])
+        ->middleware('permission:fa_sr.gold_stock.create');
+    Route::post('gold-ac-inventories/{id}/transfer', [GoldAcInventoryController::class, 'transfer'])
+        ->middleware('permission:fa_sr.gold_stock.update');
+    Route::post('gold-ac-inventories/{id}/sell', [GoldAcInventoryController::class, 'sell'])
+        ->middleware('permission:fa_sr.gold_stock.update');
+    Route::post('gold-ac-inventories', [GoldAcInventoryController::class, 'store'])
+        ->middleware('permission:fa_sr.gold_stock.create');
+    Route::put('gold-ac-inventories/{id}', [GoldAcInventoryController::class, 'update'])
+        ->middleware('permission:fa_sr.gold_stock.update');
+    Route::delete('gold-ac-inventories/{id}', [GoldAcInventoryController::class, 'destroy'])
+        ->middleware('permission:fa_sr.gold_stock.delete');
+    Route::get('gold-ac-inventories/{id}/delete-check', [GoldAcInventoryController::class, 'deleteCheck'])
+        ->middleware('permission:fa_sr.gold_stock.view');
+    Route::post('gold-ac-inventories/{id}/restore', [GoldAcInventoryController::class, 'restore'])
+        ->middleware('permission:fa_sr.gold_stock.delete');
+
     Route::prefix('{lookupType}')
         ->whereIn('lookupType', ['transaction-types'])
         ->group(function () {
@@ -594,6 +627,10 @@ Route::middleware(['auth:sanctum', 'org.context'])->prefix('fa-sr')->group(funct
             ->middleware('permission:fa_sr.reports.view');
         Route::get('/gold/{report}/export', [GoldReportController::class, 'export'])
             ->whereNumber('report')
+            ->middleware('permission:fa_sr.reports.view');
+        Route::get('/gold-ac', [GoldAcReportController::class, 'show'])
+            ->middleware('permission:fa_sr.reports.view');
+        Route::get('/gold-ac/export', [GoldAcReportController::class, 'export'])
             ->middleware('permission:fa_sr.reports.view');
     });
 

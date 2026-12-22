@@ -1,0 +1,338 @@
+<?php
+
+use App\Modules\Core\Models\Branch;
+use App\Modules\FaSr\Controllers\GoldAcInventoryController;
+use App\Modules\FaSr\Controllers\GoldAcReportController;
+use App\Modules\FaSr\Controllers\GoldAcStockTransferController;
+use App\Modules\FaSr\Models\GoldAcInventory;
+use App\Modules\FaSr\Models\GoldAcTransfer;
+use App\Modules\FaSr\Support\GoldWeight;
+use App\Support\OrganizationContext;
+use Illuminate\Contracts\Console\Kernel;
+use Illuminate\Http\Request;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
+use PhpOffice\PhpSpreadsheet\Spreadsheet;
+use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
+use PHPUnit\Framework\TestCase;
+
+final class GoldAcInventoryTest extends TestCase
+{
+    private GoldAcInventoryController $controller;
+
+    private GoldAcStockTransferController $history;
+
+    private GoldAcReportController $report;
+
+    private string $branchA;
+
+    private string $branchB;
+
+    private string $groupId;
+
+    private string $typeId;
+
+    private string $categoryId;
+
+    private string $densityId;
+
+    protected function setUp(): void
+    {
+        require_once __DIR__.'/../vendor/autoload.php';
+        $app = require __DIR__.'/../bootstrap/app.php';
+        $app->make(Kernel::class)->bootstrap();
+        config(['database.default' => 'sqlite', 'database.connections.sqlite.database' => ':memory:']);
+        DB::purge('sqlite');
+        (require __DIR__.'/../app/Modules/Core/Migrations/2025_01_01_000001_create_core_tables.php')->up();
+        (require __DIR__.'/../app/Modules/Audit/Migrations/2025_01_01_000002_create_audit_logs_table.php')->up();
+        (require __DIR__.'/../app/Modules/FaSr/Migrations/2026_11_30_000001_add_shop_license_fields_to_branches.php')->up();
+        foreach ([
+            '2026_11_28_000002_create_fa_sr_master_lookups_table.php',
+            '2026_11_30_000003_recreate_fa_sr_item_categories_table.php',
+            '2026_11_30_000004_create_fa_sr_item_types_table.php',
+            '2026_11_30_000005_create_fa_sr_densities_table.php',
+            '2026_12_01_000005_create_fa_sr_item_groups_table.php',
+        ] as $migration) {
+            (require __DIR__.'/../app/Modules/FaSr/Migrations/'.$migration)->up();
+        }
+
+        DB::table('organizations')->insert([
+            'id' => 'org-a',
+            'name' => 'Test Org',
+            'code' => 'ORG-A',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $now = now();
+        $this->groupId = (string) Str::uuid();
+        $this->typeId = (string) Str::uuid();
+        $this->categoryId = (string) Str::uuid();
+        $this->densityId = (string) Str::uuid();
+        DB::table('fa_sr_item_groups')->insert([
+            'id' => $this->groupId, 'organization_id' => 'org-a', 'name' => 'Gold AC',
+            'created_at' => $now, 'updated_at' => $now,
+        ]);
+        DB::table('fa_sr_item_types')->insert([
+            'id' => $this->typeId, 'organization_id' => 'org-a', 'name' => 'AC အပိုင်း',
+            'created_at' => $now, 'updated_at' => $now,
+        ]);
+        DB::table('fa_sr_item_categories')->insert([
+            'id' => $this->categoryId, 'organization_id' => 'org-a', 'name' => 'AC အပိုင်း',
+            'created_at' => $now, 'updated_at' => $now,
+        ]);
+        DB::table('fa_sr_densities')->insert([
+            'id' => $this->densityId, 'organization_id' => 'org-a',
+            'name' => 'စံချိန်မီရွှေ (၁၆ပဲရည်)', 'prefix' => '16',
+            'created_at' => $now, 'updated_at' => $now,
+        ]);
+
+        (require __DIR__.'/../app/Modules/FaSr/Migrations/2026_12_31_000001_create_fa_sr_gold_ac_inventories_table.php')->up();
+        (require __DIR__.'/../app/Modules/FaSr/Migrations/2026_12_31_000002_create_fa_sr_gold_ac_transfers_table.php')->up();
+
+        $context = new OrganizationContext;
+        $context->setOrganizationId('org-a');
+        app()->instance(OrganizationContext::class, $context);
+        $this->controller = app()->make(GoldAcInventoryController::class);
+        $this->history = new GoldAcStockTransferController($context);
+        $this->report = new GoldAcReportController($context);
+
+        $a = Branch::create(['organization_id' => 'org-a', 'name' => 'ဆိုင်အမှတ်-၁', 'code' => 'B1', 'status' => 'active']);
+        $b = Branch::create(['organization_id' => 'org-a', 'name' => 'ဆိုင်အမှတ်-၂', 'code' => 'B2', 'status' => 'active']);
+        $this->branchA = $a->id;
+        $this->branchB = $b->id;
+    }
+
+    protected function tearDown(): void
+    {
+        DB::disconnect('sqlite');
+        restore_error_handler();
+        restore_exception_handler();
+        parent::tearDown();
+    }
+
+    /** @return array<string, mixed> */
+    private function payload(array $overrides = []): array
+    {
+        return array_replace([
+            'register_date' => '2025-05-16',
+            'item_group' => 'Gold AC',
+            'item_type' => 'AC အပိုင်း',
+            'item_category' => 'AC အပိုင်း',
+            'item_name' => 'AC အပိုင်း',
+            'density' => 'စံချိန်မီရွှေ (၁၆ပဲရည်)',
+            'original_k' => 0,
+            'original_p' => 7,
+            'original_y' => 5.2,
+            'gold_price' => 100000,
+            'internal_purchase' => 'ဆိုင်အမှတ်-၁',
+            'branch_id' => $this->branchA,
+            'opening_qty' => 1,
+            'purchase_qty' => 0,
+            'out_qty' => 0,
+        ], $overrides);
+    }
+
+    private function store(array $overrides = []): array
+    {
+        $response = $this->controller->store(Request::create('/', 'POST', $this->payload($overrides)));
+
+        return $response->getData(true)['data'];
+    }
+
+    public function test_crud_and_exact_workbook_formulas(): void
+    {
+        $created = $this->store();
+        $expectedGram = GoldWeight::gramOf(0, 7, 5.2);
+        $expectedKyat = GoldWeight::kyatTotalOf(0, 7, 5.2);
+        self::assertEqualsWithDelta($expectedGram, $created['original_gram'], 0.0000001);
+        self::assertEqualsWithDelta($expectedKyat * 100000, $created['purchase_amount'], 0.0001);
+        self::assertEquals(1, $created['closing_qty']);
+        self::assertEqualsWithDelta($expectedGram, $created['closing_gram'], 0.0000001);
+        self::assertSame($this->groupId, $created['item_group_id']);
+        self::assertSame($this->typeId, $created['item_type_id']);
+        self::assertSame($this->categoryId, $created['item_category_id']);
+        self::assertSame($this->densityId, $created['density_id']);
+        self::assertSame('16', $created['density_prefix']);
+        self::assertSame($this->branchA, $created['branch_id']);
+
+        $updated = $this->controller->update(
+            Request::create('/', 'PUT', $this->payload(['original_p' => 8, 'original_y' => 4.8, 'opening_qty' => 2, 'purchase_qty' => 1, 'out_qty' => 1])),
+            $created['id'],
+        )->getData(true)['data'];
+        $gram2 = GoldWeight::gramOf(0, 8, 4.8);
+        self::assertEqualsWithDelta($gram2, $updated['original_gram'], 0.0000001);
+        self::assertEquals(2, $updated['closing_qty']);
+        self::assertEqualsWithDelta(2 * $gram2, $updated['closing_gram'], 0.0000001);
+
+        $index = $this->controller->index(Request::create('/', 'GET', ['stock_view' => 'all']))->getData(true);
+        self::assertCount(1, $index['data']);
+
+        $this->controller->destroy(Request::create('/', 'DELETE'), $created['id']);
+        self::assertNull(GoldAcInventory::query()->find($created['id']));
+        self::assertNotNull(GoldAcInventory::withTrashed()->find($created['id']));
+    }
+
+    public function test_domain_bounds_reject_invalid_kpy_and_negatives(): void
+    {
+        foreach ([
+            ['original_p' => 16],
+            ['original_y' => 8],
+            ['original_k' => -1],
+            ['opening_qty' => -0.1],
+            ['gold_price' => -5],
+        ] as $bad) {
+            try {
+                $this->controller->store(Request::create('/', 'POST', $this->payload($bad)));
+                self::fail('Expected validation failure for '.json_encode($bad));
+            } catch (ValidationException $e) {
+                self::assertNotEmpty($e->errors());
+            }
+        }
+    }
+
+    public function test_unknown_master_data_is_rejected_until_mapped_or_created(): void
+    {
+        try {
+            $this->controller->store(Request::create('/', 'POST', $this->payload(['item_type' => 'Unknown Type'])));
+            self::fail('Unknown item type should 422');
+        } catch (ValidationException $e) {
+            self::assertArrayHasKey('item_type', $e->errors());
+        }
+
+        $path = $this->writeImportSheet([
+            ['Register Date', 'Item Group', 'Item Type', 'Item Category', 'Item Name', 'Density', 'ပဲ', 'ရွေး', 'Internal Purchase', 'Opening Qty'],
+            ['2025-05-16', 'Gold AC', 'Brand New Type', 'AC အပိုင်း', 'AC အပိုင်း', 'စံချိန်မီရွှေ (၁၆ပဲရည်)', 7, 5.2, 'ဆိုင်အမှတ်-၁', 1],
+        ]);
+        $file = new UploadedFile($path, 'ac.xlsx', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', null, true);
+
+        $preflight = $this->controller->preflightImport(Request::create('/', 'POST', [], [], ['file' => $file]))->getData(true);
+        self::assertTrue($preflight['data']['preflight']);
+        self::assertNotEmpty($preflight['data']['unknown_values']);
+        self::assertSame(0, GoldAcInventory::query()->count());
+
+        $createFile = new UploadedFile($path, 'ac.xlsx', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', null, true);
+        $importCreate = Request::create('/', 'POST', [
+            'resolutions' => json_encode([
+                ['field' => 'item_type', 'raw_value' => 'Brand New Type', 'action' => 'create', 'name' => 'Brand New Type'],
+            ]),
+        ], [], ['file' => $createFile]);
+        $created = $this->controller->import($importCreate)->getData(true);
+        self::assertSame(1, $created['data']['imported']);
+        $row = GoldAcInventory::query()->first();
+        self::assertSame('Brand New Type', $row->item_type);
+        self::assertNotNull($row->item_type_id);
+
+        $mapPath = $this->writeImportSheet([
+            ['Register Date', 'Item Group', 'Item Type', 'Item Category', 'Item Name', 'Density', 'ပဲ', 'ရွေး', 'Internal Purchase', 'Opening Qty'],
+            ['2025-05-16', 'Gold AC', 'Alias Type', 'AC အပိုင်း', 'AC အပိုင်း', 'စံချိန်မီရွှေ (၁၆ပဲရည်)', 6, 3.5, 'ဆိုင်အမှတ်-၂', 1],
+        ]);
+        $mapFile = new UploadedFile($mapPath, 'map.xlsx', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', null, true);
+        $mapped = $this->controller->import(Request::create('/', 'POST', [
+            'resolutions' => json_encode([
+                ['field' => 'item_type', 'raw_value' => 'Alias Type', 'action' => 'map', 'master_id' => $this->typeId],
+            ]),
+        ], [], ['file' => $mapFile]))->getData(true);
+        self::assertSame(1, $mapped['data']['imported']);
+        $mappedRow = GoldAcInventory::query()->where('original_p', 6)->first();
+        self::assertSame('AC အပိုင်း', $mappedRow->item_type);
+        self::assertSame($this->typeId, $mappedRow->item_type_id);
+    }
+
+    public function test_transfer_updates_balances_and_history(): void
+    {
+        $created = $this->store(['item_code' => 'AC-1']);
+        $result = $this->controller->transfer(Request::create('/', 'POST', [
+            'destination_branch_id' => $this->branchB,
+            'movement_date' => '2026-12-10',
+            'reference_no' => 'TR-1',
+        ]), $created['id'])->getData(true)['data'];
+
+        self::assertEquals(0, $result['source']['closing_qty']);
+        self::assertSame('Transferred', $result['source']['out_type']);
+        self::assertEquals(1, $result['target']['closing_qty']);
+        self::assertSame($this->branchB, $result['target']['branch_id']);
+        self::assertSame($this->groupId, $result['target']['item_group_id']);
+        self::assertSame($this->densityId, $result['target']['density_id']);
+        self::assertSame(1, GoldAcTransfer::query()->count());
+
+        $history = $this->history->index(Request::create('/', 'GET'))->getData(true)['data'];
+        self::assertCount(1, $history);
+        self::assertSame('ဆိုင်အမှတ်-၁', $history[0]['from_branch']);
+        self::assertSame('ဆိုင်အမှတ်-၂', $history[0]['to_branch']);
+        self::assertSame('in_stock', $history[0]['item_status']);
+    }
+
+    public function test_report_groups_by_active_branches_with_grand_total(): void
+    {
+        $this->store(['register_date' => '2026-12-01', 'opening_qty' => 0, 'purchase_qty' => 1]);
+        $created = $this->store([
+            'register_date' => '2026-11-01',
+            'opening_qty' => 1,
+            'purchase_qty' => 0,
+            'item_code' => 'AC-OPEN',
+        ]);
+        $this->controller->transfer(Request::create('/', 'POST', [
+            'destination_branch_id' => $this->branchB,
+            'movement_date' => '2026-12-05',
+        ]), $created['id']);
+        $sale = $this->store([
+            'register_date' => '2026-12-02',
+            'opening_qty' => 0,
+            'purchase_qty' => 1,
+            'item_code' => 'AC-SALE',
+            'branch_id' => $this->branchA,
+            'internal_purchase' => 'ဆိုင်အမှတ်-၁',
+        ]);
+        $this->controller->sell(Request::create('/', 'POST', [
+            'movement_date' => '2026-12-08',
+            'out_type' => 'Sale',
+        ]), $sale['id']);
+
+        $payload = $this->report->show(Request::create('/', 'GET', [
+            'from_date' => '2026-12-01',
+            'to_date' => '2026-12-31',
+        ]))->getData(true)['data'];
+
+        self::assertCount(2, $payload['data']['rows']);
+        $byName = [];
+        foreach ($payload['data']['rows'] as $row) {
+            $byName[$row['branch_name']] = $row;
+        }
+        self::assertArrayHasKey('ဆိုင်အမှတ်-၁', $byName);
+        self::assertArrayHasKey('ဆိုင်အမှတ်-၂', $byName);
+
+        $a = $byName['ဆိုင်အမှတ်-၁'];
+        $b = $byName['ဆိုင်အမှတ်-၂'];
+        self::assertEquals(1, $a['opening']['qty']);
+        self::assertEquals(2, $a['internal_purchase']['qty']);
+        self::assertEquals(1, $a['internal_sale']['qty']);
+        self::assertEquals(1, $a['sale']['qty']);
+        self::assertEquals(1, $a['closing']['qty']);
+        self::assertEquals(1, $b['internal_purchase']['qty']);
+        self::assertEquals(1, $b['closing']['qty']);
+        self::assertEquals(
+            $a['closing']['qty'] + $b['closing']['qty'],
+            $payload['data']['grand_total']['closing']['qty'],
+        );
+        self::assertEquals($payload['data']['grand_total']['closing']['qty'], $payload['kpis']['closing_qty']);
+    }
+
+    /** @param  list<list<mixed>>  $rows */
+    private function writeImportSheet(array $rows): string
+    {
+        $book = new Spreadsheet;
+        $sheet = $book->getActiveSheet();
+        foreach ($rows as $r => $cols) {
+            foreach ($cols as $c => $value) {
+                $sheet->setCellValue([$c + 1, $r + 1], $value);
+            }
+        }
+        $path = sys_get_temp_dir().DIRECTORY_SEPARATOR.'gold-ac-'.Str::uuid().'.xlsx';
+        (new Xlsx($book))->save($path);
+
+        return $path;
+    }
+}

@@ -156,6 +156,9 @@
         "faSrAdjustment": "Adjustment",
         "faSrGoldInventory": "Gold Inventory",
         "faSrGoldStockTransferHistory": "Gold Stock Transfer History",
+        "faSrGoldAcInventory": "AC Gold Inventory",
+        "faSrGoldAcStockTransferHistory": "AC Gold Stock Transfer History",
+        "faSrGoldAcReport": "AC Gold Report",
         "purchaseVouchers": "Purchase Vouchers"
     },
     "dashboard": {
@@ -608,6 +611,11 @@
         "goldInventoryTitle": "Gold Inventory",
         "goldInventoryDesc": "Track gold stock by branch with kyat\/pe\/yway weights and quantities",
         "goldInventoryEditDesc": "Update dates, item, weights, prices, branch, and stock quantities.",
+        "goldAcInventoryTitle": "AC Gold Inventory",
+        "goldAcInventoryDesc": "Track AC Gold stock by branch with K/P/Y weights. AC Gold has no adjustments.",
+        "goldAcInventoryEditDesc": "Update dates, item, weights, prices, branch, and stock quantities.",
+        "goldAcStockTransferHistoryTitle": "AC Gold Stock Transfer History",
+        "goldAcStockTransferHistoryDesc": "Branch-to-branch AC Gold stock transfers with date, item, and reference",
         "h": {
             "1 Gram Price": "1 Gram Price",
             "Adjustment": "Adjustment",

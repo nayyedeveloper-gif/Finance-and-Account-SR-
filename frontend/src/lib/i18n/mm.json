@@ -158,6 +158,9 @@
         "faSrAdjustment": "Adjustment",
         "faSrGoldInventory": "ရွှေ Inventory",
         "faSrGoldStockTransferHistory": "ရွှေစတော့ လွှဲပြောင်းမှတ်တမ်း",
+        "faSrGoldAcInventory": "AC ရွှေ Inventory",
+        "faSrGoldAcStockTransferHistory": "AC ရွှေစတော့ လွှဲပြောင်းမှတ်တမ်း",
+        "faSrGoldAcReport": "AC ရွှေ အစီရင်ခံစာ",
         "purchaseVouchers": "အဝယ် ပြေစာများ"
     },
     "dashboard": {
@@ -610,6 +613,11 @@
         "goldInventoryTitle": "ရွှေ Inventory",
         "goldInventoryDesc": "ဆိုင်အလိုက် ရွှေပစ္စည်း စတော့၊ ကျပ်\/ပဲ\/ရွေးနှင့် အရေအတွက် စီမံရန်",
         "goldInventoryEditDesc": "ရက်စွဲ၊ ပစ္စည်း၊ အလေးချိန်၊ ဈေးနှုန်း၊ ဆိုင်နှင့် အရေအတွက် ပြင်ရန်။",
+        "goldAcInventoryTitle": "AC ရွှေ Inventory",
+        "goldAcInventoryDesc": "ဆိုင်အလိုက် AC ရွှေစတော့၊ ကျပ်/ပဲ/ရွေး။ AC ရွှေတွင် Adjustment မရှိပါ။",
+        "goldAcInventoryEditDesc": "ရက်စွဲ၊ ပစ္စည်း၊ အလေးချိန်၊ ဈေးနှုန်း၊ ဆိုင်နှင့် အရေအတွက် ပြင်ရန်။",
+        "goldAcStockTransferHistoryTitle": "AC ရွှေစတော့ လွှဲပြောင်းမှတ်တမ်း",
+        "goldAcStockTransferHistoryDesc": "ဆိုင်အချင်းချင်း AC ရွှေစတော့ လွှဲပြောင်းမှုများ — ရက်စွဲ၊ ပစ္စည်းနှင့် ကိုးကားချက်",
         "h": {
             "1 Gram Price": "၁ ဂရမ် ဈေးနှုန်း",
             "Adjustment": "ညှိငွေ",

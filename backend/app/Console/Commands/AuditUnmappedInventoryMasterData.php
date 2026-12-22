@@ -18,7 +18,7 @@ class AuditUnmappedInventoryMasterData extends Command
         $organizationId = $this->option('organization');
         $results = [];
 
-        foreach (['diamond', 'platinum', 'gold'] as $metal) {
+        foreach (['diamond', 'platinum', 'gold', 'gold_ac'] as $metal) {
             $inventoryTable = "fa_sr_{$metal}_inventories";
             if (! Schema::hasTable($inventoryTable)) {
                 continue;

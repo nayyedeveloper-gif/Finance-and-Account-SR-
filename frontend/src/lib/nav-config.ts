@@ -206,6 +206,13 @@ export const navItems: NavItem[] = [
             module: "fa_sr",
             i18nKey: "nav.faSrGoldInventory",
           },
+          {
+            label: "AC Gold Inventory",
+            href: "/dashboard/fa-sr/stock/gold-ac",
+            icon: Package,
+            module: "fa_sr",
+            i18nKey: "nav.faSrGoldAcInventory",
+          },
         ],
       },
       {
@@ -235,6 +242,13 @@ export const navItems: NavItem[] = [
             icon: ArrowRightLeft,
             module: "fa_sr",
             i18nKey: "nav.faSrGoldStockTransferHistory",
+          },
+          {
+            label: "AC Gold Stock Transfer History",
+            href: "/dashboard/fa-sr/transfer-history/gold-ac",
+            icon: ArrowRightLeft,
+            module: "fa_sr",
+            i18nKey: "nav.faSrGoldAcStockTransferHistory",
           },
         ],
       },
@@ -343,6 +357,14 @@ export const navItems: NavItem[] = [
         module: "fa_sr",
         section: "reports",
         i18nKey: "nav.reports",
+      },
+      {
+        label: "AC Gold Report",
+        href: "/dashboard/fa-sr/reports/gold-ac",
+        icon: BarChart3,
+        module: "fa_sr",
+        section: "reports",
+        i18nKey: "nav.faSrGoldAcReport",
       },
       {
         label: "User Management",

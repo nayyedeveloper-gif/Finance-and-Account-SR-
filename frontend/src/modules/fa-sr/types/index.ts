@@ -2053,6 +2053,88 @@ export interface FaSrGoldReportPayload {
   data: FaSrReportPriceRangeData | FaSrReportMovementData | FaSrGoldBalanceData;
 }
 
+export interface FaSrGoldAcInventory {
+  id: string;
+  organization_id: string;
+  sort_order: number;
+  register_date?: string | null;
+  item_code?: string | null;
+  item_group?: string | null;
+  item_group_id?: string | null;
+  item_type?: string | null;
+  item_type_id?: string | null;
+  item_category?: string | null;
+  item_category_id?: string | null;
+  item_name?: string | null;
+  density?: string | null;
+  density_id?: string | null;
+  density_prefix?: string | null;
+  original_k?: number | null;
+  original_p?: number | null;
+  original_y?: number | null;
+  original_gram?: number | null;
+  gold_price?: number | null;
+  purchase_amount?: number | null;
+  internal_purchase?: string | null;
+  branch_id?: string | null;
+  branch_name?: string | null;
+  opening_qty?: number | null;
+  purchase_qty?: number | null;
+  out_of_date?: string | null;
+  out_qty?: number | null;
+  out_type?: string | null;
+  closing_qty?: number | null;
+  closing_gram?: number | null;
+  created_at?: string;
+  updated_at?: string;
+  deleted_at?: string | null;
+}
+
+export type FaSrGoldAcInventoryInput = Omit<
+  FaSrGoldAcInventory,
+  | "id"
+  | "organization_id"
+  | "original_gram"
+  | "purchase_amount"
+  | "closing_qty"
+  | "closing_gram"
+  | "created_at"
+  | "updated_at"
+>;
+
+export type FaSrGoldAcStockTransfer = FaSrGoldStockTransfer & {
+  item_name?: string | null;
+};
+
+export interface FaSrGoldAcMeasure {
+  qty: number;
+  k: number;
+  p: number;
+  y: number;
+  gram: number;
+}
+
+export interface FaSrGoldAcReportRow {
+  branch: string;
+  branch_id?: string;
+  branch_name?: string;
+  opening: FaSrGoldAcMeasure;
+  internal_purchase: FaSrGoldAcMeasure;
+  internal_sale: FaSrGoldAcMeasure;
+  sale: FaSrGoldAcMeasure;
+  closing: FaSrGoldAcMeasure;
+}
+
+export interface FaSrGoldAcReportPayload {
+  meta: FaSrReportMeta & { title?: string; branch_label?: string };
+  kpis: { closing_qty: number; closing_gram: number };
+  data: {
+    title: string;
+    rows: FaSrGoldAcReportRow[];
+    grand_total: FaSrGoldAcReportRow;
+  };
+}
+
 
 export interface FaSrUser {
   id: string;
