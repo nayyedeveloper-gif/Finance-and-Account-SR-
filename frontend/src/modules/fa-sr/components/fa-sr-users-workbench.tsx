@@ -15,6 +15,7 @@ import {
 import { useFaSrPreviewStore } from "@/modules/fa-sr/fa-sr-preview-store";
 import {
   useInventoryBranchScope,
+  useLockedBranchFilters,
   useScopedBranchOptions,
 } from "@/modules/fa-sr/use-inventory-branch-scope";
 import { Badge } from "@/components/ui/badge";
@@ -61,11 +62,7 @@ export function FaSrUsersWorkbench() {
   const { confirm, confirmDialog } = useConfirm();
   const startPreview = useFaSrPreviewStore((s) => s.startPreview);
 
-  useEffect(() => {
-    if (lockedBranchId) {
-      setFilters((f) => ({ ...f, branchId: lockedBranchId }));
-    }
-  }, [lockedBranchId]);
+  useLockedBranchFilters(setFilters);
 
   useEffect(() => {
     const t = setTimeout(

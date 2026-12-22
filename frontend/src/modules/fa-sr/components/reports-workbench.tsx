@@ -49,6 +49,7 @@ import {
 import { formatMoney } from "@/modules/fa-sr/components/sales-invoice-model";
 import {
   useInventoryBranchScope,
+  useLockedBranchSelection,
   useScopedBranchOptions,
 } from "@/modules/fa-sr/use-inventory-branch-scope";
 import { Button } from "@/components/ui/button";
@@ -982,9 +983,7 @@ export function ReportsWorkbench() {
   const [gramPriceInput, setGramPriceInput] = useState<string>("");
   const [gramPriceTouched, setGramPriceTouched] = useState(false);
 
-  useEffect(() => {
-    if (lockedBranchId) setBranchId(lockedBranchId);
-  }, [lockedBranchId]);
+  useLockedBranchSelection(setBranchId);
 
   // Persist shared filters in the URL so metal / report tab switches keep the range.
   useEffect(() => {

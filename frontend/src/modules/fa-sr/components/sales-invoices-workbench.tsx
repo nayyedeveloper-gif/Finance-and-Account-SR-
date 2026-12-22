@@ -51,6 +51,7 @@ import { TruncatedText } from "@/components/ui/truncated-text";
 import { cn } from "@/lib/utils";
 import {
   useInventoryBranchScope,
+  useLockedBranchSelection,
   useScopedBranchOptions,
 } from "@/modules/fa-sr/use-inventory-branch-scope";
 import { INVOICE_METAL_TABS } from "@/modules/fa-sr/jewellery-type-config";
@@ -104,9 +105,7 @@ export function SalesInvoicesWorkbench() {
     useFaSrSalesInvoiceFileIo();
   const { data: branches } = useFaSrBranches();
 
-  useEffect(() => {
-    if (lockedBranchId) setBranchId(lockedBranchId);
-  }, [lockedBranchId]);
+  useLockedBranchSelection(setBranchId);
 
   const branchSelectOptions = useScopedBranchOptions(
     useMemo(

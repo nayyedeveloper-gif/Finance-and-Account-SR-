@@ -50,6 +50,7 @@ import {
 import { cn } from "@/lib/utils";
 import {
   useInventoryBranchScope,
+  useLockedBranchFilters,
   useScopedBranchOptions,
 } from "@/modules/fa-sr/use-inventory-branch-scope";
 
@@ -97,11 +98,7 @@ export function JournalWorkbench() {
   const [filters, setFilters] = useState<JournalFilters>({});
   const [searchText, setSearchText] = useState("");
 
-  useEffect(() => {
-    if (lockedBranchId) {
-      setFilters((f) => ({ ...f, branchId: lockedBranchId }));
-    }
-  }, [lockedBranchId]);
+  useLockedBranchFilters(setFilters);
   const [drawerReq, setDrawerReq] = useState<JournalDrawerRequest | null>(null);
   const { confirm, confirmDialog } = useConfirm();
 

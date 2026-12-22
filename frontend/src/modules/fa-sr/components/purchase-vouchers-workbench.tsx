@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import {
   useFaSrBranches,
   useFaSrPurchaseVoucherFileIo,
@@ -41,6 +41,7 @@ import { TruncatedText } from "@/components/ui/truncated-text";
 import { cn } from "@/lib/utils";
 import {
   useInventoryBranchScope,
+  useLockedBranchSelection,
   useScopedBranchOptions,
 } from "@/modules/fa-sr/use-inventory-branch-scope";
 import { PURCHASE_METAL_TABS } from "@/modules/fa-sr/jewellery-type-config";
@@ -99,9 +100,7 @@ export function PurchaseVouchersWorkbench() {
     useFaSrPurchaseVoucherFileIo();
   const { data: branches } = useFaSrBranches();
 
-  useEffect(() => {
-    if (lockedBranchId) setBranchId(lockedBranchId);
-  }, [lockedBranchId]);
+  useLockedBranchSelection(setBranchId);
 
   const branchSelectOptions = useScopedBranchOptions(
     useMemo(

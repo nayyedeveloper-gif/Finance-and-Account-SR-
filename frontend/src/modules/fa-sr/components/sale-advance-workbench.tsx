@@ -49,6 +49,7 @@ import { trField, tStatic } from "@/lib/i18n/i18n-store";
 import { cn } from "@/lib/utils";
 import {
   useInventoryBranchScope,
+  useLockedBranchFilters,
   useScopedBranchOptions,
 } from "@/modules/fa-sr/use-inventory-branch-scope";
 
@@ -109,11 +110,7 @@ export function SaleAdvanceWorkbench() {
   const [filters, setFilters] = useState<SaleAdvanceFilters>({});
   const [searchText, setSearchText] = useState("");
 
-  useEffect(() => {
-    if (lockedBranchId) {
-      setFilters((f) => ({ ...f, branchId: lockedBranchId }));
-    }
-  }, [lockedBranchId]);
+  useLockedBranchFilters(setFilters);
   const [drawerReq, setDrawerReq] = useState<SaleAdvanceDrawerRequest | null>(null);
   const [refundTarget, setRefundTarget] = useState<FaSrSaleAdvanceVoucher | null>(null);
   const { confirm, confirmDialog } = useConfirm();

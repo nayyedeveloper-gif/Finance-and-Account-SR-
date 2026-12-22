@@ -54,6 +54,7 @@ import {
 import { cn } from "@/lib/utils";
 import {
   useInventoryBranchScope,
+  useLockedBranchFilters,
   useScopedBranchOptions,
 } from "@/modules/fa-sr/use-inventory-branch-scope";
 
@@ -109,11 +110,7 @@ export function AdvancePaymentWorkbench() {
   const [filters, setFilters] = useState<AdvancePaymentFilters>({});
   const [searchText, setSearchText] = useState("");
 
-  useEffect(() => {
-    if (lockedBranchId) {
-      setFilters((f) => ({ ...f, branchId: lockedBranchId }));
-    }
-  }, [lockedBranchId]);
+  useLockedBranchFilters(setFilters);
   const [drawerReq, setDrawerReq] = useState<AdvancePaymentDrawerRequest | null>(null);
   const [settleReq, setSettleReq] = useState<AdvanceReceiptDrawerRequest | null>(null);
   const { confirm, confirmDialog } = useConfirm();

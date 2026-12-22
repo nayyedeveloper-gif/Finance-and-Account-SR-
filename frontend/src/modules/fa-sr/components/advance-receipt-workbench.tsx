@@ -46,6 +46,7 @@ import {
 import { cn } from "@/lib/utils";
 import {
   useInventoryBranchScope,
+  useLockedBranchFilters,
   useScopedBranchOptions,
 } from "@/modules/fa-sr/use-inventory-branch-scope";
 
@@ -89,11 +90,7 @@ export function AdvanceReceiptWorkbench() {
   const [filters, setFilters] = useState<AdvanceReceiptFilters>({});
   const [searchText, setSearchText] = useState("");
 
-  useEffect(() => {
-    if (lockedBranchId) {
-      setFilters((f) => ({ ...f, branchId: lockedBranchId }));
-    }
-  }, [lockedBranchId]);
+  useLockedBranchFilters(setFilters);
   const [settleReq, setSettleReq] = useState<AdvanceReceiptDrawerRequest | null>(null);
   const [receiptView, setReceiptView] = useState<FaSrAdvanceReceiptRow | null>(null);
   const { confirm, confirmDialog } = useConfirm();

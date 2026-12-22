@@ -1,6 +1,12 @@
 "use client";
 
-import { useMemo } from "react";
+import {
+  type Dispatch,
+  type SetStateAction,
+  useEffect,
+  useMemo,
+  useRef,
+} from "react";
 import { useAuthStore } from "@/lib/auth-store";
 import { useFaSrPreviewStore } from "@/modules/fa-sr/fa-sr-preview-store";
 
@@ -42,6 +48,49 @@ export function useInventoryBranchScope() {
       isBranchLocked: false as const,
     };
   }, [authUser, previewUser]);
+}
+
+/**
+ * Keep a filters object's `branchId` in sync with the branch lock: applies the
+ * locked branch while locked and removes the injected value on unlock — a
+ * branch picked manually while unlocked is left alone.
+ */
+export function useLockedBranchFilters<T extends { branchId?: string }>(
+  setFilters: Dispatch<SetStateAction<T>>,
+) {
+  const { lockedBranchId } = useInventoryBranchScope();
+  const lastLock = useRef<string | null>(null);
+
+  useEffect(() => {
+    const prev = lastLock.current;
+    lastLock.current = lockedBranchId;
+    setFilters((f) => {
+      if (lockedBranchId) return { ...f, branchId: lockedBranchId };
+      if (prev && f.branchId === prev) {
+        const next = { ...f };
+        delete next.branchId;
+        return next;
+      }
+      return f;
+    });
+  }, [lockedBranchId, setFilters]);
+}
+
+/** Same as {@link useLockedBranchFilters} for standalone string state. */
+export function useLockedBranchSelection(
+  setValue: Dispatch<SetStateAction<string>>,
+  emptyValue = "",
+) {
+  const { lockedBranchId } = useInventoryBranchScope();
+  const lastLock = useRef<string | null>(null);
+
+  useEffect(() => {
+    const prev = lastLock.current;
+    lastLock.current = lockedBranchId;
+    setValue((cur) =>
+      lockedBranchId ?? (prev && cur === prev ? emptyValue : cur),
+    );
+  }, [lockedBranchId, setValue, emptyValue]);
 }
 
 type BranchOption = { value: string; label: string; searchKeywords?: string };

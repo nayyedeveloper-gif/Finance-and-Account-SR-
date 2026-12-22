@@ -54,6 +54,7 @@ import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import {
   useInventoryBranchScope,
+  useLockedBranchFilters,
   useScopedBranchOptions,
 } from "@/modules/fa-sr/use-inventory-branch-scope";
 
@@ -117,11 +118,7 @@ export function VoucherWorkbench({ kind }: { kind: FaSrVoucherKind }) {
   const [filters, setFilters] = useState<VoucherFilters>({});
   const [searchText, setSearchText] = useState("");
 
-  useEffect(() => {
-    if (lockedBranchId) {
-      setFilters((f) => ({ ...f, branchId: lockedBranchId }));
-    }
-  }, [lockedBranchId]);
+  useLockedBranchFilters(setFilters);
   const [drawerReq, setDrawerReq] = useState<VoucherDrawerRequest | null>(null);
   const { confirm, confirmDialog } = useConfirm();
 

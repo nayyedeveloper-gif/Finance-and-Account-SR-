@@ -56,6 +56,7 @@ import { trField } from "@/lib/i18n/i18n-store";
 import { cn } from "@/lib/utils";
 import {
   useInventoryBranchScope,
+  useLockedBranchFilters,
   useScopedBranchOptions,
 } from "@/modules/fa-sr/use-inventory-branch-scope";
 
@@ -127,11 +128,7 @@ export function LedgerBookView({ bookType, title, description }: Props) {
   // short debounce so typing/selecting re-queries automatically.
   const [draft, setDraft] = useState<LedgerFilters>({});
 
-  useEffect(() => {
-    if (lockedBranchId) {
-      setDraft((d) => ({ ...d, branchId: lockedBranchId }));
-    }
-  }, [lockedBranchId]);
+  useLockedBranchFilters(setDraft);
   const [applied, setApplied] = useState<LedgerFilters>({});
 
   useEffect(() => {

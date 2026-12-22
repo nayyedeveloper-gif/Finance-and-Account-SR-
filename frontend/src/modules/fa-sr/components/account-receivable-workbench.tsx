@@ -50,6 +50,7 @@ import { trField, tStatic } from "@/lib/i18n/i18n-store";
 import { cn } from "@/lib/utils";
 import {
   useInventoryBranchScope,
+  useLockedBranchFilters,
   useScopedBranchOptions,
 } from "@/modules/fa-sr/use-inventory-branch-scope";
 
@@ -108,11 +109,7 @@ export function AccountReceivableWorkbench() {
   const [filters, setFilters] = useState<AccountReceivableFilters>({});
   const [searchText, setSearchText] = useState("");
 
-  useEffect(() => {
-    if (lockedBranchId) {
-      setFilters((f) => ({ ...f, branchId: lockedBranchId }));
-    }
-  }, [lockedBranchId]);
+  useLockedBranchFilters(setFilters);
   const [drawerReq, setDrawerReq] = useState<AccountReceivableDrawerRequest | null>(null);
   const { confirm, confirmDialog } = useConfirm();
 
