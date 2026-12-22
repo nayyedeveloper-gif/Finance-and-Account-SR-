@@ -1,7 +1,9 @@
 "use client";
 
-import { useEffect, useMemo, useState, type ComponentProps, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ComponentProps, type ReactNode } from "react";
 import {
+  bulkDeleteFaSrInventories,
+  fetchFaSrInventoryBulkDeleteCheck,
   useFaSrBranches,
   useFaSrDensities,
   useFaSrGoldAcInventories,
@@ -17,6 +19,8 @@ import {
 } from "@/modules/fa-sr/hooks";
 import type { FaSrGoldAcInventory, FaSrGoldAcInventoryInput } from "@/modules/fa-sr/types";
 import { ImportExportButtons } from "@/modules/fa-sr/components/import-export-buttons";
+import { InventoryBulkActionBar, InventoryBulkDeleteDialog } from "@/modules/fa-sr/components/inventory-bulk-delete-dialog";
+import { useAuthStore } from "@/lib/auth-store";
 import { FilterBar, FilterField } from "@/components/layout/filter-bar";
 import { PageHeader } from "@/components/layout/page-header";
 import { Button } from "@/components/ui/button";
@@ -46,7 +50,14 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { ArrowRightLeft, ChevronDown, ChevronUp, Loader2, Pencil, Plus, ShoppingBag, Trash2, X } from "lucide-react";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { ArrowRightLeft, ChevronDown, ChevronUp, Eye, Loader2, MoreHorizontal, Pencil, Plus, ShoppingBag, Trash2, X } from "lucide-react";
 import { tStatic, trField } from "@/lib/i18n/i18n-store";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
@@ -55,6 +66,17 @@ import { densitySelectOptions } from "@/modules/fa-sr/density-options";
 
 const ALL = "__all__";
 const GRAM_PER_KYAT = 16.329;
+const CHECK_HEAD =
+  "!sticky !left-0 !top-0 !z-20 w-9 min-w-9 max-w-9 h-[4.5rem] !bg-slate-50 dark:!bg-slate-900 !border-r !border-slate-200 dark:!border-slate-700 text-center";
+const CHECK_CELL =
+  "!sticky !left-0 !z-10 !border-r !border-slate-200 dark:!border-slate-700 p-1.5 text-center bg-card group-hover:bg-muted";
+const ACTIONS_COL_W = "w-[9rem] min-w-[9rem] max-w-[9rem]";
+const ACTIONS_STICKY_HEAD =
+  "sticky right-0 top-0 z-20 !border-l !border-slate-200 dark:!border-slate-700 bg-slate-50 dark:bg-slate-900 h-[4.5rem] text-center text-xs uppercase tracking-wide " +
+  ACTIONS_COL_W;
+const ACTIONS_STICKY_CELL =
+  "sticky right-0 z-10 !border-l !border-slate-200 dark:!border-slate-700 bg-card p-1.5 group-hover:bg-muted " +
+  ACTIONS_COL_W;
 
 function gramOf(k?: number | null, p?: number | null, y?: number | null): number | null {
   if (k == null && p == null && y == null) return null;
@@ -92,7 +114,7 @@ function formatNumericInput(value: string): string {
   return fraction === undefined ? grouped : `${grouped}.${fraction}`;
 }
 
-function DecimalInput({ value, onChange, onBlur, step, min, max, className, ...props }: ComponentProps<typeof Input>) {
+function DecimalInput({ value, onChange, onBlur, step, min, max, className, unit, disabled, ...props }: ComponentProps<typeof Input> & { unit?: string }) {
   const [draft, setDraft] = useState<string | null>(null);
   const formattedValue = formatNumericInput(String(value ?? ""));
 
@@ -119,9 +141,10 @@ function DecimalInput({ value, onChange, onBlur, step, min, max, className, ...p
     <div className="relative">
       <Input
         {...props}
+        disabled={disabled}
         type="text"
         inputMode="decimal"
-        className={className ? `${className} pr-7` : "pr-7"}
+        className={cn(className, unit ? "pr-14" : "pr-8")}
         value={draft ?? formattedValue}
         onFocus={() => setDraft(formattedValue)}
         onChange={(event) => {
@@ -147,12 +170,18 @@ function DecimalInput({ value, onChange, onBlur, step, min, max, className, ...p
           onBlur?.(event);
         }}
       />
-      <div className="absolute inset-y-0 right-0 flex flex-col justify-center gap-0.5 pr-1.5">
+      {unit ? (
+        <span className="pointer-events-none absolute inset-y-0 right-8 flex items-center text-[10px] font-medium uppercase tracking-wide text-muted-foreground">
+          {unit}
+        </span>
+      ) : null}
+      <div className="absolute inset-y-0 right-0 flex w-7 flex-col justify-center gap-0.5 border-l border-border/70 pr-0.5">
         <button
           type="button"
           tabIndex={-1}
+          disabled={disabled}
           aria-label="Increase"
-          className="flex h-3 w-5 items-center justify-center rounded-sm text-muted-foreground hover:text-foreground"
+          className="flex h-3.5 w-full items-center justify-center rounded-sm text-muted-foreground hover:text-foreground disabled:pointer-events-none disabled:opacity-40"
           onMouseDown={(event) => event.preventDefault()}
           onClick={() => adjust(1)}
         >
@@ -161,8 +190,9 @@ function DecimalInput({ value, onChange, onBlur, step, min, max, className, ...p
         <button
           type="button"
           tabIndex={-1}
+          disabled={disabled}
           aria-label="Decrease"
-          className="flex h-3 w-5 items-center justify-center rounded-sm text-muted-foreground hover:text-foreground"
+          className="flex h-3.5 w-full items-center justify-center rounded-sm text-muted-foreground hover:text-foreground disabled:pointer-events-none disabled:opacity-40"
           onMouseDown={(event) => event.preventDefault()}
           onClick={() => adjust(-1)}
         >
@@ -170,6 +200,20 @@ function DecimalInput({ value, onChange, onBlur, step, min, max, className, ...p
         </button>
       </div>
     </div>
+  );
+}
+
+function UnitDecimalInput({
+  unit,
+  className,
+  ...props
+}: ComponentProps<typeof DecimalInput> & { unit: string }) {
+  return (
+    <DecimalInput
+      {...props}
+      unit={unit}
+      className={cn("text-right tabular-nums", className)}
+    />
   );
 }
 
@@ -199,6 +243,7 @@ function InventoryDrawer({
   onClose,
   kicker,
   title,
+  actions,
   children,
   footer,
 }: {
@@ -206,6 +251,7 @@ function InventoryDrawer({
   onClose: () => void;
   kicker: string;
   title: string;
+  actions?: ReactNode;
   children: ReactNode;
   footer?: ReactNode;
 }) {
@@ -231,9 +277,12 @@ function InventoryDrawer({
             <p className="text-xs uppercase tracking-wide text-muted-foreground">{kicker}</p>
             <h2 className="text-lg font-semibold text-foreground">{title}</h2>
           </div>
-          <Button type="button" variant="ghost" size="icon" className="h-8 w-8" onClick={onClose}>
-            <X className="h-4 w-4" />
-          </Button>
+          <div className="flex items-center gap-2">
+            {actions}
+            <Button type="button" variant="ghost" size="icon" className="h-8 w-8" onClick={onClose}>
+              <X className="h-4 w-4" />
+            </Button>
+          </div>
         </div>
         <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4">{children}</div>
         {footer ? (
@@ -363,10 +412,16 @@ export function GoldAcInventoryWorkbench() {
   const [editorOpen, setEditorOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [draft, setDraft] = useState<FaSrGoldAcInventoryInput>(emptyDraft());
+  const [viewRow, setViewRow] = useState<FaSrGoldAcInventory | null>(null);
   const [transferRow, setTransferRow] = useState<FaSrGoldAcInventory | null>(null);
   const [destBranchId, setDestBranchId] = useState("");
   const [sellRow, setSellRow] = useState<FaSrGoldAcInventory | null>(null);
   const [deleteRow, setDeleteRow] = useState<FaSrGoldAcInventory | null>(null);
+  const [selectedIds, setSelectedIds] = useState<ReadonlySet<string>>(new Set());
+  const [bulkDeleteOpen, setBulkDeleteOpen] = useState(false);
+  const [bulkBusy, setBulkBusy] = useState(false);
+  const headerCheckRef = useRef<HTMLInputElement>(null);
+  const authUser = useAuthStore((s) => s.user);
   const [inlineMasterKey, setInlineMasterKey] = useState<
     "item_group" | "item_type" | "item_category" | "density" | null
   >(null);
@@ -384,6 +439,67 @@ export function GoldAcInventoryWorkbench() {
       : Number(draft.opening_qty ?? 0) + Number(draft.purchase_qty ?? 0) - Number(draft.out_qty ?? 0);
 
   const rows = data ?? [];
+  const selectableIds = useMemo(
+    () => new Set(rows.filter((row) => row.id && !row.deleted_at).map((row) => row.id)),
+    [rows],
+  );
+  const selectedVisible = useMemo(
+    () => [...selectedIds].filter((id) => selectableIds.has(id)),
+    [selectedIds, selectableIds],
+  );
+  const allVisibleSelected = selectableIds.size > 0 && selectedVisible.length === selectableIds.size;
+
+  useEffect(() => {
+    if (headerCheckRef.current) {
+      headerCheckRef.current.indeterminate = selectedVisible.length > 0 && !allVisibleSelected;
+    }
+  }, [selectedVisible.length, allVisibleSelected]);
+
+  useEffect(() => {
+    setSelectedIds((prev) => {
+      const keep = new Set([...prev].filter((id) => selectableIds.has(id)));
+      return keep.size === prev.size ? prev : keep;
+    });
+  }, [selectableIds]);
+
+  const toggleRowSelected = (id: string) => {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
+
+  const toggleAllVisible = () => {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      for (const id of selectableIds) {
+        if (allVisibleSelected) next.delete(id);
+        else next.add(id);
+      }
+      return next;
+    });
+  };
+
+  const confirmBulkDelete = async (ids: string[], force: boolean) => {
+    if (!ids.length || bulkBusy) return;
+    setBulkBusy(true);
+    try {
+      const result = await bulkDeleteFaSrInventories("gold-ac", ids, force);
+      if (!result) return;
+      setSelectedIds(new Set(result.skipped.map((item) => item.id)));
+      setBulkDeleteOpen(false);
+      if (result.skipped.length) {
+        toast.success(t("faSr.bulkDoneSkipped", { count: result.deleted.length, skipped: result.skipped.length }));
+      } else {
+        toast.success(t("faSr.bulkDone", { count: result.deleted.length }));
+      }
+      await refetch();
+    } finally {
+      setBulkBusy(false);
+    }
+  };
   const branchOptions = useMemo(
     () => (branches ?? []).map((b) => ({ id: b.id, label: b.mtl_shop_no?.trim() || b.name, name: b.name })),
     [branches],
@@ -405,6 +521,7 @@ export function GoldAcInventoryWorkbench() {
   };
 
   const openEdit = (row: FaSrGoldAcInventory) => {
+    setViewRow(null);
     setEditingId(row.id);
     setDraft({
       sort_order: row.sort_order,
@@ -715,6 +832,17 @@ export function GoldAcInventoryWorkbench() {
         <Table className="min-w-[96rem] border-separate border-spacing-0">
           <TableHeader className="[&_th]:align-middle" style={{ fontFamily: "Pyidaungsu, sans-serif" }}>
             <TableRow className="hover:bg-transparent">
+              <TableHead rowSpan={2} className={CHECK_HEAD}>
+                <input
+                  ref={headerCheckRef}
+                  type="checkbox"
+                  className="h-4 w-4 cursor-pointer accent-slate-600"
+                  checked={allVisibleSelected}
+                  disabled={selectableIds.size === 0}
+                  onChange={toggleAllVisible}
+                  title={t("faSr.selectAllRows")}
+                />
+              </TableHead>
               {[
                 "Register\nDate",
                 "Item Group",
@@ -746,12 +874,14 @@ export function GoldAcInventoryWorkbench() {
                 "Out Type",
                 "Closing Qty",
                 "Closing Gram",
-                "Actions",
               ].map((h) => (
                 <TableHead key={h} rowSpan={2} className="h-[4.5rem] whitespace-nowrap border-r text-center text-xs tracking-wide">
                   {h}
                 </TableHead>
               ))}
+              <TableHead rowSpan={2} className={ACTIONS_STICKY_HEAD}>
+                {t("common.actions")}
+              </TableHead>
             </TableRow>
             <TableRow className="hover:bg-transparent">
               {["ကျပ်", "ပဲ", "ရွေး", "Gram"].map((h) => (
@@ -767,22 +897,39 @@ export function GoldAcInventoryWorkbench() {
           <TableBody>
             {initialLoading ? (
               <TableRow>
-                <TableCell colSpan={23} className="py-16 text-center text-muted-foreground">
+                <TableCell colSpan={24} className="py-16 text-center text-muted-foreground">
                   <Loader2 className="mx-auto mb-2 h-5 w-5 animate-spin" />
                   {t("common.loading")}
                 </TableCell>
               </TableRow>
             ) : rows.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={23} className="py-16 text-center text-muted-foreground">
+                <TableCell colSpan={24} className="py-16 text-center text-muted-foreground">
                   {t("common.noData")}
                 </TableCell>
               </TableRow>
             ) : (
               rows.map((row) => {
-                const inStock = row.closing_qty == null || Number(row.closing_qty) > 0;
+                const busy = mutations.loading || io.busy;
+                const zeroClosing = row.closing_qty != null && Number(row.closing_qty) <= 0;
+                const deleted = !!row.deleted_at;
+                const selected = !!row.id && selectedIds.has(row.id);
+                const rowBg = selected ? "bg-blue-50/70 dark:bg-blue-500/10" : "";
+                const stickyBg = selected ? "bg-blue-50 dark:bg-blue-950" : "";
                 return (
-                  <TableRow key={row.id}>
+                  <TableRow key={row.id} className={cn("group", rowBg)}>
+                    <TableCell className={cn(CHECK_CELL, stickyBg)}>
+                      {row.id && selectableIds.has(row.id) ? (
+                        <input
+                          type="checkbox"
+                          className="h-4 w-4 cursor-pointer accent-slate-600"
+                          checked={selectedIds.has(row.id)}
+                          disabled={busy || bulkBusy}
+                          onChange={() => toggleRowSelected(row.id)}
+                          title={t("faSr.selectRow")}
+                        />
+                      ) : null}
+                    </TableCell>
                     <TableCell>{row.register_date || "—"}</TableCell>
                     <TableCell>{row.item_group || "—"}</TableCell>
                     <TableCell>{row.item_type || "—"}</TableCell>
@@ -805,24 +952,82 @@ export function GoldAcInventoryWorkbench() {
                     <TableCell>{row.out_type || "—"}</TableCell>
                     <TableCell className="tabular-nums">{row.closing_qty ?? "—"}</TableCell>
                     <TableCell className="tabular-nums">{row.closing_gram != null ? Number(row.closing_gram).toFixed(2) : "—"}</TableCell>
-                    <TableCell>
-                      <div className="flex items-center gap-1">
-                        <Button type="button" size="icon" variant="ghost" className="h-8 w-8" onClick={() => openEdit(row)} title="Edit">
+                    <TableCell className={cn(ACTIONS_STICKY_CELL, stickyBg)}>
+                      <div className="flex items-center justify-center gap-0.5">
+                        <Button
+                          type="button"
+                          size="icon"
+                          variant="ghost"
+                          className="h-8 w-8"
+                          disabled={busy}
+                          onClick={() => setViewRow(row)}
+                          title={t("common.view")}
+                        >
+                          <Eye className="h-4 w-4" />
+                        </Button>
+                        <Button
+                          type="button"
+                          size="icon"
+                          variant="ghost"
+                          className="h-8 w-8"
+                          disabled={busy || zeroClosing || deleted}
+                          onClick={() => openEdit(row)}
+                          title={t("common.edit")}
+                        >
                           <Pencil className="h-4 w-4" />
                         </Button>
-                        {inStock ? (
-                          <>
-                            <Button type="button" size="icon" variant="ghost" className="h-8 w-8" onClick={() => { setTransferRow(row); setDestBranchId(""); }} title="Transfer">
-                              <ArrowRightLeft className="h-4 w-4" />
-                            </Button>
-                            <Button type="button" size="icon" variant="ghost" className="h-8 w-8" onClick={() => setSellRow(row)} title="Sale">
-                              <ShoppingBag className="h-4 w-4" />
-                            </Button>
-                          </>
-                        ) : null}
-                        <Button type="button" size="icon" variant="ghost" className="h-8 w-8" onClick={() => setDeleteRow(row)} title="Delete">
-                          <Trash2 className="h-4 w-4" />
+                        <Button
+                          type="button"
+                          size="icon"
+                          variant="ghost"
+                          className="h-8 w-8"
+                          disabled={busy || !row.id || Number(row.closing_qty ?? 0) < 1 || deleted}
+                          onClick={() => {
+                            setTransferRow(row);
+                            setDestBranchId("");
+                          }}
+                          title={t("faSr.transferBranch")}
+                        >
+                          <ArrowRightLeft className="h-4 w-4" />
                         </Button>
+                        <DropdownMenu>
+                          <DropdownMenuTrigger
+                            render={
+                              <Button
+                                type="button"
+                                size="icon"
+                                variant="ghost"
+                                className="h-8 w-8"
+                                disabled={!row.id}
+                                title={t("faSr.moreActions")}
+                              >
+                                <MoreHorizontal className="h-4 w-4" />
+                              </Button>
+                            }
+                          />
+                          <DropdownMenuContent align="end" className="w-44">
+                            <DropdownMenuItem
+                              disabled={busy || Number(row.closing_qty ?? 0) < 1 || deleted}
+                              onClick={() => setSellRow(row)}
+                            >
+                              <ShoppingBag className="h-4 w-4" />
+                              {t("faSr.markSoldOut")}
+                            </DropdownMenuItem>
+                            {!deleted ? (
+                              <>
+                                <DropdownMenuSeparator />
+                                <DropdownMenuItem
+                                  variant="destructive"
+                                  disabled={busy}
+                                  onClick={() => setDeleteRow(row)}
+                                >
+                                  <Trash2 className="h-4 w-4" />
+                                  {t("common.delete")}
+                                </DropdownMenuItem>
+                              </>
+                            ) : null}
+                          </DropdownMenuContent>
+                        </DropdownMenu>
                       </div>
                     </TableCell>
                   </TableRow>
@@ -832,6 +1037,85 @@ export function GoldAcInventoryWorkbench() {
           </TableBody>
         </Table>
       </div>
+
+      <InventoryBulkActionBar
+        count={selectedVisible.length}
+        busy={bulkBusy || io.busy}
+        onClear={() => setSelectedIds(new Set())}
+        onExport={() => io.exportInventories("xlsx", { ids: selectedVisible.join(",") })}
+        onDelete={() => setBulkDeleteOpen(true)}
+      />
+
+      <InventoryBulkDeleteDialog
+        open={bulkDeleteOpen}
+        onOpenChange={setBulkDeleteOpen}
+        ids={selectedVisible}
+        busy={bulkBusy}
+        canForce={!!authUser?.is_super_admin}
+        check={(ids) => fetchFaSrInventoryBulkDeleteCheck("gold-ac", ids)}
+        onConfirm={confirmBulkDelete}
+      />
+
+      <InventoryDrawer
+        open={!!viewRow}
+        onClose={() => setViewRow(null)}
+        kicker={t("faSr.goldAcInventoryTitle")}
+        title={viewRow?.item_code?.trim() || "…"}
+        actions={
+          viewRow && !viewRow.deleted_at && Number(viewRow.closing_qty ?? 0) > 0 ? (
+            <Button type="button" variant="outline" size="sm" disabled={mutations.loading} onClick={() => openEdit(viewRow)}>
+              <Pencil className="mr-1.5 h-3.5 w-3.5" />
+              {t("common.edit")}
+            </Button>
+          ) : null
+        }
+      >
+        {viewRow ? (
+          <div className="space-y-4">
+            <DrawerCard title="Intake &amp; Branch">
+              <div className="grid gap-3.5 sm:grid-cols-3">
+                <ViewField label="Item Code" value={viewRow.item_code} />
+                <ViewField label="Internal Purchase" value={viewRow.internal_purchase} />
+                <ViewField label="Register Date" value={viewRow.register_date} />
+                <ViewField label="Stock Branch" value={viewRow.branch_name} />
+                <ViewField label="Opening Qty" value={viewRow.opening_qty} />
+                <ViewField label="Purchase Qty" value={viewRow.purchase_qty} />
+                <ViewField label="Out Of Date" value={viewRow.out_of_date} />
+                <ViewField label="Out Qty" value={viewRow.out_qty} />
+                <ViewField label="Out Type" value={viewRow.out_type} />
+              </div>
+            </DrawerCard>
+            <DrawerCard title="Item Specifications" className="bg-slate-50/60 dark:bg-slate-800/30">
+              <div className="grid gap-3.5 sm:grid-cols-2">
+                <ViewField label="Item Group" value={viewRow.item_group} />
+                <ViewField label="Item Type" value={viewRow.item_type} />
+                <ViewField label="Item Category" value={viewRow.item_category} />
+                <ViewField label="Item Name" value={viewRow.item_name} />
+                <ViewField label="Density" value={viewRow.density} />
+                <ViewField label="Density Prefix" value={viewRow.density_prefix} />
+              </div>
+            </DrawerCard>
+            <DrawerCard title="Original Weight">
+              <div className="grid grid-cols-2 gap-3.5 sm:grid-cols-4">
+                <ViewField label="ကျပ်" value={viewRow.original_k} />
+                <ViewField label="ပဲ" value={viewRow.original_p} />
+                <ViewField label="ရွေး" value={viewRow.original_y} />
+                <ViewField label="Gram" value={viewRow.original_gram} />
+              </div>
+            </DrawerCard>
+            <DrawerCard title="Pricing &amp; Totals">
+              <div className="grid gap-3.5 sm:grid-cols-2">
+                <ViewField label="Gold Price" value={viewRow.gold_price} money />
+                <ViewField label="Purchase Amount" value={viewRow.purchase_amount} money />
+              </div>
+              <div className="mt-3 grid grid-cols-2 gap-3 border-t border-border/70 bg-slate-100 px-3 py-3 dark:bg-slate-800/60 sm:grid-cols-2">
+                <ViewField label="Closing Qty" value={viewRow.closing_qty} />
+                <ViewField label="Closing Gram" value={viewRow.closing_gram} />
+              </div>
+            </DrawerCard>
+          </div>
+        ) : null}
+      </InventoryDrawer>
 
       <InventoryDrawer
         open={editorOpen}
@@ -1024,18 +1308,12 @@ export function GoldAcInventoryWorkbench() {
             <div className="grid gap-3.5 px-4 sm:grid-cols-3">
               <div className="space-y-1.5">
                 <FieldLabel>Gold Price</FieldLabel>
-                <div className="relative">
-                  <Input
-                    inputMode="decimal"
-                    className="pr-9 text-right tabular-nums"
-                    disabled={mutations.loading}
-                    value={draft.gold_price ?? ""}
-                    onChange={(e) => setField("gold_price", num(e.target.value))}
-                  />
-                  <span className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-[10px] font-medium uppercase tracking-wide text-muted-foreground">
-                    Ks
-                  </span>
-                </div>
+                <UnitDecimalInput
+                  unit="Ks"
+                  disabled={mutations.loading}
+                  value={draft.gold_price ?? ""}
+                  onChange={(e) => setField("gold_price", num(e.target.value))}
+                />
               </div>
             </div>
             <div className="mt-4 grid gap-3 border-t border-slate-200 bg-slate-100 px-4 py-3 dark:border-slate-700 dark:bg-slate-800/60 sm:grid-cols-3">

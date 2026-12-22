@@ -197,6 +197,83 @@ class GoldAcInventoryController extends Controller
         ]);
     }
 
+    /** Dependency report for the bulk-delete modal — same rules as single delete. */
+    public function bulkDeleteCheck(Request $request)
+    {
+        $validated = $request->validate([
+            'ids' => ['required', 'array', 'min:1', 'max:500'],
+            'ids.*' => ['required', 'string', 'max:64'],
+        ]);
+
+        $items = $this->orgQuery()
+            ->whereIn('id', $validated['ids'])
+            ->get()
+            ->filter(function (GoldAcInventory $row) use ($request) {
+                $locked = StaffStockBranch::lockedId($request);
+                return ! $locked || (string) ($row->branch_id ?? '') === $locked;
+            })
+            ->map(fn (GoldAcInventory $row) => [
+                'id' => $row->id,
+                'item_code' => $row->item_code,
+            ] + $this->deleteDependencies($row))
+            ->values();
+
+        return response()->json([
+            'success' => true,
+            'data' => ['items' => $items],
+        ]);
+    }
+
+    /**
+     * Soft-delete multiple rows in one transaction. Protected rows are skipped
+     * unless Super Admin passes force=1.
+     */
+    public function bulkDestroy(Request $request)
+    {
+        $validated = $request->validate([
+            'ids' => ['required', 'array', 'min:1', 'max:500'],
+            'ids.*' => ['required', 'string', 'max:64'],
+            'force' => ['nullable', 'boolean'],
+        ]);
+
+        $user = $request->user();
+        $force = $request->boolean('force') && (bool) $user?->is_super_admin;
+        $deleted = [];
+        $skipped = [];
+
+        DB::transaction(function () use ($request, $validated, $force, $user, &$deleted, &$skipped) {
+            $rows = $this->orgQuery()
+                ->whereIn('id', $validated['ids'])
+                ->get()
+                ->keyBy('id');
+
+            foreach ($validated['ids'] as $id) {
+                $row = $rows->get((string) $id);
+                if (! $row) {
+                    continue;
+                }
+                $this->abortUnlessRowAllowed($request, $row);
+
+                $deps = $this->deleteDependencies($row);
+                if (! $deps['deletable'] && ! $force) {
+                    $skipped[] = ['id' => $row->id, 'item_code' => $row->item_code] + $deps;
+                    continue;
+                }
+
+                $row->deleted_by = $user?->id;
+                $row->save();
+                $row->delete();
+                $deleted[] = ['id' => $row->id, 'item_code' => $row->item_code];
+            }
+        });
+
+        return response()->json([
+            'success' => true,
+            'message' => sprintf('Deleted %d row(s). %d protected row(s) were skipped.', count($deleted), count($skipped)),
+            'data' => ['deleted' => $deleted, 'skipped' => $skipped, 'force' => $force],
+        ]);
+    }
+
     public function transfer(Request $request, string $id)
     {
         $data = $request->validate([
@@ -385,9 +462,24 @@ class GoldAcInventoryController extends Controller
         return $this->streamSheet('AC Gold Inventory Template.xlsx', [
             self::EXPORT_HEADERS,
             [
-                '2026-05-16', 'Gold AC', 'AC အပိုင်း', 'AC အပိုင်း', 'AC အပိုင်း',
+                '2025-05-16', 'Gold AC', 'AC အပိုင်း', 'AC အပိုင်း', 'AC အပိုင်း',
                 'စံချိန်မီရွှေ (၁၆ပဲရည်)', '16', '', '7', '5.2', '', '', '',
                 'ဆိုင်အမှတ်-၁', 'ဆိုင်အမှတ်-၁', '1', '', '', '', '', '', '',
+            ],
+            [
+                '2025-05-16', 'Gold AC', 'AC အပိုင်း', 'AC အပိုင်း', 'AC အပိုင်း',
+                'စံချိန်မီရွှေ (၁၆ပဲရည်)', '16', '', '8', '4.8', '', '', '',
+                'ဆိုင်အမှတ်-၂', 'ဆိုင်အမှတ်-၂', '', '1', '', '', '', '', '',
+            ],
+            [
+                '2025-05-16', 'Gold AC', 'AC အပိုင်း', 'AC အပိုင်း', 'AC အပိုင်း',
+                'စံချိန်မီရွှေ (၁၆ပဲရည်)', '16', '', '6', '3.5', '', '', '',
+                'ဆိုင်အမှတ်-၃', 'ဆိုင်အမှတ်-၃', '', '1', '', '', '', '', '',
+            ],
+            [
+                '2025-05-16', 'Gold AC', 'AC အပိုင်း', 'AC အပိုင်း', 'AC အပိုင်း',
+                'စံချိန်မီရွှေ (၁၆ပဲရည်)', '16', '', '9', '2.1', '', '', '',
+                'Distribution', 'Distribution', '', '1', '', '', '', '', '',
             ],
         ]);
     }
@@ -408,9 +500,7 @@ class GoldAcInventoryController extends Controller
             'file' => ['required', 'file', 'mimes:xlsx,xls,csv,txt', 'max:10240'],
         ]);
 
-        $rows = IOFactory::load($request->file('file')->getRealPath())
-            ->getActiveSheet()
-            ->toArray(null, true, true, false);
+        $rows = $this->loadImportRows($request->file('file')->getRealPath());
 
         if ($rows === []) {
             return response()->json(['success' => true, 'data' => ['imported' => 0]]);
@@ -462,6 +552,12 @@ class GoldAcInventoryController extends Controller
             }
             if ($this->rowIsEmpty($attrs)) {
                 continue;
+            }
+
+            if (($attrs['internal_purchase'] ?? null) && empty($attrs['branch_name'])) {
+                $attrs['branch_name'] = $attrs['internal_purchase'];
+            } elseif (($attrs['branch_name'] ?? null) && empty($attrs['internal_purchase'])) {
+                $attrs['internal_purchase'] = $attrs['branch_name'];
             }
 
             try {
@@ -541,6 +637,37 @@ class GoldAcInventoryController extends Controller
         ]);
     }
 
+    /** @return list<list<mixed>> */
+    private function loadImportRows(string $path): array
+    {
+        $workbook = IOFactory::load($path);
+        $fallback = $workbook->getActiveSheet()->toArray(null, true, true, false);
+        $bestRows = null;
+        $bestScore = -1;
+
+        foreach ($workbook->getWorksheetIterator() as $sheet) {
+            $rows = $sheet->toArray(null, true, true, false);
+            if ($this->findHeaderRow($rows) === null) {
+                continue;
+            }
+
+            $score = 0;
+            $title = (string) $sheet->getTitle();
+            if (stripos($title, 'Inventory') !== false) {
+                $score += 20;
+            }
+            if (stripos($title, 'Gold AC') !== false) {
+                $score += 10;
+            }
+            if ($score > $bestScore) {
+                $bestScore = $score;
+                $bestRows = $rows;
+            }
+        }
+
+        return $bestRows ?? $fallback;
+    }
+
     /** @param  list<list<mixed>>  $rows */
     private function normalizeHeader(mixed $value): string
     {
@@ -551,7 +678,7 @@ class GoldAcInventoryController extends Controller
     {
         foreach ($rows as $i => $row) {
             $names = array_map(fn ($v) => $this->normalizeHeader($v), $row);
-            if (in_array('Item Group', $names, true) && (in_array('Register Date', $names, true) || in_array('Item Type', $names, true))) {
+            if (in_array('Register Date', $names, true) && in_array('Item Group', $names, true)) {
                 return $i;
             }
         }
@@ -792,18 +919,26 @@ class GoldAcInventoryController extends Controller
     /** @return array{extra_movements_count: int, adjustments_count: int, gia_cards_count: int, is_last_row_for_code: bool, deletable: bool} */
     private function deleteDependencies(GoldAcInventory $row): array
     {
-        $transfers = GoldAcTransfer::query()
+        $transferOut = GoldAcTransfer::query()
             ->where('organization_id', $row->organization_id)
-            ->where(function ($q) use ($row) {
-                $q->where('source_inventory_id', $row->id)->orWhere('target_inventory_id', $row->id);
-            })
+            ->where('source_inventory_id', $row->id)
             ->count();
+        $transferIn = GoldAcTransfer::query()
+            ->where('organization_id', $row->organization_id)
+            ->where('target_inventory_id', $row->id)
+            ->count();
+        $transfers = $transferOut + $transferIn;
 
         return [
             'extra_movements_count' => $transfers,
             'adjustments_count' => 0,
             'gia_cards_count' => 0,
             'is_last_row_for_code' => true,
+            'movement_types' => [
+                'transfer_out' => $transferOut,
+                'transfer_in' => $transferIn,
+            ],
+            'out_type' => $row->out_type,
             'deletable' => $transfers === 0,
         ];
     }

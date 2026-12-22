@@ -714,7 +714,7 @@ export interface FaSrInventoryDeleteCheck {
 }
 
 export async function fetchFaSrInventoryDeleteCheck(
-  metal: 'diamond' | 'platinum' | 'gold',
+  metal: 'diamond' | 'platinum' | 'gold' | 'gold-ac',
   id: string,
 ): Promise<FaSrInventoryDeleteCheck> {
   const res = await api.get<FaSrInventoryDeleteCheck>(
@@ -737,7 +737,7 @@ export interface FaSrInventoryBulkDeleteResult {
 }
 
 export async function fetchFaSrInventoryBulkDeleteCheck(
-  metal: 'diamond' | 'platinum' | 'gold',
+  metal: 'diamond' | 'platinum' | 'gold' | 'gold-ac',
   ids: string[],
 ): Promise<FaSrInventoryBulkCheckItem[]> {
   const res = await api.post<{ items: FaSrInventoryBulkCheckItem[] }>(
@@ -748,7 +748,7 @@ export async function fetchFaSrInventoryBulkDeleteCheck(
 }
 
 export async function bulkDeleteFaSrInventories(
-  metal: 'diamond' | 'platinum' | 'gold',
+  metal: 'diamond' | 'platinum' | 'gold' | 'gold-ac',
   ids: string[],
   force = false,
 ): Promise<FaSrInventoryBulkDeleteResult | null> {
@@ -770,7 +770,7 @@ export interface FaSrInventoryBulkPurgeResult {
 
 /** Quiet per-row restore — bulk restore loops this without per-row toasts. */
 export async function restoreFaSrInventory(
-  metal: 'diamond' | 'platinum' | 'gold',
+  metal: 'diamond' | 'platinum' | 'gold' | 'gold-ac',
   id: string,
 ): Promise<boolean> {
   try {
@@ -783,7 +783,7 @@ export async function restoreFaSrInventory(
 }
 
 export async function permanentlyDeleteFaSrInventory(
-  metal: 'diamond' | 'platinum' | 'gold',
+  metal: 'diamond' | 'platinum' | 'gold' | 'gold-ac',
   id: string,
 ): Promise<boolean> {
   try {
@@ -796,7 +796,7 @@ export async function permanentlyDeleteFaSrInventory(
 }
 
 export async function bulkPermanentDeleteFaSrInventories(
-  metal: 'diamond' | 'platinum' | 'gold',
+  metal: 'diamond' | 'platinum' | 'gold' | 'gold-ac',
   ids: string[],
 ): Promise<FaSrInventoryBulkPurgeResult | null> {
   try {

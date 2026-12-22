@@ -49,6 +49,7 @@ import {
   type ItemField,
   applyInvoiceLookup,
   exchangeFromSaleReason,
+  saleReasonPercents,
   derive,
   emptyDraft,
   emptyPayment,
@@ -560,8 +561,10 @@ export function PurchaseVoucherDrawer({ request, onClose, onSaved }: Props) {
         );
         if (filled && filled.exchange_action === v) {
           item.exchange_pct = filled.exchange_pct;
-          item.purchase_type = filled.purchase_type;
+          if (filled.purchase_type) item.purchase_type = filled.purchase_type;
         } else if (v === "ပြန်လဲ" || v === "ပြန်ရောင်း") {
+          const carried = v === "ပြန်လဲ" ? num(d.item.sale_change_pct) : num(d.item.sale_return_pct);
+          if (carried != null) item.exchange_pct = carried;
           item.purchase_type = `${d.jewellery_type} ${v === "ပြန်လဲ" ? "Change" : "Return"}`;
         }
       }
@@ -708,6 +711,46 @@ export function PurchaseVoucherDrawer({ request, onClose, onSaved }: Props) {
       />
     );
 
+  const salePercentHint = () => {
+    if (metal !== "Diamond" && metal !== "Platinum") return null;
+    const change = iNum("sale_change_pct");
+    const ret = iNum("sale_return_pct");
+    if (change == null && ret == null) {
+      const fromReason = saleReasonPercents(draft?.sale_reason);
+      if (!fromReason) return null;
+      return (
+        <p className="text-[11px] leading-4 text-muted-foreground">
+          {[
+            fromReason.kind === "promotion" ? "Promotion sale" : fromReason.kind === "normal" ? "Normal sale" : null,
+            `Change ${fromReason.change_pct == null ? "—" : `${fromReason.change_pct}%`}`,
+            `Return ${fromReason.return_pct == null ? "—" : `${fromReason.return_pct}%`}`,
+          ]
+            .filter(Boolean)
+            .join(" · ")}
+        </p>
+      );
+    }
+    const kind = item.sale_reason_kind === "promotion" ? "Promotion sale" : item.sale_reason_kind === "normal" ? "Normal sale" : null;
+    return (
+      <p className="text-[11px] leading-4 text-muted-foreground">
+        {[
+          kind,
+          `Change ${change == null ? "—" : `${change}%`}`,
+          `Return ${ret == null ? "—" : `${ret}%`}`,
+        ]
+          .filter(Boolean)
+          .join(" · ")}
+      </p>
+    );
+  };
+
+  const exchangeField = (readOnly = false) => (
+    <Field label="ပြန်လဲ / ပြန်ရောင်း">
+      {exchangeToggle(readOnly)}
+      {salePercentHint()}
+    </Field>
+  );
+
   /** Left column = sale info, right column = purchase info (Return sheets). */
   const renderReturnPlatinum = () => (
     <div className="grid gap-4 lg:grid-cols-2">
@@ -732,7 +775,7 @@ export function PurchaseVoucherDrawer({ request, onClose, onSaved }: Props) {
           <Field label="Sale Amount">
             {editable ? <DecimalInput className={inputCls} value={iNum("sale_amount") ?? ((iNum("gram") ?? 0) * (iNum("one_gram_price") ?? 0) || null)} onValue={(v) => patchItem("sale_amount", v)} /> : <ReadOnly value={item.sale_amount as number} money />}
           </Field>
-          <Field label="ပြန်လဲ / ပြန်ရောင်း">{exchangeToggle(!editable)}</Field>
+          {exchangeField(!editable)}
           <Field label="Purchase Type">
             {editable ? (
               <SearchableSelect
@@ -810,7 +853,7 @@ export function PurchaseVoucherDrawer({ request, onClose, onSaved }: Props) {
       <div className="space-y-3">
         <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Purchase Information</p>
         <div className="grid grid-cols-2 gap-3">
-          <Field label="ပြန်လဲ / ပြန်ရောင်း">{exchangeToggle(!editable)}</Field>
+          {exchangeField(!editable)}
           <Field label="Return/Change ( % )">
             {editable ? <DecimalInput className={inputCls} value={iNum("exchange_pct")} onValue={(v) => patchItem("exchange_pct", v)} /> : <ReadOnly value={item.exchange_pct as number} />}
           </Field>
@@ -1038,7 +1081,11 @@ export function PurchaseVoucherDrawer({ request, onClose, onSaved }: Props) {
             )}
           </Field>
           {!isRepurchase ? (
-            <Field label="ပြန်လဲ / ပြန်ရောင်း">{exchangeToggle(!editable)}</Field>
+            metal === "Diamond" || metal === "Platinum" ? (
+              exchangeField(!editable)
+            ) : (
+              <Field label="ပြန်လဲ / ပြန်ရောင်း">{exchangeToggle(!editable)}</Field>
+            )
           ) : null}
           {metal === "Gold" ? (
             <>

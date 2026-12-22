@@ -327,7 +327,7 @@ function formatNumericInput(value: string): string {
   return fraction === undefined ? grouped : `${grouped}.${fraction}`;
 }
 
-function DecimalInput({ value, onChange, onBlur, step, min, max, className, ...props }: React.ComponentProps<typeof Input>) {
+function DecimalInput({ value, onChange, onBlur, step, min, max, className, unit, disabled, ...props }: React.ComponentProps<typeof Input> & { unit?: string }) {
   const [draft, setDraft] = useState<string | null>(null);
   const formattedValue = formatNumericInput(String(value ?? ""));
 
@@ -355,9 +355,10 @@ function DecimalInput({ value, onChange, onBlur, step, min, max, className, ...p
     <div className="relative">
       <Input
         {...props}
+        disabled={disabled}
         type="text"
         inputMode="decimal"
-        className={className ? `${className} pr-7` : "pr-7"}
+        className={cn(className, unit ? "pr-14" : "pr-8")}
         value={draft ?? formattedValue}
         onFocus={() => setDraft(formattedValue)}
       onChange={(event) => {
@@ -383,12 +384,18 @@ function DecimalInput({ value, onChange, onBlur, step, min, max, className, ...p
         onBlur?.(event);
       }}
       />
-      <div className="absolute inset-y-0 right-0 flex flex-col justify-center gap-0.5 pr-1.5">
+      {unit ? (
+        <span className="pointer-events-none absolute inset-y-0 right-8 flex items-center text-[10px] font-medium uppercase tracking-wide text-muted-foreground">
+          {unit}
+        </span>
+      ) : null}
+      <div className="absolute inset-y-0 right-0 flex w-7 flex-col justify-center gap-0.5 border-l border-border/70 pr-0.5">
         <button
           type="button"
           tabIndex={-1}
+          disabled={disabled}
           aria-label="Increase"
-          className="flex h-3 w-5 items-center justify-center rounded-sm text-muted-foreground hover:text-foreground"
+          className="flex h-3.5 w-full items-center justify-center rounded-sm text-muted-foreground hover:text-foreground disabled:pointer-events-none disabled:opacity-40"
           onMouseDown={(event) => event.preventDefault()}
           onClick={() => adjust(1)}
         >
@@ -397,8 +404,9 @@ function DecimalInput({ value, onChange, onBlur, step, min, max, className, ...p
         <button
           type="button"
           tabIndex={-1}
+          disabled={disabled}
           aria-label="Decrease"
-          className="flex h-3 w-5 items-center justify-center rounded-sm text-muted-foreground hover:text-foreground"
+          className="flex h-3.5 w-full items-center justify-center rounded-sm text-muted-foreground hover:text-foreground disabled:pointer-events-none disabled:opacity-40"
           onMouseDown={(event) => event.preventDefault()}
           onClick={() => adjust(-1)}
         >
@@ -493,15 +501,11 @@ function UnitDecimalInput({
   ...props
 }: React.ComponentProps<typeof DecimalInput> & { unit: string }) {
   return (
-    <div className="relative">
-      <DecimalInput
-        {...props}
-        className={cn("pr-9 text-right tabular-nums", className)}
-      />
-      <span className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-[10px] font-medium uppercase tracking-wide text-muted-foreground">
-        {unit}
-      </span>
-    </div>
+    <DecimalInput
+      {...props}
+      unit={unit}
+      className={cn("text-right tabular-nums", className)}
+    />
   );
 }
 

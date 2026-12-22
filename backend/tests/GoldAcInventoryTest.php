@@ -320,6 +320,88 @@ final class GoldAcInventoryTest extends TestCase
         self::assertEquals($payload['data']['grand_total']['closing']['qty'], $payload['kpis']['closing_qty']);
     }
 
+    public function test_bulk_delete_skips_transferred_rows_and_export_can_target_ids(): void
+    {
+        $free = $this->store(['item_code' => 'AC-FREE']);
+        $moved = $this->store(['item_code' => 'AC-MOVED']);
+        $this->controller->transfer(Request::create('/', 'POST', [
+            'destination_branch_id' => $this->branchB,
+            'movement_date' => '2026-12-10',
+        ]), $moved['id']);
+
+        $check = $this->controller->bulkDeleteCheck(Request::create('/', 'POST', [
+            'ids' => [$free['id'], $moved['id']],
+        ]))->getData(true)['data']['items'];
+        $byId = collect($check)->keyBy('id');
+        self::assertTrue($byId[$free['id']]['deletable']);
+        self::assertFalse($byId[$moved['id']]['deletable']);
+        self::assertSame(1, $byId[$moved['id']]['movement_types']['transfer_out']);
+
+        $result = $this->controller->bulkDestroy(Request::create('/', 'POST', [
+            'ids' => [$free['id'], $moved['id']],
+        ]))->getData(true)['data'];
+        self::assertCount(1, $result['deleted']);
+        self::assertSame($free['id'], $result['deleted'][0]['id']);
+        self::assertCount(1, $result['skipped']);
+        self::assertSame($moved['id'], $result['skipped'][0]['id']);
+        self::assertNull(GoldAcInventory::query()->find($free['id']));
+        self::assertNotNull(GoldAcInventory::query()->find($moved['id']));
+
+        $selected = $this->controller->index(Request::create('/', 'GET', [
+            'ids' => $moved['id'],
+            'stock_view' => 'all',
+        ]))->getData(true)['data'];
+        self::assertCount(1, $selected);
+        self::assertSame($moved['id'], $selected[0]['id']);
+    }
+
+    public function test_import_reads_all_rows_from_the_inventory_sheet_when_report_is_active(): void
+    {
+        $book = new Spreadsheet;
+        $master = $book->getActiveSheet();
+        $master->setTitle('Master Data');
+        $master->fromArray([
+            ['Item Group', '', 'Item Type'],
+            ['Gold AC', '', 'AC အပိုင်း'],
+        ]);
+
+        $inventory = $book->createSheet();
+        $inventory->setTitle('Gold AC Inventory');
+        $inventory->fromArray([
+            [],
+            ['', '', '', '', '', '', '', 'အထည်ချိန် (Original )'],
+            ['Register Date', 'Item Group', 'Item Type', 'Item Category', 'Item Name', 'Density', 'Density Prefix', 'ကျပ်', 'ပဲ', 'ရွေး', 'Gram', 'Gold Price', 'Purchase Amount', 'Internal Purchase', 'Opening Qty', 'Purchase Qty'],
+            ['2025-05-16', 'Gold AC', 'AC အပိုင်း', 'AC အပိုင်း', 'AC အပိုင်း', 'စံချိန်မီရွှေ (၁၆ပဲရည်)', '16', '', 7, 5.2, '', '', '', 'ဆိုင်အမှတ်-၁', 1, ''],
+            ['2025-05-16', 'Gold AC', 'AC အပိုင်း', 'AC အပိုင်း', 'AC အပိုင်း', 'စံချိန်မီရွှေ (၁၆ပဲရည်)', '16', '', 8, 4.8, '', '', '', 'ဆိုင်အမှတ်-၂', '', 1],
+            ['2025-05-16', 'Gold AC', 'AC အပိုင်း', 'AC အပိုင်း', 'AC အပိုင်း', 'စံချိန်မီရွှေ (၁၆ပဲရည်)', '16', '', 6, 3.5, '', '', '', 'ဆိုင်အမှတ်-၁', '', 1],
+            ['2025-05-16', 'Gold AC', 'AC အပိုင်း', 'AC အပိုင်း', 'AC အပိုင်း', 'စံချိန်မီရွှေ (၁၆ပဲရည်)', '16', '', 9, 2.1, '', '', '', 'ဆိုင်အမှတ်-၂', '', 1],
+        ]);
+
+        $report = $book->createSheet();
+        $report->setTitle('Report');
+        $report->fromArray([
+            ['', 'Branch', 'Opening'],
+            ['', 'ဆိုင်အမှတ်-၁', 0],
+        ]);
+        $book->setActiveSheetIndex(2);
+
+        $path = sys_get_temp_dir().DIRECTORY_SEPARATOR.'gold-ac-workbook-'.Str::uuid().'.xlsx';
+        (new Xlsx($book))->save($path);
+        $file = new UploadedFile($path, '29 Software ( AC Gold Inventory ).xlsx', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', null, true);
+
+        $imported = $this->controller->import(Request::create('/', 'POST', [], [], ['file' => $file]))->getData(true);
+        self::assertSame(4, $imported['data']['imported']);
+        self::assertSame(4, GoldAcInventory::query()->count());
+        self::assertSame(
+            ['ဆိုင်အမှတ်-၁', 'ဆိုင်အမှတ်-၂', 'ဆိုင်အမှတ်-၁', 'ဆိုင်အမှတ်-၂'],
+            GoldAcInventory::query()->orderBy('sort_order')->pluck('internal_purchase')->all(),
+        );
+        self::assertSame(
+            GoldAcInventory::query()->orderBy('sort_order')->pluck('internal_purchase')->all(),
+            GoldAcInventory::query()->orderBy('sort_order')->pluck('branch_name')->all(),
+        );
+    }
+
     /** @param  list<list<mixed>>  $rows */
     private function writeImportSheet(array $rows): string
     {

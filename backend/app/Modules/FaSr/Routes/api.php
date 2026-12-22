@@ -428,6 +428,10 @@ Route::middleware(['auth:sanctum', 'org.context'])->prefix('fa-sr')->group(funct
         ->middleware('permission:fa_sr.gold_stock.view');
     Route::post('gold-ac-inventories/{id}/restore', [GoldAcInventoryController::class, 'restore'])
         ->middleware('permission:fa_sr.gold_stock.delete');
+    Route::post('gold-ac-inventories/bulk-delete-check', [GoldAcInventoryController::class, 'bulkDeleteCheck'])
+        ->middleware('permission:fa_sr.gold_stock.view');
+    Route::post('gold-ac-inventories/bulk-delete', [GoldAcInventoryController::class, 'bulkDestroy'])
+        ->middleware('permission:fa_sr.gold_stock.delete');
 
     Route::prefix('{lookupType}')
         ->whereIn('lookupType', ['transaction-types'])

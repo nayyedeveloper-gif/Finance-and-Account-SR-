@@ -157,6 +157,9 @@ export const emptyItem = (): ItemBlock => ({
   purchase_type: null,
   exchange_action: null,
   exchange_pct: null,
+  sale_change_pct: null,
+  sale_return_pct: null,
+  sale_reason_kind: null,
   // shared generic
   gram: null,
   one_gram_price: null,
@@ -471,32 +474,59 @@ function activeSaleReason(reason: FaSrSaleReason | null | undefined) {
   return reason.normal ?? reason.promotion ?? null;
 }
 
-/**
- * Map the sale invoice's ပစ္စည်းအလဲ / ပစ္စည်းအရောင်း percentages onto
- * ပြန်လဲ / ပြန်ရောင်း, Return/Change %, and Purchase Type.
- */
-export function exchangeFromSaleReason(
-  metal: FaSrPurchaseJewelleryType,
+export interface SaleReasonPercents {
+  kind: "normal" | "promotion" | null;
+  change_pct: number | null;
+  return_pct: number | null;
+}
+
+/** Both ပစ္စည်းအလဲ / ပစ္စည်းအရောင်း values from the linked sale invoice. */
+export function saleReasonPercents(
   reason: FaSrSaleReason | null | undefined,
-  preferred?: string | null,
-): { exchange_action: "ပြန်လဲ" | "ပြန်ရောင်း"; exchange_pct: number | null; purchase_type: string } | null {
+): SaleReasonPercents | null {
   const row = activeSaleReason(reason);
   if (!row) return null;
   const changePct = row.exchange_pct ?? null;
   const returnPct = row.sale_pct ?? null;
   if (changePct == null && returnPct == null) return null;
+  return {
+    kind: reason?.normal?.on ? "normal" : reason?.promotion?.on ? "promotion" : null,
+    change_pct: changePct,
+    return_pct: returnPct,
+  };
+}
 
-  let action: "ပြန်လဲ" | "ပြန်ရောင်း";
-  if (preferred === "ပြန်လဲ" && changePct != null) action = "ပြန်လဲ";
-  else if (preferred === "ပြန်ရောင်း" && returnPct != null) action = "ပြန်ရောင်း";
+/**
+ * Map the sale invoice's ပစ္စည်းအလဲ / ပစ္စည်းအရောင်း percentages onto
+ * ပြန်လဲ / ပြန်ရောင်း, Return/Change %, and Purchase Type.
+ * When both percentages exist, keep both and wait for the staff choice.
+ */
+export function exchangeFromSaleReason(
+  metal: FaSrPurchaseJewelleryType,
+  reason: FaSrSaleReason | null | undefined,
+  preferred?: string | null,
+): {
+  exchange_action: "ပြန်လဲ" | "ပြန်ရောင်း" | null;
+  exchange_pct: number | null;
+  purchase_type: string | null;
+  change_pct: number | null;
+  return_pct: number | null;
+} | null {
+  const percents = saleReasonPercents(reason);
+  if (!percents) return null;
+  const { change_pct: changePct, return_pct: returnPct } = percents;
+
+  let action: "ပြန်လဲ" | "ပြန်ရောင်း" | null = null;
+  if (preferred === "ပြန်လဲ" || preferred === "ပြန်ရောင်း") action = preferred;
   else if (changePct != null && returnPct == null) action = "ပြန်လဲ";
   else if (returnPct != null && changePct == null) action = "ပြန်ရောင်း";
-  else action = preferred === "ပြန်ရောင်း" ? "ပြန်ရောင်း" : "ပြန်လဲ";
 
   return {
     exchange_action: action,
-    exchange_pct: action === "ပြန်လဲ" ? changePct : returnPct,
-    purchase_type: `${metal} ${action === "ပြန်လဲ" ? "Change" : "Return"}`,
+    exchange_pct: action === "ပြန်လဲ" ? changePct : action === "ပြန်ရောင်း" ? returnPct : null,
+    purchase_type: action ? `${metal} ${action === "ပြန်လဲ" ? "Change" : "Return"}` : null,
+    change_pct: changePct,
+    return_pct: returnPct,
   };
 }
 
@@ -537,13 +567,19 @@ export function applyInvoiceLookup(d: PVDraft, inv: FaSrPurchaseInvoiceLookup): 
   }
 
   // Carry this invoice's အကြောင်းအရာ percentages into Return/Change.
+  // Keep both Change and Return values so staff can check them again.
   // If the sale has none, leave % / ပြန်လဲ empty so the previous invoice's
   // Return/Change % does not stay on the form.
   const filled = exchangeFromSaleReason(metal, inv.sale_reason, null);
   if (filled) {
-    item.exchange_action = filled.exchange_action;
-    item.exchange_pct = filled.exchange_pct;
-    item.purchase_type = filled.purchase_type;
+    item.sale_change_pct = filled.change_pct;
+    item.sale_return_pct = filled.return_pct;
+    item.sale_reason_kind = saleReasonPercents(inv.sale_reason)?.kind ?? null;
+    if (filled.exchange_action) {
+      item.exchange_action = filled.exchange_action;
+      item.exchange_pct = filled.exchange_pct;
+      item.purchase_type = filled.purchase_type;
+    }
   }
 
   // အလေးချိန်နှင့်ဈေးနှုန်းတွက်ချက်မှု — shared weight/rate block for all metals.
