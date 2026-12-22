@@ -52,6 +52,7 @@ class FaSrUserController extends Controller
                 $this->shopNumber($u) ?? PHP_INT_MAX,
                 $u->name,
             ])
+            ->values()
             ->map(fn (FaSrUser $u) => $this->serialize($u));
 
         return response()->json([
