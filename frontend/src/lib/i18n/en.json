@@ -884,6 +884,7 @@
         "badgeSold": "Sold",
         "badgeTransferredOut": "Transferred Out",
         "invSearchPh": "Item code \/ name \/ category \/ smith \/ branch",
+        "acNkInvSearchPh": "Item code \/ name \/ category \/ group \/ type \/ branch",
         "adjSearchPh": "Item code \/ Repair invoice \/ Item category \/ Remark",
         "requiredHint": "Fill fields marked * to save.",
         "hintItemCodeUnique": "Must be unique — enter a new code.",

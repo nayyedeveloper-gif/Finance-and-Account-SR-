@@ -590,9 +590,7 @@ export function PlatinumInventoryWorkbench() {
   const [draftSearch, setDraftSearch] = useState("");
   const [search, setSearch] = useState("");
   const [branchKey, setBranchKey] = useState(() => lockedBranchId ?? ALL_BRANCHES);
-  const [stockView, setStockView] = useState<"all" | "in_stock" | "sold_out" | "transferred" | "transferred_out" | "deleted">(
-    () => (lockedBranchId ? "in_stock" : "all"),
-  );
+  const [stockView, setStockView] = useState<"all" | "in_stock" | "sold_out" | "transferred" | "transferred_out" | "deleted">("in_stock");
   const [lookingUp, setLookingUp] = useState<string | null>(null);
   const [viewRow, setViewRow] = useState<DraftRow | null>(null);
   const [editRow, setEditRow] = useState<DraftRow | null>(null);
@@ -806,7 +804,7 @@ export function PlatinumInventoryWorkbench() {
     });
   };
 
-  const defaultStockView = activeBranch || isBranchLocked ? "in_stock" : "all";
+  const defaultStockView = "in_stock";
   const filtersActive =
     draftSearch.trim() !== "" ||
     (!isBranchLocked && branchKey !== ALL_BRANCHES) ||
@@ -815,7 +813,7 @@ export function PlatinumInventoryWorkbench() {
     setDraftSearch("");
     setSearch("");
     setBranchKey(lockedBranchId ?? ALL_BRANCHES);
-    setStockView(lockedBranchId ? "in_stock" : "all");
+    setStockView("in_stock");
   };
 
   // Debounced instant search.

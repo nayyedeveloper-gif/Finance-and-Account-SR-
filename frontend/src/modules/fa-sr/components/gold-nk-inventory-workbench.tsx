@@ -419,9 +419,7 @@ export function GoldNkInventoryWorkbench() {
   const [draftSearch, setDraftSearch] = useState("");
   const [search, setSearch] = useState("");
   const [branchId, setBranchId] = useState(lockedBranchId ?? "");
-  const [stockView, setStockView] = useState<"all" | "in_stock" | "sold_out" | "transferred" | "transferred_out" | "deleted">(
-    () => (lockedBranchId ? "in_stock" : "all"),
-  );
+  const [stockView, setStockView] = useState<"all" | "in_stock" | "sold_out" | "transferred" | "transferred_out" | "deleted">("in_stock");
   const { data, loading, initialLoading, refetch } = useFaSrGoldNkInventories({
     search: search || undefined,
     branchId: (isBranchLocked ? lockedBranchId : branchId) || undefined,
@@ -597,7 +595,7 @@ export function GoldNkInventoryWorkbench() {
     });
   };
 
-  const defaultStockView = branchId || isBranchLocked ? "in_stock" : "all";
+  const defaultStockView = "in_stock";
   const filtersActive =
     draftSearch.trim() !== "" ||
     (!isBranchLocked && branchId !== "") ||
@@ -606,7 +604,7 @@ export function GoldNkInventoryWorkbench() {
     setDraftSearch("");
     setSearch("");
     setBranchId(lockedBranchId ?? "");
-    setStockView(lockedBranchId ? "in_stock" : "all");
+    setStockView("in_stock");
   };
 
   useEffect(() => {
@@ -1000,8 +998,8 @@ export function GoldNkInventoryWorkbench() {
       />
 
       <FilterBar>
-        <FilterField label={t("common.search")}>
-          <Input value={draftSearch} onChange={(e) => setDraftSearch(e.target.value)} placeholder={t("common.search")} />
+        <FilterField label={t("common.search")} className="sm:col-span-2 lg:col-span-2">
+          <Input value={draftSearch} onChange={(e) => setDraftSearch(e.target.value)} placeholder={t("faSr.acNkInvSearchPh")} />
         </FilterField>
         {!isBranchLocked ? (
           <FilterField label={t("faSr.branch")}>
