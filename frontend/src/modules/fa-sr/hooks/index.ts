@@ -67,6 +67,11 @@ import type {
   FaSrGoldAcInventoryInput,
   FaSrGoldAcStockTransfer,
   FaSrGoldAcReportPayload,
+  FaSrGoldNkInventory,
+  FaSrGoldNkInventoryInput,
+  FaSrGoldNkStockTransfer,
+  FaSrGoldNkReportPayload,
+  FaSrGoldNkRangeReportPayload,
   FaSrJewelleryType,
   FaSrPurchaseJewelleryType,
   FaSrEmployeeLookup,
@@ -714,7 +719,7 @@ export interface FaSrInventoryDeleteCheck {
 }
 
 export async function fetchFaSrInventoryDeleteCheck(
-  metal: 'diamond' | 'platinum' | 'gold' | 'gold-ac',
+  metal: 'diamond' | 'platinum' | 'gold' | 'gold-ac' | 'gold-nk',
   id: string,
 ): Promise<FaSrInventoryDeleteCheck> {
   const res = await api.get<FaSrInventoryDeleteCheck>(
@@ -737,7 +742,7 @@ export interface FaSrInventoryBulkDeleteResult {
 }
 
 export async function fetchFaSrInventoryBulkDeleteCheck(
-  metal: 'diamond' | 'platinum' | 'gold' | 'gold-ac',
+  metal: 'diamond' | 'platinum' | 'gold' | 'gold-ac' | 'gold-nk',
   ids: string[],
 ): Promise<FaSrInventoryBulkCheckItem[]> {
   const res = await api.post<{ items: FaSrInventoryBulkCheckItem[] }>(
@@ -748,7 +753,7 @@ export async function fetchFaSrInventoryBulkDeleteCheck(
 }
 
 export async function bulkDeleteFaSrInventories(
-  metal: 'diamond' | 'platinum' | 'gold' | 'gold-ac',
+  metal: 'diamond' | 'platinum' | 'gold' | 'gold-ac' | 'gold-nk',
   ids: string[],
   force = false,
 ): Promise<FaSrInventoryBulkDeleteResult | null> {
@@ -770,7 +775,7 @@ export interface FaSrInventoryBulkPurgeResult {
 
 /** Quiet per-row restore — bulk restore loops this without per-row toasts. */
 export async function restoreFaSrInventory(
-  metal: 'diamond' | 'platinum' | 'gold' | 'gold-ac',
+  metal: 'diamond' | 'platinum' | 'gold' | 'gold-ac' | 'gold-nk',
   id: string,
 ): Promise<boolean> {
   try {
@@ -783,7 +788,7 @@ export async function restoreFaSrInventory(
 }
 
 export async function permanentlyDeleteFaSrInventory(
-  metal: 'diamond' | 'platinum' | 'gold' | 'gold-ac',
+  metal: 'diamond' | 'platinum' | 'gold' | 'gold-ac' | 'gold-nk',
   id: string,
 ): Promise<boolean> {
   try {
@@ -796,7 +801,7 @@ export async function permanentlyDeleteFaSrInventory(
 }
 
 export async function bulkPermanentDeleteFaSrInventories(
-  metal: 'diamond' | 'platinum' | 'gold' | 'gold-ac',
+  metal: 'diamond' | 'platinum' | 'gold' | 'gold-ac' | 'gold-nk',
   ids: string[],
 ): Promise<FaSrInventoryBulkPurgeResult | null> {
   try {
@@ -1329,6 +1334,15 @@ export async function getGoldInventoryMovements(id: string): Promise<FaSrStockMo
 export async function getGoldAcInventoryMovements(id: string): Promise<FaSrStockMovement[]> {
   try {
     const res = await api.get<FaSrStockMovement[]>(`/fa-sr/gold-ac-inventories/${id}/movements`);
+    return res.data ?? [];
+  } catch {
+    return [];
+  }
+}
+
+export async function getGoldNkInventoryMovements(id: string): Promise<FaSrStockMovement[]> {
+  try {
+    const res = await api.get<FaSrStockMovement[]>(`/fa-sr/gold-nk-inventories/${id}/movements`);
     return res.data ?? [];
   } catch {
     return [];
@@ -2363,6 +2377,125 @@ export function useFaSrGoldAcReport(filters: FaSrReportFilters = {}) {
   const enabled = filters.enabled !== false;
   return useApi<FaSrGoldAcReportPayload>(
     enabled ? `/fa-sr/reports/gold-ac${query ? `?${query}` : ""}` : null,
+  );
+}
+
+export function useFaSrGoldNkInventories(
+  params: {
+    search?: string;
+    branch?: string;
+    branchId?: string;
+    stockView?: "all" | "in_stock" | "sold_out" | "transferred" | "transferred_out" | "deleted";
+  } = {},
+) {
+  const qs = new URLSearchParams();
+  if (params.search) qs.set("search", params.search);
+  if (params.branch) qs.set("branch", params.branch);
+  if (params.branchId) qs.set("branch_id", params.branchId);
+  if (params.stockView && params.stockView !== "in_stock") {
+    qs.set("stock_view", params.stockView);
+  }
+  const query = qs.toString();
+
+  return useApi<FaSrGoldNkInventory[]>(
+    `/fa-sr/gold-nk-inventories${query ? `?${query}` : ""}`,
+  );
+}
+
+export function useFaSrGoldNkInventoryMutations() {
+  const { mutate, loading } = useApiMutation();
+
+  const createInventory = (input: Partial<FaSrGoldNkInventoryInput>) =>
+    mutate<FaSrGoldNkInventory>("/fa-sr/gold-nk-inventories", "POST", input, "");
+
+  const transferInventory = (id: string, input: FaSrInventoryTransferInput) =>
+    mutate<{ source: FaSrGoldNkInventory; target: FaSrGoldNkInventory; transfer_group: string }>(
+      `/fa-sr/gold-nk-inventories/${id}/transfer`,
+      "POST",
+      input,
+      "Item transferred",
+    );
+
+  const sellInventory = (id: string, input: FaSrInventorySaleInput) =>
+    mutate<FaSrGoldNkInventory>(
+      `/fa-sr/gold-nk-inventories/${id}/sell`,
+      "POST",
+      input,
+      "Item marked as sold/out",
+    );
+
+  const updateInventory = (id: string, input: Partial<FaSrGoldNkInventoryInput>) =>
+    mutate<FaSrGoldNkInventory>(`/fa-sr/gold-nk-inventories/${id}`, "PUT", input, "");
+
+  const deleteInventory = (id: string) =>
+    mutate<void>(`/fa-sr/gold-nk-inventories/${id}`, "DELETE", undefined, "Row deleted");
+
+  const restoreInventory = (id: string) =>
+    mutate<FaSrGoldNkInventory>(`/fa-sr/gold-nk-inventories/${id}/restore`, "POST", undefined, "Row restored");
+
+  return { createInventory, transferInventory, sellInventory, updateInventory, deleteInventory, restoreInventory, loading };
+}
+
+export function useFaSrGoldNkInventoryImportExport() {
+  const { downloadTemplate, exportFile, importFile, preflightImport, busy } = useMasterFileIo(
+    "/fa-sr/gold-nk-inventories",
+    "gold-nk-inventory",
+  );
+
+  return {
+    downloadTemplate,
+    exportInventories: exportFile,
+    importInventories: importFile,
+    preflightImport,
+    busy,
+  };
+}
+
+export function useFaSrGoldNkStockTransfers(
+  params: {
+    search?: string;
+    branch?: string;
+    from_branch?: string;
+    to_branch?: string;
+    direction?: "all" | "out" | "in";
+    from_date?: string;
+    to_date?: string;
+  } = {},
+) {
+  const qs = new URLSearchParams();
+  if (params.search) qs.set("search", params.search);
+  if (params.branch) qs.set("branch", params.branch);
+  if (params.from_branch) qs.set("from_branch", params.from_branch);
+  if (params.to_branch) qs.set("to_branch", params.to_branch);
+  if (params.direction && params.direction !== "all") qs.set("direction", params.direction);
+  if (params.from_date) qs.set("from_date", params.from_date);
+  if (params.to_date) qs.set("to_date", params.to_date);
+  const query = qs.toString();
+
+  return useApi<FaSrGoldNkStockTransfer[]>(
+    `/fa-sr/gold-nk-stock-transfers${query ? `?${query}` : ""}`,
+  );
+}
+
+export function useFaSrGoldNkReport(filters: FaSrReportFilters = {}) {
+  const qs = new URLSearchParams();
+  if (filters.branchId) qs.set("branch_id", filters.branchId);
+  appendReportDateParams(qs, filters);
+  const query = qs.toString();
+  const enabled = filters.enabled !== false;
+  return useApi<FaSrGoldNkReportPayload>(
+    enabled ? `/fa-sr/reports/gold-nk${query ? `?${query}` : ""}` : null,
+  );
+}
+
+export function useFaSrGoldNkRangeReport(filters: FaSrReportFilters = {}) {
+  const qs = new URLSearchParams();
+  if (filters.branchId) qs.set("branch_id", filters.branchId);
+  appendReportDateParams(qs, filters);
+  const query = qs.toString();
+  const enabled = filters.enabled !== false;
+  return useApi<FaSrGoldNkRangeReportPayload>(
+    enabled ? `/fa-sr/reports/gold-nk/1${query ? `?${query}` : ""}` : null,
   );
 }
 

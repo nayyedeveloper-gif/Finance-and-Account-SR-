@@ -89,6 +89,7 @@ class FaSrServiceProvider extends ModuleServiceProvider
                 Commands\ImportGoldStockCommand::class,
                 Commands\ImportGoldShanShanStockCommand::class,
                 Commands\ImportGoldAcStockCommand::class,
+                Commands\ImportGoldNkStockCommand::class,
             ]);
         }
 

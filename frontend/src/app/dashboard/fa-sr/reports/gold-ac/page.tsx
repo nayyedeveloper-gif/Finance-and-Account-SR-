@@ -1,7 +1,5 @@
-"use client";
-
-import { GoldAcReportWorkbench } from "@/modules/fa-sr/components/gold-ac-report-workbench";
+import { redirect } from "next/navigation";
 
 export default function FaSrGoldAcReportPage() {
-  return <GoldAcReportWorkbench />;
+  redirect("/dashboard/fa-sr/reports?metal=AC%20Gold");
 }

@@ -2135,6 +2135,83 @@ export interface FaSrGoldAcReportPayload {
   };
 }
 
+export interface FaSrGoldNkInventory {
+  id: string;
+  organization_id: string;
+  sort_order: number;
+  register_date?: string | null;
+  goldsmith_date?: string | null;
+  item_code?: string | null;
+  item_group?: string | null;
+  item_group_id?: string | null;
+  item_type?: string | null;
+  item_type_id?: string | null;
+  item_category?: string | null;
+  item_category_id?: string | null;
+  item_name?: string | null;
+  density?: string | null;
+  density_id?: string | null;
+  density_prefix?: string | null;
+  production_type?: string | null;
+  production_type_id?: string | null;
+  smith_name?: string | null;
+  smith_id?: string | null;
+  every_long_string_ring?: string | null;
+  original_k?: number | null;
+  original_p?: number | null;
+  original_y?: number | null;
+  original_gram?: number | null;
+  pan_theim_fee?: number | null;
+  let_khar_fee?: number | null;
+  let_lee_fee?: number | null;
+  gold_price?: number | null;
+  purchase_amount?: number | null;
+  internal_purchase?: string | null;
+  branch_id?: string | null;
+  branch_name?: string | null;
+  opening_qty?: number | null;
+  purchase_qty?: number | null;
+  out_of_date?: string | null;
+  out_qty?: number | null;
+  out_type?: string | null;
+  closing_qty?: number | null;
+  closing_gram?: number | null;
+  created_at?: string;
+  updated_at?: string;
+  deleted_at?: string | null;
+}
+
+export type FaSrGoldNkInventoryInput = Omit<
+  FaSrGoldNkInventory,
+  | "id"
+  | "organization_id"
+  | "original_gram"
+  | "closing_qty"
+  | "closing_gram"
+  | "created_at"
+  | "updated_at"
+>;
+
+export type FaSrGoldNkStockTransfer = FaSrGoldAcStockTransfer;
+
+export type FaSrGoldNkMeasure = FaSrGoldAcMeasure;
+
+export interface FaSrGoldNkReportRow extends FaSrGoldAcReportRow {
+  category?: string;
+}
+
+export type FaSrGoldNkReportPayload = FaSrGoldAcReportPayload;
+
+export interface FaSrGoldNkRangeReportPayload {
+  meta: FaSrReportMeta & { title?: string; branch_label?: string };
+  data: {
+    title: string;
+    tiers: string[];
+    rows: Array<{ category: string; buckets: number[]; total_qty: number }>;
+    grand_total: { buckets: number[]; total_qty: number };
+  };
+}
+
 
 export interface FaSrUser {
   id: string;

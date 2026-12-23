@@ -617,6 +617,11 @@
         "goldAcInventoryDesc": "ဆိုင်အလိုက် AC ရွှေစတော့၊ ကျပ်/ပဲ/ရွေး။ AC ရွှေတွင် Adjustment မရှိပါ။",
         "goldAcInventoryEditDesc": "ရက်စွဲ၊ ပစ္စည်း၊ အလေးချိန်၊ ဈေးနှုန်း၊ ဆိုင်နှင့် အရေအတွက် ပြင်ရန်။",
         "goldAcStockTransferHistoryTitle": "AC ရွှေစတော့ လွှဲပြောင်းမှတ်တမ်း",
+        "goldNkInventoryTitle": "Shan Shan NK ရွှေ Inventory",
+        "goldNkInventoryDesc": "Shan Shan NK ရွှေစတော့ကို ဆိုင်အလိုက် K/P/Y အလေးချိန်ဖြင့် မှတ်တမ်းတင်သည်။",
+        "goldNkInventoryEditDesc": "ရက်စွဲ၊ ပစ္စည်း၊ အလေးချိန်၊ ဈေးနှုန်း၊ ဆိုင်နှင့် စတော့အရေအတွက်ကို ပြင်သည်။",
+        "goldNkStockTransferHistoryTitle": "Shan Shan NK ရွှေစတော့ လွှဲပြောင်းမှတ်တမ်း",
+        "goldNkStockTransferHistoryDesc": "Shan Shan NK ရွှေစတော့ ဆိုင်အချင်းချင်း လွှဲပြောင်းမှု",
         "goldAcStockTransferHistoryDesc": "ဆိုင်အချင်းချင်း AC ရွှေစတော့ လွှဲပြောင်းမှုများ — ရက်စွဲ၊ ပစ္စည်းနှင့် ကိုးကားချက်",
         "h": {
             "1 Gram Price": "၁ ဂရမ် ဈေးနှုန်း",

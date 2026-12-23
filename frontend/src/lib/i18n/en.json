@@ -616,6 +616,11 @@
         "goldAcInventoryEditDesc": "Update dates, item, weights, prices, branch, and stock quantities.",
         "goldAcStockTransferHistoryTitle": "AC Gold Stock Transfer History",
         "goldAcStockTransferHistoryDesc": "Branch-to-branch AC Gold stock transfers with date, item, and reference",
+        "goldNkInventoryTitle": "Shan Shan NK Gold Inventory",
+        "goldNkInventoryDesc": "Track Shan Shan NK Gold stock by branch with K/P/Y weights. Shan Shan NK Gold has no adjustments.",
+        "goldNkInventoryEditDesc": "Update dates, item, weights, prices, branch, and stock quantities.",
+        "goldNkStockTransferHistoryTitle": "Shan Shan NK Gold Stock Transfer History",
+        "goldNkStockTransferHistoryDesc": "Branch-to-branch Shan Shan NK Gold stock transfers with date, item, and reference",
         "h": {
             "1 Gram Price": "1 Gram Price",
             "Adjustment": "Adjustment",

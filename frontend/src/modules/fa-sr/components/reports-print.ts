@@ -376,6 +376,18 @@ export function printGoldReport(
 }
 
 /** Opens a print window for the Daily Gold AC Stock Quantity Movement & Balance Report. */
+/** Opens a print window for the Shan Shan NK movement report. */
+export function printGoldNkReport(payload: FaSrGoldAcReportPayload): void {
+  const { meta, data } = payload;
+  const table = goldAcTable(payload).replace(">Branch<", ">Item Category<");
+  const content =
+    head(meta, data.title || "Daily Shan Shan NK Stock Quantity Movement & Balance Report")
+    + table
+    + signatures(["Prepared By", "Checked By", "Reviewed By"]);
+  openPrint(meta, content, "@page { size: A4 landscape; } table { font-size: 9px; } th, td { padding: 2px 3px; }");
+}
+
+/** Opens a print window for the Daily Gold AC Stock Quantity Movement & Balance Report. */
 export function printGoldAcReport(payload: FaSrGoldAcReportPayload): void {
   const { meta, data } = payload;
   const content =

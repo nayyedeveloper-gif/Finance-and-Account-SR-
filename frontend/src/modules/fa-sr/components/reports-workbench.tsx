@@ -59,6 +59,8 @@ import { FilterBar, FilterField } from "@/components/layout/filter-bar";
 import { PageHeader } from "@/components/layout/page-header";
 import { KpiCard, KpiGrid } from "@/components/layout/kpi-grid";
 import { jewelleryConfig } from "@/modules/fa-sr/jewellery-type-config";
+import { GoldAcReportWorkbench } from "@/modules/fa-sr/components/gold-ac-report-workbench";
+import { GoldNkReportWorkbench } from "@/modules/fa-sr/components/gold-nk-report-workbench";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import {
   Table,
@@ -74,7 +76,7 @@ import { cn } from "@/lib/utils";
 /*  Static Excel labels (no EN/MM switching)                          */
 /* ---------------------------------------------------------------- */
 
-const METAL_TABS = ["Diamond", "Platinum", "Gold"] as const;
+const METAL_TABS = ["Diamond", "Platinum", "Gold", "AC Gold", "Shan Shan NK"] as const;
 type MetalTab = (typeof METAL_TABS)[number];
 
 const REPORT_TABS: Array<{ no: 1 | 2 | 3; label: string }> = [
@@ -969,7 +971,7 @@ export function ReportsWorkbench() {
 
   const [metal, setMetal] = useState<MetalTab>(() => {
     const m = searchParams.get("metal");
-    return m === "Platinum" || m === "Gold" || m === "Diamond" ? m : "Diamond";
+    return m === "Platinum" || m === "Gold" || m === "Diamond" || m === "AC Gold" || m === "Shan Shan NK" ? m : "Diamond";
   });
   const [report, setReport] = useState<1 | 2 | 3>(() => {
     const n = Number(searchParams.get("report"));
@@ -1043,6 +1045,8 @@ export function ReportsWorkbench() {
   const isDiamond = metal === "Diamond";
   const isPlatinum = metal === "Platinum";
   const isGold = metal === "Gold";
+  const isAcGold = metal === "AC Gold";
+  const isGoldNk = metal === "Shan Shan NK";
   const isLiveMetal = isDiamond || isPlatinum || isGold;
   const editableUnitRate =
     report === 3 && jewelleryConfig(metal)?.hasEditableUnitRate === true;
@@ -1172,6 +1176,31 @@ export function ReportsWorkbench() {
     }
     printDiamondReport(report, payload as FaSrDiamondReportPayload, section ? { section } : undefined);
   };
+
+  if (isAcGold || isGoldNk) {
+    return (
+      <div className="space-y-4 p-6">
+        <PillTabs
+          tabs={METAL_TABS.map((m) => ({ key: m as MetalTab, label: m }))}
+          active={metal}
+          onChange={setMetal}
+        />
+        <PillTabs
+          tabs={
+            isAcGold
+              ? [{ key: 1 as 1 | 2 | 3, label: "Report" }]
+              : [
+                  { key: 1 as 1 | 2 | 3, label: "Report" },
+                  { key: 2 as 1 | 2 | 3, label: "Report-1" },
+                ]
+          }
+          active={isAcGold ? 1 : report === 2 ? 2 : 1}
+          onChange={setReport}
+        />
+        {isAcGold ? <GoldAcReportWorkbench /> : <GoldNkReportWorkbench report={report === 2 ? 2 : 1} />}
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-4 p-6">

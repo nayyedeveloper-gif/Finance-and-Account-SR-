@@ -276,14 +276,6 @@ export const navItems: NavItem[] = [
         i18nKey: "nav.reports",
       },
       {
-        label: "AC Gold Report",
-        href: "/dashboard/fa-sr/reports/gold-ac",
-        icon: BarChart3,
-        module: "fa_sr",
-        section: "reports",
-        i18nKey: "nav.faSrGoldAcReport",
-      },
-      {
         label: "User Management",
         href: "/dashboard/fa-sr/users",
         icon: Users,

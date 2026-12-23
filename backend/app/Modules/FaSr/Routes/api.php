@@ -18,6 +18,9 @@ use App\Modules\FaSr\Controllers\GoldAdjustmentController;
 use App\Modules\FaSr\Controllers\GoldAcInventoryController;
 use App\Modules\FaSr\Controllers\GoldAcReportController;
 use App\Modules\FaSr\Controllers\GoldAcStockTransferController;
+use App\Modules\FaSr\Controllers\GoldNkInventoryController;
+use App\Modules\FaSr\Controllers\GoldNkReportController;
+use App\Modules\FaSr\Controllers\GoldNkStockTransferController;
 use App\Modules\FaSr\Controllers\GoldInventoryController;
 use App\Modules\FaSr\Controllers\GoldReportController;
 use App\Modules\FaSr\Controllers\GoldStockTransferController;
@@ -435,6 +438,42 @@ Route::middleware(['auth:sanctum', 'org.context'])->prefix('fa-sr')->group(funct
     Route::post('gold-ac-inventories/bulk-delete', [GoldAcInventoryController::class, 'bulkDestroy'])
         ->middleware('permission:fa_sr.gold_stock.delete');
 
+    Route::get('gold-nk-stock-transfers', [GoldNkStockTransferController::class, 'index'])
+        ->middleware('permission:fa_sr.gold_stock.view');
+    Route::get('gold-nk-stock-transfers/export', [GoldNkStockTransferController::class, 'export'])
+        ->middleware('permission:fa_sr.gold_stock.view');
+
+    Route::get('gold-nk-inventories', [GoldNkInventoryController::class, 'index'])
+        ->middleware('permission:fa_sr.gold_stock.view');
+    Route::get('gold-nk-inventories/export', [GoldNkInventoryController::class, 'export'])
+        ->middleware('permission:fa_sr.gold_stock.view');
+    Route::get('gold-nk-inventories/template', [GoldNkInventoryController::class, 'template'])
+        ->middleware('permission:fa_sr.gold_stock.view');
+    Route::post('gold-nk-inventories/import', [GoldNkInventoryController::class, 'import'])
+        ->middleware('permission:fa_sr.gold_stock.create');
+    Route::post('gold-nk-inventories/import/preflight', [GoldNkInventoryController::class, 'preflightImport'])
+        ->middleware('permission:fa_sr.gold_stock.create');
+    Route::post('gold-nk-inventories/{id}/transfer', [GoldNkInventoryController::class, 'transfer'])
+        ->middleware('permission:fa_sr.gold_stock.update');
+    Route::post('gold-nk-inventories/{id}/sell', [GoldNkInventoryController::class, 'sell'])
+        ->middleware('permission:fa_sr.gold_stock.update');
+    Route::get('gold-nk-inventories/{id}/movements', [GoldNkInventoryController::class, 'movements'])
+        ->middleware('permission:fa_sr.gold_stock.view');
+    Route::post('gold-nk-inventories', [GoldNkInventoryController::class, 'store'])
+        ->middleware('permission:fa_sr.gold_stock.create');
+    Route::put('gold-nk-inventories/{id}', [GoldNkInventoryController::class, 'update'])
+        ->middleware('permission:fa_sr.gold_stock.update');
+    Route::delete('gold-nk-inventories/{id}', [GoldNkInventoryController::class, 'destroy'])
+        ->middleware('permission:fa_sr.gold_stock.delete');
+    Route::get('gold-nk-inventories/{id}/delete-check', [GoldNkInventoryController::class, 'deleteCheck'])
+        ->middleware('permission:fa_sr.gold_stock.view');
+    Route::post('gold-nk-inventories/{id}/restore', [GoldNkInventoryController::class, 'restore'])
+        ->middleware('permission:fa_sr.gold_stock.delete');
+    Route::post('gold-nk-inventories/bulk-delete-check', [GoldNkInventoryController::class, 'bulkDeleteCheck'])
+        ->middleware('permission:fa_sr.gold_stock.view');
+    Route::post('gold-nk-inventories/bulk-delete', [GoldNkInventoryController::class, 'bulkDestroy'])
+        ->middleware('permission:fa_sr.gold_stock.delete');
+
     Route::prefix('{lookupType}')
         ->whereIn('lookupType', ['transaction-types'])
         ->group(function () {
@@ -637,6 +676,14 @@ Route::middleware(['auth:sanctum', 'org.context'])->prefix('fa-sr')->group(funct
         Route::get('/gold-ac', [GoldAcReportController::class, 'show'])
             ->middleware('permission:fa_sr.reports.view');
         Route::get('/gold-ac/export', [GoldAcReportController::class, 'export'])
+            ->middleware('permission:fa_sr.reports.view');
+        Route::get('/gold-nk', [GoldNkReportController::class, 'show'])
+            ->middleware('permission:fa_sr.reports.view');
+        Route::get('/gold-nk/export', [GoldNkReportController::class, 'export'])
+            ->middleware('permission:fa_sr.reports.view');
+        Route::get('/gold-nk/1', [GoldNkReportController::class, 'range'])
+            ->middleware('permission:fa_sr.reports.view');
+        Route::get('/gold-nk/1/export', [GoldNkReportController::class, 'exportRange'])
             ->middleware('permission:fa_sr.reports.view');
     });
 
