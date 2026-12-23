@@ -1,7 +1,5 @@
-"use client";
-
-import { DiamondInventoryWorkbench } from "@/modules/fa-sr/components/diamond-inventory-workbench";
+import { redirect } from "next/navigation";
 
 export default function FaSrDiamondInventoryPage() {
-  return <DiamondInventoryWorkbench />;
+  redirect("/dashboard/fa-sr/stock?metal=diamond");
 }

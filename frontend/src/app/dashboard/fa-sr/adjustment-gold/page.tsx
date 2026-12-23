@@ -1,7 +1,5 @@
-"use client";
-
-import { GoldAdjustmentWorkbench } from "@/modules/fa-sr/components/gold-adjustment-workbench";
+import { redirect } from "next/navigation";
 
 export default function FaSrGoldAdjustmentPage() {
-  return <GoldAdjustmentWorkbench />;
+  redirect("/dashboard/fa-sr/adjustment?metal=gold");
 }

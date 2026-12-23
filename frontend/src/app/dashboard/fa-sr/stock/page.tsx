@@ -1,5 +1,12 @@
-import { redirect } from "next/navigation";
+"use client";
 
-export default function FaSrStockIndexPage() {
-  redirect("/dashboard/fa-sr/stock/diamond");
+import { Suspense } from "react";
+import { StockInventoryHub } from "@/modules/fa-sr/components/jewellery-stock-hub";
+
+export default function FaSrStockPage() {
+  return (
+    <Suspense fallback={null}>
+      <StockInventoryHub />
+    </Suspense>
+  );
 }

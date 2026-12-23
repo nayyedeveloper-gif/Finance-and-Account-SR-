@@ -36,19 +36,19 @@ const CARDS: Array<{
     icon: Calculator,
   },
   {
-    href: "/dashboard/fa-sr/adjustment",
+    href: "/dashboard/fa-sr/adjustment?metal=diamond",
     titleKey: "nav.faSrAdjustment",
     descKey: "faSr.adjustmentDesc",
     icon: Calculator,
   },
   {
-    href: "/dashboard/fa-sr/stock/diamond",
+    href: "/dashboard/fa-sr/stock?metal=diamond",
     titleKey: "faSr.stockInventory",
     descKey: "faSr.diamondInventoryDesc",
     icon: Package,
   },
   {
-    href: "/dashboard/fa-sr/transfer-history/diamond",
+    href: "/dashboard/fa-sr/transfer-history?metal=diamond",
     titleKey: "nav.faSrTransferHistory",
     descKey: "faSr.diamondStockTransferHistoryDesc",
     icon: ArrowRightLeft,

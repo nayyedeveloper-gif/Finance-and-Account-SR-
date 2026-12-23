@@ -36,7 +36,7 @@ import { useInventoryBranchScope } from "@/modules/fa-sr/use-inventory-branch-sc
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 
-const ADJUSTMENT_LIST_PATH = "/dashboard/fa-sr/adjustment-gold";
+const ADJUSTMENT_LIST_PATH = "/dashboard/fa-sr/adjustment?metal=gold";
 
 function FormulaCell({
   value,

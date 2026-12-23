@@ -1,7 +1,5 @@
-"use client";
-
-import { PlatinumAdjustmentWorkbench } from "@/modules/fa-sr/components/platinum-adjustment-workbench";
+import { redirect } from "next/navigation";
 
 export default function FaSrPlatinumAdjustmentPage() {
-  return <PlatinumAdjustmentWorkbench />;
+  redirect("/dashboard/fa-sr/adjustment?metal=platinum");
 }

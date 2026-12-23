@@ -1,7 +1,5 @@
-"use client";
-
-import { DiamondAdjustmentWorkbench } from "@/modules/fa-sr/components/diamond-adjustment-workbench";
+import { redirect } from "next/navigation";
 
 export default function FaSrDiamondAdjustmentPage() {
-  return <DiamondAdjustmentWorkbench />;
+  redirect("/dashboard/fa-sr/adjustment?metal=diamond");
 }

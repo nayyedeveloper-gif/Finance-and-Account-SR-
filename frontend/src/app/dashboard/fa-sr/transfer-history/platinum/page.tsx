@@ -1,7 +1,5 @@
-"use client";
-
-import { PlatinumTransferHistoryWorkbench } from "@/modules/fa-sr/components/platinum-transfer-history-workbench";
+import { redirect } from "next/navigation";
 
 export default function FaSrPlatinumStockTransferHistoryPage() {
-  return <PlatinumTransferHistoryWorkbench />;
+  redirect("/dashboard/fa-sr/transfer-history?metal=platinum");
 }

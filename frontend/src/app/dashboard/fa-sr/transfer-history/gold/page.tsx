@@ -1,7 +1,5 @@
-"use client";
-
-import { GoldTransferHistoryWorkbench } from "@/modules/fa-sr/components/gold-transfer-history-workbench";
+import { redirect } from "next/navigation";
 
 export default function FaSrGoldStockTransferHistoryPage() {
-  return <GoldTransferHistoryWorkbench />;
+  redirect("/dashboard/fa-sr/transfer-history?metal=gold");
 }

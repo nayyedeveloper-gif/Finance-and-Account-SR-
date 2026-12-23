@@ -1,5 +1,12 @@
-import { redirect } from "next/navigation";
+"use client";
+
+import { Suspense } from "react";
+import { AdjustmentHub } from "@/modules/fa-sr/components/jewellery-adjustment-hub";
 
 export default function FaSrAdjustmentIndexPage() {
-  redirect("/dashboard/fa-sr/adjustment-diamond");
+  return (
+    <Suspense fallback={null}>
+      <AdjustmentHub />
+    </Suspense>
+  );
 }

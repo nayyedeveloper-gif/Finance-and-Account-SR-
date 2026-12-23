@@ -1,7 +1,5 @@
-"use client";
-
-import { GoldAcInventoryWorkbench } from "@/modules/fa-sr/components/gold-ac-inventory-workbench";
+import { redirect } from "next/navigation";
 
 export default function FaSrGoldAcStockPage() {
-  return <GoldAcInventoryWorkbench />;
+  redirect("/dashboard/fa-sr/stock?metal=gold-ac");
 }

@@ -151,6 +151,15 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
   const isPathMatch = (href: string): boolean => {
     const path = href.split("?")[0];
     if (pathname === path) return true;
+    // Adjustment list lives at /adjustment, while new/view/edit stay on the
+    // metal-specific form routes.
+    if (path === "/dashboard/fa-sr/adjustment") {
+      return (
+        pathname.startsWith("/dashboard/fa-sr/adjustment-diamond") ||
+        pathname.startsWith("/dashboard/fa-sr/adjustment-platinum") ||
+        pathname.startsWith("/dashboard/fa-sr/adjustment-gold")
+      );
+    }
     // Prefix match only for links deeper than a module root (/dashboard/x)
     // so "module overview" links aren't active on every sub-page.
     return path.split("/").filter(Boolean).length > 2 && pathname.startsWith(path + "/");

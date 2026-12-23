@@ -154,29 +154,6 @@ export const navItems: NavItem[] = [
         icon: Calculator,
         module: "fa_sr",
         i18nKey: "nav.faSrAdjustment",
-        children: [
-          {
-            label: "Adjustment for Diamond",
-            href: "/dashboard/fa-sr/adjustment-diamond",
-            icon: Calculator,
-            module: "fa_sr",
-            i18nKey: "nav.faSrDiamondAdjustment",
-          },
-          {
-            label: "Adjustment for Platinum",
-            href: "/dashboard/fa-sr/adjustment-platinum",
-            icon: Calculator,
-            module: "fa_sr",
-            i18nKey: "nav.faSrPlatinumAdjustment",
-          },
-          {
-            label: "Adjustment for Gold",
-            href: "/dashboard/fa-sr/adjustment-gold",
-            icon: Calculator,
-            module: "fa_sr",
-            i18nKey: "nav.faSrGoldAdjustment",
-          },
-        ],
       },
       {
         label: "Stock Inventory",
@@ -184,36 +161,6 @@ export const navItems: NavItem[] = [
         icon: Package,
         module: "fa_sr",
         i18nKey: "faSr.stockInventory",
-        children: [
-          {
-            label: "Diamond Inventory",
-            href: "/dashboard/fa-sr/stock/diamond",
-            icon: Package,
-            module: "fa_sr",
-            i18nKey: "nav.faSrDiamondInventory",
-          },
-          {
-            label: "Platinum Inventory",
-            href: "/dashboard/fa-sr/stock/platinum",
-            icon: Package,
-            module: "fa_sr",
-            i18nKey: "nav.faSrPlatinumInventory",
-          },
-          {
-            label: "Gold Inventory",
-            href: "/dashboard/fa-sr/stock/gold",
-            icon: Package,
-            module: "fa_sr",
-            i18nKey: "nav.faSrGoldInventory",
-          },
-          {
-            label: "AC Gold Inventory",
-            href: "/dashboard/fa-sr/stock/gold-ac",
-            icon: Package,
-            module: "fa_sr",
-            i18nKey: "nav.faSrGoldAcInventory",
-          },
-        ],
       },
       {
         label: "Transfer History",
@@ -221,36 +168,6 @@ export const navItems: NavItem[] = [
         icon: ArrowRightLeft,
         module: "fa_sr",
         i18nKey: "nav.faSrTransferHistory",
-        children: [
-          {
-            label: "Diamond Stock Transfer History",
-            href: "/dashboard/fa-sr/transfer-history/diamond",
-            icon: ArrowRightLeft,
-            module: "fa_sr",
-            i18nKey: "nav.faSrDiamondStockTransferHistory",
-          },
-          {
-            label: "Platinum Stock Transfer History",
-            href: "/dashboard/fa-sr/transfer-history/platinum",
-            icon: ArrowRightLeft,
-            module: "fa_sr",
-            i18nKey: "nav.faSrPlatinumStockTransferHistory",
-          },
-          {
-            label: "Gold Stock Transfer History",
-            href: "/dashboard/fa-sr/transfer-history/gold",
-            icon: ArrowRightLeft,
-            module: "fa_sr",
-            i18nKey: "nav.faSrGoldStockTransferHistory",
-          },
-          {
-            label: "AC Gold Stock Transfer History",
-            href: "/dashboard/fa-sr/transfer-history/gold-ac",
-            icon: ArrowRightLeft,
-            module: "fa_sr",
-            i18nKey: "nav.faSrGoldAcStockTransferHistory",
-          },
-        ],
       },
       {
         label: "Vouchers & Invoices",

@@ -1,7 +1,5 @@
-"use client";
-
-import { DiamondTransferHistoryWorkbench } from "@/modules/fa-sr/components/diamond-transfer-history-workbench";
+import { redirect } from "next/navigation";
 
 export default function FaSrDiamondStockTransferHistoryPage() {
-  return <DiamondTransferHistoryWorkbench />;
+  redirect("/dashboard/fa-sr/transfer-history?metal=diamond");
 }

@@ -1,7 +1,5 @@
-"use client";
-
-import { PlatinumInventoryWorkbench } from "@/modules/fa-sr/components/platinum-inventory-workbench";
+import { redirect } from "next/navigation";
 
 export default function FaSrPlatinumStockPage() {
-  return <PlatinumInventoryWorkbench />;
+  redirect("/dashboard/fa-sr/stock?metal=platinum");
 }
