@@ -9,4 +9,5 @@ Path(".env.production").write_text(
 )
 subprocess.check_call(["npm", "ci"])
 subprocess.check_call(["npm", "run", "build"])
+subprocess.check_call(["node", "scripts/assert-no-v1n.mjs"])
 print("FRONTEND_OK")

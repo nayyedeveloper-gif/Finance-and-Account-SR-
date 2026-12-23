@@ -4,15 +4,16 @@
   "private": true,
   "main": "electron/dist/main.js",
   "scripts": {
-    "dev": "cross-env NODE_OPTIONS=--max-old-space-size=8192 next dev",
-    "build": "next build",
+    "dev": "node scripts/check-api-url.mjs && cross-env NODE_OPTIONS=--max-old-space-size=8192 next dev",
+    "prebuild": "node scripts/check-api-url.mjs --production",
+    "build": "next build && node scripts/assert-no-v1n.mjs",
     "start": "next start",
     "lint": "eslint",
     "electron:dev": "concurrently \"next dev\" \"wait-on http://localhost:3000 && tsc -p electron/tsconfig.json && cross-env NODE_ENV=development electron .\"",
-    "electron:build": "cross-env ELECTRON_BUILD=true next build && tsc -p electron/tsconfig.json && electron-builder",
-    "electron:build:win": "cross-env ELECTRON_BUILD=true next build && tsc -p electron/tsconfig.json && electron-builder --win",
-    "electron:build:mac": "cross-env ELECTRON_BUILD=true next build && tsc -p electron/tsconfig.json && electron-builder --mac",
-    "electron:build:linux": "cross-env ELECTRON_BUILD=true next build && tsc -p electron/tsconfig.json && electron-builder --linux",
+    "electron:build": "node scripts/check-api-url.mjs --production && cross-env ELECTRON_BUILD=true next build && node scripts/assert-no-v1n.mjs && tsc -p electron/tsconfig.json && electron-builder",
+    "electron:build:win": "node scripts/check-api-url.mjs --production && cross-env ELECTRON_BUILD=true next build && node scripts/assert-no-v1n.mjs && tsc -p electron/tsconfig.json && electron-builder --win",
+    "electron:build:mac": "node scripts/check-api-url.mjs --production && cross-env ELECTRON_BUILD=true next build && node scripts/assert-no-v1n.mjs && tsc -p electron/tsconfig.json && electron-builder --mac",
+    "electron:build:linux": "node scripts/check-api-url.mjs --production && cross-env ELECTRON_BUILD=true next build && node scripts/assert-no-v1n.mjs && tsc -p electron/tsconfig.json && electron-builder --linux",
     "electron:clean": "rm -rf out electron/dist release"
   },
   "dependencies": {

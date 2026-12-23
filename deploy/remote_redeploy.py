@@ -22,8 +22,11 @@ subprocess.check_call(["php8.4", "artisan", "config:cache"], cwd=str(backend))
 subprocess.check_call(["php8.4", "artisan", "route:cache"], cwd=str(backend))
 
 print("=== frontend build ===")
+if not API_URL.endswith("/api/v1"):
+    raise SystemExit(f"Refusing to deploy API URL that does not end with /api/v1: {API_URL}")
 (frontend / ".env.production").write_text(f"NEXT_PUBLIC_API_URL={API_URL}\n")
 subprocess.check_call(["npm", "run", "build"], cwd=str(frontend))
+subprocess.check_call(["node", "scripts/assert-no-v1n.mjs"], cwd=str(frontend))
 subprocess.check_call(["pm2", "restart", "finance-frontend"])
 time.sleep(3)
 

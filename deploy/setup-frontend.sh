@@ -8,4 +8,5 @@ EOF
 
 npm ci
 npm run build
+node scripts/assert-no-v1n.mjs
 echo "FRONTEND_OK"

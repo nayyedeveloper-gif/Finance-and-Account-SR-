@@ -1,5 +1,6 @@
 import { useCallback, useMemo, useState } from "react";
 import { api, ApiError } from "@/lib/api";
+import { API_URL } from "@/lib/api-url";
 import { getAuthToken } from "@/lib/auth-token";
 import { useApi, useApiMutation } from "@/lib/use-api";
 import { useInventoryBranchScope } from "@/modules/fa-sr/use-inventory-branch-scope";
@@ -103,8 +104,6 @@ import type {
   FaSrUserInput,
 } from "@/modules/fa-sr/types";
 import { toast } from "sonner";
-
-const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8080/api/v1";
 
 type FileFormat = "xlsx" | "csv";
 

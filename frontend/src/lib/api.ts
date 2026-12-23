@@ -1,6 +1,5 @@
 import { getAuthToken } from "@/lib/auth-token";
-
-const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8080/api/v1";
+import { API_URL } from "@/lib/api-url";
 
 export interface ApiResponse<T = any> {
   success: boolean;

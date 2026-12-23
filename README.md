@@ -50,3 +50,5 @@ NEXT_PUBLIC_API_URL=http://127.0.0.1:8100/api/v1
 ```
 
 Restart `npm run dev` after editing `.env.local`. Next reads that file at boot.
+
+`NEXT_PUBLIC_API_URL` must end with `/api/v1`. Production builds fail if the value is missing or malformed, including the mistaken `/api/v1n` path. Write the production env with a normal file write or `echo`, and avoid `printf "%s\n"` from PowerShell.
