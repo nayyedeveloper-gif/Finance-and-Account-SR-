@@ -42,6 +42,8 @@ const TD_BRANCH = `sticky left-0 z-10 border-r border-slate-200 bg-card dark:bor
 const TD_BRANCH_GT = `sticky left-0 z-10 border-r border-slate-200 bg-muted dark:border-slate-700 ${TD_LINE}`;
 const TD_MEASURE = `${TD_LINE} text-right tabular-nums`;
 const TD_GROUP = `${TD_MEASURE} border-r border-slate-200/80 dark:border-slate-700/80`;
+const TH_RANGE = "border-r border-slate-200 bg-muted dark:border-slate-700";
+const TD_RANGE = "border-r border-slate-200/80 dark:border-slate-700/80";
 
 function todayIso(): string {
   const d = new Date();
@@ -323,11 +325,11 @@ function GoldNkRangeReport() {
         <Table>
           <thead>
             <TableRow>
-              <TableHead>Item Category</TableHead>
+              <TableHead className={TH_RANGE}>Item Category</TableHead>
               {tiers.map((tier) => (
-                <TableHead key={tier} className="text-right text-xs">{tier}</TableHead>
+                <TableHead key={tier} className={cn(TH_RANGE, "text-right text-xs")}>{tier}</TableHead>
               ))}
-              <TableHead className="text-right">Total</TableHead>
+              <TableHead className={cn(TH_RANGE, "text-right")}>Total</TableHead>
             </TableRow>
           </thead>
           <TableBody>
@@ -345,20 +347,20 @@ function GoldNkRangeReport() {
               <>
                 {rows.map((row) => (
                   <TableRow key={row.category}>
-                    <TableCell className="font-medium">{row.category}</TableCell>
+                    <TableCell className={cn(TD_RANGE, "font-medium")}>{row.category}</TableCell>
                     {row.buckets.map((qty, i) => (
-                      <TableCell key={i} className="text-right tabular-nums">{fmt(qty, 2)}</TableCell>
+                      <TableCell key={i} className={cn(TD_RANGE, "text-right tabular-nums")}>{fmt(qty, 2)}</TableCell>
                     ))}
-                    <TableCell className="text-right tabular-nums font-medium">{fmt(row.total_qty, 2)}</TableCell>
+                    <TableCell className={cn(TD_RANGE, "text-right tabular-nums font-medium")}>{fmt(row.total_qty, 2)}</TableCell>
                   </TableRow>
                 ))}
                 {grand ? (
                   <TableRow className="font-semibold">
-                    <TableCell>Grand Total</TableCell>
+                    <TableCell className={TD_RANGE}>Grand Total</TableCell>
                     {grand.buckets.map((qty, i) => (
-                      <TableCell key={i} className="text-right tabular-nums">{fmt(qty, 2)}</TableCell>
+                      <TableCell key={i} className={cn(TD_RANGE, "text-right tabular-nums")}>{fmt(qty, 2)}</TableCell>
                     ))}
-                    <TableCell className="text-right tabular-nums">{fmt(grand.total_qty, 2)}</TableCell>
+                    <TableCell className={cn(TD_RANGE, "text-right tabular-nums")}>{fmt(grand.total_qty, 2)}</TableCell>
                   </TableRow>
                 ) : null}
               </>
