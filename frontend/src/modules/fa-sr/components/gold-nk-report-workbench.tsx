@@ -264,8 +264,21 @@ function GoldNkRangeReport({ filters }: { filters: ReportFilterBarProps }) {
     <div className="space-y-6">
       <PageHeader
         eyebrow="Reports"
-        title="Gold Stock Quantity Range Analysis Report"
-        subtitle={payload?.meta.company ?? "29 စိန်ရွှေ ရတနာဆိုင်"}
+        title={
+          payload
+            ? `${payload.meta.company} ၊ ${payload.meta.branch_label}`
+            : "29 စိန်ရွှေ ရတနာဆိုင်"
+        }
+        subtitle={
+          <span className="flex flex-col">
+            <span>Gold Stock Quantity Range Analysis Report</span>
+            {payload?.meta.date_label ? (
+              <span className="mt-2 inline-flex w-fit items-center gap-1.5 rounded-md border border-slate-200 bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-700 dark:border-slate-700 dark:bg-slate-800/80 dark:text-slate-300">
+                {payload.meta.date_label}
+              </span>
+            ) : null}
+          </span>
+        }
       />
       <ReportFilterBar {...filters} />
       <GoldNkKpiCards kpis={payload?.kpis} />

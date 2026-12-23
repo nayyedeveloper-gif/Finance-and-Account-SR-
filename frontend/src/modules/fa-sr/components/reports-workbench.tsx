@@ -75,7 +75,7 @@ import {
   TableHead,
   TableRow,
 } from "@/components/ui/table";
-import { BarChart3, Coins, Download, Info, Loader2, Printer } from "lucide-react";
+import { Coins, Download, Info, Loader2, Printer } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 /* ---------------------------------------------------------------- */
@@ -1191,17 +1191,8 @@ export function ReportsWorkbench() {
       />
 
       <PageHeader
-        className="py-2"
-        title={
-          <span className="flex items-start gap-2">
-            <BarChart3 className="mt-0.5 h-6 w-6 shrink-0 text-primary" />
-            <span className="flex flex-col space-y-1.5">
-              <span className="text-sm font-semibold leading-relaxed">
-                {meta ? `${meta.company} ၊ ${meta.branch_label}` : "29 စိန်ရွှေ ရတနာဆိုင်"}
-              </span>
-            </span>
-          </span>
-        }
+        eyebrow="Reports"
+        title={meta ? `${meta.company} ၊ ${meta.branch_label}` : "29 စိန်ရွှေ ရတနာဆိုင်"}
         subtitle={
           <span className="flex flex-col">
             <span>{titles[report]}</span>
