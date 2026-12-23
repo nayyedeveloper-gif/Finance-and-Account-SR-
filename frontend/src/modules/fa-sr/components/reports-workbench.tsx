@@ -44,6 +44,7 @@ import {
   filterPlatinumBalanceRows,
   filterPriceRangeRows,
   REPORT_EMPTY_MESSAGE,
+  visibleGoldBalanceColumns,
   visibleMovementBranches,
 } from "@/modules/fa-sr/components/reports-filters";
 import { formatMoney } from "@/modules/fa-sr/components/sales-invoice-model";
@@ -852,7 +853,7 @@ function PlatinumBalanceTable({ d }: { d: FaSrPlatinumBalanceData }) {
 /** Report-3 Gold: density columns × (Qty / K / P / Y / Gram) + 16-pe Total. */
 function GoldBalanceTable({ d }: { d: FaSrGoldBalanceData }) {
   const rows = filterGoldBalanceRows(d.rows);
-  const cols = d.density_columns;
+  const cols = visibleGoldBalanceColumns(d.density_columns, d.grand_total);
   const PALETTE = [
     { hd: HD_SKY, bg: C_SKY },
     { hd: HD_EMERALD, bg: C_PURCHASE },

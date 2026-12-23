@@ -1,4 +1,6 @@
 import type {
+  FaSrGoldBalanceData,
+  FaSrGoldBalanceGroup,
   FaSrGoldBalanceRow,
   FaSrPlatinumBalanceRow,
   FaSrReportBalanceRow,
@@ -93,6 +95,25 @@ export function filterGoldBalanceRows(
   rows: FaSrGoldBalanceRow[],
 ): FaSrGoldBalanceRow[] {
   return rows.filter(goldBalanceRowHasData);
+}
+
+function goldBalanceGroupHasData(g: FaSrGoldBalanceGroup | undefined): boolean {
+  if (!g) return false;
+  return (
+    isNonZero(g.qty) ||
+    isNonZero(g.kyat) ||
+    isNonZero(g.pe) ||
+    isNonZero(g.ywe) ||
+    isNonZero(g.gram)
+  );
+}
+
+/** Report-3 Gold: keep density columns whose grand total has any Qty / K / P / Y / Gram. */
+export function visibleGoldBalanceColumns(
+  columns: FaSrGoldBalanceData["density_columns"],
+  grand: FaSrGoldBalanceData["grand_total"],
+): FaSrGoldBalanceData["density_columns"] {
+  return columns.filter((c) => goldBalanceGroupHasData(grand.groups?.[c.key]));
 }
 
 /**

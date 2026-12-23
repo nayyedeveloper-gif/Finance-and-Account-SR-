@@ -1121,7 +1121,7 @@ class GoldReportController extends Controller
 
     private function sheetBalance(string $header, array $meta, array $d): array
     {
-        $cols = $d['density_columns'];
+        $cols = $this->visibleDensityColumns($d);
         $labels = [...array_column($cols, 'label'), self::TOTAL_GROUP_LABEL];
         $rows = [];
         $rows[] = [$header, ...array_fill(0, 30, ''), $meta['date_label']];
@@ -1217,6 +1217,31 @@ class GoldReportController extends Controller
         }
 
         return false;
+    }
+
+    /**
+     * Report-3: keep density columns whose grand total has any Qty / K / P / Y / Gram.
+     * The Convert-to-16 Total column stays separate.
+     *
+     * @param  array<string, mixed>  $d
+     * @return list<array<string, mixed>>
+     */
+    private function visibleDensityColumns(array $d): array
+    {
+        $groups = $d['grand_total']['groups'] ?? [];
+
+        return array_values(array_filter(
+            $d['density_columns'] ?? [],
+            function ($c) use ($groups) {
+                $g = $groups[$c['key']] ?? [];
+
+                return $this->isNonZero($g['qty'] ?? 0)
+                    || $this->isNonZero($g['kyat'] ?? 0)
+                    || $this->isNonZero($g['pe'] ?? 0)
+                    || $this->isNonZero($g['ywe'] ?? 0)
+                    || $this->isNonZero($g['gram'] ?? 0);
+            }
+        ));
     }
 
     /**

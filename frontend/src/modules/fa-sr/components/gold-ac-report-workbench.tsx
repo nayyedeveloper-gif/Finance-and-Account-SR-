@@ -31,12 +31,17 @@ const ALL = "all";
 /* Shared TableHeader pins every th to top-0, which stacks the two header rows.
    Row 1 stays at the top; row 2 sticks just below it. Branch stays pinned on the left. */
 const THEAD = "[&_tr]:border-b [&_tr]:hover:bg-transparent";
-const TH_BASE = "sticky z-20 border-b border-r border-border/70 bg-muted";
-const TH1 = `${TH_BASE} top-0 h-9`;
+const TH_BASE = "sticky z-20 border-b border-slate-200 bg-muted dark:border-slate-700";
+const TH_MAIN = `${TH_BASE} border-r`;
+const TH1 = `${TH_MAIN} top-0 h-9`;
 const TH2 = `${TH_BASE} top-9 h-9`;
-const TH_CORNER = `${TH_BASE} left-0 top-0 z-30 h-[4.5rem] align-middle`;
-const TD_BRANCH = "sticky left-0 z-10 border-r border-border/70 bg-card";
-const TD_BRANCH_GT = "sticky left-0 z-10 border-r border-border/70 bg-muted";
+const TH2_MAIN = `${TH2} border-r border-slate-200 dark:border-slate-700`;
+const TH_CORNER = `${TH_MAIN} left-0 top-0 z-30 h-[4.5rem] align-middle`;
+const TD_LINE = "border-b border-slate-200/80 dark:border-slate-700/80";
+const TD_BRANCH = `sticky left-0 z-10 border-r border-slate-200 bg-card dark:border-slate-700 ${TD_LINE}`;
+const TD_BRANCH_GT = `sticky left-0 z-10 border-r border-slate-200 bg-muted dark:border-slate-700 ${TD_LINE}`;
+const TD_MEASURE = `${TD_LINE} text-right tabular-nums`;
+const TD_GROUP = `${TD_MEASURE} border-r border-slate-200/80 dark:border-slate-700/80`;
 
 function todayIso(): string {
   const d = new Date();
@@ -44,18 +49,18 @@ function todayIso(): string {
 }
 
 function fmt(n: number | null | undefined, digits = 2): string {
-  if (n == null || Number.isNaN(n)) return "—";
-  return Number(n).toLocaleString(undefined, { maximumFractionDigits: digits });
+  if (n == null || Number.isNaN(n) || Number(n) === 0) return "";
+  return Number(n).toLocaleString("en-US", { maximumFractionDigits: digits });
 }
 
 function MeasureCells({ m }: { m: FaSrGoldAcMeasure }) {
   return (
     <>
-      <TableCell className="text-right tabular-nums">{fmt(m.qty, 2)}</TableCell>
-      <TableCell className="text-right tabular-nums">{fmt(m.k, 2)}</TableCell>
-      <TableCell className="text-right tabular-nums">{fmt(m.p, 2)}</TableCell>
-      <TableCell className="text-right tabular-nums">{fmt(m.y, 2)}</TableCell>
-      <TableCell className="text-right tabular-nums">{fmt(m.gram, 2)}</TableCell>
+      <TableCell className={TD_MEASURE}>{fmt(m.qty, 2)}</TableCell>
+      <TableCell className={TD_MEASURE}>{fmt(m.k, 2)}</TableCell>
+      <TableCell className={TD_MEASURE}>{fmt(m.p, 2)}</TableCell>
+      <TableCell className={TD_MEASURE}>{fmt(m.y, 2)}</TableCell>
+      <TableCell className={TD_GROUP}>{fmt(m.gram, 2)}</TableCell>
     </>
   );
 }
@@ -86,8 +91,21 @@ export function GoldAcReportWorkbench() {
     <div className="space-y-6">
       <PageHeader
         eyebrow="Reports"
-        title="Daily Gold AC Stock Quantity Movement & Balance Report"
-        subtitle={payload?.meta.company ?? "29 စိန်ရွှေ ရတနာဆိုင်"}
+        title={
+          payload
+            ? `${payload.meta.company} ၊ ${payload.meta.branch_label}`
+            : "29 စိန်ရွှေ ရတနာဆိုင်"
+        }
+        subtitle={
+          <span className="flex flex-col">
+            <span>Daily Gold AC Stock Quantity Movement & Balance Report</span>
+            {payload?.meta.date_label ? (
+              <span className="mt-2 inline-flex w-fit items-center gap-1.5 rounded-md border border-slate-200 bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-700 dark:border-slate-700 dark:bg-slate-800/80 dark:text-slate-300">
+                {payload.meta.date_label}
+              </span>
+            ) : null}
+          </span>
+        }
       />
 
       <FilterBar>
@@ -153,7 +171,6 @@ export function GoldAcReportWorkbench() {
 
       <div className="rounded-xl border border-border/80 print:border-0">
         <Table
-          className="border-separate border-spacing-0"
           containerClassName="max-h-[calc(100vh-22rem)] rounded-xl border-0 print:max-h-none"
         >
           <thead className={THEAD}>
@@ -168,7 +185,7 @@ export function GoldAcReportWorkbench() {
             <TableRow className="hover:bg-transparent">
               {Array.from({ length: 5 }).flatMap((_, i) =>
                 ["Qty", "K", "P", "Y", "Gram"].map((h) => (
-                  <TableHead key={`${i}-${h}`} className={cn(TH2, "text-right text-xs")}>
+                  <TableHead key={`${i}-${h}`} className={cn(h === "Gram" ? TH2_MAIN : TH2, "text-right text-xs")}>
                     {h}
                   </TableHead>
                 )),
@@ -217,6 +234,14 @@ export function GoldAcReportWorkbench() {
             )}
           </TableBody>
         </Table>
+      </div>
+
+      <div className="mt-14 flex items-end justify-between px-6 pb-4">
+        {["Prepared By", "Checked By", "Reviewed By"].map((label) => (
+          <div key={label} className="w-40 border-t border-dashed border-border pt-2 text-center text-xs text-muted-foreground">
+            {label}
+          </div>
+        ))}
       </div>
     </div>
   );

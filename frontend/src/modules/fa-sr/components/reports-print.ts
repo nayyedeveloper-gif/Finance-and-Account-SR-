@@ -18,6 +18,7 @@ import {
   filterPlatinumBalanceRows,
   filterPriceRangeRows,
   REPORT_EMPTY_MESSAGE,
+  visibleGoldBalanceColumns,
   visibleMovementBranches,
 } from "@/modules/fa-sr/components/reports-filters";
 
@@ -192,7 +193,7 @@ function platinumBalanceTable(d: FaSrPlatinumBalanceData): string {
 }
 
 function goldBalanceTable(d: FaSrGoldBalanceData): string {
-  const cols = d.density_columns;
+  const cols = visibleGoldBalanceColumns(d.density_columns, d.grand_total);
   const totalLabel = "စုစုပေါင်း ( Convert to 16 Density )";
   const empty = { qty: 0, kyat: 0, pe: 0, ywe: 0, gram: 0 };
   const cell = (v: { qty: number; kyat: number; pe: number; ywe: number; gram: number }) =>

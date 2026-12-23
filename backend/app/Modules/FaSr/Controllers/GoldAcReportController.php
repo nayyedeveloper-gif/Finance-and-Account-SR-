@@ -352,13 +352,26 @@ class GoldAcReportController extends Controller
         return $rows;
     }
 
+    private function num(mixed $v): string
+    {
+        if ($v === null || $v === '') {
+            return '';
+        }
+        $n = (float) $v;
+        if ($n == 0.0) {
+            return '';
+        }
+
+        return (string) round($n, 2);
+    }
+
     /** @return list<mixed> */
     private function flatRow(array $row): array
     {
         $out = [$row['branch']];
         foreach (['opening', 'internal_purchase', 'internal_sale', 'sale', 'closing'] as $bucket) {
             foreach (['qty', 'k', 'p', 'y', 'gram'] as $key) {
-                $out[] = $row[$bucket][$key];
+                $out[] = $this->num($row[$bucket][$key] ?? null);
             }
         }
 
