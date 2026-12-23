@@ -85,7 +85,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { ArrowRightLeft, Eye, History, Loader2, MoreHorizontal, Pencil, Plus, RotateCcw, ShoppingBag, Trash2, X } from "lucide-react";
+import { ArrowRightLeft, Eye, History, Loader2, MoreHorizontal, Pencil, Plus, RotateCcw, Trash2, X } from "lucide-react";
 import { trField, tStatic } from "@/lib/i18n/i18n-store";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
@@ -582,7 +582,6 @@ export function DiamondInventoryWorkbench() {
   const [transferSource, setTransferSource] = useState<DraftRow | null>(null);
   const [transferForm, setTransferForm] = useState({ destination_branch_id: "", movement_date: "", reference_no: "", notes: "" });
   const [transferSaving, setTransferSaving] = useState(false);
-  const [saleSource, setSaleSource] = useState<DraftRow | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<DraftRow | null>(null);
   const [deleteBusy, setDeleteBusy] = useState(false);
   const [selectedIds, setSelectedIds] = useState<ReadonlySet<string>>(new Set());
@@ -590,8 +589,6 @@ export function DiamondInventoryWorkbench() {
   const [bulkBusy, setBulkBusy] = useState(false);
   const [purgeTarget, setPurgeTarget] = useState<{ ids: string[]; labels: string[] } | null>(null);
   const headerCheckRef = useRef<HTMLInputElement>(null);
-  const [saleForm, setSaleForm] = useState({ movement_date: "", out_type: "Sale", reference_no: "", notes: "" });
-  const [saleSaving, setSaleSaving] = useState(false);
   const [historyRow, setHistoryRow] = useState<DraftRow | null>(null);
   const [movements, setMovements] = useState<FaSrStockMovement[]>([]);
   const [historyLoading, setHistoryLoading] = useState(false);
@@ -624,7 +621,6 @@ export function DiamondInventoryWorkbench() {
   const {
     purchaseInventory,
     transferInventory,
-    sellInventory,
     updateInventory,
     deleteInventory,
     restoreInventory,
@@ -1097,30 +1093,6 @@ export function DiamondInventoryWorkbench() {
       }
     } finally {
       setTransferSaving(false);
-    }
-  };
-
-  const openSale = (row: DraftRow) => {
-    setSaleForm({ movement_date: "", out_type: "Sale", reference_no: "", notes: "" });
-    setSaleSource(row);
-  };
-
-  const saveSale = async () => {
-    if (!saleSource?.id || saleSaving) return;
-    setSaleSaving(true);
-    try {
-      const result = await sellInventory(saleSource.id, {
-        movement_date: saleForm.movement_date || null,
-        out_type: saleForm.out_type || "Sale",
-        reference_no: saleForm.reference_no || null,
-        notes: saleForm.notes || null,
-      });
-      if (result) {
-        setSaleSource(null);
-        await refetch();
-      }
-    } finally {
-      setSaleSaving(false);
     }
   };
 
@@ -1709,13 +1681,6 @@ export function DiamondInventoryWorkbench() {
                         }
                       />
                       <DropdownMenuContent align="end" className="w-44">
-                        <DropdownMenuItem
-                          disabled={busy || Number(row.closing_qty ?? 0) < 1 || deleted}
-                          onClick={() => openSale(row)}
-                        >
-                          <ShoppingBag className="h-4 w-4" />
-                          {t("faSr.markSoldOut")}
-                        </DropdownMenuItem>
                         <DropdownMenuItem onClick={() => void openHistory(row)}>
                           <History className="h-4 w-4" />
                           {t("faSr.movementHistory")}
@@ -2233,42 +2198,6 @@ export function DiamondInventoryWorkbench() {
             <Button type="button" disabled={transferSaving || !transferForm.destination_branch_id} onClick={() => void saveTransfer()}>
               {transferSaving ? <Loader2 className="mr-1.5 h-4 w-4 animate-spin" /> : null}
               {t("faSr.transferBranch")}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
-      <Dialog open={!!saleSource} onOpenChange={(open) => !open && !saleSaving && setSaleSource(null)}>
-        <DialogContent className="sm:max-w-xl">
-          <DialogHeader>
-            <DialogTitle>{t("faSr.saleTitle", { code: saleSource?.item_code ?? "" })}</DialogTitle>
-            <DialogDescription>
-              {t("faSr.saleDesc")}
-            </DialogDescription>
-          </DialogHeader>
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div className="space-y-1.5">
-              <FieldLabel>Out Date</FieldLabel>
-              <Input type="date" value={saleForm.movement_date} disabled={saleSaving} onChange={(e) => setSaleForm((form) => ({ ...form, movement_date: e.target.value }))} />
-            </div>
-            <div className="space-y-1.5">
-              <FieldLabel>Out Type</FieldLabel>
-              <Input value={saleForm.out_type} disabled={saleSaving} onChange={(e) => setSaleForm((form) => ({ ...form, out_type: e.target.value }))} />
-            </div>
-            <div className="space-y-1.5 sm:col-span-2">
-              <FieldLabel>Reference No</FieldLabel>
-              <Input value={saleForm.reference_no} disabled={saleSaving} onChange={(e) => setSaleForm((form) => ({ ...form, reference_no: e.target.value }))} />
-            </div>
-            <div className="space-y-1.5 sm:col-span-2">
-              <FieldLabel>Notes</FieldLabel>
-              <Input value={saleForm.notes} disabled={saleSaving} onChange={(e) => setSaleForm((form) => ({ ...form, notes: e.target.value }))} />
-            </div>
-          </div>
-          <DialogFooter>
-            <Button type="button" variant="outline" disabled={saleSaving} onClick={() => setSaleSource(null)}>{t("common.cancel")}</Button>
-            <Button type="button" disabled={saleSaving} onClick={() => void saveSale()}>
-              {saleSaving ? <Loader2 className="mr-1.5 h-4 w-4 animate-spin" /> : null}
-              {t("faSr.markSoldOut")}
             </Button>
           </DialogFooter>
         </DialogContent>

@@ -71,7 +71,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { ArrowRightLeft, ChevronDown, ChevronUp, Eye, History, Loader2, MoreHorizontal, Pencil, Plus, RotateCcw, ShoppingBag, Trash2, X } from "lucide-react";
+import { ArrowRightLeft, ChevronDown, ChevronUp, Eye, History, Loader2, MoreHorizontal, Pencil, Plus, RotateCcw, Trash2, X } from "lucide-react";
 import { tStatic, trField } from "@/lib/i18n/i18n-store";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
@@ -448,7 +448,6 @@ export function GoldNkInventoryWorkbench() {
   const [transferRow, setTransferRow] = useState<FaSrGoldNkInventory | null>(null);
   const [transferForm, setTransferForm] = useState({ destination_branch_id: "", movement_date: "", reference_no: "", notes: "" });
   const [transferSaving, setTransferSaving] = useState(false);
-  const [sellRow, setSellRow] = useState<FaSrGoldNkInventory | null>(null);
   const [deleteRow, setDeleteRow] = useState<FaSrGoldNkInventory | null>(null);
   const [historyRow, setHistoryRow] = useState<FaSrGoldNkInventory | null>(null);
   const [movements, setMovements] = useState<FaSrStockMovement[]>([]);
@@ -1284,13 +1283,6 @@ export function GoldNkInventoryWorkbench() {
                             }
                           />
                           <DropdownMenuContent align="end" className="w-44">
-                            <DropdownMenuItem
-                              disabled={busy || Number(row.closing_qty ?? 0) < 1 || deleted}
-                              onClick={() => setSellRow(row)}
-                            >
-                              <ShoppingBag className="h-4 w-4" />
-                              {t("faSr.markSoldOut")}
-                            </DropdownMenuItem>
                             <DropdownMenuItem onClick={() => void openHistory(row)}>
                               <History className="h-4 w-4" />
                               {t("faSr.movementHistory")}
@@ -1847,23 +1839,6 @@ export function GoldNkInventoryWorkbench() {
           <DialogFooter><Button type="button" variant="outline" onClick={() => setHistoryRow(null)}>{t("common.close")}</Button></DialogFooter>
         </DialogContent>
       </Dialog>
-
-      <ConfirmDialog
-        open={!!sellRow}
-        title="Mark as Sale"
-        description="This will set closing quantity to zero for the selected Shan Shan NK Gold row."
-        confirmText="Sale"
-        variant="warning"
-        onCancel={() => setSellRow(null)}
-        onConfirm={async () => {
-          if (!sellRow) return;
-          const ok = await mutations.sellInventory(sellRow.id, { out_type: "Sale" });
-          if (ok) {
-            setSellRow(null);
-            await refetch();
-          }
-        }}
-      />
 
       <ConfirmDialog
         open={!!deleteRow}
