@@ -3,6 +3,7 @@ import type {
   FaSrGoldAcMeasure,
   FaSrGoldAcReportPayload,
   FaSrGoldBalanceData,
+  FaSrGoldNkRangeReportPayload,
   FaSrGoldReportPayload,
   FaSrPlatinumBalanceData,
   FaSrPlatinumReportPayload,
@@ -376,6 +377,36 @@ export function printGoldReport(
 }
 
 /** Opens a print window for the Daily Gold AC Stock Quantity Movement & Balance Report. */
+/** Opens a print window for the Shan Shan NK Report-1 quantity range analysis. */
+export function printGoldNkRangeReport(payload: FaSrGoldNkRangeReportPayload): void {
+  const { meta, data } = payload;
+  const title = data.title || meta.title || "Gold Stock Quantity Range Analysis Report";
+  const tierHead = data.tiers.map((tier) => `<th>${esc(tier)}</th>`).join("");
+  const body =
+    data.rows.length === 0
+      ? `<tr><td colspan="${data.tiers.length + 2}" style="text-align:center;padding:12px">${esc(REPORT_EMPTY_MESSAGE)}</td></tr>`
+      : data.rows
+          .map(
+            (row) =>
+              `<tr><td class="cat">${esc(row.category)}</td>${row.buckets
+                .map((qty) => `<td class="num">${fmt(qty)}</td>`)
+                .join("")}<td class="num">${fmt(row.total_qty)}</td></tr>`,
+          )
+          .join("");
+  const grand = data.grand_total;
+  const content =
+    head(meta, title)
+    + `<table>
+    <thead><tr><th class="cat">Item Category</th>${tierHead}<th>Total</th></tr></thead>
+    <tbody>${body}
+      <tr class="total"><td class="cat">Grand Total</td>${grand.buckets
+        .map((qty) => `<td class="num">${fmt(qty)}</td>`)
+        .join("")}<td class="num">${fmt(grand.total_qty)}</td></tr>
+    </tbody></table>`
+    + signatures(["Prepared By", "Checked By", "Reviewed By", "Approved By"]);
+  openPrint(meta, content, "@page { size: A4 landscape; } table { font-size: 9px; } th, td { padding: 2px 3px; }");
+}
+
 /** Opens a print window for the Shan Shan NK movement report. */
 export function printGoldNkReport(payload: FaSrGoldAcReportPayload): void {
   const { meta, data } = payload;

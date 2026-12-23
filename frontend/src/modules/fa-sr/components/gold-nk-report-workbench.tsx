@@ -1,21 +1,12 @@
 "use client";
 
-import { useState } from "react";
 import { Download, Loader2, Printer } from "lucide-react";
-import { useFaSrBranches, useFaSrExport, useFaSrGoldNkRangeReport, useFaSrGoldNkReport } from "@/modules/fa-sr/hooks";
-import { printGoldNkReport } from "@/modules/fa-sr/components/reports-print";
-import type { FaSrGoldNkMeasure, FaSrGoldNkReportRow } from "@/modules/fa-sr/types";
-import { FilterBar, FilterField } from "@/components/layout/filter-bar";
+import { useFaSrExport, useFaSrGoldNkRangeReport, useFaSrGoldNkReport } from "@/modules/fa-sr/hooks";
+import { printGoldNkRangeReport, printGoldNkReport } from "@/modules/fa-sr/components/reports-print";
+import type { FaSrGoldAcReportKpis, FaSrGoldNkMeasure, FaSrGoldNkReportRow } from "@/modules/fa-sr/types";
+import { KpiCard, KpiGrid } from "@/components/layout/kpi-grid";
 import { PageHeader } from "@/components/layout/page-header";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import {
   Table,
   TableBody,
@@ -23,10 +14,9 @@ import {
   TableHead,
   TableRow,
 } from "@/components/ui/table";
-import { useInventoryBranchScope } from "@/modules/fa-sr/use-inventory-branch-scope";
+import { ReportFilterBar, type ReportFilterBarProps } from "@/modules/fa-sr/components/report-filter-bar";
+import { formatMoney } from "@/modules/fa-sr/components/sales-invoice-model";
 import { cn } from "@/lib/utils";
-
-const ALL = "all";
 
 /* Shared TableHeader pins every th to top-0, which stacks the two header rows.
    Row 1 stays at the top; row 2 sticks just below it. Branch stays pinned on the left. */
@@ -43,16 +33,37 @@ const TD_BRANCH_GT = `sticky left-0 z-10 border-r border-slate-200 bg-muted dark
 const TD_MEASURE = `${TD_LINE} text-right tabular-nums`;
 const TD_GROUP = `${TD_MEASURE} border-r border-slate-200/80 dark:border-slate-700/80`;
 const TH_RANGE = "border-r border-slate-200 bg-muted dark:border-slate-700";
+const TH_RANGE_FIRST = `sticky left-0 z-20 min-w-[9rem] ${TH_RANGE}`;
 const TD_RANGE = "border-r border-slate-200/80 dark:border-slate-700/80";
-
-function todayIso(): string {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-}
+const TD_RANGE_FIRST = `sticky left-0 z-10 min-w-[9rem] bg-card group-hover:bg-muted/60 ${TD_RANGE}`;
+const TD_RANGE_FIRST_GT = `sticky left-0 z-10 min-w-[9rem] bg-muted ${TD_RANGE}`;
 
 function fmt(n: number | null | undefined, digits = 2): string {
   if (n == null || Number.isNaN(n) || Number(n) === 0) return "";
   return Number(n).toLocaleString("en-US", { maximumFractionDigits: digits });
+}
+
+function fmtKpiQty(n: number | null | undefined): string {
+  return Number(n || 0).toLocaleString("en-US", { maximumFractionDigits: 2 });
+}
+
+function GoldNkKpiCards({ kpis }: { kpis?: FaSrGoldAcReportKpis | null }) {
+  return (
+    <KpiGrid columns={4}>
+      <KpiCard label="TOTAL CLOSING QTY" value={fmtKpiQty(kpis?.closing_qty)} />
+      <KpiCard
+        label="TOTAL CLOSING GRAM"
+        value={formatMoney(Number(kpis?.closing_gram || 0))}
+        tone="emerald"
+      />
+      <KpiCard label="SOLD QTY" value={fmtKpiQty(kpis?.sold_qty)} tone="amber" />
+      <KpiCard
+        label="SOLD GRAM"
+        value={formatMoney(Number(kpis?.sold_gram || 0))}
+        tone="blue"
+      />
+    </KpiGrid>
+  );
 }
 
 function MeasureCells({ m }: { m: FaSrGoldNkMeasure }) {
@@ -67,19 +78,21 @@ function MeasureCells({ m }: { m: FaSrGoldNkMeasure }) {
   );
 }
 
-export function GoldNkReportWorkbench({ report = 1 }: { report?: 1 | 2 }) {
-  if (report === 2) return <GoldNkRangeReport />;
-  return <GoldNkMovementReport />;
+export function GoldNkReportWorkbench({
+  report = 1,
+  filters,
+}: {
+  report?: 1 | 2;
+  filters: ReportFilterBarProps;
+}) {
+  if (report === 2) return <GoldNkRangeReport filters={filters} />;
+  return <GoldNkMovementReport filters={filters} />;
 }
 
-function GoldNkMovementReport() {
-  const { lockedBranchId, isBranchLocked } = useInventoryBranchScope();
-  const [branchId, setBranchId] = useState(lockedBranchId ?? ALL);
-  const [fromDate, setFromDate] = useState(todayIso());
-  const [toDate, setToDate] = useState(todayIso());
-  const { data: branches } = useFaSrBranches();
+function GoldNkMovementReport({ filters }: { filters: ReportFilterBarProps }) {
+  const { branchId, fromDate, toDate } = filters;
   const report = useFaSrGoldNkReport({
-    branchId: isBranchLocked ? lockedBranchId ?? undefined : branchId,
+    branchId: branchId || "all",
     fromDate,
     toDate,
   });
@@ -115,31 +128,9 @@ function GoldNkMovementReport() {
         }
       />
 
-      <FilterBar>
-        {!isBranchLocked ? (
-          <FilterField label="Branch">
-            <Select value={branchId || ALL} onValueChange={setBranchId}>
-              <SelectTrigger>
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value={ALL}>All Branches</SelectItem>
-                {(branches ?? []).map((b) => (
-                  <SelectItem key={b.id} value={b.id}>
-                    {b.mtl_shop_no?.trim() || b.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </FilterField>
-        ) : null}
-        <FilterField label="From">
-          <Input type="date" value={fromDate} onChange={(e) => setFromDate(e.target.value)} />
-        </FilterField>
-        <FilterField label="To">
-          <Input type="date" value={toDate} onChange={(e) => setToDate(e.target.value)} />
-        </FilterField>
-      </FilterBar>
+      <ReportFilterBar {...filters} />
+
+      <GoldNkKpiCards kpis={payload?.kpis} />
 
       <div className="flex flex-col gap-2.5 lg:flex-row lg:items-center lg:justify-between">
         <h3 className="min-w-0 text-sm font-semibold leading-snug">
@@ -153,7 +144,7 @@ function GoldNkMovementReport() {
             disabled={busy}
             onClick={() =>
               void exportFile("/fa-sr/reports/gold-nk/export", `Shan_Shan_NK_Movement_${fromDate}_${toDate}`, {
-                branch_id: branchId,
+                branch_id: branchId || "all",
                 from_date: fromDate,
                 to_date: toDate,
               })
@@ -254,14 +245,10 @@ function GoldNkMovementReport() {
   );
 }
 
-function GoldNkRangeReport() {
-  const { lockedBranchId, isBranchLocked } = useInventoryBranchScope();
-  const [branchId, setBranchId] = useState(lockedBranchId ?? ALL);
-  const [fromDate, setFromDate] = useState(todayIso());
-  const [toDate, setToDate] = useState(todayIso());
-  const { data: branches } = useFaSrBranches();
+function GoldNkRangeReport({ filters }: { filters: ReportFilterBarProps }) {
+  const { branchId, fromDate, toDate } = filters;
   const report = useFaSrGoldNkRangeReport({
-    branchId: isBranchLocked ? lockedBranchId ?? undefined : branchId,
+    branchId: branchId || "all",
     fromDate,
     toDate,
   });
@@ -278,54 +265,50 @@ function GoldNkRangeReport() {
         title="Gold Stock Quantity Range Analysis Report"
         subtitle={payload?.meta.company ?? "29 စိန်ရွှေ ရတနာဆိုင်"}
       />
-      <FilterBar>
-        {!isBranchLocked ? (
-          <FilterField label="Branch">
-            <Select value={branchId || ALL} onValueChange={setBranchId}>
-              <SelectTrigger>
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value={ALL}>All Branches</SelectItem>
-                {(branches ?? []).map((b) => (
-                  <SelectItem key={b.id} value={b.id}>
-                    {b.mtl_shop_no?.trim() || b.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </FilterField>
-        ) : null}
-        <FilterField label="From">
-          <Input type="date" value={fromDate} onChange={(e) => setFromDate(e.target.value)} />
-        </FilterField>
-        <FilterField label="To">
-          <Input type="date" value={toDate} onChange={(e) => setToDate(e.target.value)} />
-        </FilterField>
-      </FilterBar>
-      <div className="flex items-center justify-end">
-        <Button
-          type="button"
-          size="sm"
-          className="h-9 bg-teal-600 text-white hover:bg-teal-700"
-          disabled={busy}
-          onClick={() =>
-            void exportFile("/fa-sr/reports/gold-nk/1/export", `Shan_Shan_NK_Report-1_${fromDate}_${toDate}`, {
-              branch_id: branchId,
-              from_date: fromDate,
-              to_date: toDate,
-            })
-          }
-        >
-          <Download className="mr-1.5 h-3.5 w-3.5" />
-          Excel Export
-        </Button>
+      <ReportFilterBar {...filters} />
+      <GoldNkKpiCards kpis={payload?.kpis} />
+      <div className="flex flex-col gap-2.5 lg:flex-row lg:items-center lg:justify-between">
+        <h3 className="min-w-0 text-sm font-semibold leading-snug">
+          {payload?.data.title ?? "Gold Stock Quantity Range Analysis Report"}
+        </h3>
+        <div className="flex shrink-0 items-center gap-2 self-end lg:self-auto">
+          <Button
+            type="button"
+            size="sm"
+            className="h-9 bg-teal-600 text-white hover:bg-teal-700"
+            disabled={busy}
+            onClick={() =>
+              void exportFile("/fa-sr/reports/gold-nk/1/export", `Shan_Shan_NK_Report-1_${fromDate}_${toDate}`, {
+                branch_id: branchId || "all",
+                from_date: fromDate,
+                to_date: toDate,
+              })
+            }
+          >
+            <Download className="mr-1.5 h-3.5 w-3.5" />
+            Excel Export
+          </Button>
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            className="h-9"
+            disabled={report.initialLoading || !payload}
+            onClick={() => {
+              if (!payload) return;
+              printGoldNkRangeReport(payload);
+            }}
+          >
+            <Printer className="mr-1.5 h-3.5 w-3.5" />
+            Print
+          </Button>
+        </div>
       </div>
       <div className="overflow-x-auto rounded-xl border border-border/80">
         <Table>
           <thead>
             <TableRow>
-              <TableHead className={TH_RANGE}>Item Category</TableHead>
+              <TableHead className={TH_RANGE_FIRST}>Item Category</TableHead>
               {tiers.map((tier) => (
                 <TableHead key={tier} className={cn(TH_RANGE, "text-right text-xs")}>{tier}</TableHead>
               ))}
@@ -346,8 +329,8 @@ function GoldNkRangeReport() {
             ) : (
               <>
                 {rows.map((row) => (
-                  <TableRow key={row.category}>
-                    <TableCell className={cn(TD_RANGE, "font-medium")}>{row.category}</TableCell>
+                  <TableRow key={row.category} className="group">
+                    <TableCell className={cn(TD_RANGE_FIRST, "font-medium")}>{row.category}</TableCell>
                     {row.buckets.map((qty, i) => (
                       <TableCell key={i} className={cn(TD_RANGE, "text-right tabular-nums")}>{fmt(qty, 2)}</TableCell>
                     ))}
@@ -356,7 +339,7 @@ function GoldNkRangeReport() {
                 ))}
                 {grand ? (
                   <TableRow className="font-semibold">
-                    <TableCell className={TD_RANGE}>Grand Total</TableCell>
+                    <TableCell className={TD_RANGE_FIRST_GT}>Grand Total</TableCell>
                     {grand.buckets.map((qty, i) => (
                       <TableCell key={i} className={cn(TD_RANGE, "text-right tabular-nums")}>{fmt(qty, 2)}</TableCell>
                     ))}

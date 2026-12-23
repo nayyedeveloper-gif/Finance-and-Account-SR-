@@ -205,6 +205,8 @@ class GoldAcReportController extends Controller
             'kpis' => [
                 'closing_qty' => $grand['closing']['qty'],
                 'closing_gram' => $grand['closing']['gram'],
+                'sold_qty' => $grand['sale']['qty'],
+                'sold_gram' => $grand['sale']['gram'],
             ],
             'data' => [
                 'title' => self::TITLE,

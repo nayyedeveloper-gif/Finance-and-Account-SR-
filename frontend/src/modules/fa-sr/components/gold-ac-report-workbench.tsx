@@ -1,21 +1,12 @@
 "use client";
 
-import { useState } from "react";
 import { Download, Loader2, Printer } from "lucide-react";
-import { useFaSrBranches, useFaSrExport, useFaSrGoldAcReport } from "@/modules/fa-sr/hooks";
+import { useFaSrExport, useFaSrGoldAcReport } from "@/modules/fa-sr/hooks";
 import { printGoldAcReport } from "@/modules/fa-sr/components/reports-print";
 import type { FaSrGoldAcMeasure, FaSrGoldAcReportRow } from "@/modules/fa-sr/types";
-import { FilterBar, FilterField } from "@/components/layout/filter-bar";
+import { KpiCard, KpiGrid } from "@/components/layout/kpi-grid";
 import { PageHeader } from "@/components/layout/page-header";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import {
   Table,
   TableBody,
@@ -23,10 +14,9 @@ import {
   TableHead,
   TableRow,
 } from "@/components/ui/table";
-import { useInventoryBranchScope } from "@/modules/fa-sr/use-inventory-branch-scope";
+import { ReportFilterBar, type ReportFilterBarProps } from "@/modules/fa-sr/components/report-filter-bar";
+import { formatMoney } from "@/modules/fa-sr/components/sales-invoice-model";
 import { cn } from "@/lib/utils";
-
-const ALL = "all";
 
 /* Shared TableHeader pins every th to top-0, which stacks the two header rows.
    Row 1 stays at the top; row 2 sticks just below it. Branch stays pinned on the left. */
@@ -43,14 +33,13 @@ const TD_BRANCH_GT = `sticky left-0 z-10 border-r border-slate-200 bg-muted dark
 const TD_MEASURE = `${TD_LINE} text-right tabular-nums`;
 const TD_GROUP = `${TD_MEASURE} border-r border-slate-200/80 dark:border-slate-700/80`;
 
-function todayIso(): string {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-}
-
 function fmt(n: number | null | undefined, digits = 2): string {
   if (n == null || Number.isNaN(n) || Number(n) === 0) return "";
   return Number(n).toLocaleString("en-US", { maximumFractionDigits: digits });
+}
+
+function fmtKpiQty(n: number | null | undefined): string {
+  return Number(n || 0).toLocaleString("en-US", { maximumFractionDigits: 2 });
 }
 
 function MeasureCells({ m }: { m: FaSrGoldAcMeasure }) {
@@ -65,14 +54,10 @@ function MeasureCells({ m }: { m: FaSrGoldAcMeasure }) {
   );
 }
 
-export function GoldAcReportWorkbench() {
-  const { lockedBranchId, isBranchLocked } = useInventoryBranchScope();
-  const [branchId, setBranchId] = useState(lockedBranchId ?? ALL);
-  const [fromDate, setFromDate] = useState(todayIso());
-  const [toDate, setToDate] = useState(todayIso());
-  const { data: branches } = useFaSrBranches();
+export function GoldAcReportWorkbench({ filters }: { filters: ReportFilterBarProps }) {
+  const { branchId, fromDate, toDate } = filters;
   const report = useFaSrGoldAcReport({
-    branchId: isBranchLocked ? lockedBranchId ?? undefined : branchId,
+    branchId: branchId || "all",
     fromDate,
     toDate,
   });
@@ -108,31 +93,22 @@ export function GoldAcReportWorkbench() {
         }
       />
 
-      <FilterBar>
-        {!isBranchLocked ? (
-          <FilterField label="Branch">
-            <Select value={branchId || ALL} onValueChange={setBranchId}>
-              <SelectTrigger>
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value={ALL}>All Branches</SelectItem>
-                {(branches ?? []).map((b) => (
-                  <SelectItem key={b.id} value={b.id}>
-                    {b.mtl_shop_no?.trim() || b.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </FilterField>
-        ) : null}
-        <FilterField label="From">
-          <Input type="date" value={fromDate} onChange={(e) => setFromDate(e.target.value)} />
-        </FilterField>
-        <FilterField label="To">
-          <Input type="date" value={toDate} onChange={(e) => setToDate(e.target.value)} />
-        </FilterField>
-      </FilterBar>
+      <ReportFilterBar {...filters} />
+
+      <KpiGrid columns={4}>
+        <KpiCard label="TOTAL CLOSING QTY" value={fmtKpiQty(payload?.kpis?.closing_qty)} />
+        <KpiCard
+          label="TOTAL CLOSING GRAM"
+          value={formatMoney(Number(payload?.kpis?.closing_gram || 0))}
+          tone="emerald"
+        />
+        <KpiCard label="SOLD QTY" value={fmtKpiQty(payload?.kpis?.sold_qty)} tone="amber" />
+        <KpiCard
+          label="SOLD GRAM"
+          value={formatMoney(Number(payload?.kpis?.sold_gram || 0))}
+          tone="blue"
+        />
+      </KpiGrid>
 
       <div className="flex flex-col gap-2.5 lg:flex-row lg:items-center lg:justify-between">
         <h3 className="min-w-0 text-sm font-semibold leading-snug">
@@ -146,7 +122,7 @@ export function GoldAcReportWorkbench() {
             disabled={busy}
             onClick={() =>
               void exportFile("/fa-sr/reports/gold-ac/export", `Gold_AC_Movement_${fromDate}_${toDate}`, {
-                branch_id: branchId,
+                branch_id: branchId || "all",
                 from_date: fromDate,
                 to_date: toDate,
               })

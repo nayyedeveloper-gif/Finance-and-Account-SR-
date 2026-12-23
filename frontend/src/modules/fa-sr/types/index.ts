@@ -2125,9 +2125,16 @@ export interface FaSrGoldAcReportRow {
   closing: FaSrGoldAcMeasure;
 }
 
+export interface FaSrGoldAcReportKpis {
+  closing_qty: number;
+  closing_gram: number;
+  sold_qty: number;
+  sold_gram: number;
+}
+
 export interface FaSrGoldAcReportPayload {
   meta: FaSrReportMeta & { title?: string; branch_label?: string };
-  kpis: { closing_qty: number; closing_gram: number };
+  kpis: FaSrGoldAcReportKpis;
   data: {
     title: string;
     rows: FaSrGoldAcReportRow[];
@@ -2204,6 +2211,7 @@ export type FaSrGoldNkReportPayload = FaSrGoldAcReportPayload;
 
 export interface FaSrGoldNkRangeReportPayload {
   meta: FaSrReportMeta & { title?: string; branch_label?: string };
+  kpis: FaSrGoldAcReportPayload["kpis"];
   data: {
     title: string;
     tiers: string[];

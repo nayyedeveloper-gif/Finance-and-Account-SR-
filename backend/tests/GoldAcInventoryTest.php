@@ -319,6 +319,9 @@ final class GoldAcInventoryTest extends TestCase
             $payload['data']['grand_total']['closing']['qty'],
         );
         self::assertEquals($payload['data']['grand_total']['closing']['qty'], $payload['kpis']['closing_qty']);
+        self::assertEquals($payload['data']['grand_total']['closing']['gram'], $payload['kpis']['closing_gram']);
+        self::assertEquals($payload['data']['grand_total']['sale']['qty'], $payload['kpis']['sold_qty']);
+        self::assertEquals($payload['data']['grand_total']['sale']['gram'], $payload['kpis']['sold_gram']);
     }
 
     public function test_bulk_delete_skips_transferred_rows_and_export_can_target_ids(): void

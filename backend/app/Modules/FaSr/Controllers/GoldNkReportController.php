@@ -269,6 +269,8 @@ class GoldNkReportController extends Controller
             'kpis' => [
                 'closing_qty' => $grand['closing']['qty'],
                 'closing_gram' => $grand['closing']['gram'],
+                'sold_qty' => $grand['sale']['qty'],
+                'sold_gram' => $grand['sale']['gram'],
             ],
             'data' => [
                 'title' => self::TITLE,
@@ -541,6 +543,7 @@ class GoldNkReportController extends Controller
 
         return [
             'meta' => array_merge($movement['meta'], ['title' => self::RANGE_TITLE]),
+            'kpis' => $movement['kpis'],
             'data' => [
                 'title' => self::RANGE_TITLE,
                 'tiers' => array_column(self::TIERS, 'label'),

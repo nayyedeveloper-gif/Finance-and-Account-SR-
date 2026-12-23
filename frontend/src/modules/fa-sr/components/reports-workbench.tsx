@@ -54,14 +54,19 @@ import {
   useScopedBranchOptions,
 } from "@/modules/fa-sr/use-inventory-branch-scope";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { FilterBar, FilterField } from "@/components/layout/filter-bar";
 import { PageHeader } from "@/components/layout/page-header";
 import { KpiCard, KpiGrid } from "@/components/layout/kpi-grid";
 import { jewelleryConfig } from "@/modules/fa-sr/jewellery-type-config";
 import { GoldAcReportWorkbench } from "@/modules/fa-sr/components/gold-ac-report-workbench";
 import { GoldNkReportWorkbench } from "@/modules/fa-sr/components/gold-nk-report-workbench";
-import { SearchableSelect } from "@/components/ui/searchable-select";
+import { ReportFilterBar } from "@/modules/fa-sr/components/report-filter-bar";
+import {
+  isDatePresetKey,
+  isValidIsoDate,
+  rangeForPreset,
+  yangonIsoDate,
+  type ReportDatePresetKey,
+} from "@/modules/fa-sr/components/report-filters";
 import {
   Table,
   TableBody,
@@ -69,7 +74,7 @@ import {
   TableHead,
   TableRow,
 } from "@/components/ui/table";
-import { BarChart3, Coins, Download, Info, Loader2, Printer, RotateCcw } from "lucide-react";
+import { BarChart3, Coins, Download, Info, Loader2, Printer } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 /* ---------------------------------------------------------------- */
@@ -109,76 +114,7 @@ const SIGS: Record<1 | 2 | 3, string[]> = {
   3: ["Prepared By", "Checked By", "Reviewed By"],
 };
 
-const inputCls =
-  "h-9 rounded-md border border-input bg-card px-3 text-sm shadow-sm dark:bg-input/30";
-
 const branchLabel = (b: FaSrBranch) => b.mtl_shop_no?.trim() || b.name;
-
-const DATE_PRESETS = [
-  { key: "today", label: "Today" },
-  { key: "yesterday", label: "Yesterday" },
-  { key: "last_7_days", label: "Last 7 Days" },
-  { key: "this_month", label: "This Month" },
-  { key: "last_month", label: "Last Month" },
-  { key: "this_year", label: "This Year" },
-] as const;
-
-type DatePresetKey = (typeof DATE_PRESETS)[number]["key"];
-
-/** Calendar date in Asia/Yangon (YYYY-MM-DD). */
-function yangonIsoDate(d = new Date()): string {
-  return new Intl.DateTimeFormat("en-CA", {
-    timeZone: "Asia/Yangon",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).format(d);
-}
-
-/** Parse YYYY-MM-DD as a Yangon calendar day (noon UTC avoids DST edge cases). */
-function parseIsoDate(iso: string): Date {
-  const [y, m, d] = iso.split("-").map(Number);
-  return new Date(Date.UTC(y, (m || 1) - 1, d || 1, 6, 0, 0));
-}
-
-function addDaysIso(iso: string, days: number): string {
-  const d = parseIsoDate(iso);
-  d.setUTCDate(d.getUTCDate() + days);
-  return yangonIsoDate(d);
-}
-
-function rangeForPreset(key: DatePresetKey): { from: string; to: string } {
-  const today = yangonIsoDate();
-  if (key === "today") return { from: today, to: today };
-  if (key === "yesterday") {
-    const y = addDaysIso(today, -1);
-    return { from: y, to: y };
-  }
-  if (key === "last_7_days") return { from: addDaysIso(today, -6), to: today };
-  if (key === "this_month") {
-    const [y, m] = today.split("-");
-    return { from: `${y}-${m}-01`, to: today };
-  }
-  if (key === "last_month") {
-    const base = parseIsoDate(today);
-    const firstThisMonth = new Date(Date.UTC(base.getUTCFullYear(), base.getUTCMonth(), 1, 6));
-    const lastPrev = new Date(firstThisMonth);
-    lastPrev.setUTCDate(0);
-    const firstPrev = new Date(Date.UTC(lastPrev.getUTCFullYear(), lastPrev.getUTCMonth(), 1, 6));
-    return { from: yangonIsoDate(firstPrev), to: yangonIsoDate(lastPrev) };
-  }
-  // this_year
-  const [y] = today.split("-");
-  return { from: `${y}-01-01`, to: today };
-}
-
-function isValidIsoDate(v: string | null | undefined): v is string {
-  return !!v && /^\d{4}-\d{2}-\d{2}$/.test(v);
-}
-
-function isDatePresetKey(v: string | null | undefined): v is DatePresetKey {
-  return DATE_PRESETS.some((p) => p.key === v);
-}
 
 const fmtQty = (n: number) =>
   Number(n || 0).toLocaleString("en-US", { maximumFractionDigits: 2 });
@@ -221,6 +157,7 @@ const TH1_CORNER = `${TH1_SPAN} left-0 z-30`;
 const TH2 = `${TH_NEUTRAL} ${TH_POS2}`;
 const TD_FIRST = "sticky left-0 z-10 bg-white dark:bg-slate-900";
 const TD_FIRST_GT = "sticky left-0 z-10 bg-slate-50 dark:bg-slate-800/95";
+const TD_MOVE = "border-r border-slate-200/80 dark:border-slate-700/80";
 const GT_ROW =
   "rpt-gt bg-slate-50 font-semibold hover:bg-slate-50 dark:bg-slate-800/95 dark:hover:bg-slate-800/95";
 const TABLE_CONTAINER = "max-h-none border-border/70";
@@ -614,7 +551,7 @@ function MovementTable({
   const valueCells = (value: number, bg: string, color: string, key: string, amount: boolean, bold = false) => {
     const classes = cn(bg, color, "text-right text-sm tabular-nums", bold && "font-semibold");
     if (!isGoldGram) {
-      return <TableCell key={key} className={classes}>{cell(value, amount)}</TableCell>;
+      return <TableCell key={key} className={cn(classes, TD_MOVE)}>{cell(value, amount)}</TableCell>;
     }
     const parts = weightParts(value);
     return (
@@ -712,13 +649,13 @@ function MovementTable({
         ) : (
           visibleRows.map((r) => (
             <TableRow key={r.category}>
-              <TableCell className={cn(TD_FIRST, "text-sm font-medium")}>{r.category}</TableCell>
+              <TableCell className={cn(TD_FIRST, TD_MOVE, "text-sm font-medium")}>{r.category}</TableCell>
               {renderCells(r, isAmount)}
             </TableRow>
           ))
         )}
         <TableRow className={GT_ROW}>
-          <TableCell className={cn(TD_FIRST_GT, "text-sm")}>Grand Total</TableCell>
+          <TableCell className={cn(TD_FIRST_GT, TD_MOVE, "text-sm")}>Grand Total</TableCell>
           {renderCells(grand, isAmount, true)}
         </TableRow>
       </TableBody>
@@ -964,9 +901,9 @@ export function ReportsWorkbench() {
     ? searchParams.get("to_date")!
     : initialFrom;
   const initialPreset = isDatePresetKey(searchParams.get("preset"))
-    ? (searchParams.get("preset") as DatePresetKey)
+    ? (searchParams.get("preset") as ReportDatePresetKey)
     : initialFrom === initialTo && initialFrom === initialToday
-      ? ("today" as DatePresetKey)
+      ? ("today" as ReportDatePresetKey)
       : null;
 
   const [metal, setMetal] = useState<MetalTab>(() => {
@@ -982,7 +919,7 @@ export function ReportsWorkbench() {
   );
   const [fromDate, setFromDate] = useState(initialFrom);
   const [toDate, setToDate] = useState(initialTo < initialFrom ? initialFrom : initialTo);
-  const [datePreset, setDatePreset] = useState<DatePresetKey | null>(initialPreset);
+  const [datePreset, setDatePreset] = useState<ReportDatePresetKey | null>(initialPreset);
   const [gramPriceInput, setGramPriceInput] = useState<string>("");
   const [gramPriceTouched, setGramPriceTouched] = useState(false);
 
@@ -1005,7 +942,7 @@ export function ReportsWorkbench() {
     }
   }, [branchId, datePreset, fromDate, toDate, metal, report, pathname, router, searchParams]);
 
-  const applyPreset = (key: DatePresetKey) => {
+  const applyPreset = (key: ReportDatePresetKey) => {
     const range = rangeForPreset(key);
     setDatePreset(key);
     setFromDate(range.from);
@@ -1117,6 +1054,20 @@ export function ReportsWorkbench() {
     ],
     [isBranchLocked, scopedBranchRows],
   );
+  const reportFilters = {
+    branchId,
+    fromDate,
+    toDate,
+    datePreset,
+    branchOptions,
+    isBranchLocked,
+    filtersActive,
+    onBranchChange: setBranchId,
+    onFromChange,
+    onToChange,
+    onPreset: applyPreset,
+    onReset: resetFilters,
+  };
 
   const meta = payload?.meta;
   const parsedUnitRate = Number(gramPriceInput);
@@ -1197,7 +1148,11 @@ export function ReportsWorkbench() {
           active={isAcGold ? 1 : report === 2 ? 2 : 1}
           onChange={setReport}
         />
-        {isAcGold ? <GoldAcReportWorkbench /> : <GoldNkReportWorkbench report={report === 2 ? 2 : 1} />}
+        {isAcGold ? (
+          <GoldAcReportWorkbench filters={reportFilters} />
+        ) : (
+          <GoldNkReportWorkbench report={report === 2 ? 2 : 1} filters={reportFilters} />
+        )}
       </div>
     );
   }
@@ -1248,65 +1203,7 @@ export function ReportsWorkbench() {
         }
       />
 
-      <FilterBar>
-        <FilterField label="ဆိုင်အမှတ်" className="lg:col-span-3">
-          <SearchableSelect
-            value={branchId || "all"}
-            onChange={(v) => setBranchId(v === "all" ? "" : v)}
-            options={branchOptions}
-            placeholder="All Branches"
-            searchThreshold={6}
-            disabled={isBranchLocked}
-          />
-        </FilterField>
-        <FilterField label="From" className="lg:col-span-2">
-          <Input
-            type="date"
-            className={inputCls}
-            value={fromDate}
-            max={toDate}
-            onChange={(e) => onFromChange(e.target.value)}
-          />
-        </FilterField>
-        <FilterField label="To" className="lg:col-span-2">
-          <Input
-            type="date"
-            className={inputCls}
-            value={toDate}
-            min={fromDate}
-            onChange={(e) => onToChange(e.target.value)}
-          />
-        </FilterField>
-        <div className="flex flex-wrap items-center gap-2 pt-1 lg:col-span-12">
-          {DATE_PRESETS.map((preset) => (
-            <button
-              key={preset.key}
-              type="button"
-              onClick={() => applyPreset(preset.key)}
-              className={cn(
-                "rounded-full border px-3 py-1 text-xs font-medium transition-colors",
-                datePreset === preset.key
-                  ? "border-primary bg-primary/10 text-primary"
-                  : "border-border/80 bg-background text-muted-foreground hover:bg-accent hover:text-foreground",
-              )}
-            >
-              {preset.label}
-            </button>
-          ))}
-          {filtersActive ? (
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              className="h-8 shrink-0"
-              onClick={resetFilters}
-            >
-              <RotateCcw className="mr-1.5 h-3.5 w-3.5" />
-              Reset
-            </Button>
-          ) : null}
-        </div>
-      </FilterBar>
+      <ReportFilterBar {...reportFilters} />
 
       {isGold ? (
         <KpiGrid columns={4}>
