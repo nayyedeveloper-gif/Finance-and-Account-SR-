@@ -183,7 +183,7 @@ export function DiamondAdjustmentWorkbench() {
   return (
     <div className="space-y-6">
       <PageHeader
-        eyebrow={t("nav.faSr")}
+        eyebrow={t("nav.faSrAdjustment")}
         title={t("faSr.diamondAdjustmentTitle")}
         subtitle={t("faSr.diamondAdjustmentDesc")}
         actions={

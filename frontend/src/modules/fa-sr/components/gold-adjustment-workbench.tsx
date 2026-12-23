@@ -178,7 +178,7 @@ export function GoldAdjustmentWorkbench() {
   return (
     <div className="space-y-6">
       <PageHeader
-        eyebrow={t("nav.faSr")}
+        eyebrow={t("nav.faSrAdjustment")}
         title={t("faSr.goldAdjustmentTitle")}
         subtitle={t("faSr.goldAdjustmentDesc")}
         actions={
