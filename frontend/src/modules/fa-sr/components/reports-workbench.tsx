@@ -43,6 +43,7 @@ import {
   filterMovementRows,
   filterPlatinumBalanceRows,
   filterPriceRangeRows,
+  visiblePriceRangeTierIndexes,
   REPORT_EMPTY_MESSAGE,
   visibleGoldBalanceColumns,
   visibleMovementBranches,
@@ -326,11 +327,20 @@ function priceRangeAmountColCh(d: FaSrReportPriceRangeData, asMoney: boolean, va
 
 const TOTAL_QTY_PX = 64; // 4rem — fits "Qty" with px-3 + tracking
 
-function PriceRangeTable({ d }: { d: FaSrReportPriceRangeData }) {
+function PriceRangeTable({
+  d,
+  hideEmptyTiers = false,
+}: {
+  d: FaSrReportPriceRangeData;
+  hideEmptyTiers?: boolean;
+}) {
   const valueLabel = d.value_label ?? "Amount";
   const asMoney = valueLabel === "Amount";
   const rows = filterPriceRangeRows(d.rows);
-  const emptyColSpan = 1 + d.tiers.length * 2 + 2;
+  const tierIndexes = hideEmptyTiers
+    ? visiblePriceRangeTierIndexes(d.grand_total)
+    : d.tiers.map((_, index) => index);
+  const emptyColSpan = 1 + tierIndexes.length * 2 + 2;
   const amtCh = priceRangeAmountColCh(d, asMoney, valueLabel);
   const amtWEstimate = `${amtCh}ch`;
   const totalAmtHeadRef = useRef<HTMLTableCellElement>(null);
@@ -363,9 +373,9 @@ function PriceRangeTable({ d }: { d: FaSrReportPriceRangeData }) {
     >
       <colgroup>
         <col style={{ minWidth: "9rem" }} />
-        {d.tiers.flatMap((t) => [
-          <col key={`${t}-qty`} style={{ minWidth: qtyW }} />,
-          <col key={`${t}-amt`} style={{ minWidth: amtWEstimate }} />,
+        {tierIndexes.flatMap((index) => [
+          <col key={`${d.tiers[index]}-qty`} style={{ minWidth: qtyW }} />,
+          <col key={`${d.tiers[index]}-amt`} style={{ minWidth: amtWEstimate }} />,
         ])}
         <col style={{ width: qtyW, minWidth: qtyW }} />
         <col style={{ width: amtWEstimate, minWidth: amtWEstimate }} />
@@ -375,9 +385,9 @@ function PriceRangeTable({ d }: { d: FaSrReportPriceRangeData }) {
           <TableHead rowSpan={2} className={cn(TH1_CORNER, "text-xs font-medium uppercase tracking-wide")}>
             Item Category
           </TableHead>
-          {d.tiers.map((t) => (
-            <TableHead key={t} colSpan={2} className={cn(TH1, "text-center text-xs font-medium uppercase tracking-wide")}>
-              {t}
+          {tierIndexes.map((index) => (
+            <TableHead key={d.tiers[index]} colSpan={2} className={cn(TH1, "text-center text-xs font-medium uppercase tracking-wide")}>
+              {d.tiers[index]}
             </TableHead>
           ))}
           {/* Split Total into two sticky cells — colspan + sticky right is unreliable.
@@ -398,8 +408,8 @@ function PriceRangeTable({ d }: { d: FaSrReportPriceRangeData }) {
           </TableHead>
         </TableRow>
         <TableRow className="h-8 hover:bg-transparent">
-          {d.tiers.map((t) => (
-            <SubTh key={t} valueLabel={valueLabel} amountMinWidth={amtWEstimate} />
+          {tierIndexes.map((index) => (
+            <SubTh key={d.tiers[index]} valueLabel={valueLabel} amountMinWidth={amtWEstimate} />
           ))}
           <TableHead className={cn(TH_POS2, HD_BLUE, "rpt-total-qty border-l border-slate-200 text-center text-[11px] dark:border-slate-700")}>
             Qty
@@ -424,9 +434,12 @@ function PriceRangeTable({ d }: { d: FaSrReportPriceRangeData }) {
           rows.map((r) => (
             <TableRow key={r.category}>
               <TableCell className={cn(TD_FIRST, "text-sm font-medium")}>{r.category}</TableCell>
-              {r.buckets.map((b, i) => (
-                <GroupCells key={i} qty={b.qty} amount={b.amount} asMoney={asMoney} amountMinWidth={amtWEstimate} />
-              ))}
+              {tierIndexes.map((index) => {
+                const b = r.buckets[index] ?? { qty: 0, amount: 0 };
+                return (
+                  <GroupCells key={index} qty={b.qty} amount={b.amount} asMoney={asMoney} amountMinWidth={amtWEstimate} />
+                );
+              })}
               <TableCell className={cn("rpt-total-qty border-l border-slate-200 dark:border-slate-700", V_BLUE, "text-right text-sm font-semibold tabular-nums")}>
                 {cell(r.total_qty)}
               </TableCell>
@@ -438,9 +451,12 @@ function PriceRangeTable({ d }: { d: FaSrReportPriceRangeData }) {
         )}
         <TableRow className={GT_ROW}>
           <TableCell className={cn(TD_FIRST_GT, "text-sm")}>Grand Total</TableCell>
-          {d.grand_total.buckets.map((b, i) => (
-            <GroupCells key={i} qty={b.qty} amount={b.amount} asMoney={asMoney} bold amountMinWidth={amtWEstimate} />
-          ))}
+          {tierIndexes.map((index) => {
+            const b = d.grand_total.buckets[index] ?? { qty: 0, amount: 0 };
+            return (
+              <GroupCells key={index} qty={b.qty} amount={b.amount} asMoney={asMoney} bold amountMinWidth={amtWEstimate} />
+            );
+          })}
           <TableCell className={cn("rpt-total-qty border-l border-slate-200 dark:border-slate-700", V_BLUE, "text-right text-sm tabular-nums")}>
             {cell(d.grand_total.total_qty)}
           </TableCell>
@@ -1290,7 +1306,7 @@ export function ReportsWorkbench() {
                 exportBusy={exportBusy}
                 disabled={loading || !payload}
               />
-              <PriceRangeTable d={data as FaSrReportPriceRangeData} />
+              <PriceRangeTable d={data as FaSrReportPriceRangeData} hideEmptyTiers />
               <SignatureFooter labels={SIGS[1]} />
             </div>
           ) : null}

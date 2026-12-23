@@ -27,6 +27,20 @@ export function filterPriceRangeRows(
   return rows.filter(priceRangeRowHasData);
 }
 
+/** Report-1: tier indexes whose grand total has any Qty / Amount / Gram. */
+export function visiblePriceRangeTierIndexes(
+  grand: FaSrReportPriceRangeData["grand_total"],
+): number[] {
+  return grand.buckets.flatMap((bucket, index) =>
+    isNonZero(bucket.qty) || isNonZero(bucket.amount) ? [index] : [],
+  );
+}
+
+/** SSNK Report-1: tier indexes whose grand-total quantity is non-zero. */
+export function visibleQtyTierIndexes(buckets: number[]): number[] {
+  return buckets.flatMap((qty, index) => (isNonZero(qty) ? [index] : []));
+}
+
 /** Report-2: keep categories with any non-zero movement / balance cell. */
 export function movementRowHasData(
   r: Omit<FaSrReportMovementRow, "category"> | FaSrReportMovementRow,

@@ -18,6 +18,8 @@ import {
   filterMovementRows,
   filterPlatinumBalanceRows,
   filterPriceRangeRows,
+  visiblePriceRangeTierIndexes,
+  visibleQtyTierIndexes,
   REPORT_EMPTY_MESSAGE,
   visibleGoldBalanceColumns,
   visibleMovementBranches,
@@ -61,20 +63,28 @@ function head(meta: FaSrDiamondReportPayload["meta"], title: string): string {
     <h2>${esc(title)}</h2>`;
 }
 
-function priceRangeTable(d: FaSrReportPriceRangeData): string {
+function priceRangeTable(d: FaSrReportPriceRangeData, hideEmptyTiers = false): string {
   const valueLabel = d.value_label ?? "Amount";
   const rows = filterPriceRangeRows(d.rows);
-  const emptyColSpan = 1 + d.tiers.length * 2 + 2;
-  const tierHead = d.tiers.map((t) => `<th colspan="2">${esc(t)}</th>`).join("");
-  const sub = d.tiers.map(() => `<th>Qty</th><th>${esc(valueLabel)}</th>`).join("");
+  const tierIndexes = hideEmptyTiers
+    ? visiblePriceRangeTierIndexes(d.grand_total)
+    : d.tiers.map((_, index) => index);
+  const emptyColSpan = 1 + tierIndexes.length * 2 + 2;
+  const tierHead = tierIndexes.map((index) => `<th colspan="2">${esc(d.tiers[index])}</th>`).join("");
+  const sub = tierIndexes.map(() => `<th>Qty</th><th>${esc(valueLabel)}</th>`).join("");
+  const bucketCells = (buckets: FaSrReportPriceRangeData["rows"][number]["buckets"]) =>
+    tierIndexes
+      .map((index) => {
+        const b = buckets[index] ?? { qty: 0, amount: 0 };
+        return `<td class="num">${fmt(b.qty)}</td><td class="num">${fmt(b.amount)}</td>`;
+      })
+      .join("");
   const body =
     rows.length === 0
       ? `<tr><td colspan="${emptyColSpan}" style="text-align:center;padding:12px">${esc(REPORT_EMPTY_MESSAGE)}</td></tr>`
       : rows
           .map(
-            (r) => `<tr><td class="cat">${esc(r.category)}</td>${r.buckets
-              .map((b) => `<td class="num">${fmt(b.qty)}</td><td class="num">${fmt(b.amount)}</td>`)
-              .join("")}<td class="num">${fmt(r.total_qty)}</td><td class="num">${fmt(r.total_amount)}</td></tr>`,
+            (r) => `<tr><td class="cat">${esc(r.category)}</td>${bucketCells(r.buckets)}<td class="num">${fmt(r.total_qty)}</td><td class="num">${fmt(r.total_amount)}</td></tr>`,
           )
           .join("");
   const g = d.grand_total;
@@ -82,9 +92,7 @@ function priceRangeTable(d: FaSrReportPriceRangeData): string {
     <thead><tr><th class="cat">Item Category</th>${tierHead}<th colspan="2">Total</th></tr>
     <tr><th></th>${sub}<th>Qty</th><th>${esc(valueLabel)}</th></tr></thead>
     <tbody>${body}
-      <tr class="total"><td class="cat">Grand Total</td>${g.buckets
-        .map((b) => `<td class="num">${fmt(b.qty)}</td><td class="num">${fmt(b.amount)}</td>`)
-        .join("")}<td class="num">${fmt(g.total_qty)}</td><td class="num">${fmt(g.total_amount)}</td></tr>
+      <tr class="total"><td class="cat">Grand Total</td>${bucketCells(g.buckets)}<td class="num">${fmt(g.total_qty)}</td><td class="num">${fmt(g.total_amount)}</td></tr>
     </tbody></table>`;
 }
 
@@ -278,7 +286,7 @@ export function printDiamondReport(
   if (report === 1) {
     const d = data as FaSrReportPriceRangeData;
     content = head(meta, "Stock Quantity & Value Range Analysis Report")
-      + priceRangeTable(d)
+      + priceRangeTable(d, true)
       + signatures(["Prepared By", "Checked By", "Reviewed By", "Approved By"]);
   } else if (report === 2) {
     const d = data as FaSrReportMovementData;
@@ -314,7 +322,7 @@ export function printPlatinumReport(
   if (report === 1) {
     const d = data as FaSrReportPriceRangeData;
     content = head(meta, "Platinum Stock Quantity & Weight (Gram) Range Analysis Report")
-      + priceRangeTable(d)
+      + priceRangeTable(d, true)
       + signatures(["Prepared By", "Checked By", "Reviewed By", "Approved By"]);
   } else if (report === 2) {
     const d = data as FaSrReportMovementData;
@@ -352,7 +360,7 @@ export function printGoldReport(
   if (report === 1) {
     const d = data as FaSrReportPriceRangeData;
     content = head(meta, "Gold Stock Quantity Range Analysis Report")
-      + priceRangeTable(d)
+      + priceRangeTable(d, true)
       + signatures(["Prepared By", "Checked By", "Reviewed By", "Approved By"]);
   } else if (report === 2) {
     const d = data as FaSrReportMovementData;
@@ -381,16 +389,17 @@ export function printGoldReport(
 export function printGoldNkRangeReport(payload: FaSrGoldNkRangeReportPayload): void {
   const { meta, data } = payload;
   const title = data.title || meta.title || "Gold Stock Quantity Range Analysis Report";
-  const tierHead = data.tiers.map((tier) => `<th>${esc(tier)}</th>`).join("");
+  const tierIndexes = visibleQtyTierIndexes(data.grand_total.buckets);
+  const tierHead = tierIndexes.map((index) => `<th>${esc(data.tiers[index])}</th>`).join("");
+  const qtyCells = (buckets: number[]) =>
+    tierIndexes.map((index) => `<td class="num">${fmt(buckets[index])}</td>`).join("");
   const body =
     data.rows.length === 0
-      ? `<tr><td colspan="${data.tiers.length + 2}" style="text-align:center;padding:12px">${esc(REPORT_EMPTY_MESSAGE)}</td></tr>`
+      ? `<tr><td colspan="${tierIndexes.length + 2}" style="text-align:center;padding:12px">${esc(REPORT_EMPTY_MESSAGE)}</td></tr>`
       : data.rows
           .map(
             (row) =>
-              `<tr><td class="cat">${esc(row.category)}</td>${row.buckets
-                .map((qty) => `<td class="num">${fmt(qty)}</td>`)
-                .join("")}<td class="num">${fmt(row.total_qty)}</td></tr>`,
+              `<tr><td class="cat">${esc(row.category)}</td>${qtyCells(row.buckets)}<td class="num">${fmt(row.total_qty)}</td></tr>`,
           )
           .join("");
   const grand = data.grand_total;
@@ -399,9 +408,7 @@ export function printGoldNkRangeReport(payload: FaSrGoldNkRangeReportPayload): v
     + `<table>
     <thead><tr><th class="cat">Item Category</th>${tierHead}<th>Total</th></tr></thead>
     <tbody>${body}
-      <tr class="total"><td class="cat">Grand Total</td>${grand.buckets
-        .map((qty) => `<td class="num">${fmt(qty)}</td>`)
-        .join("")}<td class="num">${fmt(grand.total_qty)}</td></tr>
+      <tr class="total"><td class="cat">Grand Total</td>${qtyCells(grand.buckets)}<td class="num">${fmt(grand.total_qty)}</td></tr>
     </tbody></table>`
     + signatures(["Prepared By", "Checked By", "Reviewed By", "Approved By"]);
   openPrint(meta, content, "@page { size: A4 landscape; } table { font-size: 9px; } th, td { padding: 2px 3px; }");

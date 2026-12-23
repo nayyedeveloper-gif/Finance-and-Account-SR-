@@ -14,6 +14,7 @@ import {
   TableHead,
   TableRow,
 } from "@/components/ui/table";
+import { visibleQtyTierIndexes } from "@/modules/fa-sr/components/reports-filters";
 import { ReportFilterBar, type ReportFilterBarProps } from "@/modules/fa-sr/components/report-filter-bar";
 import { formatMoney } from "@/modules/fa-sr/components/sales-invoice-model";
 import { cn } from "@/lib/utils";
@@ -257,6 +258,7 @@ function GoldNkRangeReport({ filters }: { filters: ReportFilterBarProps }) {
   const tiers = payload?.data.tiers ?? [];
   const rows = payload?.data.rows ?? [];
   const grand = payload?.data.grand_total;
+  const tierIndexes = grand ? visibleQtyTierIndexes(grand.buckets) : tiers.map((_, index) => index);
 
   return (
     <div className="space-y-6">
@@ -309,8 +311,8 @@ function GoldNkRangeReport({ filters }: { filters: ReportFilterBarProps }) {
           <thead>
             <TableRow>
               <TableHead className={TH_RANGE_FIRST}>Item Category</TableHead>
-              {tiers.map((tier) => (
-                <TableHead key={tier} className={cn(TH_RANGE, "text-right text-xs")}>{tier}</TableHead>
+              {tierIndexes.map((index) => (
+                <TableHead key={tiers[index]} className={cn(TH_RANGE, "text-right text-xs")}>{tiers[index]}</TableHead>
               ))}
               <TableHead className={cn(TH_RANGE, "text-right")}>Total</TableHead>
             </TableRow>
@@ -318,11 +320,11 @@ function GoldNkRangeReport({ filters }: { filters: ReportFilterBarProps }) {
           <TableBody>
             {report.initialLoading ? (
               <TableRow>
-                <TableCell colSpan={tiers.length + 2} className="py-10 text-center text-muted-foreground">Loading...</TableCell>
+                <TableCell colSpan={tierIndexes.length + 2} className="py-10 text-center text-muted-foreground">Loading...</TableCell>
               </TableRow>
             ) : rows.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={Math.max(tiers.length + 2, 2)} className="py-6 text-center text-sm text-muted-foreground">
+                <TableCell colSpan={Math.max(tierIndexes.length + 2, 2)} className="py-6 text-center text-sm text-muted-foreground">
                   No data found for the selected branch and date range.
                 </TableCell>
               </TableRow>
@@ -331,8 +333,8 @@ function GoldNkRangeReport({ filters }: { filters: ReportFilterBarProps }) {
                 {rows.map((row) => (
                   <TableRow key={row.category} className="group">
                     <TableCell className={cn(TD_RANGE_FIRST, "font-medium")}>{row.category}</TableCell>
-                    {row.buckets.map((qty, i) => (
-                      <TableCell key={i} className={cn(TD_RANGE, "text-right tabular-nums")}>{fmt(qty, 2)}</TableCell>
+                    {tierIndexes.map((index) => (
+                      <TableCell key={index} className={cn(TD_RANGE, "text-right tabular-nums")}>{fmt(row.buckets[index], 2)}</TableCell>
                     ))}
                     <TableCell className={cn(TD_RANGE, "text-right tabular-nums font-medium")}>{fmt(row.total_qty, 2)}</TableCell>
                   </TableRow>
@@ -340,8 +342,8 @@ function GoldNkRangeReport({ filters }: { filters: ReportFilterBarProps }) {
                 {grand ? (
                   <TableRow className="font-semibold">
                     <TableCell className={TD_RANGE_FIRST_GT}>Grand Total</TableCell>
-                    {grand.buckets.map((qty, i) => (
-                      <TableCell key={i} className={cn(TD_RANGE, "text-right tabular-nums")}>{fmt(qty, 2)}</TableCell>
+                    {tierIndexes.map((index) => (
+                      <TableCell key={index} className={cn(TD_RANGE, "text-right tabular-nums")}>{fmt(grand.buckets[index], 2)}</TableCell>
                     ))}
                     <TableCell className={cn(TD_RANGE, "text-right tabular-nums")}>{fmt(grand.total_qty, 2)}</TableCell>
                   </TableRow>
