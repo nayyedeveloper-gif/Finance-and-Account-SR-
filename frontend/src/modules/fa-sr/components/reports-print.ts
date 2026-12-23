@@ -1,5 +1,7 @@
 import type {
   FaSrDiamondReportPayload,
+  FaSrGoldAcMeasure,
+  FaSrGoldAcReportPayload,
   FaSrGoldBalanceData,
   FaSrGoldReportPayload,
   FaSrPlatinumBalanceData,
@@ -221,13 +223,42 @@ function goldBalanceTable(d: FaSrGoldBalanceData): string {
     </tbody></table>`;
 }
 
-function openPrint(meta: FaSrDiamondReportPayload["meta"], content: string): void {
+function openPrint(meta: FaSrDiamondReportPayload["meta"], content: string, extraCss = ""): void {
   const w = window.open("", "_blank");
   if (!w) return;
-  w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>${esc(meta.branch_label)}</title><style>${CSS}</style></head><body>${content}</body></html>`);
+  w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>${esc(meta.branch_label)}</title><style>${CSS}${extraCss}</style></head><body>${content}</body></html>`);
   w.document.close();
   w.focus();
   w.print();
+}
+
+const AC_GROUPS = ["Opening", "Internal Purchase", "Internal Sale", "Sale", "Closing"] as const;
+const AC_MEASURES: (keyof FaSrGoldAcMeasure)[] = ["qty", "k", "p", "y", "gram"];
+
+function acMeasureCells(m: FaSrGoldAcMeasure): string {
+  return AC_MEASURES.map((key) => `<td class="num">${fmt(m[key])}</td>`).join("");
+}
+
+function goldAcTable(payload: FaSrGoldAcReportPayload): string {
+  const rows = payload.data.rows;
+  const grand = payload.data.grand_total;
+  const groupHead = AC_GROUPS.map((g) => `<th colspan="5">${esc(g)}</th>`).join("");
+  const measureHead = AC_GROUPS.map(() => "<th>Qty</th><th>K</th><th>P</th><th>Y</th><th>Gram</th>").join("");
+  const body =
+    rows.length === 0
+      ? `<tr><td colspan="26" style="text-align:center;padding:12px">${esc(REPORT_EMPTY_MESSAGE)}</td></tr>`
+      : rows
+          .map(
+            (r) =>
+              `<tr><td class="cat">${esc(r.branch)}</td>${acMeasureCells(r.opening)}${acMeasureCells(r.internal_purchase)}${acMeasureCells(r.internal_sale)}${acMeasureCells(r.sale)}${acMeasureCells(r.closing)}</tr>`,
+          )
+          .join("");
+  return `<table>
+    <thead><tr><th class="cat" rowspan="2">Branch</th>${groupHead}</tr>
+    <tr>${measureHead}</tr></thead>
+    <tbody>${body}
+      <tr class="total"><td class="cat">Grand Total</td>${acMeasureCells(grand.opening)}${acMeasureCells(grand.internal_purchase)}${acMeasureCells(grand.internal_sale)}${acMeasureCells(grand.sale)}${acMeasureCells(grand.closing)}</tr>
+    </tbody></table>`;
 }
 
 /** Report-2 section: qty table vs amount/gram table (separate print/export). */
@@ -341,4 +372,15 @@ export function printGoldReport(
   }
 
   openPrint(meta, content);
+}
+
+/** Opens a print window for the Daily Gold AC Stock Quantity Movement & Balance Report. */
+export function printGoldAcReport(payload: FaSrGoldAcReportPayload): void {
+  const { meta, data } = payload;
+  const content =
+    head(meta, data.title || "Daily Gold AC Stock Quantity Movement & Balance Report")
+    + goldAcTable(payload)
+    + signatures(["Prepared By", "Checked By", "Reviewed By"]);
+  // The branch grid is 26 columns, so this sheet prints landscape.
+  openPrint(meta, content, "@page { size: A4 landscape; } table { font-size: 9px; } th, td { padding: 2px 3px; }");
 }

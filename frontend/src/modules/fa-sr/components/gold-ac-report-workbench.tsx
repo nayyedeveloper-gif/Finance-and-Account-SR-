@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { Download, Loader2, Printer } from "lucide-react";
 import { useFaSrBranches, useFaSrExport, useFaSrGoldAcReport } from "@/modules/fa-sr/hooks";
+import { printGoldAcReport } from "@/modules/fa-sr/components/reports-print";
 import type { FaSrGoldAcMeasure, FaSrGoldAcReportRow } from "@/modules/fa-sr/types";
 import { FilterBar, FilterField } from "@/components/layout/filter-bar";
 import { PageHeader } from "@/components/layout/page-header";
@@ -77,7 +78,8 @@ export function GoldAcReportWorkbench() {
   const grand = payload?.data.grand_total;
 
   const onPrint = () => {
-    window.print();
+    if (!payload) return;
+    printGoldAcReport(payload);
   };
 
   return (
@@ -135,7 +137,14 @@ export function GoldAcReportWorkbench() {
             <Download className="mr-1.5 h-3.5 w-3.5" />
             Excel Export
           </Button>
-          <Button type="button" size="sm" variant="outline" className="h-9" onClick={onPrint}>
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            className="h-9"
+            disabled={report.initialLoading || !payload}
+            onClick={onPrint}
+          >
             <Printer className="mr-1.5 h-3.5 w-3.5" />
             Print
           </Button>

@@ -109,6 +109,10 @@ class GoldAcReportController extends Controller
             $branchesQuery->where('id', $branchId);
         }
         $branches = $branchesQuery->get();
+        $allBranches = $branchId === '' || strtolower($branchId) === 'all';
+        $branchLabel = $allBranches
+            ? 'All Branches'
+            : trim((string) (($branches->first()?->mtl_shop_no ?: $branches->first()?->name) ?: ''));
 
         $items = GoldAcInventory::query()
             ->where('organization_id', $orgId)
@@ -195,8 +199,8 @@ class GoldAcReportController extends Controller
                 'date_label' => $fromDate === $toDate
                     ? 'Date - '.date('d/m/y', strtotime($toDate))
                     : 'From '.date('d/m/y', strtotime($fromDate)).' - To '.date('d/m/y', strtotime($toDate)),
-                'branch_label' => ($branchId === '' || strtolower($branchId) === 'all') ? 'All Branches' : ($branches->first()?->name ?? ''),
-                'branch_name' => ($branchId === '' || strtolower($branchId) === 'all') ? 'All Branches' : ($branches->first()?->name ?? ''),
+                'branch_label' => $allBranches ? 'All Branches' : 'ဆိုင်အမှတ် ( '.$branchLabel.' )',
+                'branch_name' => $allBranches ? 'All Branches' : ($branches->first()?->name ?? ''),
             ],
             'kpis' => [
                 'closing_qty' => $grand['closing']['qty'],
