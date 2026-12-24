@@ -32,6 +32,24 @@ function lgSpanFor(unitCount: number, index: number): number {
   return 2;
 }
 
+/**
+ * Mid screens use a 2-column grid. Stretch the first field (usually Search)
+ * across the row, and stretch a leftover last field so it does not sit half-width.
+ */
+function smSpanFor(unitCount: number, index: number): number {
+  if (unitCount <= 1) return 2;
+  if (index === 0) return 2;
+  const remaining = unitCount - 1;
+  const remainingIndex = index - 1;
+  if (remaining % 2 === 1 && remainingIndex === remaining - 1) return 2;
+  return 1;
+}
+
+const SM_SPANS: Record<number, string> = {
+  1: "sm:col-span-1",
+  2: "sm:col-span-2",
+};
+
 /** Flatten <>...</> so cloneElement never puts className on a Fragment. */
 function flattenFilterChildren(children: ReactNode): ReactNode[] {
   const out: ReactNode[] = [];
@@ -79,7 +97,11 @@ export function FilterBar({
       unitIndex += 1;
       return cloneElement(child as ReactElement<{ className?: string }>, {
         key,
-        className: cn(cls, LG_SPANS[lgSpanFor(unitCount, unitIndex)]),
+        className: cn(
+          cls,
+          SM_SPANS[smSpanFor(unitCount, unitIndex)],
+          LG_SPANS[lgSpanFor(unitCount, unitIndex)],
+        ),
       });
     }
     // Footer / preset rows and other extras always take a full row.
