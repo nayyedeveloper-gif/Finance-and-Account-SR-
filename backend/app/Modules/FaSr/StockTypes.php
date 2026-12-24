@@ -6,6 +6,7 @@ use App\Modules\FaSr\Models\DiamondAdjustment;
 use App\Modules\FaSr\Models\DiamondInventory;
 use App\Modules\FaSr\Models\GoldAdjustment;
 use App\Modules\FaSr\Models\GoldInventory;
+use App\Modules\FaSr\Models\GoldNkInventory;
 use App\Modules\FaSr\Models\PlatinumAdjustment;
 use App\Modules\FaSr\Models\PlatinumInventory;
 use InvalidArgumentException;
@@ -46,7 +47,7 @@ final class StockTypes
      *   label: string,
      *   jewellery_type: string,
      *   inventory_model: class-string,
-     *   adjustment_model: class-string,
+     *   adjustment_model: class-string|null,
      *   table: string,
      *   sale_coa: array{0: string, 1: string},
      *   primary_unit: 'amount'|'gram'
@@ -85,6 +86,16 @@ final class StockTypes
                 'sale_coa' => ['4004', 'Sale - Gold (AC)'],
                 'primary_unit' => 'gram',
             ],
+            'gold-nk' => [
+                'key' => 'gold-nk',
+                'label' => 'Shan Shan NK',
+                'jewellery_type' => 'Shan Shan NK',
+                'inventory_model' => GoldNkInventory::class,
+                'adjustment_model' => null,
+                'table' => 'fa_sr_gold_nk_inventories',
+                'sale_coa' => ['4009', 'Sale - Gold (NK)'],
+                'primary_unit' => 'gram',
+            ],
         ];
     }
 
@@ -100,7 +111,7 @@ final class StockTypes
      *   label: string,
      *   jewellery_type: string,
      *   inventory_model: class-string,
-     *   adjustment_model: class-string,
+     *   adjustment_model: class-string|null,
      *   table: string,
      *   sale_coa: array{0: string, 1: string},
      *   primary_unit: 'amount'|'gram'
@@ -122,7 +133,7 @@ final class StockTypes
      *   label: string,
      *   jewellery_type: string,
      *   inventory_model: class-string,
-     *   adjustment_model: class-string,
+     *   adjustment_model: class-string|null,
      *   table: string,
      *   sale_coa: array{0: string, 1: string},
      *   primary_unit: 'amount'|'gram'
@@ -179,8 +190,8 @@ final class StockTypes
         return self::requireJewellery($metal)['table'];
     }
 
-    /** @return class-string */
-    public static function adjustmentModel(string $metal): string
+    /** @return class-string|null */
+    public static function adjustmentModel(string $metal): ?string
     {
         return self::requireJewellery($metal)['adjustment_model'];
     }

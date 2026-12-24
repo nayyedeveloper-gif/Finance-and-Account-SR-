@@ -61,6 +61,7 @@ import {
   PhoneOverrideCheck,
 } from "@/modules/fa-sr/components/phone-field";
 import type { FaSrInvoiceMetal } from "@/modules/fa-sr/types";
+import { invoiceMetalLabel, isGoldSaleMetal } from "@/modules/fa-sr/jewellery-type-config";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { DecimalInput } from "@/modules/fa-sr/components/decimal-input";
@@ -575,7 +576,7 @@ export function SalesInvoiceDrawer({ request, onClose, onSaved }: Props) {
         }
       } else if (metal === "platinum") {
         next = withPlatinumWeights(next);
-      } else if (metal === "gold") {
+      } else if (isGoldSaleMetal(metal)) {
         next = withGoldWeights(next);
       }
       next = withMetalComputed(next);
@@ -1095,7 +1096,7 @@ export function SalesInvoiceDrawer({ request, onClose, onSaved }: Props) {
         <div className="flex items-start justify-between gap-3 border-b border-border/80 px-5 py-4">
           <div>
             <p className="text-xs uppercase tracking-wide text-muted-foreground">
-              {`${metal} Sale Invoice`}
+              {`${invoiceMetalLabel(metal)} Sale Invoice`}
             </p>
             <h2 className="text-lg font-semibold text-foreground">
               {isNew
@@ -1467,7 +1468,7 @@ export function SalesInvoiceDrawer({ request, onClose, onSaved }: Props) {
                       <Field label={trField("Density")}><ReadOnly value={row.density} /></Field>
                       <Field label={trField("Production Type")}><ReadOnly value={row.production_type} /></Field>
                       <Field label={trField("Goldsmith Date")}><ReadOnly value={row.goldsmith_date} /></Field>
-                      {metal === "gold" ? (
+                      {isGoldSaleMetal(metal) ? (
                         <>
                           <Field label={trField("အထည်ချိန်")}>
                             {editable ? (
@@ -1527,7 +1528,7 @@ export function SalesInvoiceDrawer({ request, onClose, onSaved }: Props) {
                           </Field>
                         </>
                       ) : null}
-                      {metal === "gold" ? (
+                      {isGoldSaleMetal(metal) ? (
                         <>
                           <Field label={trField("အကြောင်းအရာ")}>
                             {editable ? (

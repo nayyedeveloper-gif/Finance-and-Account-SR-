@@ -55,6 +55,7 @@ import {
   useScopedBranchOptions,
 } from "@/modules/fa-sr/use-inventory-branch-scope";
 import { INVOICE_METAL_TABS } from "@/modules/fa-sr/jewellery-type-config";
+import type { FaSrInvoiceMetal } from "@/modules/fa-sr/types";
 
 const METAL_TABS = INVOICE_METAL_TABS;
 
@@ -84,7 +85,7 @@ export function SalesInvoicesWorkbench() {
 
   const filters = useMemo(
     () => ({
-      metal: tab as "diamond" | "gold" | "platinum",
+      metal: tab as FaSrInvoiceMetal,
       search: search.trim() || undefined,
       branchId: branchId || undefined,
       channel,
@@ -263,7 +264,7 @@ export function SalesInvoicesWorkbench() {
               onImportFile={onImportFile}
               onExport={() => exportFile("xlsx", exportQuery())}
             />
-            <Button onClick={() => setDrawerReq({ id: null, mode: "edit", metal: tab as "diamond" | "gold" | "platinum" })}>
+            <Button onClick={() => setDrawerReq({ id: null, mode: "edit", metal: tab as FaSrInvoiceMetal })}>
               <Plus className="mr-1 h-4 w-4" />
               {trField("New Sale Invoice")}
             </Button>

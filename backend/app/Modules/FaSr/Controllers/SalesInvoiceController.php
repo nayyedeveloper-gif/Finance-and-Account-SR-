@@ -344,6 +344,9 @@ class SalesInvoiceController extends Controller
                 },
             );
         }
+        if ($metal === 'gold-nk') {
+            return $this->lookupGoldNkItem($orgId, $code, $locked);
+        }
         if ($metal === 'platinum') {
             return $this->lookupMetalItem(
                 $orgId,
@@ -421,6 +424,81 @@ class SalesInvoiceController extends Controller
                 'stock_branch' => $row->stock_branch,
             ],
         ]);
+    }
+
+    /**
+     * Shan Shan NK stock uses original_k/p/y and branch_id, then the Gold
+     * sale-invoice item block fills from those values.
+     */
+    private function lookupGoldNkItem(string $orgId, string $code, ?string $lockedBranchId)
+    {
+        $query = \App\Modules\FaSr\Models\GoldNkInventory::query()
+            ->where('organization_id', $orgId)
+            ->where('item_code', $code);
+        if ($lockedBranchId) {
+            $this->scopeGoldNkBranch($query, $lockedBranchId, $orgId);
+            $query->where('closing_qty', '>=', 1);
+        }
+        $row = $query->orderByDesc('created_at')->first();
+
+        if (! $row) {
+            return response()->json([
+                'success' => true,
+                'data' => null,
+                'message' => $lockedBranchId
+                    ? 'Item code is not in stock at your assigned branch'
+                    : 'Item code not found in Shan Shan NK Inventory',
+            ]);
+        }
+
+        return response()->json([
+            'success' => true,
+            'data' => [
+                'inventory_id' => $row->id,
+                'item_code' => $row->item_code,
+                'item_category' => $row->item_category,
+                'item_name' => $row->item_name,
+                'density' => trim(($row->density_prefix ?? '').' '.($row->density ?? '')) ?: $row->density,
+                'production_type' => $row->production_type,
+                'goldsmith_date' => $row->goldsmith_date?->format('Y-m-d'),
+                'branch_id' => $row->branch_id,
+                'stock_branch' => $row->branch_name ?: $row->internal_purchase,
+                'item_kyat' => $row->original_k,
+                'item_pe' => $row->original_p,
+                'item_ywe' => $row->original_y,
+                'w_gold_gram' => $row->original_gram,
+                'density_prefix' => $row->density_prefix,
+                'gold_rate' => $row->gold_price,
+                'let_khar_fee' => $row->let_khar_fee,
+                'let_lee_fee' => $row->let_lee_fee,
+                'fee_other_amount' => $row->pan_theim_fee,
+            ],
+        ]);
+    }
+
+    private function scopeGoldNkBranch(Builder $query, string $branchId, string $orgId): void
+    {
+        $branch = \App\Modules\Core\Models\Branch::query()
+            ->where('organization_id', $orgId)
+            ->where('id', $branchId)
+            ->first(['id', 'name', 'mtl_shop_no']);
+        $names = [];
+        if ($branch) {
+            foreach ([$branch->name, $branch->mtl_shop_no] as $label) {
+                $label = trim((string) ($label ?? ''));
+                if ($label !== '' && ! in_array($label, $names, true)) {
+                    $names[] = $label;
+                }
+            }
+        }
+        $query->where(function ($q) use ($branchId, $names) {
+            $q->where('branch_id', $branchId);
+            if ($names !== []) {
+                $q->orWhere(function ($legacy) use ($names) {
+                    $legacy->whereNull('branch_id')->whereIn('branch_name', $names);
+                });
+            }
+        });
     }
 
     /**
@@ -805,7 +883,7 @@ class SalesInvoiceController extends Controller
         }
 
         $date = $invoice->invoice_date?->format('Y-m-d') ?? now($tz)->toDateString();
-        $soldBranch = $row->stock_branch ?: $row->internal_purchase;
+        $soldBranch = $row->stock_branch ?: ($row->branch_name ?: $row->internal_purchase);
         $row->out_qty = (float) ($row->out_qty ?? 0) + 1;
         $row->out_of_date = $date;
         $row->out_type = 'Sale';

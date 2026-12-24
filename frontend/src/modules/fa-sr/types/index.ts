@@ -835,7 +835,7 @@ export interface FaSrMasterLookupInput {
 }
 export type FaSrSalesInvoiceStatus = "draft" | "issued" | "paid" | "cancelled" | "void";
 
-export type FaSrInvoiceMetal = "diamond" | "gold" | "platinum";
+export type FaSrInvoiceMetal = "diamond" | "gold" | "platinum" | "gold-nk";
 
 export type FaSrInvoiceChannel = "online" | "offline";
 
