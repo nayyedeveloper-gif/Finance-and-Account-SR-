@@ -119,6 +119,7 @@ class ImportGoldAcStockCommand extends Command
                 $attrs = $this->sameBranch($org->id, $attrs);
 
                 $sort += 10;
+                unset($attrs['item_code']);
                 GoldAcInventory::create([
                     ...$attrs,
                     'organization_id' => $org->id,

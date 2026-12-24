@@ -6,6 +6,7 @@ use App\Modules\FaSr\Controllers\GoldAcReportController;
 use App\Modules\FaSr\Controllers\GoldAcStockTransferController;
 use App\Modules\FaSr\Models\GoldAcInventory;
 use App\Modules\FaSr\Models\GoldAcTransfer;
+use App\Modules\FaSr\Support\GoldAcItemLabel;
 use App\Modules\FaSr\Support\GoldWeight;
 use App\Support\OrganizationContext;
 use Illuminate\Contracts\Console\Kernel;
@@ -91,6 +92,7 @@ final class GoldAcInventoryTest extends TestCase
 
         (require __DIR__.'/../app/Modules/FaSr/Migrations/2026_12_31_000001_create_fa_sr_gold_ac_inventories_table.php')->up();
         (require __DIR__.'/../app/Modules/FaSr/Migrations/2026_12_31_000002_create_fa_sr_gold_ac_transfers_table.php')->up();
+        (require __DIR__.'/../app/Modules/FaSr/Migrations/2026_12_31_000005_ac_gold_item_codes_and_invoice_snapshots.php')->up();
 
         $context = new OrganizationContext;
         $context->setOrganizationId('org-a');
@@ -404,6 +406,71 @@ final class GoldAcInventoryTest extends TestCase
             GoldAcInventory::query()->orderBy('sort_order')->pluck('internal_purchase')->all(),
             GoldAcInventory::query()->orderBy('sort_order')->pluck('branch_name')->all(),
         );
+        $codes = GoldAcInventory::query()->orderBy('sort_order')->pluck('item_code')->all();
+        self::assertCount(4, array_unique($codes));
+        foreach ($codes as $code) {
+            self::assertMatchesRegularExpression('/^ACG-\d{6}-\d{4}$/', (string) $code);
+        }
+    }
+
+    public function test_ac_label_formatting(): void
+    {
+        self::assertSame('AC (150 ကျပ်)', GoldAcItemLabel::fromWeights(150.0, 0.0, 0.0));
+        self::assertSame('AC (6 ပဲ 3.5 ရွေး)', GoldAcItemLabel::fromWeights(0.0, 6.0, 3.5));
+        self::assertSame('AC (7 ကျပ် 5.2 ပဲ 7.8 ရွေး)', GoldAcItemLabel::fromWeights(7.0, 5.2, 7.8));
+        self::assertSame('AC အပိုင်း', GoldAcItemLabel::fromWeights(0.0, 0.0, 0.0));
+    }
+
+    public function test_manual_create_and_import_generate_unique_hidden_item_codes(): void
+    {
+        $first = $this->store(['item_code' => 'CLIENT-CODE', 'register_date' => '2026-12-24']);
+        $second = $this->store(['register_date' => '2026-12-24', 'original_p' => 6, 'original_y' => 3.5]);
+        self::assertMatchesRegularExpression('/^ACG-261224-\d{4}$/', (string) $first['item_code']);
+        self::assertMatchesRegularExpression('/^ACG-261224-\d{4}$/', (string) $second['item_code']);
+        self::assertNotSame($first['item_code'], $second['item_code']);
+        self::assertNotSame('CLIENT-CODE', $first['item_code']);
+        self::assertSame('AC (7 ပဲ 5.2 ရွေး)', $first['display_label']);
+
+        $path = $this->writeImportSheet([
+            ['Register Date', 'Item Group', 'Item Type', 'Item Category', 'Item Name', 'Density', 'ပဲ', 'ရွေး', 'Internal Purchase', 'Opening Qty'],
+            ['2026-12-24', 'Gold AC', 'AC အပိုင်း', 'AC အပိုင်း', 'AC အပိုင်း', 'စံချိန်မီရွှေ (၁၆ပဲရည်)', 7, 5.2, 'ဆိုင်အမှတ်-၁', 1],
+            ['2026-12-24', 'Gold AC', 'AC အပိုင်း', 'AC အပိုင်း', 'AC အပိုင်း', 'စံချိန်မီရွှေ (၁၆ပဲရည်)', 6, 3.5, 'ဆိုင်အမှတ်-၁', 1],
+        ]);
+        $file = new UploadedFile($path, 'ac.xlsx', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', null, true);
+        $imported = $this->controller->import(Request::create('/', 'POST', [], [], ['file' => $file]))->getData(true);
+        self::assertSame(2, $imported['data']['imported']);
+        $importedCodes = GoldAcInventory::query()->whereNotIn('id', [$first['id'], $second['id']])->pluck('item_code');
+        self::assertCount(2, $importedCodes->unique());
+        foreach ($importedCodes as $code) {
+            self::assertMatchesRegularExpression('/^ACG-261224-\d{4}$/', (string) $code);
+        }
+        self::assertSame(4, GoldAcInventory::query()->distinct('item_code')->count('item_code'));
+    }
+
+    public function test_picker_index_lists_only_in_stock_rows_for_the_active_branch(): void
+    {
+        $inStockA = $this->store(['branch_id' => $this->branchA, 'internal_purchase' => 'ဆိုင်အမှတ်-၁']);
+        $soldA = $this->store(['branch_id' => $this->branchA, 'internal_purchase' => 'ဆိုင်အမှတ်-၁', 'original_p' => 6]);
+        $inStockB = $this->store(['branch_id' => $this->branchB, 'internal_purchase' => 'ဆိုင်အမှတ်-၂', 'original_p' => 8]);
+        $this->controller->sell(Request::create('/', 'POST', [
+            'movement_date' => '2026-12-24',
+            'out_type' => 'Sale',
+        ]), $soldA['id']);
+
+        $rows = $this->controller->index(Request::create('/', 'GET', [
+            'branch_id' => $this->branchA,
+            'stock_view' => 'in_stock',
+        ]))->getData(true)['data'];
+        $ids = array_column($rows, 'id');
+        self::assertContains($inStockA['id'], $ids);
+        self::assertNotContains($soldA['id'], $ids);
+        self::assertNotContains($inStockB['id'], $ids);
+        foreach ($rows as $row) {
+            self::assertGreaterThan(0, (float) $row['closing_qty']);
+            self::assertSame($this->branchA, $row['branch_id']);
+            self::assertNotEmpty($row['item_code']);
+            self::assertNotEmpty($row['display_label']);
+        }
     }
 
     /** @param  list<list<mixed>>  $rows */

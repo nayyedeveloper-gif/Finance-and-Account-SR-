@@ -1308,7 +1308,7 @@ export function GoldAcInventoryWorkbench() {
         open={!!viewRow}
         onClose={() => setViewRow(null)}
         kicker={t("faSr.goldAcInventoryTitle")}
-        title={viewRow?.item_code?.trim() || "…"}
+        title={viewRow?.item_name?.trim() || viewRow?.display_label?.trim() || "…"}
         actions={
           viewRow && !viewRow.deleted_at && Number(viewRow.closing_qty ?? 0) > 0 ? (
             <Button type="button" variant="outline" size="sm" disabled={mutations.loading} onClick={() => openEdit(viewRow)}>
@@ -1322,7 +1322,6 @@ export function GoldAcInventoryWorkbench() {
           <div className="space-y-4">
             <DrawerCard title="Intake &amp; Branch">
               <div className="grid gap-3.5 sm:grid-cols-3">
-                <ViewField label="Item Code" value={viewRow.item_code} />
                 <ViewField label="Internal Purchase" value={viewRow.internal_purchase} />
                 <ViewField label="Register Date" value={viewRow.register_date} />
                 <ViewField label="Stock Branch" value={viewRow.branch_name} />
@@ -1371,7 +1370,7 @@ export function GoldAcInventoryWorkbench() {
         kicker={t("faSr.goldAcInventoryTitle")}
         title={
           (isNewPurchase ? t("faSr.newPurchase") : t("common.edit")) +
-          (draft.item_code?.trim() ? " — " + draft.item_code.trim() : "")
+          (draft.item_name?.trim() ? " — " + draft.item_name.trim() : "")
         }
         footer={
           <>
@@ -1393,14 +1392,6 @@ export function GoldAcInventoryWorkbench() {
         <div className="space-y-4 [&_input]:h-9 [&_input]:border-slate-300 [&_input]:bg-background [&_button[role=combobox]]:h-9 [&_button[role=combobox]]:border-slate-300 dark:[&_input]:bg-background/60">
           <DrawerCard title="Intake &amp; Branch">
             <div className="grid gap-3.5 sm:grid-cols-3">
-              <div className="space-y-1.5">
-                <FieldLabel>Item Code</FieldLabel>
-                <Input
-                  value={draft.item_code ?? ""}
-                  disabled={mutations.loading}
-                  onChange={(e) => setField("item_code", e.target.value)}
-                />
-              </div>
               <div className="space-y-1.5">
                 <FieldLabel required={isNewPurchase}>Internal Purchase</FieldLabel>
                 <SearchableSelect
@@ -1576,7 +1567,7 @@ export function GoldAcInventoryWorkbench() {
       <Dialog open={!!transferRow} onOpenChange={(open) => !open && !transferSaving && setTransferRow(null)}>
         <DialogContent className="sm:max-w-xl">
           <DialogHeader>
-            <DialogTitle>{t("faSr.transferTitle", { code: transferRow?.item_code?.trim() || transferRow?.item_name || "" })}</DialogTitle>
+            <DialogTitle>{t("faSr.transferTitle", { code: transferRow?.item_name?.trim() || transferRow?.display_label?.trim() || "" })}</DialogTitle>
             <DialogDescription>
               {t("faSr.transferDesc")}
             </DialogDescription>
@@ -1624,7 +1615,7 @@ export function GoldAcInventoryWorkbench() {
       <Dialog open={!!historyRow} onOpenChange={(open) => !open && setHistoryRow(null)}>
         <DialogContent className="sm:max-w-3xl">
           <DialogHeader>
-            <DialogTitle>{t("faSr.histTitle", { code: historyRow?.item_code || historyRow?.item_name || "" })}</DialogTitle>
+            <DialogTitle>{t("faSr.histTitle", { code: historyRow?.item_name || historyRow?.display_label || "" })}</DialogTitle>
             <DialogDescription>{t("faSr.histDesc")}</DialogDescription>
           </DialogHeader>
           {historyRow ? (

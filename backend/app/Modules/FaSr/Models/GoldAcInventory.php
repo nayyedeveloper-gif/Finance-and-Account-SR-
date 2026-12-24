@@ -2,6 +2,8 @@
 
 namespace App\Modules\FaSr\Models;
 
+use App\Modules\FaSr\Support\GoldAcItemCode;
+use App\Modules\FaSr\Support\GoldAcItemLabel;
 use App\Modules\FaSr\Support\GoldWeight;
 use App\Support\HasUuid;
 use Illuminate\Database\Eloquent\Model;
@@ -47,6 +49,8 @@ class GoldAcInventory extends Model
         'deleted_by',
     ];
 
+    protected $appends = ['display_label'];
+
     protected $casts = [
         'register_date' => 'date:Y-m-d',
         'out_of_date' => 'date:Y-m-d',
@@ -66,9 +70,17 @@ class GoldAcInventory extends Model
 
     protected static function booted(): void
     {
+        static::creating(function (GoldAcInventory $row): void {
+            GoldAcItemCode::assignIfBlank($row);
+        });
         static::saving(function (GoldAcInventory $row): void {
             $row->recomputeDerived();
         });
+    }
+
+    public function getDisplayLabelAttribute(): string
+    {
+        return GoldAcItemLabel::of($this);
     }
 
     /** Server-side workbook formulas. Always overwrite stored derived columns. */

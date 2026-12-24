@@ -110,6 +110,7 @@ class GoldAcInventoryController extends Controller
     {
         $orgId = $this->context->organizationId();
         $validated = $this->validatePayload($request);
+        unset($validated['item_code']);
         $validated = app(InventoryMasterData::class)->canonicalize($orgId, 'gold_ac', $validated);
         $validated = $this->syncBranchFields($orgId, $validated, true);
         $this->assertStaffBranch($request, $validated['branch_id'] ?? null, $validated['branch_name'] ?? null);
@@ -138,6 +139,7 @@ class GoldAcInventoryController extends Controller
         StaffEditWindow::assertEditable($request, $row->created_at);
         $orgId = $this->context->organizationId();
         $validated = $this->validatePayload($request);
+        unset($validated['item_code']);
         $validated = app(InventoryMasterData::class)->canonicalize($orgId, 'gold_ac', $validated);
         $validated = $this->syncBranchFields($orgId, $validated, false);
         $this->assertStaffBranch($request, $validated['branch_id'] ?? $row->branch_id, $validated['branch_name'] ?? $row->branch_name);
@@ -327,7 +329,6 @@ class GoldAcInventoryController extends Controller
                 'organization_id' => $orgId,
                 'sort_order' => $maxSort + 10,
                 'register_date' => $date,
-                'item_code' => $source->item_code,
                 'item_group' => $source->item_group,
                 'item_group_id' => $source->item_group_id,
                 'item_type' => $source->item_type,
@@ -741,6 +742,7 @@ class GoldAcInventoryController extends Controller
                     continue;
                 }
                 $maxSort += 10;
+                unset($attrs['item_code']);
                 GoldAcInventory::create([
                     ...$attrs,
                     'organization_id' => $orgId,

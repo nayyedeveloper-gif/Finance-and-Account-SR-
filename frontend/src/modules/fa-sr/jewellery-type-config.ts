@@ -52,21 +52,26 @@ export const JEWELLERY_TYPE_CONFIG: Record<JewelleryMetalKey, JewelleryTypeConfi
 };
 
 /** Sale Invoice metal tabs (lowercase keys). */
-export const INVOICE_METAL_TABS: Array<{ key: JewelleryMetalKey | "gold-nk"; label: string }> = [
+export const INVOICE_METAL_TABS: Array<{
+  key: JewelleryMetalKey | "gold-nk" | "gold-ac";
+  label: string;
+}> = [
   ...(Object.values(JEWELLERY_TYPE_CONFIG) as JewelleryTypeConfig[]).map((c) => ({
     key: c.key,
     label: c.label,
   })),
+  { key: "gold-ac", label: "AC Gold" },
   { key: "gold-nk", label: "Shan Shan NK" },
 ];
 
-/** Gold and Shan Shan NK invoices share the Gold item-block format. */
+/** Gold, Shan Shan NK, and AC Gold invoices share the Gold item-block format. */
 export function isGoldSaleMetal(metal: string | null | undefined): boolean {
-  return metal === "gold" || metal === "gold-nk";
+  return metal === "gold" || metal === "gold-nk" || metal === "gold-ac";
 }
 
 export function invoiceMetalLabel(metal: string | null | undefined): string {
   if (metal === "gold-nk") return "Shan Shan NK";
+  if (metal === "gold-ac") return "AC Gold";
   return jewelleryLabel(metal);
 }
 

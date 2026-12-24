@@ -62,6 +62,11 @@ import {
 } from "@/modules/fa-sr/components/phone-field";
 import type { FaSrInvoiceMetal } from "@/modules/fa-sr/types";
 import { invoiceMetalLabel, isGoldSaleMetal } from "@/modules/fa-sr/jewellery-type-config";
+import {
+  filterAcGoldPickerRows,
+  goldAcItemLabel,
+} from "@/modules/fa-sr/gold-ac-item-label";
+import type { SearchableSelectOption } from "@/components/ui/searchable-select";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { DecimalInput } from "@/modules/fa-sr/components/decimal-input";
@@ -405,7 +410,50 @@ export function SalesInvoiceDrawer({ request, onClose, onSaved }: Props) {
 
   const itemCodeOptions = useMemo(() => {
     const seen = new Set<string>();
-    const opts: { value: string; label: string }[] = [];
+    const opts: SearchableSelectOption[] = [];
+    if (metal === "gold-ac") {
+      const pickerRows = filterAcGoldPickerRows(
+        inventories,
+        lockedBranchId ?? row?.branch_id,
+      );
+      for (const inv of pickerRows) {
+        const code = inv.item_code?.trim();
+        if (!code || seen.has(code)) continue;
+        seen.add(code);
+        const label = inv.display_label?.trim() || goldAcItemLabel(inv);
+        const gram =
+          inv.original_gram == null ? "—" : Number(inv.original_gram).toFixed(3);
+        const qty = inv.closing_qty == null ? "—" : String(inv.closing_qty);
+        const prefix = inv.density_prefix?.trim() || "—";
+        opts.push({
+          value: code,
+          label: (
+            <span className="flex min-w-0 flex-col">
+              <span>{label}</span>
+              <span className="text-xs text-muted-foreground">
+                {prefix} · {gram} g · qty {qty}
+              </span>
+            </span>
+          ),
+          searchKeywords: `${label} ${code} ${prefix} ${gram} ${qty}`,
+        });
+      }
+      if (row?.item_code && !seen.has(row.item_code)) {
+        const label =
+          row.display_label?.trim() ||
+          goldAcItemLabel({
+            item_kyat: row.item_kyat,
+            item_pe: row.item_pe,
+            item_ywe: row.item_ywe,
+          });
+        opts.unshift({
+          value: row.item_code,
+          label,
+          searchKeywords: `${label} ${row.item_code}`,
+        });
+      }
+      return opts;
+    }
     for (const inv of inventories ?? []) {
       const code = inv.item_code?.trim();
       if (code && !seen.has(code)) {
@@ -418,7 +466,17 @@ export function SalesInvoiceDrawer({ request, onClose, onSaved }: Props) {
       opts.unshift({ value: row.item_code, label: row.item_code });
     }
     return opts;
-  }, [inventories, row?.item_code]);
+  }, [
+    inventories,
+    lockedBranchId,
+    metal,
+    row?.branch_id,
+    row?.display_label,
+    row?.item_code,
+    row?.item_kyat,
+    row?.item_pe,
+    row?.item_ywe,
+  ]);
 
   const nrcStateOptions = useMemo(
     () =>
@@ -529,6 +587,7 @@ export function SalesInvoiceDrawer({ request, onClose, onSaved }: Props) {
       toast.error("You can only sell items in stock at your assigned branch");
       patch({
         item_code: null,
+        display_label: null,
         inventory_id: null,
       });
       return;
@@ -539,10 +598,22 @@ export function SalesInvoiceDrawer({ request, onClose, onSaved }: Props) {
       let next: DraftRow = {
         ...prev,
         item_code: code,
+        display_label:
+          info.display_label ??
+          (metal === "gold-ac"
+            ? goldAcItemLabel({
+                item_kyat: info.item_kyat,
+                item_pe: info.item_pe,
+                item_ywe: info.item_ywe,
+              })
+            : null),
         inventory_id: info.inventory_id,
         item_category: info.item_category ?? null,
         item_name: info.item_name ?? null,
         density: info.density ?? null,
+        density_prefix: info.density_prefix ?? null,
+        gold_price: info.gold_price ?? info.gold_rate ?? null,
+        item_gram: info.w_gold_gram ?? prev.item_gram,
         production_type: info.production_type ?? null,
         goldsmith_date: info.goldsmith_date ?? null,
         diamond_qty: info.diamond_qty ?? null,
@@ -1147,6 +1218,10 @@ export function SalesInvoiceDrawer({ request, onClose, onSaved }: Props) {
                                 branch_id: next,
                                 inventory_id: null,
                                 item_code: null,
+                                display_label: null,
+                                density_prefix: null,
+                                gold_price: null,
+                                item_gram: null,
                                 item_category: null,
                                 item_name: null,
                                 density: null,
@@ -1446,18 +1521,36 @@ export function SalesInvoiceDrawer({ request, onClose, onSaved }: Props) {
                 trField("ပစ္စည်းအချက်အလက်များ"),
                 <div className="space-y-3">
                   <div className="max-w-sm">
-                    <Field label={trField("Item Code")} required errKey="item_code" error={verr("item_code")}>
-                      {editable ? (
+                    <Field
+                      label={trField(metal === "gold-ac" ? "Item" : "Item Code")}
+                      required
+                      errKey="item_code"
+                      error={verr("item_code")}
+                    >
+                      {editable && !(metal === "gold-ac" && !isNew) ? (
                         <SearchableSelect
                           triggerClassName={verr("item_code") ? "border-rose-500" : undefined}
                           value={row.item_code ?? ""}
                           onChange={onItemCode}
                           options={itemCodeOptions}
-                          placeholder={trField("Select item code")}
+                          placeholder={trField(
+                            metal === "gold-ac" ? "Select item" : "Select item code",
+                          )}
                           searchThreshold={3}
                         />
                       ) : (
-                        <ReadOnly value={row.item_code} />
+                        <ReadOnly
+                          value={
+                            metal === "gold-ac"
+                              ? row.display_label ||
+                                goldAcItemLabel({
+                                  item_kyat: row.item_kyat,
+                                  item_pe: row.item_pe,
+                                  item_ywe: row.item_ywe,
+                                })
+                              : row.item_code
+                          }
+                        />
                       )}
                     </Field>
                   </div>
@@ -1471,7 +1564,7 @@ export function SalesInvoiceDrawer({ request, onClose, onSaved }: Props) {
                       {isGoldSaleMetal(metal) ? (
                         <>
                           <Field label={trField("အထည်ချိန်")}>
-                            {editable ? (
+                            {editable && metal !== "gold-ac" ? (
                               <div className="grid grid-cols-4 gap-1.5">
                                 <DecimalInput className={numCls} integer placeholder={trField("ကျပ်")} value={row.item_kyat ?? null} onValue={(v) => patch({ item_kyat: v })} />
                                 <DecimalInput className={numCls} integer placeholder={trField("ပဲ")} value={row.item_pe ?? null} onValue={(v) => patch({ item_pe: v })} />

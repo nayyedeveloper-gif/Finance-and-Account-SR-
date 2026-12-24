@@ -835,7 +835,7 @@ export interface FaSrMasterLookupInput {
 }
 export type FaSrSalesInvoiceStatus = "draft" | "issued" | "paid" | "cancelled" | "void";
 
-export type FaSrInvoiceMetal = "diamond" | "gold" | "platinum" | "gold-nk";
+export type FaSrInvoiceMetal = "diamond" | "gold" | "platinum" | "gold-nk" | "gold-ac";
 
 export type FaSrInvoiceChannel = "online" | "offline";
 
@@ -890,9 +890,11 @@ export interface FaSrSalesInvoice {
   address: string | null;
   inventory_id: string | null;
   item_code: string | null;
+  display_label?: string | null;
   item_category: string | null;
   item_name: string | null;
   density: string | null;
+  density_prefix?: string | null;
   production_type: string | null;
   goldsmith_date: string | null;
   descriptions: string | null;
@@ -929,6 +931,7 @@ export interface FaSrSalesInvoice {
   w_deduction_gram: number | null;
   w_total_gram: number | null;
   gold_rate: number | null;
+  gold_price?: number | null;
   diamond_cost_calc: number | null;
   service_cost_calc: number | null;
   tax_percent: number | null;
@@ -976,9 +979,11 @@ export interface FaSrSalesInvoiceInput {
   address?: string | null;
   inventory_id?: string | null;
   item_code?: string | null;
+  display_label?: string | null;
   item_category?: string | null;
   item_name?: string | null;
   density?: string | null;
+  density_prefix?: string | null;
   production_type?: string | null;
   goldsmith_date?: string | null;
   descriptions?: string | null;
@@ -1015,6 +1020,7 @@ export interface FaSrSalesInvoiceInput {
   w_deduction_gram?: number | null;
   w_total_gram?: number | null;
   gold_rate?: number | null;
+  gold_price?: number | null;
   diamond_cost_calc?: number | null;
   service_cost_calc?: number | null;
   tax_percent?: number | null;
@@ -1072,6 +1078,8 @@ export interface FaSrSaleItemLookup {
   w_deduction_gram?: number | null;
   density_prefix?: string | null;
   gold_rate?: number | null;
+  gold_price?: number | null;
+  display_label?: string | null;
   fee_other_amount?: number | null;
   let_khar_wastage?: number | null;
   let_lee_wastage?: number | null;
@@ -2059,6 +2067,7 @@ export interface FaSrGoldAcInventory {
   sort_order: number;
   register_date?: string | null;
   item_code?: string | null;
+  display_label?: string | null;
   item_group?: string | null;
   item_group_id?: string | null;
   item_type?: string | null;

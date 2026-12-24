@@ -851,9 +851,20 @@ export function useFaSrMetalInventories(
     qs.set("stock_view", params.stockView);
   }
   const query = qs.toString();
-  return useApi<Array<{ item_code?: string | null }>>(
-    `/fa-sr/${metal}-inventories${query ? `?${query}` : ""}`,
-  );
+  return useApi<
+    Array<{
+      item_code?: string | null;
+      display_label?: string | null;
+      density_prefix?: string | null;
+      original_k?: number | null;
+      original_p?: number | null;
+      original_y?: number | null;
+      original_gram?: number | null;
+      closing_qty?: number | null;
+      branch_id?: string | null;
+      gold_price?: number | null;
+    }>
+  >(`/fa-sr/${metal}-inventories${query ? `?${query}` : ""}`);
 }
 
 /** Item codes currently present in Stock Inventory with closing qty > 0.

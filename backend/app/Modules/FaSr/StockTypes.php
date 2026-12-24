@@ -5,6 +5,7 @@ namespace App\Modules\FaSr;
 use App\Modules\FaSr\Models\DiamondAdjustment;
 use App\Modules\FaSr\Models\DiamondInventory;
 use App\Modules\FaSr\Models\GoldAdjustment;
+use App\Modules\FaSr\Models\GoldAcInventory;
 use App\Modules\FaSr\Models\GoldInventory;
 use App\Modules\FaSr\Models\GoldNkInventory;
 use App\Modules\FaSr\Models\PlatinumAdjustment;
@@ -94,6 +95,16 @@ final class StockTypes
                 'adjustment_model' => null,
                 'table' => 'fa_sr_gold_nk_inventories',
                 'sale_coa' => ['4009', 'Sale - Gold (NK)'],
+                'primary_unit' => 'gram',
+            ],
+            'gold-ac' => [
+                'key' => 'gold-ac',
+                'label' => 'AC Gold',
+                'jewellery_type' => 'AC Gold',
+                'inventory_model' => GoldAcInventory::class,
+                'adjustment_model' => null,
+                'table' => 'fa_sr_gold_ac_inventories',
+                'sale_coa' => ['4004', 'Sale - Gold (AC)'],
                 'primary_unit' => 'gram',
             ],
         ];

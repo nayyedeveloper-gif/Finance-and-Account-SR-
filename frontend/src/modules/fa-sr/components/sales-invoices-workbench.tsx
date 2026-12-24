@@ -445,7 +445,9 @@ export function SalesInvoicesWorkbench() {
                         ) : null}
                       </TableCell>
                       <TableCell className="max-w-[10rem]">
-                        <TruncatedText className="font-medium">{row.item_code || "—"}</TruncatedText>
+                        <TruncatedText className="font-medium">
+                          {(tab === "gold-ac" ? row.display_label || row.item_code : row.item_code) || "—"}
+                        </TruncatedText>
                         {row.item_category ? (
                           <div className="text-xs text-muted-foreground">
                             {row.item_category}

@@ -8,6 +8,7 @@ use App\Modules\FaSr\Models\SalesInvoicePayment;
 use App\Modules\FaSr\Models\StockMovement;
 use App\Modules\FaSr\Models\LedgerEntry;
 use App\Modules\FaSr\StockTypes;
+use App\Modules\FaSr\Support\GoldAcInvoiceSnapshot;
 use App\Modules\FaSr\Support\Nrc;
 use App\Modules\FaSr\Support\PhoneNumber;
 use App\Modules\FaSr\Support\SaleInvoiceLedgerService;
@@ -100,6 +101,9 @@ class SalesInvoiceController extends Controller
     {
         $orgId = $this->context->organizationId();
         $validated = $this->validatePayload($request, $orgId);
+        if (($validated['metal_type'] ?? '') === 'gold-ac') {
+            $validated = GoldAcInvoiceSnapshot::apply($validated, $orgId);
+        }
         $this->assertStaffSaleScope($request, $orgId, $validated);
         $payments = $this->validatedPayments($request) ?? $this->defaultPayments();
         if (count($payments) === 0) {
@@ -159,6 +163,9 @@ class SalesInvoiceController extends Controller
         }
         StaffEditWindow::assertEditable($request, $row->created_at);
         $validated = $this->validatePayload($request, $orgId, $row->id, $row->customer_phone);
+        if (($row->metal_type ?: ($validated['metal_type'] ?? '')) === 'gold-ac') {
+            $validated = GoldAcInvoiceSnapshot::preserve($row, $validated);
+        }
         $this->assertStaffSaleScope($request, $orgId, $validated);
         $payments = $this->validatedPayments($request);
         if ($payments !== null && count($payments) === 0) {
@@ -347,6 +354,9 @@ class SalesInvoiceController extends Controller
         if ($metal === 'gold-nk') {
             return $this->lookupGoldNkItem($orgId, $code, $locked);
         }
+        if ($metal === 'gold-ac') {
+            return $this->lookupGoldAcItem($orgId, $code, $locked);
+        }
         if ($metal === 'platinum') {
             return $this->lookupMetalItem(
                 $orgId,
@@ -472,6 +482,46 @@ class SalesInvoiceController extends Controller
                 'let_khar_fee' => $row->let_khar_fee,
                 'let_lee_fee' => $row->let_lee_fee,
                 'fee_other_amount' => $row->pan_theim_fee,
+            ],
+        ]);
+    }
+
+    /**
+     * AC Gold stock uses original_k/p/y and a hidden ACG item_code.
+     * Lookup fills the Gold sale-invoice item block plus the AC (...) label.
+     */
+    private function lookupGoldAcItem(string $orgId, string $code, ?string $lockedBranchId)
+    {
+        $query = \App\Modules\FaSr\Models\GoldAcInventory::query()
+            ->where('organization_id', $orgId)
+            ->where('item_code', $code)
+            ->where('closing_qty', '>', 0);
+        if ($lockedBranchId) {
+            $this->scopeGoldNkBranch($query, $lockedBranchId, $orgId);
+        }
+        $row = $query->orderByDesc('created_at')->first();
+
+        if (! $row) {
+            return response()->json([
+                'success' => true,
+                'data' => null,
+                'message' => $lockedBranchId
+                    ? 'Item code is not in stock at your assigned branch'
+                    : 'Item code not found in AC Gold Inventory',
+            ]);
+        }
+
+        $snapshot = GoldAcInvoiceSnapshot::fromInventory($row);
+
+        return response()->json([
+            'success' => true,
+            'data' => [
+                ...$snapshot,
+                'production_type' => null,
+                'goldsmith_date' => null,
+                'branch_id' => $row->branch_id,
+                'stock_branch' => $row->branch_name ?: $row->internal_purchase,
+                'gold_rate' => $row->gold_price,
             ],
         ]);
     }
@@ -752,6 +802,7 @@ class SalesInvoiceController extends Controller
             $query->where(function (Builder $q) use ($search) {
                 $q->where('invoice_no', 'like', "%{$search}%")
                     ->orWhere('item_code', 'like', "%{$search}%")
+                    ->orWhere('display_label', 'like', "%{$search}%")
                     ->orWhere('customer_name', 'like', "%{$search}%")
                     ->orWhere('customer_phone', 'like', "%{$search}%");
             });
@@ -1153,9 +1204,11 @@ class SalesInvoiceController extends Controller
                 OrganizationValidationRules::exists($inventoryTable, 'id', $orgId, true),
             ],
             'item_code' => ['required', 'string', 'max:120'],
+            'display_label' => ['nullable', 'string', 'max:160'],
             'item_category' => ['nullable', 'string', 'max:120'],
             'item_name' => ['nullable', 'string', 'max:255'],
             'density' => ['nullable', 'string', 'max:120'],
+            'density_prefix' => ['nullable', 'string', 'max:40'],
             'production_type' => ['nullable', 'string', 'max:120'],
             'goldsmith_date' => ['nullable', 'date'],
             'descriptions' => ['nullable', 'string', 'max:2000'],
@@ -1192,6 +1245,7 @@ class SalesInvoiceController extends Controller
             'w_deduction_gram' => ['nullable', 'numeric'],
             'w_total_gram' => ['nullable', 'numeric'],
             'gold_rate' => ['nullable', 'numeric'],
+            'gold_price' => ['nullable', 'numeric'],
             'diamond_cost_calc' => ['nullable', 'numeric'],
             'service_cost_calc' => ['nullable', 'numeric'],
             'tax_percent' => ['nullable', 'numeric', 'min:0', 'max:100'],
@@ -1218,8 +1272,8 @@ class SalesInvoiceController extends Controller
         ]);
 
         foreach (['book_type', 'customer_name', 'customer_phone', 'nrc_no', 'township',
-            'state_region', 'item_code', 'item_category', 'item_name', 'density',
-            'production_type', 'descriptions', 'cashier_name', 'branch_manager_name', 'sale_name',
+            'state_region', 'item_code', 'display_label', 'item_category', 'item_name', 'density',
+            'density_prefix', 'production_type', 'descriptions', 'cashier_name', 'branch_manager_name', 'sale_name',
             'operation_group', 'notes'] as $key) {
             if (array_key_exists($key, $validated)) {
                 $v = trim((string) ($validated[$key] ?? ''));
