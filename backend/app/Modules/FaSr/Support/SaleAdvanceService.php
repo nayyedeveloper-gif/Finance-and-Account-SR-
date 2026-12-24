@@ -276,7 +276,9 @@ class SaleAdvanceService
         string $orgId,
         array $payments,
         ?string $invoiceBranchId = null,
+        ?string $invoiceMetal = null,
     ): void {
+        $metal = SaleAdvanceVoucher::normalizeJewelleryType($invoiceMetal, false);
         foreach ($payments as $line) {
             if (($line['paid_type'] ?? null) !== 'Advance') {
                 continue;
@@ -299,6 +301,17 @@ class SaleAdvanceService
                     'payments' => [
                         'Sale Advance can only be used at the branch where it was received ('
                         .($voucher->voucher_no ?? 'advance').').',
+                    ],
+                ]);
+            }
+            $advanceMetal = SaleAdvanceVoucher::normalizeJewelleryType($voucher->jewellery_type, false);
+            if ($metal && $advanceMetal && $advanceMetal !== $metal) {
+                throw ValidationException::withMessages([
+                    'payments' => [
+                        'Sale Advance '.($voucher->voucher_no ?? '')
+                        .' is earmarked for '.SaleAdvanceVoucher::jewelleryTypeLabel($advanceMetal)
+                        .' and cannot be used on a '.SaleAdvanceVoucher::jewelleryTypeLabel($metal)
+                        .' invoice.',
                     ],
                 ]);
             }

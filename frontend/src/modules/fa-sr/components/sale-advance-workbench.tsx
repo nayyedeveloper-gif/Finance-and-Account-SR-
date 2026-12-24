@@ -52,6 +52,11 @@ import {
   useLockedBranchFilters,
   useScopedBranchOptions,
 } from "@/modules/fa-sr/use-inventory-branch-scope";
+import {
+  SALE_ADVANCE_CATEGORY_BADGE,
+  SALE_ADVANCE_JEWELLERY_TYPES,
+  saleAdvanceJewelleryLabel,
+} from "@/modules/fa-sr/jewellery-type-config";
 
 const inputCls =
   "h-9 rounded-md border border-input bg-card px-3 text-sm shadow-sm dark:bg-input/30";
@@ -63,11 +68,7 @@ const STATUS_BADGE: Record<string, string> = {
   Refunded: "bg-rose-500/15 text-rose-600 dark:text-rose-400",
 };
 
-const CATEGORY_BADGE: Record<string, string> = {
-  diamond: "bg-blue-500/15 text-blue-600 dark:text-blue-400",
-  platinum: "bg-violet-500/15 text-violet-600 dark:text-violet-400",
-  gold: "bg-amber-500/15 text-amber-600 dark:text-amber-400",
-};
+const CATEGORY_BADGE = SALE_ADVANCE_CATEGORY_BADGE;
 
 const branchLabel = (b: FaSrBranch) => b.mtl_shop_no?.trim() || b.name;
 
@@ -415,7 +416,7 @@ export function SaleAdvanceWorkbench() {
 
       {/* Category pills — same pattern as the ledger books' All/Cash/Bank tabs */}
       <div className="flex flex-wrap items-center gap-2">
-        {["all", "diamond", "platinum", "gold"].map((key) => (
+        {["all", ...SALE_ADVANCE_JEWELLERY_TYPES.map((tab) => tab.key)].map((key) => (
           <button
             key={key}
             type="button"
@@ -432,7 +433,7 @@ export function SaleAdvanceWorkbench() {
                 : "border-border/70 text-muted-foreground hover:bg-muted/50",
             )}
           >
-            {key === "all" ? trField("All") : trField(key === "diamond" ? "Diamond" : key === "gold" ? "Gold" : "Platinum")}
+            {key === "all" ? trField("All") : trField(saleAdvanceJewelleryLabel(key))}
           </button>
         ))}
       </div>
@@ -566,7 +567,7 @@ export function SaleAdvanceWorkbench() {
                         CATEGORY_BADGE[v.jewellery_type] ?? "bg-muted text-muted-foreground",
                       )}
                     >
-                      {trField(v.jewellery_type === "platinum" ? "Platinum" : v.jewellery_type === "gold" ? "Gold" : "Diamond")}
+                      {trField(saleAdvanceJewelleryLabel(v.jewellery_type))}
                     </Badge>
                   </TableCell>
                   <TableCell className="max-w-[11rem] text-sm">

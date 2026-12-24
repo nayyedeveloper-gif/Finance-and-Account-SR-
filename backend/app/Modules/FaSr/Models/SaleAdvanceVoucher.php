@@ -2,6 +2,7 @@
 
 namespace App\Modules\FaSr\Models;
 
+use App\Modules\FaSr\StockTypes;
 use App\Support\HasUuid;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -21,7 +22,46 @@ class SaleAdvanceVoucher extends Model
         self::COA_DIRECTOR_OFFICE => 'Sale Advance-DO',
     ];
 
-    public const JEWELLERY_TYPES = ['diamond', 'platinum', 'gold'];
+    public const JEWELLERY_TYPES = ['diamond', 'platinum', 'gold', 'gold-ac', 'gold-nk'];
+
+    /**
+     * Accept stored keys plus import labels such as "AC Gold" / "Shan Shan NK".
+     * Unknown values fall back to diamond, matching the historical import rule.
+     */
+    public static function normalizeJewelleryType(?string $raw, bool $fallbackDiamond = true): ?string
+    {
+        $value = mb_strtolower(trim((string) $raw));
+        if ($value === '') {
+            return $fallbackDiamond ? 'diamond' : null;
+        }
+
+        $aliases = [
+            'diamond' => 'diamond',
+            'platinum' => 'platinum',
+            'pt' => 'platinum',
+            'gold' => 'gold',
+            'gold-ac' => 'gold-ac',
+            'gold ac' => 'gold-ac',
+            'ac gold' => 'gold-ac',
+            'ac' => 'gold-ac',
+            'gold-nk' => 'gold-nk',
+            'gold nk' => 'gold-nk',
+            'shan shan nk' => 'gold-nk',
+            'shan shan' => 'gold-nk',
+            'ssnk' => 'gold-nk',
+        ];
+
+        if (isset($aliases[$value])) {
+            return $aliases[$value];
+        }
+
+        return $fallbackDiamond ? 'diamond' : null;
+    }
+
+    public static function jewelleryTypeLabel(?string $type): string
+    {
+        return StockTypes::label($type ?: 'diamond');
+    }
 
     public const STATUS_PENDING = 'Pending';
     public const STATUS_PARTIAL = 'Partial';

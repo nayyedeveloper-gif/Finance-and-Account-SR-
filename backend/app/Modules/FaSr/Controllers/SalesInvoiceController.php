@@ -125,6 +125,7 @@ class SalesInvoiceController extends Controller
             $orgId,
             $payments,
             $validated['branch_id'] ?? null,
+            $validated['metal_type'] ?? null,
         );
 
         $row = DB::transaction(function () use ($orgId, $validated, $payments, $request) {
@@ -180,6 +181,7 @@ class SalesInvoiceController extends Controller
                 $orgId,
                 $payments,
                 $validated['branch_id'] ?? $row->branch_id,
+                $validated['metal_type'] ?? $row->metal_type,
             );
         }
 

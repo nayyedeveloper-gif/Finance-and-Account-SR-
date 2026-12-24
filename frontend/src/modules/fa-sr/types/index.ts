@@ -1340,7 +1340,7 @@ export interface FaSrSaleAdvanceRefundVoucher {
   lines: FaSrSaleAdvanceRefund[];
 }
 
-export type FaSrJewelleryType = "diamond" | "platinum" | "gold";
+export type FaSrJewelleryType = "diamond" | "platinum" | "gold" | "gold-ac" | "gold-nk";
 
 export interface FaSrSaleAdvanceVoucher {
   id: string;

@@ -171,10 +171,7 @@ class SaleAdvanceVoucherController extends Controller
                     ->value('id')
                 : null;
 
-            $category = strtolower(trim((string) ($row[1] ?? ''))) ?: 'diamond';
-            if (! in_array($category, SaleAdvanceVoucher::JEWELLERY_TYPES, true)) {
-                $category = 'diamond';
-            }
+            $category = SaleAdvanceVoucher::normalizeJewelleryType((string) ($row[1] ?? ''));
 
             $receiptAmount = $this->importNum($row[17] ?? null);
             if (! $receiptAmount || $receiptAmount <= 0) {
@@ -297,7 +294,7 @@ class SaleAdvanceVoucherController extends Controller
             $totals['balance'] += (float) $v->balance_amount;
             $data[] = [
                 $v->voucher_no,
-                ucfirst((string) $v->jewellery_type),
+                SaleAdvanceVoucher::jewelleryTypeLabel($v->jewellery_type),
                 optional($v->entry_date)?->format('Y-m-d'),
                 $v->branch?->mtl_shop_no ?? $v->branch?->name,
                 $v->customer_name,
@@ -640,6 +637,15 @@ class SaleAdvanceVoucherController extends Controller
             && $incomingPhone === PhoneNumber::normalize($existingPhone);
         if ($request->exists('phone')) {
             $request->merge(['phone' => $incomingPhone]);
+        }
+        if ($request->exists('jewellery_type')) {
+            $normalized = SaleAdvanceVoucher::normalizeJewelleryType(
+                (string) $request->input('jewellery_type'),
+                false,
+            );
+            if ($normalized) {
+                $request->merge(['jewellery_type' => $normalized]);
+            }
         }
 
         $validated = $request->validate([

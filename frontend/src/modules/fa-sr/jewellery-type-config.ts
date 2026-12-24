@@ -75,6 +75,22 @@ export function invoiceMetalLabel(metal: string | null | undefined): string {
   return jewelleryLabel(metal);
 }
 
+/** Sale Advance category pills — same order as Sales Invoice metal tabs. */
+export const SALE_ADVANCE_JEWELLERY_TYPES = INVOICE_METAL_TABS;
+
+export const SALE_ADVANCE_CATEGORY_BADGE: Record<string, string> = {
+  diamond: "bg-blue-500/15 text-blue-600 dark:text-blue-400",
+  platinum: "bg-violet-500/15 text-violet-600 dark:text-violet-400",
+  gold: "bg-amber-500/15 text-amber-600 dark:text-amber-400",
+  "gold-ac": "bg-yellow-500/15 text-yellow-700 dark:text-yellow-400",
+  "gold-nk": "bg-orange-500/15 text-orange-600 dark:text-orange-400",
+};
+
+export function saleAdvanceJewelleryLabel(type: string | null | undefined): string {
+  const match = SALE_ADVANCE_JEWELLERY_TYPES.find((tab) => tab.key === type);
+  return match?.label ?? invoiceMetalLabel(type);
+}
+
 /** Purchase Voucher metal tabs (Title Case jewellery_type). */
 export const PURCHASE_METAL_TABS = (
   Object.values(JEWELLERY_TYPE_CONFIG) as JewelleryTypeConfig[]

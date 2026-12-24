@@ -13,6 +13,11 @@ import type {
   FaSrSaleAdvanceInput,
   FaSrSaleAdvanceLine,
 } from "@/modules/fa-sr/types";
+import {
+  SALE_ADVANCE_CATEGORY_BADGE,
+  SALE_ADVANCE_JEWELLERY_TYPES,
+  saleAdvanceJewelleryLabel,
+} from "@/modules/fa-sr/jewellery-type-config";
 import { SegmentedPillToggle } from "@/modules/fa-sr/components/segmented-pill-toggle";
 import {
   SalesInvoiceDrawer,
@@ -83,20 +88,16 @@ const METHOD_OPTIONS = [
   { value: "Bank", label: "Bank" },
 ];
 
-const CATEGORY_OPTIONS: { value: FaSrJewelleryType; label: string }[] = [
-  { value: "diamond", label: "Diamond" },
-  { value: "platinum", label: "Platinum" },
-  { value: "gold", label: "Gold" },
-];
+const CATEGORY_OPTIONS: { value: FaSrJewelleryType; label: string }[] =
+  SALE_ADVANCE_JEWELLERY_TYPES.map((tab) => ({
+    value: tab.key as FaSrJewelleryType,
+    label: tab.label,
+  }));
 
-const CATEGORY_BADGE: Record<FaSrJewelleryType, string> = {
-  diamond: "bg-blue-500/15 text-blue-600 dark:text-blue-400",
-  platinum: "bg-violet-500/15 text-violet-600 dark:text-violet-400",
-  gold: "bg-amber-500/15 text-amber-600 dark:text-amber-400",
-};
+const CATEGORY_BADGE = SALE_ADVANCE_CATEGORY_BADGE;
 
 const categoryLabel = (v: FaSrJewelleryType | null | undefined) =>
-  v ? trField(CATEGORY_OPTIONS.find((o) => o.value === v)?.label ?? v) : "—";
+  v ? trField(saleAdvanceJewelleryLabel(v)) : "—";
 
 const inputCls = "h-9 text-sm";
 const numCls = "h-9 text-sm text-right tabular-nums";
@@ -705,6 +706,7 @@ export function SaleAdvanceVoucherDrawer({ request, onClose, onSaved }: Props) {
                   </div>
                 </div>
                 <div className="grid grid-cols-2 gap-3">
+                  <div className="col-span-2">
                   <Field label={trField("Category")} required>
                     {editable ? (
                       <SegmentedPillToggle
@@ -729,6 +731,7 @@ export function SaleAdvanceVoucherDrawer({ request, onClose, onSaved }: Props) {
                       </div>
                     )}
                   </Field>
+                  </div>
                   <Field label={trField("COA")} required>
                     {editable ? (
                       <SegmentedPillToggle

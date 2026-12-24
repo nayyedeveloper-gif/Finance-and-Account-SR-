@@ -70,7 +70,7 @@ export function emptyDraft(): DraftRow {
     branch_id: null,
     invoice_date: new Date().toISOString().slice(0, 10),
     channel: "offline",
-    book_type: null,
+    book_type: "Cash Book",
     metal_type: "diamond",
     customer_name: null,
     customer_phone: null,
@@ -163,6 +163,7 @@ export function fromApi(row: FaSrSalesInvoice): DraftRow {
   draft.id = row.id;
   draft.invoice_date = row.invoice_date?.slice(0, 10) ?? draft.invoice_date;
   draft.goldsmith_date = row.goldsmith_date?.slice(0, 10) ?? null;
+  if (!draft.book_type?.trim()) draft.book_type = "Cash Book";
   draft.payments = (row.payments ?? []).map((p, i) => {
     const pay = { ...p };
     // Advance redemption is an inflow — it belongs on receipt, never on
