@@ -59,6 +59,11 @@ import {
   useLockedBranchFilters,
   useScopedBranchOptions,
 } from "@/modules/fa-sr/use-inventory-branch-scope";
+import { DatePresetChips } from "@/modules/fa-sr/components/date-preset-chips";
+import {
+  rangeForPreset,
+  type ReportDatePresetKey,
+} from "@/modules/fa-sr/components/report-filters";
 
 const inputCls =
   "h-9 rounded-md border border-input bg-card px-3 text-sm shadow-sm dark:bg-input/30";
@@ -127,6 +132,7 @@ export function LedgerBookView({ bookType, title, description }: Props) {
   // Filter drafts (inputs) vs applied filters (query) — applied live with a
   // short debounce so typing/selecting re-queries automatically.
   const [draft, setDraft] = useState<LedgerFilters>({});
+  const [datePreset, setDatePreset] = useState<ReportDatePresetKey | null>(null);
 
   useLockedBranchFilters(setDraft);
   const [applied, setApplied] = useState<LedgerFilters>({});
@@ -193,6 +199,13 @@ export function LedgerBookView({ bookType, title, description }: Props) {
     setDraft(base);
     setApplied(base);
     setPaymentTab("all");
+    setDatePreset(null);
+  };
+
+  const applyDatePreset = (key: ReportDatePresetKey) => {
+    const range = rangeForPreset(key);
+    setDatePreset(key);
+    setDraft((d) => ({ ...d, dateFrom: range.from, dateTo: range.to }));
   };
 
   const toggleColumn = (key: string) =>
@@ -369,7 +382,10 @@ export function LedgerBookView({ bookType, title, description }: Props) {
             type="date"
             className={inputCls}
             value={draft.dateFrom ?? ""}
-            onChange={(e) => setDraft((d) => ({ ...d, dateFrom: e.target.value }))}
+            onChange={(e) => {
+              setDatePreset(null);
+              setDraft((d) => ({ ...d, dateFrom: e.target.value }));
+            }}
           />
         </FilterField>
         <FilterField label={trField("To")}>
@@ -377,9 +393,15 @@ export function LedgerBookView({ bookType, title, description }: Props) {
             type="date"
             className={inputCls}
             value={draft.dateTo ?? ""}
-            onChange={(e) => setDraft((d) => ({ ...d, dateTo: e.target.value }))}
+            onChange={(e) => {
+              setDatePreset(null);
+              setDraft((d) => ({ ...d, dateTo: e.target.value }));
+            }}
           />
         </FilterField>
+        <div className="sm:col-span-2 md:col-span-3 lg:col-span-12">
+          <DatePresetChips datePreset={datePreset} onPreset={applyDatePreset} />
+        </div>
         <div className="flex items-center justify-between gap-2 sm:col-span-2 md:col-span-3 lg:col-span-12">
           <p className="text-xs text-muted-foreground">
             {data?.count ?? 0} {trField("entries found")}

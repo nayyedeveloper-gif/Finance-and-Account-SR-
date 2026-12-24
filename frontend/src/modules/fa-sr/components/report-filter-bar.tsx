@@ -6,11 +6,10 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import {
-  REPORT_DATE_PRESETS,
   REPORT_FILTER_INPUT,
   type ReportDatePresetKey,
 } from "@/modules/fa-sr/components/report-filters";
-import { cn } from "@/lib/utils";
+import { DatePresetChips } from "@/modules/fa-sr/components/date-preset-chips";
 
 export type ReportBranchOption = {
   value: string;
@@ -78,21 +77,7 @@ export function ReportFilterBar({
         />
       </FilterField>
       <div className="flex flex-wrap items-center gap-2 pt-1 lg:col-span-12">
-        {REPORT_DATE_PRESETS.map((preset) => (
-          <button
-            key={preset.key}
-            type="button"
-            onClick={() => onPreset(preset.key)}
-            className={cn(
-              "rounded-full border px-3 py-1 text-xs font-medium transition-colors",
-              datePreset === preset.key
-                ? "border-primary bg-primary/10 text-primary"
-                : "border-border/80 bg-background text-muted-foreground hover:bg-accent hover:text-foreground",
-            )}
-          >
-            {preset.label}
-          </button>
-        ))}
+        <DatePresetChips datePreset={datePreset} onPreset={onPreset} />
         {filtersActive ? (
           <Button
             type="button"

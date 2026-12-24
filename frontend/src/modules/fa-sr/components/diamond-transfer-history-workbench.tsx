@@ -40,17 +40,14 @@ import {
   useInventoryBranchScope,
   useScopedBranchOptions,
 } from "@/modules/fa-sr/use-inventory-branch-scope";
+import { DatePresetChips } from "@/modules/fa-sr/components/date-preset-chips";
+import {
+  rangeForPreset,
+  type ReportDatePresetKey,
+} from "@/modules/fa-sr/components/report-filters";
 
 const ALL_BRANCHES = "__all__";
 const ALL_STATUSES = "__all__";
-
-const DATE_PRESETS = [
-  { key: "today", label: "Today" },
-  { key: "7d", label: "Last 7 Days" },
-  { key: "month", label: "This Month" },
-] as const;
-
-type DatePresetKey = (typeof DATE_PRESETS)[number]["key"];
 
 function isoDate(d: Date): string {
   const y = d.getFullYear();
@@ -109,25 +106,17 @@ export function DiamondTransferHistoryWorkbench() {
   const [direction, setDirection] = useState<TransferDirection>("all");
   const [fromDate, setFromDate] = useState("");
   const [toDate, setToDate] = useState("");
+  const [datePreset, setDatePreset] = useState<ReportDatePresetKey | null>(null);
   const [statusKey, setStatusKey] = useState(ALL_STATUSES);
   const [selectedIds, setSelectedIds] = useState<ReadonlySet<string>>(new Set());
   const [viewRow, setViewRow] = useState<FaSrDiamondStockTransfer | null>(null);
   const headerCheckRef = useRef<HTMLInputElement>(null);
 
-  const applyDatePreset = (key: DatePresetKey) => {
-    const now = new Date();
-    if (key === "today") {
-      setFromDate(isoDate(now));
-      setToDate(isoDate(now));
-    } else if (key === "7d") {
-      const start = new Date(now);
-      start.setDate(start.getDate() - 6);
-      setFromDate(isoDate(start));
-      setToDate(isoDate(now));
-    } else {
-      setFromDate(isoDate(new Date(now.getFullYear(), now.getMonth(), 1)));
-      setToDate(isoDate(now));
-    }
+  const applyDatePreset = (key: ReportDatePresetKey) => {
+    const range = rangeForPreset(key);
+    setDatePreset(key);
+    setFromDate(range.from);
+    setToDate(range.to);
   };
 
   const filtersActive =
@@ -147,6 +136,7 @@ export function DiamondTransferHistoryWorkbench() {
     setDirection("all");
     setFromDate("");
     setToDate("");
+    setDatePreset(null);
     setStatusKey(ALL_STATUSES);
   };
 
@@ -468,7 +458,10 @@ export function DiamondTransferHistoryWorkbench() {
                 type="date"
                 className="h-9 w-[155px]"
                 value={fromDate}
-                onChange={(e) => setFromDate(e.target.value)}
+                onChange={(e) => {
+                  setDatePreset(null);
+                  setFromDate(e.target.value);
+                }}
               />
             </div>
             <div className="flex min-w-0 flex-col gap-1.5">
@@ -483,19 +476,17 @@ export function DiamondTransferHistoryWorkbench() {
                 type="date"
                 className="h-9 w-[155px]"
                 value={toDate}
-                onChange={(e) => setToDate(e.target.value)}
+                onChange={(e) => {
+                  setDatePreset(null);
+                  setToDate(e.target.value);
+                }}
               />
             </div>
-            {DATE_PRESETS.map((preset) => (
-              <button
-                key={preset.key}
-                type="button"
-                onClick={() => applyDatePreset(preset.key)}
-                className="inline-flex h-9 items-center rounded-full border border-border/80 bg-background px-3 text-xs font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
-              >
-                {trField(preset.label)}
-              </button>
-            ))}
+            <DatePresetChips
+              datePreset={datePreset}
+              onPreset={applyDatePreset}
+              className="self-end pb-1"
+            />
           </div>
           <div className="flex items-center gap-3 self-center">
             <p className="whitespace-nowrap text-xs text-slate-500 dark:text-slate-400">

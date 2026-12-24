@@ -57,6 +57,11 @@ import {
   useLockedBranchFilters,
   useScopedBranchOptions,
 } from "@/modules/fa-sr/use-inventory-branch-scope";
+import { DatePresetChips } from "@/modules/fa-sr/components/date-preset-chips";
+import {
+  rangeForPreset,
+  type ReportDatePresetKey,
+} from "@/modules/fa-sr/components/report-filters";
 
 const inputCls =
   "h-9 rounded-md border border-input bg-card px-3 text-sm shadow-sm dark:bg-input/30";
@@ -116,6 +121,7 @@ export function VoucherWorkbench({ kind }: { kind: FaSrVoucherKind }) {
 
   const { lockedBranchId, isBranchLocked } = useInventoryBranchScope();
   const [filters, setFilters] = useState<VoucherFilters>({});
+  const [datePreset, setDatePreset] = useState<ReportDatePresetKey | null>(null);
   const [searchText, setSearchText] = useState("");
 
   useLockedBranchFilters(setFilters);
@@ -385,9 +391,10 @@ export function VoucherWorkbench({ kind }: { kind: FaSrVoucherKind }) {
               type="date"
               className={cn(inputCls, "min-w-[130px]")}
               value={filters.dateFrom ?? ""}
-              onChange={(e) =>
-                setFilters((d) => ({ ...d, dateFrom: e.target.value }))
-              }
+              onChange={(e) => {
+                setDatePreset(null);
+                setFilters((d) => ({ ...d, dateFrom: e.target.value }));
+              }}
             />
           </FilterField>
           <div className="flex items-end gap-2 sm:col-span-2">
@@ -396,12 +403,23 @@ export function VoucherWorkbench({ kind }: { kind: FaSrVoucherKind }) {
                 type="date"
                 className={cn(inputCls, "min-w-[130px]")}
                 value={filters.dateTo ?? ""}
-                onChange={(e) =>
-                  setFilters((d) => ({ ...d, dateTo: e.target.value }))
-                }
+                onChange={(e) => {
+                  setDatePreset(null);
+                  setFilters((d) => ({ ...d, dateTo: e.target.value }));
+                }}
               />
             </FilterField>
           </div>
+        </div>
+        <div className="lg:col-span-12">
+          <DatePresetChips
+            datePreset={datePreset}
+            onPreset={(key) => {
+              const range = rangeForPreset(key);
+              setDatePreset(key);
+              setFilters((d) => ({ ...d, dateFrom: range.from, dateTo: range.to }));
+            }}
+          />
         </div>
         {hasFilters ? (
           <div className="flex justify-end">
@@ -411,6 +429,7 @@ export function VoucherWorkbench({ kind }: { kind: FaSrVoucherKind }) {
               className="h-9 shrink-0"
               onClick={() => {
                 setSearchText("");
+                setDatePreset(null);
                 setFilters(lockedBranchId ? { branchId: lockedBranchId } : {});
               }}
             >

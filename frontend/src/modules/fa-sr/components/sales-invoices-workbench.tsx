@@ -56,6 +56,11 @@ import {
 } from "@/modules/fa-sr/use-inventory-branch-scope";
 import { INVOICE_METAL_TABS } from "@/modules/fa-sr/jewellery-type-config";
 import type { FaSrInvoiceMetal } from "@/modules/fa-sr/types";
+import { DatePresetChips } from "@/modules/fa-sr/components/date-preset-chips";
+import {
+  rangeForPreset,
+  type ReportDatePresetKey,
+} from "@/modules/fa-sr/components/report-filters";
 
 const METAL_TABS = INVOICE_METAL_TABS;
 
@@ -77,6 +82,7 @@ export function SalesInvoicesWorkbench() {
   const [channel, setChannel] = useState("all");
   const [dateFrom, setDateFrom] = useState("");
   const [dateTo, setDateTo] = useState("");
+  const [datePreset, setDatePreset] = useState<ReportDatePresetKey | null>(null);
   const [drawerReq, setDrawerReq] = useState<SalesInvoiceDrawerRequest | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<FaSrSalesInvoice | null>(null);
   const [selectedIds, setSelectedIds] = useState<ReadonlySet<string>>(new Set());
@@ -177,6 +183,14 @@ export function SalesInvoicesWorkbench() {
     setChannel("all");
     setDateFrom("");
     setDateTo("");
+    setDatePreset(null);
+  };
+
+  const applyDatePreset = (key: ReportDatePresetKey) => {
+    const range = rangeForPreset(key);
+    setDatePreset(key);
+    setDateFrom(range.from);
+    setDateTo(range.to);
   };
 
   const exportQuery = () => {
@@ -322,7 +336,10 @@ export function SalesInvoicesWorkbench() {
                 id="si-date-from"
                 type="date"
                 value={dateFrom}
-                onChange={(e) => setDateFrom(e.target.value)}
+                onChange={(e) => {
+                  setDatePreset(null);
+                  setDateFrom(e.target.value);
+                }}
               />
             </FilterField>
             <FilterField label={trField("To")}>
@@ -330,9 +347,15 @@ export function SalesInvoicesWorkbench() {
                 id="si-date-to"
                 type="date"
                 value={dateTo}
-                onChange={(e) => setDateTo(e.target.value)}
+                onChange={(e) => {
+                  setDatePreset(null);
+                  setDateTo(e.target.value);
+                }}
               />
             </FilterField>
+            <div className="sm:col-span-2 md:col-span-3 lg:col-span-12">
+              <DatePresetChips datePreset={datePreset} onPreset={applyDatePreset} />
+            </div>
             <div className="flex items-center justify-between gap-2 sm:col-span-2 md:col-span-3 lg:col-span-12">
               <p className="text-xs text-muted-foreground">
                 {loading && !rows.length
