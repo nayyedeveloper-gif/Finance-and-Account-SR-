@@ -100,6 +100,7 @@ import type {
   FaSrDiamondReportPayload,
   FaSrGoldReportPayload,
   FaSrPlatinumReportPayload,
+  FaSrSalesPerformancePayload,
   FaSrUser,
   FaSrUserInput,
 } from "@/modules/fa-sr/types";
@@ -2517,6 +2518,22 @@ export function useFaSrGoldReport(report: 1 | 2 | 3, filters: FaSrReportFilters 
   const enabled = filters.enabled !== false;
   return useApi<FaSrGoldReportPayload>(
     enabled ? `/fa-sr/reports/gold/${report}${query ? `?${query}` : ""}` : null,
+  );
+}
+
+/** Sales Performance (BOD) — report 1 New & Return, report 2 Net Sales. */
+export function useFaSrSalesPerformance(
+  metal: string,
+  report: 1 | 2,
+  filters: FaSrReportFilters = {},
+) {
+  const qs = new URLSearchParams();
+  if (filters.branchId) qs.set("branch_id", filters.branchId);
+  appendReportDateParams(qs, filters);
+  const query = qs.toString();
+  const enabled = filters.enabled !== false;
+  return useApi<FaSrSalesPerformancePayload>(
+    enabled ? `/fa-sr/sales-performance/${metal}/${report}${query ? `?${query}` : ""}` : null,
   );
 }
 

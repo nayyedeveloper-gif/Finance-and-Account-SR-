@@ -11,6 +11,7 @@ import type {
   FaSrReportMovementData,
   FaSrReportMovementRow,
   FaSrReportPriceRangeData,
+  FaSrSalesPerformancePayload,
 } from "@/modules/fa-sr/types";
 import {
   filterDiamondBalanceRows,
@@ -56,7 +57,10 @@ function signatures(labels: string[]): string {
   return `<div class="sigs">${labels.map((s) => `<div>${esc(s)}</div>`).join("")}</div>`;
 }
 
-function head(meta: FaSrDiamondReportPayload["meta"], title: string): string {
+function head(
+  meta: { company: string; branch_label: string; date_label: string },
+  title: string,
+): string {
   return `
     <h1>${esc(meta.company)} ၊ ${esc(meta.branch_label)}</h1>
     <div class="date">${esc(meta.date_label)}</div>
@@ -233,7 +237,7 @@ function goldBalanceTable(d: FaSrGoldBalanceData): string {
     </tbody></table>`;
 }
 
-function openPrint(meta: FaSrDiamondReportPayload["meta"], content: string, extraCss = ""): void {
+function openPrint(meta: { branch_label?: string }, content: string, extraCss = ""): void {
   const w = window.open("", "_blank");
   if (!w) return;
   w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>${esc(meta.branch_label)}</title><style>${CSS}${extraCss}</style></head><body>${content}</body></html>`);
@@ -433,5 +437,59 @@ export function printGoldAcReport(payload: FaSrGoldAcReportPayload): void {
     + goldAcTable(payload)
     + signatures(["Prepared By", "Checked By", "Reviewed By"]);
   // The branch grid is 26 columns, so this sheet prints landscape.
+  openPrint(meta, content, "@page { size: A4 landscape; } table { font-size: 9px; } th, td { padding: 2px 3px; }");
+}
+
+/* ---------------------------------------------------------------- */
+/*  Sales Performance (BOD)                                          */
+/* ---------------------------------------------------------------- */
+
+const SP_UNIT_LABELS: Record<string, string> = {
+  qty: "Qty",
+  kyat: "K",
+  pe: "P",
+  ywe: "Y",
+  gram: "Gram",
+  amount: "Amount",
+};
+
+function salesPerformanceTable(payload: FaSrSalesPerformancePayload): string {
+  const { units, groups, rows, grand_total } = payload;
+  const colspan = units.length;
+  const groupHead = groups.map((g) => `<th colspan="${colspan}">${esc(g.label)}</th>`).join("");
+  const measureHead = groups
+    .map(() => units.map((u) => `<th>${esc(SP_UNIT_LABELS[u] ?? u)}</th>`).join(""))
+    .join("");
+  const cells = (map: Record<string, { [k: string]: number | undefined }>) =>
+    groups
+      .map((g) => units.map((u) => `<td class="num">${fmt(map[g.key]?.[u])}</td>`).join(""))
+      .join("");
+  const body = rows
+    .map(
+      (r, i) =>
+        `<tr>` +
+        (r.type === "Offline"
+          ? `<td class="cat" rowspan="2">${esc(r.branch)}</td><td class="cat" rowspan="2">${esc(r.township ?? "")}</td>`
+          : "") +
+        `<td>${esc(r.type)}</td>${cells(r.groups)}</tr>`,
+    )
+    .join("");
+  return `<table>
+    <thead>
+      <tr><th class="cat" rowspan="2">Branch</th><th class="cat" rowspan="2">Township</th><th rowspan="2">Type</th>${groupHead}</tr>
+      <tr>${measureHead}</tr>
+    </thead>
+    <tbody>${body}
+      <tr class="total"><td class="cat" colspan="3">Grand Total</td>${cells(grand_total)}</tr>
+    </tbody></table>`;
+}
+
+/** Opens a print window for the active Sales Performance report. */
+export function printSalesPerformanceReport(payload: FaSrSalesPerformancePayload): void {
+  const { meta } = payload;
+  const content =
+    head(meta, meta.report_title)
+    + salesPerformanceTable(payload)
+    + signatures(["Prepared By", "Checked By", "Reviewed By", "Approved By"]);
   openPrint(meta, content, "@page { size: A4 landscape; } table { font-size: 9px; } th, td { padding: 2px 3px; }");
 }

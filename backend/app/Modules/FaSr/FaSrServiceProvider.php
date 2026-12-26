@@ -64,6 +64,10 @@ class FaSrServiceProvider extends ModuleServiceProvider
             'display' => 'Reports',
             'actions' => ['view'],
         ],
+        'sales_performance' => [
+            'display' => 'Sales Performance',
+            'actions' => ['view'],
+        ],
         'receipt_vouchers' => [
             'display' => 'Receipt Voucher',
             'actions' => ['view', 'create', 'update', 'delete'],

@@ -2251,3 +2251,63 @@ export interface FaSrUserInput {
   branch_id?: string | null;
   is_active?: boolean;
 }
+
+/* ---------------------------------------------------------------- */
+/*  Sales Performance (BOD) reports                                  */
+/* ---------------------------------------------------------------- */
+
+export type FaSrSalesPerformanceMetal =
+  | "diamond"
+  | "platinum"
+  | "gold"
+  | "gold-ac"
+  | "gold-nk";
+
+export type FaSrSalesPerformanceUnit =
+  | "qty"
+  | "kyat"
+  | "pe"
+  | "ywe"
+  | "gram"
+  | "amount";
+
+export type FaSrSalesPerformanceCell = {
+  qty: number;
+  gram: number;
+  amount: number;
+  kyat?: number;
+  pe?: number;
+  ywe?: number;
+};
+
+export interface FaSrSalesPerformanceGroup {
+  key: string;
+  label: string;
+}
+
+export interface FaSrSalesPerformanceRow {
+  branch_id: string;
+  branch: string;
+  township: string | null;
+  type: "Offline" | "Online" | string;
+  groups: Record<string, FaSrSalesPerformanceCell>;
+}
+
+export interface FaSrSalesPerformancePayload {
+  meta: {
+    company: string;
+    metal: FaSrSalesPerformanceMetal;
+    metal_label: string;
+    report: 1 | 2;
+    report_title: string;
+    from_date: string;
+    to_date: string;
+    date_label: string;
+    branch_id: string | null;
+    branch_label: string;
+  };
+  units: FaSrSalesPerformanceUnit[];
+  groups: FaSrSalesPerformanceGroup[];
+  rows: FaSrSalesPerformanceRow[];
+  grand_total: Record<string, FaSrSalesPerformanceCell>;
+}

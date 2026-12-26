@@ -11,6 +11,7 @@ use App\Modules\FaSr\Controllers\DiamondAdjustmentController;
 use App\Modules\FaSr\Controllers\DiamondInventoryController;
 use App\Modules\FaSr\Controllers\DiamondReportController;
 use App\Modules\FaSr\Controllers\PlatinumReportController;
+use App\Modules\FaSr\Controllers\SalesPerformanceController;
 use App\Modules\FaSr\Controllers\DiamondStockTransferController;
 use App\Modules\FaSr\Controllers\FaSrUserController;
 use App\Modules\FaSr\Controllers\GiaPriceController;
@@ -685,6 +686,17 @@ Route::middleware(['auth:sanctum', 'org.context'])->prefix('fa-sr')->group(funct
             ->middleware('permission:fa_sr.reports.view');
         Route::get('/gold-nk/1/export', [GoldNkReportController::class, 'exportRange'])
             ->middleware('permission:fa_sr.reports.view');
+    });
+
+    Route::prefix('sales-performance')->group(function () {
+        Route::get('/{metal}/{report}', [SalesPerformanceController::class, 'show'])
+            ->whereIn('metal', ['diamond', 'platinum', 'gold', 'gold-ac', 'gold-nk'])
+            ->whereIn('report', ['1', '2'])
+            ->middleware('permission:fa_sr.sales_performance.view');
+        Route::get('/{metal}/{report}/export', [SalesPerformanceController::class, 'export'])
+            ->whereIn('metal', ['diamond', 'platinum', 'gold', 'gold-ac', 'gold-nk'])
+            ->whereIn('report', ['1', '2'])
+            ->middleware('permission:fa_sr.sales_performance.view');
     });
 
     foreach ([

@@ -276,6 +276,14 @@ export const navItems: NavItem[] = [
         i18nKey: "nav.reports",
       },
       {
+        label: "Sales Performance",
+        href: "/dashboard/fa-sr/sales-performance",
+        icon: Gauge,
+        module: "fa_sr",
+        section: "sales_performance",
+        i18nKey: "nav.salesPerformance",
+      },
+      {
         label: "User Management",
         href: "/dashboard/fa-sr/users",
         icon: Users,
