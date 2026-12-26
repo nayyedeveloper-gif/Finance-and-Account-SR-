@@ -465,14 +465,18 @@ function salesPerformanceTable(payload: FaSrSalesPerformancePayload): string {
       .map((g) => units.map((u) => `<td class="num">${fmt(map[g.key]?.[u])}</td>`).join(""))
       .join("");
   const body = rows
-    .map(
-      (r, i) =>
+    .map((r, i) => {
+      const pairedOnline = rows[i + 1]?.branch_id === r.branch_id && rows[i + 1]?.type === "Online";
+      const showBranch = i === 0 || rows[i - 1]?.branch_id !== r.branch_id;
+      const span = pairedOnline ? 2 : 1;
+      return (
         `<tr>` +
-        (r.type === "Offline"
-          ? `<td class="cat" rowspan="2">${esc(r.branch)}</td><td class="cat" rowspan="2">${esc(r.township ?? "")}</td>`
+        (showBranch
+          ? `<td class="cat" rowspan="${span}">${esc(r.branch)}</td><td class="cat" rowspan="${span}">${esc(r.township ?? "")}</td>`
           : "") +
-        `<td>${esc(r.type)}</td>${cells(r.groups)}</tr>`,
-    )
+        `<td>${esc(r.type)}</td>${cells(r.groups)}</tr>`
+      );
+    })
     .join("");
   return `<table>
     <thead>

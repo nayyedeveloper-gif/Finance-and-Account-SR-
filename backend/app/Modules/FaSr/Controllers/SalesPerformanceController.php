@@ -19,8 +19,9 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
  *   Report-1  Internal & External (New & Return) Sales Performance Report
  *   Report-2  Net Sales Analysis Report  (Net = Sales − Change − Return − Repurchase)
  *
- * Rows are Branch × Offline/Online (both rows always, like the source
- * workbook); unit columns depend on the metal:
+ * Rows follow the source workbook: Distribution is omitted, shop 1 is
+ * Offline + Online, and every other shop is Offline only. Unit columns
+ * depend on the metal:
  *   Diamond → Qty + Amount, Platinum → Qty + Gram + Amount,
  *   Gold family → Qty + K + P + Y + Gram + Amount.
  */
@@ -143,13 +144,25 @@ class SalesPerformanceController extends Controller
 
         $rows = [];
         foreach ($branches as $branch) {
+            if ($this->isDistribution($branch)) {
+                continue;
+            }
             if (! $allBranches && $branch->id !== $branchId) {
                 continue;
             }
-            foreach (['offline' => 'Offline', 'online' => 'Online'] as $channel => $typeLabel) {
+            // Shop 1 keeps the Offline/Online split. Other shops report Offline only;
+            // any Online activity on those shops is folded into the Offline row.
+            $splitChannels = $this->shopNumber($branch) === 1;
+            $channels = $splitChannels
+                ? ['offline' => 'Offline', 'online' => 'Online']
+                : ['offline' => 'Offline'];
+            foreach ($channels as $channel => $typeLabel) {
                 $row = $this->emptyRow($branch, $typeLabel, $groupKeys);
-                $this->addSales($row, $sales, $branch->id, $channel, $groupKeys);
-                $this->addVouchers($row, $vouchers, $branch->id, $channel, $groupKeys, $no);
+                $sourceChannels = $splitChannels ? [$channel] : ['offline', 'online'];
+                foreach ($sourceChannels as $sourceChannel) {
+                    $this->addSales($row, $sales, $branch->id, $sourceChannel, $groupKeys);
+                    $this->addVouchers($row, $vouchers, $branch->id, $sourceChannel, $groupKeys, $no);
+                }
                 $this->finishDerived($row, $groupKeys, $no);
                 $rows[] = $row;
             }
@@ -300,6 +313,29 @@ class SalesPerformanceController extends Controller
         }
 
         return 'return';
+    }
+
+    private function isDistribution(Branch $branch): bool
+    {
+        $label = trim((string) ($branch->mtl_shop_no ?: $branch->name));
+
+        return strcasecmp($label, 'Distribution') === 0
+            || strcasecmp(trim((string) $branch->name), 'Distribution') === 0;
+    }
+
+    /** Shop number from mtl_shop_no or name, e.g. ဆိုင်အမှတ်-၁ → 1. */
+    private function shopNumber(Branch $branch): ?int
+    {
+        $label = trim((string) ($branch->mtl_shop_no ?: $branch->name));
+        $ascii = strtr($label, [
+            '၀' => '0', '၁' => '1', '၂' => '2', '၃' => '3', '၄' => '4',
+            '၅' => '5', '၆' => '6', '၇' => '7', '၈' => '8', '၉' => '9',
+        ]);
+        if (! preg_match('/\d+/', $ascii, $m)) {
+            return null;
+        }
+
+        return (int) $m[0];
     }
 
     private function emptyRow(Branch $branch, string $typeLabel, array $groupKeys): array

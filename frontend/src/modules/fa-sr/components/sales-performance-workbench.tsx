@@ -242,14 +242,17 @@ function SalesPerformanceTable({ payload }: { payload: FaSrSalesPerformancePaylo
         </TableRow>
       </thead>
       <TableBody>
-        {rows.map((r) => (
+        {rows.map((r, i) => {
+          const pairedOnline = rows[i + 1]?.branch_id === r.branch_id && rows[i + 1]?.type === "Online";
+          const showBranch = i === 0 || rows[i - 1]?.branch_id !== r.branch_id;
+          return (
           <TableRow key={`${r.branch_id}-${r.type}`} className="hover:bg-transparent">
-            {r.type === "Offline" ? (
+            {showBranch ? (
               <Fragment>
-                <TableCell rowSpan={2} className={cn(TD_BASE, "align-middle font-medium")}>
+                <TableCell rowSpan={pairedOnline ? 2 : 1} className={cn(TD_BASE, "align-middle font-medium")}>
                   {r.branch}
                 </TableCell>
-                <TableCell rowSpan={2} className={cn(TD_BASE, "align-middle text-muted-foreground")}>
+                <TableCell rowSpan={pairedOnline ? 2 : 1} className={cn(TD_BASE, "align-middle text-muted-foreground")}>
                   {r.township ?? ""}
                 </TableCell>
               </Fragment>
@@ -259,7 +262,8 @@ function SalesPerformanceTable({ payload }: { payload: FaSrSalesPerformancePaylo
             </TableCell>
             {cellsFor(r.groups)}
           </TableRow>
-        ))}
+          );
+        })}
         <TableRow className={GT_ROW}>
           <TableCell colSpan={3} className={cn(TD_BASE, "font-semibold")}>
             Grand Total
@@ -376,6 +380,7 @@ export function SalesPerformanceWorkbench() {
       () =>
         (branches ?? [])
           .filter((b) => (b.status ?? "active") !== "inactive")
+          .filter((b) => branchLabel(b).toLowerCase() !== "distribution" && b.name.trim().toLowerCase() !== "distribution")
           .map((b) => ({
             value: b.id,
             label: branchLabel(b),
