@@ -9,12 +9,16 @@ import type {
 } from "@/modules/fa-sr/types";
 import { decompose } from "@/modules/fa-sr/components/gold-adjustment-model";
 import { normalizeBurmeseNrc } from "@/modules/fa-sr/nrc-data";
-import { normalizePhone } from "@/modules/fa-sr/components/sales-invoice-model";
+import {
+  normalizePhone,
+  restoreRoundedGram,
+} from "@/modules/fa-sr/components/sales-invoice-model";
 import { assessPhone } from "@/modules/fa-sr/phone";
 import {
   densityPrefixFor,
   type DensityOptionRow,
 } from "@/modules/fa-sr/density-options";
+import { isGoldPurchaseJewellery } from "@/modules/fa-sr/jewellery-type-config";
 
 export const GRAM_PER_KYAT = 16.329;
 
@@ -128,6 +132,10 @@ export function gramOf(
     (((Number(ywe ?? 0) / 8) + Number(pe ?? 0)) / 16 + Number(kyat ?? 0)) *
     GRAM_PER_KYAT
   );
+}
+
+function stableGram(gram: number | null): number | null {
+  return gram == null ? null : Number(gram.toFixed(10));
 }
 
 export { decompose };
@@ -348,7 +356,7 @@ export function derive(
     payAmount = totalAmount == null ? null : round2(totalAmount - totalAmount * pct);
     adjustment = d.adjustment_amount ?? 0;
     netPayment = payAmount == null ? null : round2(payAmount + (adjustment ?? 0));
-  } else if (isOldOrRe && metal === "Gold") {
+  } else if (isOldOrRe && isGoldPurchaseJewellery(metal)) {
     const g16 = n(it.gold_price_16);
     const densityPrefix = densityPrefixFor(
       it.density == null ? null : String(it.density),
@@ -409,7 +417,7 @@ export function derive(
       adjustment = d.adjustment_amount ?? 0;
       netPayment = round2((updatePayAmount ?? 0) + (adjustment ?? 0));
     }
-  } else if (mode === "Return" && metal === "Gold") {
+  } else if (mode === "Return" && isGoldPurchaseJewellery(metal)) {
     const purItemG = n(it.pur_item_g);
     const purDeductG = n(it.pur_deduct_g);
     const purTotalG =
@@ -527,7 +535,7 @@ export function exchangeFromSaleReason(
   if (preferred === "ပြန်လဲ" || preferred === "ပြန်ရောင်း") action = preferred;
   else if (changePct != null && returnPct == null) action = "ပြန်လဲ";
   else if (returnPct != null && changePct == null) action = "ပြန်ရောင်း";
-  else if (metal === "Gold") action = "ပြန်လဲ";
+  else if (isGoldPurchaseJewellery(metal)) action = "ပြန်လဲ";
   else if (hasSaleNumber(returnPct) && !hasSaleNumber(changePct)) action = "ပြန်ရောင်း";
   else if (hasSaleNumber(changePct) && !hasSaleNumber(returnPct)) action = "ပြန်လဲ";
 
@@ -564,8 +572,13 @@ export function applyInvoiceLookup(d: PVDraft, inv: FaSrPurchaseInvoiceLookup): 
     item.gram = inv.ready_to_sale_gram;
     item.one_gram_price = inv.pe1_gram_price;
   } else {
-    item.sale_item_g = gramOf(inv.item_kyat, inv.item_pe, inv.item_ywe);
-    item.sale_deduct_g = gramOf(inv.wastage_kyat, inv.wastage_pe, inv.wastage_ywe);
+    const acOrNkSale = metal === "AC Gold" || metal === "Shan Shan NK";
+    item.sale_item_g = acOrNkSale
+      ? stableGram(gramOf(inv.item_kyat, inv.item_pe, inv.item_ywe))
+      : gramOf(inv.item_kyat, inv.item_pe, inv.item_ywe);
+    item.sale_deduct_g = acOrNkSale
+      ? stableGram(gramOf(inv.wastage_kyat, inv.wastage_pe, inv.wastage_ywe))
+      : gramOf(inv.wastage_kyat, inv.wastage_pe, inv.wastage_ywe);
     item.sale_let_khar = (inv.let_khar_fee ?? 0) + (inv.fee_other_amount ?? 0) || null;
     item.sale_gold_price = inv.gold_rate;
     item.sale_total_amount = inv.sale_amount;
@@ -594,9 +607,25 @@ export function applyInvoiceLookup(d: PVDraft, inv: FaSrPurchaseInvoiceLookup): 
   }
 
   // အလေးချိန်နှင့်ဈေးနှုန်းတွက်ချက်မှု — shared weight/rate block for all metals.
-  const wGold =
-    inv.w_gold_gram ??
-    (metal === "Platinum" ? inv.ready_to_sale_gram : null);
+  const exactGold = stableGram(gramOf(inv.item_kyat, inv.item_pe, inv.item_ywe));
+  const exactDeduct = stableGram(gramOf(inv.wastage_kyat, inv.wastage_pe, inv.wastage_ywe));
+  const acOrNk = metal === "AC Gold" || metal === "Shan Shan NK";
+  const wGold = acOrNk
+    ? stableGram(
+        restoreRoundedGram(inv.w_gold_gram ?? null, exactGold) ??
+          exactGold ??
+          inv.w_gold_gram ??
+          null,
+      )
+    : (inv.w_gold_gram ??
+      (metal === "Platinum" ? inv.ready_to_sale_gram : null));
+  const wDeduct = acOrNk
+    ? stableGram(
+        restoreRoundedGram(inv.w_deduction_gram ?? null, exactDeduct) ??
+          inv.w_deduction_gram ??
+          exactDeduct,
+      )
+    : inv.w_deduction_gram;
 
   return {
     ...d,
@@ -612,7 +641,7 @@ export function applyInvoiceLookup(d: PVDraft, inv: FaSrPurchaseInvoiceLookup): 
     address: inv.address,
     w_dia: inv.w_diamond_gram ?? null,
     w_gold: wGold ?? null,
-    w_deduct: inv.w_deduction_gram ?? null,
+    w_deduct: wDeduct ?? null,
     w_qty: null,
     gold_rate: inv.gold_rate,
     gold_due_voucher: null,
@@ -809,14 +838,10 @@ export function validateDraft(
   }
   if (dv.net_payable <= 0)
     errors.net_payable_voucher = "အသားတင်ပေးရသည့်ငွေပမာဏ must be greater than zero.";
-  if (Math.abs(dv.check_amount) > 0.5)
-    errors.check_amount =
-      "Check Amount must be 0 — Net Payment Amount must equal အသားတင်ပေးရသည့်ငွေပမာဏ.";
+  // Check Amount and Net Paid stay visible. A difference from Net Payment
+  // does not block save for any jewellery type.
   if (dv.net_payable > 0 && d.payments.length === 0)
     errors.payments = "At least one payment row is required.";
-  if (dv.net_payable > 0 && Math.abs(dv.net_paid - dv.net_payment_amount) > 0.5)
-    errors.net_paid_amount =
-      "Net Paid Amount must equal Net Payment Amount.";
   d.payments.forEach((p, i) => {
     if (p.paid_type === "Bank") {
       for (const f of ["bank_code", "bank_name", "holder_name", "bank_account"] as const) {

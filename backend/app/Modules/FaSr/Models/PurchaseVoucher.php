@@ -18,7 +18,7 @@ class PurchaseVoucher extends Model
      * @deprecated Prefer StockTypes::jewelleryTypeKeys() — kept in sync for
      * Rule::in / legacy callers. Extend metals in StockTypes::jewelleryMetals().
      */
-    public const JEWELLERY_TYPES = ['Diamond', 'Platinum', 'Gold'];
+    public const JEWELLERY_TYPES = ['Diamond', 'Platinum', 'Gold', 'AC Gold', 'Shan Shan NK'];
 
     public const MODES = ['Return', 'Return Old', 'Repurchase'];
 

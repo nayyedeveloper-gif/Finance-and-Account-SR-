@@ -35,7 +35,9 @@ import {
   type DraftRow,
   type PaymentDraft,
   derive,
-  gramOf,
+  formatGoldGram,
+  gramOfForMetal,
+  usesExactGoldGram,
   emptyDraft,
   emptyPayment,
   formatAmountInput,
@@ -342,7 +344,37 @@ export function SalesInvoiceDrawer({ request, onClose, onSaved }: Props) {
   const patch = (partial: Partial<DraftRow>) => {
     if (!editable) return;
     dirtyRef.current = true;
-    setRow((prev) => (prev ? withMetalComputed({ ...prev, ...partial }) : prev));
+    setRow((prev) => {
+      if (!prev) return prev;
+      let next = withMetalComputed({ ...prev, ...partial });
+      if (usesExactGoldGram(next.metal_type)) {
+        if ("item_kyat" in partial || "item_pe" in partial || "item_ywe" in partial) {
+          next = {
+            ...next,
+            w_gold_gram:
+              gramOfForMetal(next.metal_type, next.item_kyat, next.item_pe, next.item_ywe) ??
+              next.w_gold_gram,
+          };
+        }
+        if (
+          "wastage_kyat" in partial ||
+          "wastage_pe" in partial ||
+          "wastage_ywe" in partial
+        ) {
+          next = {
+            ...next,
+            w_deduction_gram:
+              gramOfForMetal(
+                next.metal_type,
+                next.wastage_kyat,
+                next.wastage_pe,
+                next.wastage_ywe,
+              ) ?? next.w_deduction_gram,
+          };
+        }
+      }
+      return next;
+    });
   };
 
   /** NRC sub-field change — recomposes the stored normalized code. */
@@ -422,7 +454,9 @@ export function SalesInvoiceDrawer({ request, onClose, onSaved }: Props) {
         seen.add(code);
         const label = inv.display_label?.trim() || goldAcItemLabel(inv);
         const gram =
-          inv.original_gram == null ? "—" : Number(inv.original_gram).toFixed(3);
+          inv.original_gram == null
+            ? "—"
+            : formatGoldGram(Number(inv.original_gram), "gold-ac");
         const qty = inv.closing_qty == null ? "—" : String(inv.closing_qty);
         const prefix = inv.density_prefix?.trim() || "—";
         opts.push({
@@ -1022,11 +1056,23 @@ export function SalesInvoiceDrawer({ request, onClose, onSaved }: Props) {
     gram: number | null | undefined,
     setGram: (v: number | null) => void,
   ) => (
-    <ManualWeightRow label={label} gram={gram} editable={editable} onGram={setGram} gramOf={gramOf} />
+    <ManualWeightRow
+      label={label}
+      gram={gram}
+      editable={editable}
+      onGram={setGram}
+      gramOf={(k, pe, y) => gramOfForMetal(metal, k, pe, y)}
+      formatGram={(gram) => formatGoldGram(gram, metal)}
+    />
   );
 
   const wCalcRow = (label: string, gram: number | null | undefined, highlight = false) => (
-    <CalcWeightRow label={label} gram={gram} highlight={highlight} />
+    <CalcWeightRow
+      label={label}
+      gram={gram}
+      highlight={highlight}
+      formatGram={(gram) => formatGoldGram(gram, metal)}
+    />
   );
 
   const priceRow = (
@@ -1570,11 +1616,11 @@ export function SalesInvoiceDrawer({ request, onClose, onSaved }: Props) {
                                 <DecimalInput className={numCls} integer placeholder={trField("ပဲ")} value={row.item_pe ?? null} onValue={(v) => patch({ item_pe: v })} />
                                 <DecimalInput className={numCls} placeholder={trField("ရွေး")} value={row.item_ywe ?? null} onValue={(v) => patch({ item_ywe: v })} />
                                 <div className="flex h-9 items-center justify-end rounded-md border border-border/60 bg-muted/30 px-2 text-sm tabular-nums">
-                                  {d?.itemGram == null ? "—" : d.itemGram.toFixed(3)}
+                                  {formatGoldGram(d?.itemGram, metal)}
                                 </div>
                               </div>
                             ) : (
-                              <ReadOnly value={d?.itemGram == null ? null : d.itemGram.toFixed(3)} />
+                              <ReadOnly value={d?.itemGram == null ? null : formatGoldGram(d.itemGram, metal)} />
                             )}
                           </Field>
                           <Field label={trField("အလျော့တွက်")}>
@@ -1584,11 +1630,11 @@ export function SalesInvoiceDrawer({ request, onClose, onSaved }: Props) {
                                 <DecimalInput className={numCls} integer placeholder={trField("ပဲ")} value={row.wastage_pe ?? null} onValue={(v) => patch({ wastage_pe: v })} />
                                 <DecimalInput className={numCls} placeholder={trField("ရွေး")} value={row.wastage_ywe ?? null} onValue={(v) => patch({ wastage_ywe: v })} />
                                 <div className="flex h-9 items-center justify-end rounded-md border border-border/60 bg-muted/30 px-2 text-sm tabular-nums">
-                                  {d?.wastageGram == null ? "—" : d.wastageGram.toFixed(3)}
+                                  {formatGoldGram(d?.wastageGram, metal)}
                                 </div>
                               </div>
                             ) : (
-                              <ReadOnly value={d?.wastageGram == null ? null : d.wastageGram.toFixed(3)} />
+                              <ReadOnly value={d?.wastageGram == null ? null : formatGoldGram(d.wastageGram, metal)} />
                             )}
                           </Field>
                           <Field label={trField("လက်ခ+အခြား")}>

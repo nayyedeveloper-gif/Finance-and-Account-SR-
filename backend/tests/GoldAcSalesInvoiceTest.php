@@ -7,6 +7,7 @@ use App\Modules\FaSr\Models\GoldAcInventory;
 use App\Modules\FaSr\Models\SalesInvoice;
 use App\Modules\FaSr\Support\GoldAcInvoiceSnapshot;
 use App\Modules\FaSr\Support\GoldAcItemLabel;
+use App\Modules\FaSr\Support\GoldWeight;
 use App\Support\OrganizationContext;
 use Illuminate\Contracts\Console\Kernel;
 use Illuminate\Http\Request;
@@ -100,6 +101,16 @@ final class GoldAcSalesInvoiceTest extends TestCase
         self::assertSame('AC (7.8 ရွေး)', GoldAcItemLabel::fromWeights(null, null, 7.80));
     }
 
+    public function test_rounded_gram_restores_the_exact_kyat_conversion(): void
+    {
+        $exact = GoldWeight::gramOf(1, 0, 0.4);
+        self::assertEqualsWithDelta(16.380028125, $exact, 0.0000000001);
+        self::assertEqualsWithDelta($exact, GoldWeight::restoreRoundedGram(16.38, $exact), 0.0000000001);
+        self::assertEqualsWithDelta($exact, GoldWeight::restoreRoundedGram(16.3800, $exact), 0.0000000001);
+        self::assertSame(16.5, GoldWeight::restoreRoundedGram(16.5, $exact));
+        self::assertEqualsWithDelta(6921562.5, ($exact / 16.329) * 6900000, 0.0001);
+    }
+
     public function test_lookup_and_checkout_snapshot_stay_immutable_after_stock_changes(): void
     {
         $created = $this->inventory->store(Request::create('/', 'POST', [
@@ -130,7 +141,12 @@ final class GoldAcSalesInvoiceTest extends TestCase
         self::assertSame('16', $lookup['density_prefix']);
         self::assertEquals(7, $lookup['item_pe']);
         self::assertEquals(5.2, $lookup['item_ywe']);
-        self::assertEquals($created['original_gram'], $lookup['item_gram']);
+        self::assertEqualsWithDelta(
+            GoldWeight::gramOf(0, 7, 5.2),
+            $lookup['item_gram'],
+            0.0000001,
+        );
+        self::assertEqualsWithDelta($lookup['item_gram'], $lookup['w_gold_gram'], 0.0000001);
         self::assertEquals(100000, $lookup['gold_price']);
 
         $row = GoldAcInventory::query()->findOrFail($created['id']);

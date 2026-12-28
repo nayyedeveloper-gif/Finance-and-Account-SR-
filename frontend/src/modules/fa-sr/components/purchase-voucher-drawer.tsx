@@ -29,6 +29,8 @@ import {
   MYANMAR_REGIONS,
 } from "@/modules/fa-sr/myanmar-locations";
 import {
+  formatGoldGram,
+  gramOfForMetal,
   normalizePhone,
   PHONE_CHARS,
 } from "@/modules/fa-sr/components/sales-invoice-model";
@@ -80,7 +82,11 @@ import { toast } from "sonner";
 import { useStaffEditWindow } from "@/modules/fa-sr/use-staff-edit-window";
 import { StaffEditWindowNotice } from "@/modules/fa-sr/components/staff-edit-window-notice";
 import { cn } from "@/lib/utils";
-import { JEWELLERY_TYPE_CONFIG } from "@/modules/fa-sr/jewellery-type-config";
+import {
+  JEWELLERY_TYPE_CONFIG,
+  isGoldPurchaseJewellery,
+  purchaseJewelleryToInvoiceMetal,
+} from "@/modules/fa-sr/jewellery-type-config";
 import {
   densityDisplayValue,
   densitySelectOptions,
@@ -113,6 +119,8 @@ const METAL_LABEL: Record<FaSrPurchaseJewelleryType, string> = {
   Diamond: "Diamond&Gem",
   Platinum: JEWELLERY_TYPE_CONFIG.platinum.label,
   Gold: JEWELLERY_TYPE_CONFIG.gold.label,
+  "AC Gold": "AC Gold",
+  "Shan Shan NK": "Shan Shan NK",
 };
 
 const CHANNEL_OPTIONS = [
@@ -374,7 +382,28 @@ export function PurchaseVoucherDrawer({ request, onClose, onSaved }: Props) {
     isNew ? null : row?.created_at,
   );
   const metal = draft?.jewellery_type ?? request?.metal ?? "Diamond";
-  const metalApi = metal.toLowerCase() as "diamond" | "platinum" | "gold";
+  const metalApi = purchaseJewelleryToInvoiceMetal(metal);
+  const formatPurchaseGram = (gram: number) =>
+    formatGoldGram(
+      gram,
+      metal === "AC Gold" ? "gold-ac" : metal === "Shan Shan NK" ? "gold-nk" : metal,
+    );
+  const purchaseGramOf = (
+    kyat: number | null | undefined,
+    pe: number | null | undefined,
+    ywe: number | null | undefined,
+  ) => {
+    if (metal === "AC Gold" || metal === "Shan Shan NK") {
+      return gramOfForMetal(
+        metal === "AC Gold" ? "gold-ac" : "gold-nk",
+        kyat,
+        pe,
+        ywe,
+      );
+    }
+    if (kyat == null && pe == null && ywe == null) return null;
+    return ((kyat ?? 0) + (pe ?? 0) / 16 + (ywe ?? 0) / 128) * 16.329;
+  };
   // Org-wide sale invoices — customers may return items sold at any branch.
   const { data: saleInvoices } = useFaSrSalesInvoices({ metal: metalApi });
 
@@ -965,9 +994,9 @@ export function PurchaseVoucherDrawer({ request, onClose, onSaved }: Props) {
                 </tr>
               </thead>
               <tbody>
-                <ManualWeightRow label="အထည်ချိန်" gram={iNum("sale_item_g")} editable={editable} onGram={(v) => patchItem("sale_item_g", v)} gramOf={(...p) => { const [k, pe, y] = p; if (k == null && pe == null && y == null) return null; return ((y ?? 0) / 8 + (pe ?? 0)) / 16 * 0 + ((k ?? 0) + (pe ?? 0) / 16 + (y ?? 0) / 128) * 16.329; }} />
-                <ManualWeightRow label="အလျော့တွက်" gram={iNum("sale_deduct_g")} editable={editable} onGram={(v) => patchItem("sale_deduct_g", v)} gramOf={(...p) => { const [k, pe, y] = p; if (k == null && pe == null && y == null) return null; return ((k ?? 0) + (pe ?? 0) / 16 + (y ?? 0) / 128) * 16.329; }} />
-                <CalcWeightRow label="စုစုပေါင်းရွှေချိန်" gram={saleTotalG} highlight />
+                <ManualWeightRow label="အထည်ချိန်" gram={iNum("sale_item_g")} editable={editable} onGram={(v) => patchItem("sale_item_g", v)} gramOf={purchaseGramOf} formatGram={formatPurchaseGram} />
+                <ManualWeightRow label="အလျော့တွက်" gram={iNum("sale_deduct_g")} editable={editable} onGram={(v) => patchItem("sale_deduct_g", v)} gramOf={purchaseGramOf} formatGram={formatPurchaseGram} />
+                <CalcWeightRow label="စုစုပေါင်းရွှေချိန်" gram={saleTotalG} highlight formatGram={formatPurchaseGram} />
               </tbody>
             </table>
           </div>
@@ -997,9 +1026,9 @@ export function PurchaseVoucherDrawer({ request, onClose, onSaved }: Props) {
                 </tr>
               </thead>
               <tbody>
-                <ManualWeightRow label="အထည်ချိန်" gram={iNum("pur_item_g")} editable={editable} onGram={(v) => patchItem("pur_item_g", v)} gramOf={(...p) => { const [k, pe, y] = p; if (k == null && pe == null && y == null) return null; return ((k ?? 0) + (pe ?? 0) / 16 + (y ?? 0) / 128) * 16.329; }} />
-                <ManualWeightRow label="အလျော့တွက်" gram={iNum("pur_deduct_g")} editable={editable} onGram={(v) => patchItem("pur_deduct_g", v)} gramOf={(...p) => { const [k, pe, y] = p; if (k == null && pe == null && y == null) return null; return ((k ?? 0) + (pe ?? 0) / 16 + (y ?? 0) / 128) * 16.329; }} />
-                <CalcWeightRow label="စုစုပေါင်းရွှေချိန်" gram={purTotalG} highlight />
+                <ManualWeightRow label="အထည်ချိန်" gram={iNum("pur_item_g")} editable={editable} onGram={(v) => patchItem("pur_item_g", v)} gramOf={purchaseGramOf} formatGram={formatPurchaseGram} />
+                <ManualWeightRow label="အလျော့တွက်" gram={iNum("pur_deduct_g")} editable={editable} onGram={(v) => patchItem("pur_deduct_g", v)} gramOf={purchaseGramOf} formatGram={formatPurchaseGram} />
+                <CalcWeightRow label="စုစုပေါင်းရွှေချိန်" gram={purTotalG} highlight formatGram={formatPurchaseGram} />
               </tbody>
             </table>
           </div>
@@ -1059,7 +1088,7 @@ export function PurchaseVoucherDrawer({ request, onClose, onSaved }: Props) {
               <Field label="Total Amount" className="col-span-2"><ReadOnly value={dv?.total_amount} money /></Field>
             </>
           ) : null}
-          {metal === "Gold" ? (
+          {isGoldPurchaseJewellery(metal) ? (
             <>
               <div className="col-span-2 overflow-hidden rounded-lg border border-border/60">
                 <table className="w-full text-sm">
@@ -1073,12 +1102,13 @@ export function PurchaseVoucherDrawer({ request, onClose, onSaved }: Props) {
                     </tr>
                   </thead>
                   <tbody>
-                    <ManualWeightRow label="ရွှေအလေးချိန်" gram={iNum("gold_g")} editable={editable} onGram={(v) => patchItem("gold_g", v)} gramOf={(...p) => { const [k, pe, y] = p; if (k == null && pe == null && y == null) return null; return ((k ?? 0) + (pe ?? 0) / 16 + (y ?? 0) / 128) * 16.329; }} />
-                    <ManualWeightRow label="အလျော့တွက် အလေးချိန်" gram={iNum("deduct_g")} editable={editable} onGram={(v) => patchItem("deduct_g", v)} gramOf={(...p) => { const [k, pe, y] = p; if (k == null && pe == null && y == null) return null; return ((k ?? 0) + (pe ?? 0) / 16 + (y ?? 0) / 128) * 16.329; }} />
+                    <ManualWeightRow label="ရွှေအလေးချိန်" gram={iNum("gold_g")} editable={editable} onGram={(v) => patchItem("gold_g", v)} gramOf={purchaseGramOf} formatGram={formatPurchaseGram} />
+                    <ManualWeightRow label="အလျော့တွက် အလေးချိန်" gram={iNum("deduct_g")} editable={editable} onGram={(v) => patchItem("deduct_g", v)} gramOf={purchaseGramOf} formatGram={formatPurchaseGram} />
                     <CalcWeightRow
                       label="စုစုပေါင်းအလေးချိန်"
                       gram={iNum("gold_g") == null && iNum("deduct_g") == null ? null : (iNum("gold_g") ?? 0) + (iNum("deduct_g") ?? 0)}
                       highlight
+                      formatGram={formatPurchaseGram}
                     />
                   </tbody>
                 </table>
@@ -1130,7 +1160,7 @@ export function PurchaseVoucherDrawer({ request, onClose, onSaved }: Props) {
               <Field label="ပြန်လဲ / ပြန်ရောင်း">{exchangeToggle(!editable)}</Field>
             )
           ) : null}
-          {metal === "Gold" ? (
+          {isGoldPurchaseJewellery(metal) ? (
             <>
               <Field label="16 Gold Price">
                 {editable ? <DecimalInput className={inputCls} value={iNum("gold_price_16")} onValue={(v) => patchItem("gold_price_16", v)} /> : <ReadOnly value={item.gold_price_16 as number} money />}
@@ -1336,11 +1366,11 @@ export function PurchaseVoucherDrawer({ request, onClose, onSaved }: Props) {
               </tr>
             </thead>
             <tbody>
-              <CalcWeightRow label="စိန်/ကျောတ်+ရွှေအလေးချိန်" gram={dv.w_dia_gold} />
-              <ManualWeightRow label="စိန်/ကျောတ် အလေးချိန်" gram={draft.w_dia} editable={wEditable} onGram={(v) => patch({ w_dia: v })} gramOf={(...p) => { const [k, pe, y] = p; if (k == null && pe == null && y == null) return null; return ((k ?? 0) + (pe ?? 0) / 16 + (y ?? 0) / 128) * 16.329; }} />
-              <ManualWeightRow label="ရွှေအလေးချိန်" gram={draft.w_gold} editable={wEditable} onGram={(v) => patch({ w_gold: v })} gramOf={(...p) => { const [k, pe, y] = p; if (k == null && pe == null && y == null) return null; return ((k ?? 0) + (pe ?? 0) / 16 + (y ?? 0) / 128) * 16.329; }} />
-              <ManualWeightRow label="အလျော့တွက် အလေးချိန်" gram={draft.w_deduct} editable={wEditable} onGram={(v) => patch({ w_deduct: v })} gramOf={(...p) => { const [k, pe, y] = p; if (k == null && pe == null && y == null) return null; return ((k ?? 0) + (pe ?? 0) / 16 + (y ?? 0) / 128) * 16.329; }} />
-              <CalcWeightRow label="စုစုပေါင်းအလေးချိန်" gram={dv.w_total} highlight />
+              <CalcWeightRow label="စိန်/ကျောတ်+ရွှေအလေးချိန်" gram={dv.w_dia_gold} formatGram={formatPurchaseGram} />
+              <ManualWeightRow label="စိန်/ကျောတ် အလေးချိန်" gram={draft.w_dia} editable={wEditable} onGram={(v) => patch({ w_dia: v })} gramOf={purchaseGramOf} formatGram={formatPurchaseGram} />
+              <ManualWeightRow label="ရွှေအလေးချိန်" gram={draft.w_gold} editable={wEditable} onGram={(v) => patch({ w_gold: v })} gramOf={purchaseGramOf} formatGram={formatPurchaseGram} />
+              <ManualWeightRow label="အလျော့တွက် အလေးချိန်" gram={draft.w_deduct} editable={wEditable} onGram={(v) => patch({ w_deduct: v })} gramOf={purchaseGramOf} formatGram={formatPurchaseGram} />
+              <CalcWeightRow label="စုစုပေါင်းအလေးချိန်" gram={dv.w_total} highlight formatGram={formatPurchaseGram} />
               <tr className="border-b border-border/50">
                 <td className="px-2 py-1.5 text-sm">အရေအတွက်</td>
                 <td className="w-16 px-1 py-1" colSpan={4}>

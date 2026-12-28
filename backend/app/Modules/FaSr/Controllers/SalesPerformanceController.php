@@ -39,8 +39,8 @@ class SalesPerformanceController extends Controller
         'diamond' => 'Diamond',
         'platinum' => 'Platinum',
         'gold' => 'Gold',
-        'gold-ac' => 'Gold',
-        'gold-nk' => 'Gold',
+        'gold-ac' => 'AC Gold',
+        'gold-nk' => 'Shan Shan NK',
     ];
 
     private const TITLES = [
@@ -268,18 +268,27 @@ class SalesPerformanceController extends Controller
             ->selectRaw("coalesce(sum((payload->'weights'->>'total')::numeric), 0) as gram")
             ->selectRaw('coalesce(sum(net_payable_voucher), 0) as amount')
             ->where('organization_id', $orgId)
-            ->where('jewellery_type', self::PV_JEWELLERY[$metalKey])
             ->where('status', 'issued')
             ->whereNull('deleted_at')
             ->whereBetween('voucher_date', [$fromDate, $toDate]);
 
-        // Split the shared 'Gold' jewellery_type by purchase_type keyword.
+        // New vouchers store AC Gold / Shan Shan NK. Older rows used Gold
+        // and split those metals by a purchase_type keyword.
+        $jewellery = self::PV_JEWELLERY[$metalKey];
         $pvType = self::METALS[$metalKey]['pvType'];
-        if ($pvType === 'ac') {
-            $query->where('purchase_type', 'like', '%AC%');
-        } elseif ($pvType === 'nk') {
-            $query->where('purchase_type', 'like', '%NK%');
-        } elseif ($pvType === 'gold') {
+        $query->where(function ($q) use ($jewellery, $pvType) {
+            $q->where('jewellery_type', $jewellery);
+            if ($pvType === 'ac') {
+                $q->orWhere(function ($legacy) {
+                    $legacy->where('jewellery_type', 'Gold')->where('purchase_type', 'like', '%AC%');
+                });
+            } elseif ($pvType === 'nk') {
+                $q->orWhere(function ($legacy) {
+                    $legacy->where('jewellery_type', 'Gold')->where('purchase_type', 'like', '%NK%');
+                });
+            }
+        });
+        if ($pvType === 'gold') {
             $query->where(function ($q) {
                 $q->whereNull('purchase_type')
                     ->orWhere(function ($q2) {

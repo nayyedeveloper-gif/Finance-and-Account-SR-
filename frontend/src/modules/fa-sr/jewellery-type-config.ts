@@ -91,10 +91,33 @@ export function saleAdvanceJewelleryLabel(type: string | null | undefined): stri
   return match?.label ?? invoiceMetalLabel(type);
 }
 
-/** Purchase Voucher metal tabs (Title Case jewellery_type). */
-export const PURCHASE_METAL_TABS = (
-  Object.values(JEWELLERY_TYPE_CONFIG) as JewelleryTypeConfig[]
-).map((c) => ({ key: c.jewelleryType, label: c.label }));
+export type PurchaseJewelleryType = JewelleryTypeConfig["jewelleryType"] | "AC Gold" | "Shan Shan NK";
+
+/** Purchase Voucher metal tabs — same order as Sales Invoice. */
+export const PURCHASE_METAL_TABS: Array<{ key: PurchaseJewelleryType; label: string }> = [
+  ...(Object.values(JEWELLERY_TYPE_CONFIG) as JewelleryTypeConfig[]).map((c) => ({
+    key: c.jewelleryType,
+    label: c.label,
+  })),
+  { key: "AC Gold", label: "AC Gold" },
+  { key: "Shan Shan NK", label: "Shan Shan NK" },
+];
+
+/** Gold, AC Gold, and Shan Shan NK purchase vouchers share the Gold sheet format. */
+export function isGoldPurchaseJewellery(type: string | null | undefined): boolean {
+  return type === "Gold" || type === "AC Gold" || type === "Shan Shan NK";
+}
+
+/** Sale Invoice metal_type for a Purchase Voucher jewellery_type. */
+export function purchaseJewelleryToInvoiceMetal(
+  type: string | null | undefined,
+): "diamond" | "platinum" | "gold" | "gold-ac" | "gold-nk" {
+  if (type === "AC Gold" || type === "gold-ac") return "gold-ac";
+  if (type === "Shan Shan NK" || type === "gold-nk") return "gold-nk";
+  const key = (type ?? "").trim().toLowerCase();
+  if (key === "platinum" || key === "gold" || key === "diamond") return key;
+  return "diamond";
+}
 
 export function toMetalKey(
   metalOrJewellery: string | null | undefined,

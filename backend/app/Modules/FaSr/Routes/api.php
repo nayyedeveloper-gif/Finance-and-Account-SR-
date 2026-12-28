@@ -37,6 +37,7 @@ use App\Modules\FaSr\Controllers\PlatinumInventoryController;
 use App\Modules\FaSr\Controllers\PlatinumStockTransferController;
 use App\Modules\FaSr\Controllers\ProductionTypeController;
 use App\Modules\FaSr\Controllers\PurchaseVoucherController;
+use App\Modules\FaSr\Controllers\RepairController;
 use App\Modules\FaSr\Controllers\SaleAdvanceVoucherController;
 use App\Modules\FaSr\Controllers\SalesInvoiceController;
 use App\Modules\FaSr\Controllers\SmithNameController;
@@ -212,6 +213,25 @@ Route::middleware(['auth:sanctum', 'org.context'])->prefix('fa-sr')->group(funct
     Route::put('gia-prices/{id}', [GiaPriceController::class, 'update'])
         ->middleware('permission:fa_sr.diamond_stock.update');
     Route::delete('gia-prices/{id}', [GiaPriceController::class, 'destroy'])
+        ->middleware('permission:fa_sr.diamond_stock.delete');
+
+    Route::get('repairs', [RepairController::class, 'index'])
+        ->middleware('permission:fa_sr.diamond_stock.view');
+    Route::get('repairs/next-no', [RepairController::class, 'nextNo'])
+        ->middleware('permission:fa_sr.diamond_stock.view');
+    Route::get('repairs/lookup', [RepairController::class, 'lookup'])
+        ->middleware('permission:fa_sr.diamond_stock.view');
+    Route::get('repairs/item-codes', [RepairController::class, 'itemCodes'])
+        ->middleware('permission:fa_sr.diamond_stock.view');
+    Route::get('repairs/{id}', [RepairController::class, 'show'])
+        ->middleware('permission:fa_sr.diamond_stock.view');
+    Route::post('repairs', [RepairController::class, 'store'])
+        ->middleware('permission:fa_sr.diamond_stock.create');
+    Route::put('repairs/{id}', [RepairController::class, 'update'])
+        ->middleware('permission:fa_sr.diamond_stock.update');
+    Route::post('repairs/{id}/finish', [RepairController::class, 'finish'])
+        ->middleware('permission:fa_sr.diamond_stock.update');
+    Route::delete('repairs/{id}', [RepairController::class, 'destroy'])
         ->middleware('permission:fa_sr.diamond_stock.delete');
 
     Route::get('diamond-adjustments', [DiamondAdjustmentController::class, 'index'])

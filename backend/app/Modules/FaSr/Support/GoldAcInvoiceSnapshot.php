@@ -41,8 +41,8 @@ final class GoldAcInvoiceSnapshot
             'item_kyat' => $row->original_k,
             'item_pe' => $row->original_p,
             'item_ywe' => $row->original_y,
-            'item_gram' => $row->original_gram,
-            'w_gold_gram' => $row->original_gram,
+            'item_gram' => GoldWeight::gramOf($row->original_k, $row->original_p, $row->original_y) ?? $row->original_gram,
+            'w_gold_gram' => GoldWeight::gramOf($row->original_k, $row->original_p, $row->original_y) ?? $row->original_gram,
             'gold_price' => $row->gold_price,
         ];
     }

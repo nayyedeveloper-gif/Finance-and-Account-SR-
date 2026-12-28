@@ -27,6 +27,70 @@ export function gramOf(
   );
 }
 
+/** Same conversion without the 3-decimal display rounding. */
+export function exactGramOf(
+  kyat: number | null | undefined,
+  pe: number | null | undefined,
+  ywe: number | null | undefined,
+): number | null {
+  if (kyat == null && pe == null && ywe == null) return null;
+  return Number(
+    (
+      ((Number(ywe ?? 0) / 8 + Number(pe ?? 0)) / 16 + Number(kyat ?? 0)) *
+      GRAM_PER_KYAT
+    ).toFixed(10),
+  );
+}
+
+/** AC Gold and Shan Shan NK price from the full converted gram. */
+export function usesExactGoldGram(metal: string | null | undefined): boolean {
+  return metal === "gold-ac" || metal === "gold-nk";
+}
+
+export function gramOfForMetal(
+  metal: string | null | undefined,
+  kyat: number | null | undefined,
+  pe: number | null | undefined,
+  ywe: number | null | undefined,
+): number | null {
+  return usesExactGoldGram(metal)
+    ? exactGramOf(kyat, pe, ywe)
+    : gramOf(kyat, pe, ywe);
+}
+
+/**
+ * A stored gram that is only the 3- or 4-decimal rounding of the
+ * kyat/pe/ywe conversion. Manual gram edits that differ stay unchanged.
+ */
+export function restoreRoundedGram(
+  stored: number | null | undefined,
+  exact: number | null,
+): number | null {
+  if (exact == null) return stored ?? null;
+  if (stored == null) return exact;
+  const rounded3 = Number(exact.toFixed(3));
+  const rounded4 = Number(exact.toFixed(4));
+  if (Math.abs(stored - rounded3) < 1e-6 || Math.abs(stored - rounded4) < 1e-6) {
+    return exact;
+  }
+  return stored;
+}
+
+/** Display grams with the precision the gold amount was calculated from. */
+export function formatGoldGram(
+  gram: number | null | undefined,
+  metal?: string | null,
+): string {
+  if (gram == null || !Number.isFinite(Number(gram))) return "—";
+  if (!usesExactGoldGram(metal)) return Number(gram).toFixed(3);
+  const trimmed = Number(gram)
+    .toFixed(9)
+    .replace(/0+$/, "")
+    .replace(/\.$/, "");
+  const fraction = trimmed.split(".")[1] ?? "";
+  return fraction.length >= 3 ? trimmed : Number(gram).toFixed(3);
+}
+
 /** Excel: ((ywe/8)+pe)/16 + kyat — total weight expressed in ကျပ် units. */
 export function kyatOf(
   kyat: number | null | undefined,
@@ -164,6 +228,8 @@ export function fromApi(row: FaSrSalesInvoice): DraftRow {
   draft.invoice_date = row.invoice_date?.slice(0, 10) ?? draft.invoice_date;
   draft.goldsmith_date = row.goldsmith_date?.slice(0, 10) ?? null;
   if (!draft.book_type?.trim()) draft.book_type = "Cash Book";
+  const restored = restoreExactGoldGrams(draft);
+  Object.assign(draft, restored);
   draft.payments = (row.payments ?? []).map((p, i) => {
     const pay = { ...p };
     // Advance redemption is an inflow — it belongs on receipt, never on
@@ -217,14 +283,29 @@ const sum = (parts: (number | null)[]): number | null =>
  * Total due = item value + deduction + service + tax.
  */
 export function derive(row: DraftRow): InvoiceDerived {
+  const priced = restoreExactGoldGrams(row);
   // Gold item block (Voucher123 Gold Sale Invoice):
   //   gram = kyat-total × 16.329 · total = (item+wastage kyat) × 16pe price + လက်ခ+အခြား
-  const itemGram = gramOf(row.item_kyat, row.item_pe, row.item_ywe);
-  const wastageGram = gramOf(row.wastage_kyat, row.wastage_pe, row.wastage_ywe);
-  const itemKyatTotal = kyatOf(row.item_kyat, row.item_pe, row.item_ywe);
-  const wastageKyatTotal = kyatOf(row.wastage_kyat, row.wastage_pe, row.wastage_ywe);
-  const pe16 = num(row.pe16_price);
-  const feeOther = num(row.fee_other_amount);
+  const itemGram = gramOfForMetal(
+    priced.metal_type,
+    priced.item_kyat,
+    priced.item_pe,
+    priced.item_ywe,
+  );
+  const wastageGram = gramOfForMetal(
+    priced.metal_type,
+    priced.wastage_kyat,
+    priced.wastage_pe,
+    priced.wastage_ywe,
+  );
+  const itemKyatTotal = kyatOf(priced.item_kyat, priced.item_pe, priced.item_ywe);
+  const wastageKyatTotal = kyatOf(
+    priced.wastage_kyat,
+    priced.wastage_pe,
+    priced.wastage_ywe,
+  );
+  const pe16 = num(priced.pe16_price);
+  const feeOther = num(priced.fee_other_amount);
   const goldTotalKyat =
     itemKyatTotal != null || wastageKyatTotal != null
       ? (itemKyatTotal ?? 0) + (wastageKyatTotal ?? 0)
@@ -239,33 +320,33 @@ export function derive(row: DraftRow): InvoiceDerived {
   const readyToSaleAmount =
     rtsGram == null && pe1 == null ? null : (rtsGram ?? 0) * (pe1 ?? 0);
 
-  const wD = num(row.w_diamond_gram);
-  const wG = num(row.w_gold_gram);
-  const wDed = num(row.w_deduction_gram);
+  const wD = num(priced.w_diamond_gram);
+  const wG = num(priced.w_gold_gram);
+  const wDed = num(priced.w_deduction_gram);
   // Excel formulas: စိန်+ရွှေ = စိန် ဂရမ် + ရွှေ ဂရမ် ; စုစုပေါင်း = (စိန်+ရွှေ) + အလျော့တွက်
   const wDG = wD != null || wG != null ? (wD ?? 0) + (wG ?? 0) : null;
   const wT = wDG != null || wDed != null ? (wDG ?? 0) + (wDed ?? 0) : null;
-  const rate = num(row.gold_rate);
-  const pct = num(row.tax_percent) ?? 0;
+  const rate = num(priced.gold_rate);
+  const pct = num(priced.tax_percent) ?? 0;
 
   const perKyat = (gram: number | null) =>
     gram != null && rate != null ? (gram / GRAM_PER_KYAT) * rate : null;
 
   // Calculation column
   const goldCostCalc = perKyat(wG);
-  const diamondCostCalc = num(row.diamond_cost_calc);
+  const diamondCostCalc = num(priced.diamond_cost_calc);
   const itemValueCalc = sum([goldCostCalc, diamondCostCalc]);
   const deductionCostCalc = perKyat(wDed);
-  const serviceCostCalc = num(row.service_cost_calc);
+  const serviceCostCalc = num(priced.service_cost_calc);
   const taxBaseCalc = sum([itemValueCalc, deductionCostCalc, serviceCostCalc]);
   const taxCalc = taxBaseCalc == null ? null : (taxBaseCalc * pct) / 100;
   const totalDueCalc = sum([itemValueCalc, deductionCostCalc, serviceCostCalc, taxCalc]);
 
   // Voucher column — item value / tax / total are auto sums of manual entries
-  const goldVoucher = num(row.gold_cost_voucher);
-  const diamondVoucher = num(row.diamond_cost_voucher);
-  const deductionVoucher = num(row.deduction_cost_voucher);
-  const serviceVoucher = num(row.service_cost_voucher);
+  const goldVoucher = num(priced.gold_cost_voucher);
+  const diamondVoucher = num(priced.diamond_cost_voucher);
+  const deductionVoucher = num(priced.deduction_cost_voucher);
+  const serviceVoucher = num(priced.service_cost_voucher);
   const itemValueVoucher = sum([goldVoucher, diamondVoucher]);
   const taxBaseVoucher = sum([itemValueVoucher, deductionVoucher, serviceVoucher]);
   const taxVoucher = taxBaseVoucher == null ? null : (taxBaseVoucher * pct) / 100;
@@ -287,13 +368,13 @@ export function derive(row: DraftRow): InvoiceDerived {
   const discountPct =
     calcSubtotal != null && calcSubtotal > 0 && discountAmount != null
       ? Number(((discountAmount / calcSubtotal) * 100).toFixed(2))
-      : num(row.discount_percent);
+      : num(priced.discount_percent);
   const saleAmount =
     voucherSubtotal != null ? voucherSubtotal : taxBaseVoucher;
 
   let grandReceipt = 0;
   let grandPayment = 0;
-  for (const p of row.payments) {
+  for (const p of priced.payments) {
     // Credit rows are receivables — they document money owed, not cash collected.
     if (p.paid_type === "Credit") continue;
     grandReceipt += Number(p.receipt ?? 0);
@@ -329,10 +410,41 @@ export function derive(row: DraftRow): InvoiceDerived {
   };
 }
 
+/** Restore AC Gold / Shan Shan NK grams that were saved at display precision. */
+export function restoreExactGoldGrams(row: DraftRow): DraftRow {
+  if (!usesExactGoldGram(row.metal_type)) return row;
+  const itemExact = exactGramOf(row.item_kyat, row.item_pe, row.item_ywe);
+  const wastageExact = exactGramOf(
+    row.wastage_kyat,
+    row.wastage_pe,
+    row.wastage_ywe,
+  );
+  return {
+    ...row,
+    item_gram: restoreRoundedGram(num(row.item_gram), itemExact),
+    wastage_gram: restoreRoundedGram(num(row.wastage_gram), wastageExact),
+    w_gold_gram: restoreRoundedGram(num(row.w_gold_gram), itemExact),
+    w_deduction_gram: restoreRoundedGram(
+      num(row.w_deduction_gram),
+      wastageExact,
+    ),
+  };
+}
+
 /** Recompute stored metal item-block fields (grams + totals) on every change. */
 export function withMetalComputed(row: DraftRow): DraftRow {
-  const itemGram = gramOf(row.item_kyat, row.item_pe, row.item_ywe);
-  const wastageGram = gramOf(row.wastage_kyat, row.wastage_pe, row.wastage_ywe);
+  const itemGram = gramOfForMetal(
+    row.metal_type,
+    row.item_kyat,
+    row.item_pe,
+    row.item_ywe,
+  );
+  const wastageGram = gramOfForMetal(
+    row.metal_type,
+    row.wastage_kyat,
+    row.wastage_pe,
+    row.wastage_ywe,
+  );
   const itemKyat = kyatOf(row.item_kyat, row.item_pe, row.item_ywe);
   const wastageKyat = kyatOf(row.wastage_kyat, row.wastage_pe, row.wastage_ywe);
   const goldKyat =
@@ -388,18 +500,32 @@ export function withPlatinumWeights(row: DraftRow): DraftRow {
  * Prefer explicit w_* grams from lookup; otherwise convert via 16.329.
  */
 export function withGoldWeights(row: DraftRow): DraftRow {
-  const wG =
-    num(row.w_gold_gram) ?? gramOf(row.item_kyat, row.item_pe, row.item_ywe);
-  const wDed =
-    num(row.w_deduction_gram) ??
-    gramOf(row.wastage_kyat, row.wastage_pe, row.wastage_ywe);
-  return {
+  const itemGram = gramOfForMetal(
+    row.metal_type,
+    row.item_kyat,
+    row.item_pe,
+    row.item_ywe,
+  );
+  const wastageGram = gramOfForMetal(
+    row.metal_type,
+    row.wastage_kyat,
+    row.wastage_pe,
+    row.wastage_ywe,
+  );
+  const exact = usesExactGoldGram(row.metal_type);
+  const wG = exact
+    ? (itemGram ?? num(row.w_gold_gram))
+    : (num(row.w_gold_gram) ?? itemGram);
+  const wDed = exact
+    ? (wastageGram ?? num(row.w_deduction_gram))
+    : (num(row.w_deduction_gram) ?? wastageGram);
+  return restoreExactGoldGrams({
     ...row,
     w_gold_gram: wG,
     w_deduction_gram: wDed,
-    item_gram: wG,
-    wastage_gram: wDed,
-  };
+    item_gram: itemGram ?? wG,
+    wastage_gram: wastageGram ?? wDed,
+  });
 }
 
 /** Push ပစ္စည်းတန်ဖိုး Voucher Amount to `target` by adjusting gold/diamond voucher lines. */

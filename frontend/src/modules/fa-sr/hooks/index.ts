@@ -4,6 +4,7 @@ import { API_URL } from "@/lib/api-url";
 import { getAuthToken } from "@/lib/auth-token";
 import { useApi, useApiMutation } from "@/lib/use-api";
 import { useInventoryBranchScope } from "@/modules/fa-sr/use-inventory-branch-scope";
+import { purchaseJewelleryToInvoiceMetal } from "@/modules/fa-sr/jewellery-type-config";
 import type {
   FaSrAccountReceivable,
   FaSrAccountReceivableInput,
@@ -73,6 +74,11 @@ import type {
   FaSrGoldNkStockTransfer,
   FaSrGoldNkReportPayload,
   FaSrGoldNkRangeReportPayload,
+  FaSrRepair,
+  FaSrRepairFinishedPayload,
+  FaSrRepairInput,
+  FaSrRepairItemCode,
+  FaSrRepairLookup,
   FaSrJewelleryType,
   FaSrPurchaseJewelleryType,
   FaSrEmployeeLookup,
@@ -1625,7 +1631,7 @@ export async function lookupSaleInvoiceForReturn(
   if (!no) return null;
   try {
     const res = await api.get<FaSrPurchaseInvoiceLookup | null>(
-      `/fa-sr/purchase-vouchers/lookup-invoice/${encodeURIComponent(no)}?metal=${metal.toLowerCase()}`,
+      `/fa-sr/purchase-vouchers/lookup-invoice/${encodeURIComponent(no)}?metal=${purchaseJewelleryToInvoiceMetal(metal)}`,
     );
     return res.data ?? null;
   } catch {
@@ -2572,4 +2578,81 @@ export function useFaSrUserMutations() {
     mutate(`/fa-sr/users/${id}`, "DELETE", undefined, "User deleted");
 
   return { createUser, updateUser, deleteUser, loading };
+}
+
+export function useFaSrRepairs(params: {
+  jewellery_type?: string;
+  status?: string;
+  branch_id?: string;
+  search?: string;
+} = {}) {
+  const qs = new URLSearchParams();
+  if (params.jewellery_type) qs.set("jewellery_type", params.jewellery_type);
+  if (params.status) qs.set("status", params.status);
+  if (params.branch_id) qs.set("branch_id", params.branch_id);
+  if (params.search) qs.set("search", params.search);
+  const query = qs.toString();
+  return useApi<FaSrRepair[]>(`/fa-sr/repairs${query ? `?${query}` : ""}`);
+}
+
+export function useFaSrRepairMutations() {
+  const { mutate, loading } = useApiMutation();
+
+  const createRepair = (input: FaSrRepairInput) =>
+    mutate<FaSrRepair>("/fa-sr/repairs", "POST", input, "Repair registered");
+
+  const updateRepair = (id: string, input: FaSrRepairInput) =>
+    mutate<FaSrRepair>(`/fa-sr/repairs/${id}`, "PUT", input, "Repair updated");
+
+  const finishRepair = (id: string, finished_date: string, finished_payload: FaSrRepairFinishedPayload) =>
+    mutate<FaSrRepair>(`/fa-sr/repairs/${id}/finish`, "POST", { finished_date, finished_payload }, "Repair finished");
+
+  const deleteRepair = (id: string) =>
+    mutate<void>(`/fa-sr/repairs/${id}`, "DELETE", undefined, "Repair deleted");
+
+  return { createRepair, updateRepair, finishRepair, deleteRepair, loading };
+}
+
+export function useFaSrRepairItemCodes(jewelleryType: string, branchId: string, enabled: boolean) {
+  const qs = new URLSearchParams({ jewellery_type: jewelleryType });
+  if (branchId) qs.set("branch_id", branchId);
+  return useApi<FaSrRepairItemCode[]>(
+    enabled && branchId ? `/fa-sr/repairs/item-codes?${qs.toString()}` : null,
+  );
+}
+
+export async function lookupFaSrRepairItem(
+  jewelleryType: string,
+  itemCode: string,
+  branchId?: string,
+): Promise<FaSrRepairLookup | null> {
+  const code = itemCode.trim();
+  if (!code) return null;
+  const qs = new URLSearchParams({ jewellery_type: jewelleryType, item_code: code });
+  if (branchId) qs.set("branch_id", branchId);
+  try {
+    const res = await api.get<FaSrRepairLookup | null>(`/fa-sr/repairs/lookup?${qs.toString()}`);
+    return res.data ?? null;
+  } catch {
+    return null;
+  }
+}
+
+export async function previewFaSrRepairNo(
+  jewelleryType: string,
+  branchId: string,
+  repairDate: string,
+): Promise<string | null> {
+  if (!jewelleryType || !branchId || !repairDate) return null;
+  const qs = new URLSearchParams({
+    jewellery_type: jewelleryType,
+    branch_id: branchId,
+    repair_date: repairDate,
+  });
+  try {
+    const res = await api.get<{ repair_no: string }>(`/fa-sr/repairs/next-no?${qs.toString()}`);
+    return res.data?.repair_no ?? null;
+  } catch {
+    return null;
+  }
 }

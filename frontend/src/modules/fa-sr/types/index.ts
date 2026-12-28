@@ -1090,7 +1090,7 @@ export interface FaSrSaleItemLookup {
 }
 
 export type FaSrPurchaseMode = "Return" | "Return Old" | "Repurchase";
-export type FaSrPurchaseJewelleryType = "Diamond" | "Platinum" | "Gold";
+export type FaSrPurchaseJewelleryType = "Diamond" | "Platinum" | "Gold" | "AC Gold" | "Shan Shan NK";
 
 export interface FaSrPurchaseVoucherPayment {
   id?: string;
@@ -2310,4 +2310,130 @@ export interface FaSrSalesPerformancePayload {
   groups: FaSrSalesPerformanceGroup[];
   rows: FaSrSalesPerformanceRow[];
   grand_total: Record<string, FaSrSalesPerformanceCell>;
+}
+
+export type FaSrRepairJewellery = "diamond" | "platinum" | "gold";
+export type FaSrRepairType = "shop" | "customer";
+export type FaSrRepairStatus = "registered" | "finished";
+
+export interface FaSrRepairChargeLine {
+  key: string;
+  gram?: number | null;
+  gram_price?: number | null;
+  amount?: number | null;
+  kyat?: number | null;
+  pe?: number | null;
+  ywe?: number | null;
+  gold_price?: number | null;
+  formula?: "gram_price" | "gold_price" | null;
+}
+
+export interface FaSrRepairWastageLine {
+  key: string;
+  gram?: number | null;
+}
+
+export interface FaSrRepairScrapLine {
+  label?: string | null;
+  gram?: number | null;
+  kyat?: number | null;
+  pe?: number | null;
+  ywe?: number | null;
+}
+
+export interface FaSrRepairFinishedPayload {
+  charges: FaSrRepairChargeLine[];
+  wastage: FaSrRepairWastageLine[];
+  scrap: FaSrRepairScrapLine[];
+  total_charges?: number | null;
+  total_wastage?: number | null;
+}
+
+export interface FaSrRepair {
+  id: string;
+  organization_id: string;
+  branch_id: string;
+  branch_label?: string | null;
+  inventory_id?: string | null;
+  jewellery_type: FaSrRepairJewellery;
+  repair_type: FaSrRepairType;
+  repair_no: string;
+  repair_date: string;
+  status: FaSrRepairStatus;
+  item_code?: string | null;
+  item_group?: string | null;
+  item_category?: string | null;
+  diamond_qty?: number | null;
+  gem_qty?: number | null;
+  diamond_carat?: number | null;
+  gem_carat?: number | null;
+  total_gram?: number | null;
+  ready_to_sale_price?: number | null;
+  ready_to_sale_gram?: number | null;
+  kyat?: number | null;
+  pe?: number | null;
+  ywe?: number | null;
+  gram?: number | null;
+  sr_voucher_no?: string | null;
+  repair_reason?: string | null;
+  due_date?: string | null;
+  seller_name?: string | null;
+  manager_name?: string | null;
+  accounts_ack?: string | null;
+  finished_date?: string | null;
+  finished_payload?: FaSrRepairFinishedPayload | null;
+  total_charges?: number | null;
+}
+
+export interface FaSrRepairInput {
+  jewellery_type: FaSrRepairJewellery;
+  repair_type: FaSrRepairType;
+  branch_id: string;
+  repair_date: string;
+  inventory_id?: string | null;
+  item_code?: string | null;
+  item_group?: string | null;
+  item_category?: string | null;
+  diamond_qty?: number | null;
+  gem_qty?: number | null;
+  diamond_carat?: number | null;
+  gem_carat?: number | null;
+  total_gram?: number | null;
+  ready_to_sale_price?: number | null;
+  ready_to_sale_gram?: number | null;
+  kyat?: number | null;
+  pe?: number | null;
+  ywe?: number | null;
+  gram?: number | null;
+  sr_voucher_no?: string | null;
+  repair_reason?: string | null;
+  due_date?: string | null;
+  seller_name?: string | null;
+  manager_name?: string | null;
+  accounts_ack?: string | null;
+}
+
+export interface FaSrRepairItemCode {
+  item_code: string;
+  item_name?: string | null;
+  item_group?: string | null;
+  item_category?: string | null;
+}
+
+export interface FaSrRepairLookup {
+  inventory_id?: string | null;
+  item_code: string;
+  item_group?: string | null;
+  item_category?: string | null;
+  diamond_qty?: number | null;
+  gem_qty?: number | null;
+  diamond_carat?: number | null;
+  gem_carat?: number | null;
+  total_gram?: number | null;
+  ready_to_sale_price?: number | null;
+  ready_to_sale_gram?: number | null;
+  kyat?: number | null;
+  pe?: number | null;
+  ywe?: number | null;
+  gram?: number | null;
 }

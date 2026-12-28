@@ -133,9 +133,21 @@ final class StockTypes
         if ($metal === null || trim($metal) === '') {
             return null;
         }
-        $key = self::normalizeMetalKey($metal);
+        $raw = trim($metal);
+        $key = self::normalizeMetalKey($raw);
+        $metals = self::jewelleryMetals();
+        if (isset($metals[$key])) {
+            return $metals[$key];
+        }
 
-        return self::jewelleryMetals()[$key] ?? null;
+        // Purchase Voucher stores the Title Case jewellery_type ("AC Gold").
+        foreach ($metals as $cfg) {
+            if (strcasecmp($cfg['jewellery_type'], $raw) === 0 || strcasecmp($cfg['label'], $raw) === 0) {
+                return $cfg;
+            }
+        }
+
+        return null;
     }
 
     /**

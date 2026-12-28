@@ -478,7 +478,11 @@ class SalesInvoiceController extends Controller
                 'item_kyat' => $row->original_k,
                 'item_pe' => $row->original_p,
                 'item_ywe' => $row->original_y,
-                'w_gold_gram' => $row->original_gram,
+                'w_gold_gram' => \App\Modules\FaSr\Support\GoldWeight::gramOf(
+                    $row->original_k !== null ? (float) $row->original_k : null,
+                    $row->original_p !== null ? (float) $row->original_p : null,
+                    $row->original_y !== null ? (float) $row->original_y : null,
+                ) ?? $row->original_gram,
                 'density_prefix' => $row->density_prefix,
                 'gold_rate' => $row->gold_price,
                 'let_khar_fee' => $row->let_khar_fee,

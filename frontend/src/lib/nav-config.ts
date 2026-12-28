@@ -19,6 +19,7 @@ import {
   Shield,
   Tags,
   Users,
+  Wrench,
   type LucideIcon,
 } from "lucide-react";
 import type { ComponentType, SVGProps } from "react";
@@ -154,6 +155,13 @@ export const navItems: NavItem[] = [
         icon: Calculator,
         module: "fa_sr",
         i18nKey: "nav.faSrAdjustment",
+      },
+      {
+        label: "Repair Stock",
+        href: "/dashboard/fa-sr/repair-stock",
+        icon: Wrench,
+        module: "fa_sr",
+        i18nKey: "nav.faSrRepairStock",
       },
       {
         label: "Stock Inventory",

@@ -9,6 +9,7 @@ use App\Modules\FaSr\Models\SalesInvoice;
 use App\Modules\FaSr\StockTypes;
 use App\Modules\FaSr\Support\Nrc;
 use App\Modules\FaSr\Support\PhoneNumber;
+use App\Modules\FaSr\Support\GoldWeight;
 use App\Modules\FaSr\Support\PurchaseVoucherService;
 use App\Modules\FaSr\Support\PurchaseModeRules;
 use App\Modules\FaSr\Support\StaffEditWindow;
@@ -122,14 +123,17 @@ class PurchaseVoucherController extends Controller
         if ($no === '') {
             return response()->json(['success' => true, 'data' => null]);
         }
-        $metal = StockTypes::normalizeMetalKey((string) $request->query('metal', 'diamond'));
-        if (! StockTypes::isJewelleryMetal($metal)) {
+        $cfg = StockTypes::jewellery((string) $request->query('metal', 'diamond'));
+        if (! $cfg) {
+            $metal = (string) $request->query('metal', 'diamond');
+
             return response()->json([
                 'success' => true,
                 'data' => null,
                 'message' => "Unknown metal type: {$metal}",
             ]);
         }
+        $metal = $cfg['key'];
 
         $row = SalesInvoice::query()
             ->where('organization_id', $this->context->organizationId())
@@ -146,6 +150,34 @@ class PurchaseVoucherController extends Controller
                 'message' => "Sale invoice {$no} not found",
             ]);
         }
+
+        $exactGold = in_array($metal, ['gold-ac', 'gold-nk'], true);
+        $itemGram = $exactGold
+            ? GoldWeight::gramOf(
+                $row->item_kyat !== null ? (float) $row->item_kyat : null,
+                $row->item_pe !== null ? (float) $row->item_pe : null,
+                $row->item_ywe !== null ? (float) $row->item_ywe : null,
+            )
+            : null;
+        $wastageGram = $exactGold
+            ? GoldWeight::gramOf(
+                $row->wastage_kyat !== null ? (float) $row->wastage_kyat : null,
+                $row->wastage_pe !== null ? (float) $row->wastage_pe : null,
+                $row->wastage_ywe !== null ? (float) $row->wastage_ywe : null,
+            )
+            : null;
+        $goldGram = $exactGold
+            ? GoldWeight::restoreRoundedGram(
+                $row->w_gold_gram !== null ? (float) $row->w_gold_gram : null,
+                $itemGram,
+            )
+            : $row->w_gold_gram;
+        $deductionGram = $exactGold
+            ? GoldWeight::restoreRoundedGram(
+                $row->w_deduction_gram !== null ? (float) $row->w_deduction_gram : null,
+                $wastageGram,
+            )
+            : $row->w_deduction_gram;
 
         return response()->json([
             'success' => true,
@@ -188,8 +220,8 @@ class PurchaseVoucherController extends Controller
                 'sale_amount' => $row->sale_amount ?? $row->total_due_voucher,
                 // Weight / price block from the original sale (all metals)
                 'w_diamond_gram' => $row->w_diamond_gram,
-                'w_gold_gram' => $row->w_gold_gram,
-                'w_deduction_gram' => $row->w_deduction_gram,
+                'w_gold_gram' => $goldGram,
+                'w_deduction_gram' => $deductionGram,
                 'w_diamond_gold_gram' => $row->w_diamond_gold_gram,
                 'w_total_gram' => $row->w_total_gram,
                 'ready_to_sale_price' => $row->ready_to_sale_price,
@@ -497,9 +529,8 @@ class PurchaseVoucherController extends Controller
             $voucher = PurchaseVoucher::create([
                 'organization_id' => $orgId,
                 'sort_order' => ((int) $this->orgQuery()->max('sort_order')) + 10,
-                'jewellery_type' => StockTypes::isJewelleryMetal((string) $request->query('metal'))
-                    ? StockTypes::jewelleryType((string) $request->query('metal'))
-                    : StockTypes::jewelleryType('diamond'),
+                'jewellery_type' => StockTypes::jewellery((string) $request->query('metal'))['jewellery_type']
+                    ?? StockTypes::jewelleryType('diamond'),
                 'purchase_mode' => $payload['purchase_mode'],
                 'purchase_type' => $this->nullableStr($candidate['type'], 60),
                 'voucher_no' => $payload['voucher_no'],
@@ -532,7 +563,8 @@ class PurchaseVoucherController extends Controller
         $query = $this->orgQuery();
 
         if ($request->filled('metal')) {
-            $query->where('jewellery_type', $request->query('metal'));
+            $cfg = StockTypes::jewellery((string) $request->query('metal'));
+            $query->where('jewellery_type', $cfg['jewellery_type'] ?? $request->query('metal'));
         }
         if ($request->filled('purchase_mode') && $request->query('purchase_mode') !== 'all') {
             $query->where('purchase_mode', $request->query('purchase_mode'));
@@ -620,10 +652,11 @@ class PurchaseVoucherController extends Controller
     }
 
     /**
-     * Financial rules from the sheets:
+     * Financial rules:
      *  - every Bank line needs all four bank fields
-     *  - Check Amount === 0 → Net Payment Amount === အသားတင်ပေးရသည့်ငွေပမာဏ
-     *  - Net Paid Amount (Payment − Receipt) === Net Payment Amount
+     *  - Check Amount may differ from 0; Net Payment does not have to equal
+     *    အသားတင်ပေးရသည့်ငွေပမာဏ
+     *  - Net Paid Amount does not have to equal Net Payment Amount
      */
     private function validateFinancials(array $validated, array $payments): void
     {
@@ -649,24 +682,8 @@ class PurchaseVoucherController extends Controller
         }
 
         $netPayable = (float) ($validated['net_payable_voucher'] ?? 0);
-        $netPayment = (float) ($validated['net_payment_amount'] ?? 0);
-        if (abs(round($netPayment) - round($netPayable)) > 0.5) {
-            $errors['check_amount'] = sprintf(
-                'Check Amount must be 0: Net Payment Amount (%s) must equal အသားတင်ပေးရသည့်ငွေပမာဏ (%s).',
-                number_format($netPayment), number_format($netPayable));
-        }
-
         if ($netPayable > 0 && count($payments) === 0) {
             $errors['payments'] = ['At least one payment row is required.'];
-        }
-
-        $receiptTotal = collect($payments)->sum('receipt_amount');
-        $paymentTotal = collect($payments)->sum('payment_amount');
-        $netPaid = $paymentTotal - $receiptTotal;
-        if ($netPayable > 0 && abs(round($netPaid) - round($netPayment)) > 0.5) {
-            $errors['net_paid_amount'] = sprintf(
-                'Net Paid Amount (%s) must equal Net Payment Amount (%s).',
-                number_format($netPaid), number_format($netPayment));
         }
 
         if ($errors) {

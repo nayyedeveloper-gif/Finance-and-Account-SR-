@@ -119,10 +119,11 @@ class PurchaseVoucherService
         if (! $voucher->restock_to_inventory || ! $voucher->item_code) {
             return;
         }
-        if (! StockTypes::isJewelleryMetal($voucher->jewellery_type)) {
+        $cfg = StockTypes::jewellery((string) $voucher->jewellery_type);
+        if (! $cfg) {
             return;
         }
-        $model = StockTypes::inventoryModel((string) $voucher->jewellery_type);
+        $model = $cfg['inventory_model'];
 
         $exists = StockMovement::query()
             ->where('organization_id', $voucher->organization_id)
@@ -139,7 +140,8 @@ class PurchaseVoucherService
         $payload = $voucher->payload ?? [];
         $item = $payload['item'] ?? [];
 
-        $row = $model::create([
+        $gram = $this->restockGram($item, $payload);
+        $attrs = [
             'organization_id' => $voucher->organization_id,
             'sort_order' => ((int) $model::where('organization_id', $voucher->organization_id)->max('sort_order')) + 10,
             'register_date' => $voucher->voucher_date?->format('Y-m-d'),
@@ -153,8 +155,18 @@ class PurchaseVoucherService
             'purchase_qty' => 1,
             'out_of_date' => null,
             'out_type' => $voucher->purchase_type,
-            'total_gram' => $item['total_gram'] ?? $item['gram'] ?? null,
-        ]);
+            'total_gram' => $gram,
+            'original_gram' => $gram,
+        ];
+        // AC Gold / Shan Shan NK recompute gram from K/P/Y on save.
+        if (in_array('original_k', (new $model)->getFillable(), true) && $gram !== null) {
+            $parts = \App\Modules\FaSr\Support\GoldWeight::decompose((float) $gram);
+            $attrs['original_k'] = $parts['kyat'] ?? null;
+            $attrs['original_p'] = $parts['pe'] ?? null;
+            $attrs['original_y'] = $parts['ywe'] ?? null;
+        }
+        $fillable = (new $model)->getFillable();
+        $row = $model::create(array_intersect_key($attrs, array_flip($fillable)));
 
         StockMovement::create([
             'organization_id' => $voucher->organization_id,
@@ -169,6 +181,29 @@ class PurchaseVoucherService
             'notes' => ($voucher->purchase_type ?? 'Purchase voucher').' '.$voucher->voucher_no,
             'meta' => ['purchase_voucher_id' => $voucher->id, 'purchase_type' => $voucher->purchase_type],
         ]);
+    }
+
+    /** Gram to restock from the voucher item block or shared weight total. */
+    private function restockGram(array $item, array $payload): ?float
+    {
+        foreach (['total_gram', 'gram', 'pur_total_g'] as $key) {
+            if (isset($item[$key]) && $item[$key] !== '' && $item[$key] !== null) {
+                return (float) $item[$key];
+            }
+        }
+        $purItem = $item['pur_item_g'] ?? null;
+        $purDeduct = $item['pur_deduct_g'] ?? null;
+        if ($purItem !== null || $purDeduct !== null) {
+            return (float) ($purItem ?? 0) + (float) ($purDeduct ?? 0);
+        }
+        $gold = $item['gold_g'] ?? null;
+        $deduct = $item['deduct_g'] ?? null;
+        if ($gold !== null || $deduct !== null) {
+            return (float) ($gold ?? 0) + (float) ($deduct ?? 0);
+        }
+        $total = $payload['weights']['total'] ?? null;
+
+        return $total === null || $total === '' ? null : (float) $total;
     }
 
     /**

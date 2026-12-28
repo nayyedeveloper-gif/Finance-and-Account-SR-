@@ -11,6 +11,7 @@ import {
   Package,
   ReceiptText,
   Users,
+  Wrench,
   type LucideIcon,
 } from "lucide-react";
 import { Card } from "@/components/ui/card";
@@ -40,6 +41,12 @@ const CARDS: Array<{
     titleKey: "nav.faSrAdjustment",
     descKey: "faSr.adjustmentDesc",
     icon: Calculator,
+  },
+  {
+    href: "/dashboard/fa-sr/repair-stock?metal=diamond&stage=register",
+    titleKey: "nav.faSrRepairStock",
+    descKey: "faSr.repairStockDesc",
+    icon: Wrench,
   },
   {
     href: "/dashboard/fa-sr/stock?metal=diamond",

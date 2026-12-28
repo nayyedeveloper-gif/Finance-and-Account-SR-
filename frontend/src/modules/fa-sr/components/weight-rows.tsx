@@ -15,6 +15,7 @@ export function ManualWeightRow({
   editable,
   onGram,
   gramOf,
+  formatGram = (gram) => gram.toFixed(3),
 }: {
   label: React.ReactNode;
   gram: number | null | undefined;
@@ -25,6 +26,7 @@ export function ManualWeightRow({
     pe: number | null | undefined,
     ywe: number | null | undefined,
   ) => number | null;
+  formatGram?: (gram: number) => string;
 }) {
   const parts = decompose(gram) ?? { kyat: 0, pe: 0, ywe: 0 };
   const setParts = (k: number | null, p: number | null, y: number | null) =>
@@ -36,7 +38,7 @@ export function ManualWeightRow({
         <td className="px-2 py-1.5 text-right text-sm tabular-nums">{gram == null ? "—" : parts.kyat}</td>
         <td className="px-2 py-1.5 text-right text-sm tabular-nums">{gram == null ? "—" : parts.pe}</td>
         <td className="px-2 py-1.5 text-right text-sm tabular-nums">{gram == null ? "—" : parts.ywe}</td>
-        <td className="px-2 py-1.5 text-right text-sm tabular-nums">{gram == null ? "—" : gram.toFixed(3)}</td>
+        <td className="px-2 py-1.5 text-right text-sm tabular-nums">{gram == null ? "—" : formatGram(gram)}</td>
       </tr>
     );
   }
@@ -78,10 +80,12 @@ export function CalcWeightRow({
   label,
   gram,
   highlight = false,
+  formatGram = (gram) => gram.toFixed(3),
 }: {
   label: React.ReactNode;
   gram: number | null | undefined;
   highlight?: boolean;
+  formatGram?: (gram: number) => string;
 }) {
   const parts = decompose(gram);
   const cell = "px-2 py-1.5 text-right text-sm tabular-nums";
@@ -91,7 +95,7 @@ export function CalcWeightRow({
       <td className={cn(cell, "bg-muted/30")}>{parts ? parts.kyat : "—"}</td>
       <td className={cn(cell, "bg-muted/30")}>{parts ? parts.pe : "—"}</td>
       <td className={cn(cell, "bg-muted/30")}>{parts ? parts.ywe : "—"}</td>
-      <td className={cn(cell, "bg-muted/30")}>{gram == null ? "—" : gram.toFixed(3)}</td>
+      <td className={cn(cell, "bg-muted/30")}>{gram == null ? "—" : formatGram(gram)}</td>
     </tr>
   );
 }

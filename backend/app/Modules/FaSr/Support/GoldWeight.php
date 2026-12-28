@@ -33,6 +33,25 @@ final class GoldWeight
         return (((($ywe ?? 0) / 8) + ($pe ?? 0)) / 16 + ($kyat ?? 0));
     }
 
+    /**
+     * Replace a gram that is only the 3- or 4-decimal rounding of the
+     * kyat/pe/ywe conversion. A manually entered gram stays unchanged.
+     */
+    public static function restoreRoundedGram(?float $stored, ?float $exact): ?float
+    {
+        if ($exact === null) {
+            return $stored;
+        }
+        if ($stored === null) {
+            return $exact;
+        }
+        if (abs($stored - round($exact, 3)) < 0.000001 || abs($stored - round($exact, 4)) < 0.000001) {
+            return $exact;
+        }
+
+        return $stored;
+    }
+
     /** Total weight expressed in pe (gram → kyat → ×16). Null-safe. */
     public static function peTotalOf(?float $gram): ?float
     {
