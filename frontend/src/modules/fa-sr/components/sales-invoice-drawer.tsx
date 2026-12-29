@@ -11,7 +11,7 @@ import {
   useFaSrSalesInvoiceMutations,
 } from "@/modules/fa-sr/hooks";
 import { SegmentedPillToggle } from "@/modules/fa-sr/components/segmented-pill-toggle";
-import { EmployeeSearchSelect } from "@/modules/fa-sr/components/employee-search-select";
+import { EmployeeSearchSelect, BRAND_AMBASSADOR_POSITION } from "@/modules/fa-sr/components/employee-search-select";
 import {
   SaleAdvanceVoucherDrawer,
   type SaleAdvanceDrawerRequest,
@@ -2026,6 +2026,26 @@ export function SalesInvoiceDrawer({ request, onClose, onSaved }: Props) {
                           <EmployeeSearchSelect
                             value={row[key] as string | null}
                             onChange={(name) => patch({ [key]: name })}
+                            {...(key === "sale_name"
+                              ? {
+                                  // BA ↔ Key Account Sale two-way sync
+                                  allowedPositions:
+                                    (row.operation_group ?? "Operation Sale") === "Key Account Sale"
+                                      ? [BRAND_AMBASSADOR_POSITION]
+                                      : undefined,
+                                  excludedPositions:
+                                    (row.operation_group ?? "Operation Sale") === "Key Account Sale"
+                                      ? undefined
+                                      : [BRAND_AMBASSADOR_POSITION],
+                                  onPick: (emp) =>
+                                    patch({
+                                      operation_group:
+                                        emp.position === BRAND_AMBASSADOR_POSITION
+                                          ? "Key Account Sale"
+                                          : "Operation Sale",
+                                    }),
+                                }
+                              : {})}
                           />
                         ) : (
                           <ReadOnly value={row[key] as string | null} />

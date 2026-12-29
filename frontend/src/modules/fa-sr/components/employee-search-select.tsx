@@ -6,10 +6,19 @@ import { lookupEmployees } from "@/modules/fa-sr/hooks";
 import type { FaSrEmployeeLookup } from "@/modules/fa-sr/types";
 import { cn } from "@/lib/utils";
 
+/** HR position mapped to the "Key Account Sale" operation group. */
+export const BRAND_AMBASSADOR_POSITION = "Brand Ambassador";
+
 export interface EmployeeSearchSelectProps {
   /** Saved employee display name (cashier_name / branch_manager_name / sale_name). */
   value: string | null | undefined;
   onChange: (name: string | null) => void;
+  /** Fires with the picked row (position etc.) so callers can auto-map related fields. */
+  onPick?: (row: FaSrEmployeeLookup) => void;
+  /** Restrict dropdown results to these positions (e.g. ["Brand Ambassador"]). */
+  allowedPositions?: string[];
+  /** Hide these positions from dropdown results. */
+  excludedPositions?: string[];
   disabled?: boolean;
   placeholder?: string;
   className?: string;
@@ -24,6 +33,9 @@ export interface EmployeeSearchSelectProps {
 export function EmployeeSearchSelect({
   value,
   onChange,
+  onPick,
+  allowedPositions,
+  excludedPositions,
   disabled = false,
   placeholder = "Search ID or name…",
   className,
@@ -89,12 +101,13 @@ export function EmployeeSearchSelect({
     (row: FaSrEmployeeLookup) => {
       setSelectedCode(row.employee_code || null);
       onChange(row.name || null);
+      onPick?.(row);
       setOpen(false);
       setQuery("");
       setResults([]);
       inputRef.current?.blur();
     },
-    [onChange],
+    [onChange, onPick],
   );
 
   const clear = useCallback(() => {
@@ -104,6 +117,13 @@ export function EmployeeSearchSelect({
     setResults([]);
     setOpen(false);
   }, [onChange]);
+
+  // Operation-group scoping: restrict which positions the dropdown may offer.
+  const visibleResults = results.filter(
+    (r) =>
+      (!allowedPositions || allowedPositions.includes(r.position ?? "")) &&
+      (!excludedPositions || !excludedPositions.includes(r.position ?? "")),
+  );
 
   const showDropdown = open && !disabled;
   const emptyMsg =
@@ -151,16 +171,16 @@ export function EmployeeSearchSelect({
               setQuery("");
               return;
             }
-            if (!showDropdown || results.length === 0) return;
+            if (!showDropdown || visibleResults.length === 0) return;
             if (e.key === "ArrowDown") {
               e.preventDefault();
-              setHighlight((h) => (h + 1) % results.length);
+              setHighlight((h) => (h + 1) % visibleResults.length);
             } else if (e.key === "ArrowUp") {
               e.preventDefault();
-              setHighlight((h) => (h - 1 + results.length) % results.length);
+              setHighlight((h) => (h - 1 + visibleResults.length) % visibleResults.length);
             } else if (e.key === "Enter") {
               e.preventDefault();
-              const row = results[highlight];
+              const row = visibleResults[highlight];
               if (row) pick(row);
             }
           }}
@@ -193,10 +213,10 @@ export function EmployeeSearchSelect({
           role="listbox"
           className="absolute z-[220] mt-1 max-h-64 w-full overflow-y-auto rounded-md border bg-popover py-1 text-popover-foreground shadow-md"
         >
-          {results.length === 0 ? (
+          {visibleResults.length === 0 ? (
             <li className="px-3 py-4 text-center text-sm text-muted-foreground">{emptyMsg}</li>
           ) : (
-            results.map((row, idx) => {
+            visibleResults.map((row, idx) => {
               const secondary = [row.position, row.branch].filter(Boolean).join(" · ");
               return (
                 <li

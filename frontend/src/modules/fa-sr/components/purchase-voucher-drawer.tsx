@@ -67,7 +67,7 @@ import {
   ManualWeightRow,
 } from "@/modules/fa-sr/components/weight-rows";
 import { SegmentedPillToggle } from "@/modules/fa-sr/components/segmented-pill-toggle";
-import { EmployeeSearchSelect } from "@/modules/fa-sr/components/employee-search-select";
+import { EmployeeSearchSelect, BRAND_AMBASSADOR_POSITION } from "@/modules/fa-sr/components/employee-search-select";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { DecimalInput } from "@/modules/fa-sr/components/decimal-input";
@@ -2190,6 +2190,24 @@ export function PurchaseVoucherDrawer({ request, onClose, onSaved }: Props) {
                         <EmployeeSearchSelect
                           value={draft.sale_name}
                           onChange={(name) => patch({ sale_name: name })}
+                          allowedPositions={
+                            (draft.operation_group ?? "Operation Sale") === "Key Account Sale"
+                              ? [BRAND_AMBASSADOR_POSITION]
+                              : undefined
+                          }
+                          excludedPositions={
+                            (draft.operation_group ?? "Operation Sale") === "Key Account Sale"
+                              ? undefined
+                              : [BRAND_AMBASSADOR_POSITION]
+                          }
+                          onPick={(emp) =>
+                            patch({
+                              operation_group:
+                                emp.position === BRAND_AMBASSADOR_POSITION
+                                  ? "Key Account Sale"
+                                  : "Operation Sale",
+                            })
+                          }
                         />
                       ) : (
                         <ReadOnly value={draft.sale_name} />
