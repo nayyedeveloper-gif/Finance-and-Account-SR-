@@ -2028,15 +2028,7 @@ export function SalesInvoiceDrawer({ request, onClose, onSaved }: Props) {
                             onChange={(name) => patch({ [key]: name })}
                             {...(key === "sale_name"
                               ? {
-                                  // BA ↔ Key Account Sale two-way sync
-                                  allowedPositions:
-                                    (row.operation_group ?? "Operation Sale") === "Key Account Sale"
-                                      ? [BRAND_AMBASSADOR_POSITION]
-                                      : undefined,
-                                  excludedPositions:
-                                    (row.operation_group ?? "Operation Sale") === "Key Account Sale"
-                                      ? undefined
-                                      : [BRAND_AMBASSADOR_POSITION],
+                                  // Brand Ambassador → auto Key Account Sale
                                   onPick: (emp) =>
                                     patch({
                                       operation_group:

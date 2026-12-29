@@ -2190,16 +2190,6 @@ export function PurchaseVoucherDrawer({ request, onClose, onSaved }: Props) {
                         <EmployeeSearchSelect
                           value={draft.sale_name}
                           onChange={(name) => patch({ sale_name: name })}
-                          allowedPositions={
-                            (draft.operation_group ?? "Operation Sale") === "Key Account Sale"
-                              ? [BRAND_AMBASSADOR_POSITION]
-                              : undefined
-                          }
-                          excludedPositions={
-                            (draft.operation_group ?? "Operation Sale") === "Key Account Sale"
-                              ? undefined
-                              : [BRAND_AMBASSADOR_POSITION]
-                          }
                           onPick={(emp) =>
                             patch({
                               operation_group:
