@@ -21,6 +21,7 @@ import type { FaSrAdjustmentStockRow } from "@/modules/fa-sr/types";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Input } from "@/components/ui/input";
+import { DecimalInput as SharedDecimalInput } from "@/modules/fa-sr/components/decimal-input";
 import { Label } from "@/components/ui/label";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { Loader2, Pencil, X } from "lucide-react";
@@ -91,45 +92,15 @@ function formatNumericInput(value: string): string {
 function DecimalInput({
   value,
   disabled,
+  exact,
   onChange,
 }: {
   value: number | null | undefined;
   disabled?: boolean;
+  exact?: boolean;
   onChange: (n: number | null) => void;
 }) {
-  const [draft, setDraft] = useState<string | null>(null);
-  const formattedValue = formatNumericInput(
-    value == null || Number.isNaN(Number(value)) ? "" : String(value),
-  );
-  return (
-    <Input
-      type="text"
-      inputMode="decimal"
-      className="h-9 bg-background text-right tabular-nums"
-      disabled={disabled}
-      value={draft ?? formattedValue}
-      onFocus={() => setDraft(formattedValue)}
-      onChange={(event) => {
-        const input = event.target;
-        const raw = input.value.replace(/,/g, "");
-        if (!/^-?\d*(\.\d*)?$/.test(raw)) return;
-        const position = input.selectionStart ?? input.value.length;
-        const charactersBeforeCursor = input.value.slice(0, position).replace(/,/g, "").length;
-        const formatted = formatNumericInput(raw);
-        let cursor = 0;
-        let characters = 0;
-        while (cursor < formatted.length && characters < charactersBeforeCursor) {
-          if (formatted[cursor] !== ",") characters++;
-          cursor++;
-        }
-        input.value = formatted;
-        setDraft(formatted);
-        onChange(parseNum(raw));
-        requestAnimationFrame(() => input.setSelectionRange(cursor, cursor));
-      }}
-      onBlur={() => setDraft(null)}
-    />
-  );
+  return <SharedDecimalInput className="h-9 bg-background" exact={exact} value={value} disabled={disabled} onValue={onChange} />;
 }
 
 function ShadedCell({
@@ -586,6 +557,7 @@ export function DiamondAdjustmentDrawer({
                             {editable ? (
                               <DecimalInput
                                 disabled={busy}
+                                exact={metric.finish.includes("gram")}
                                 value={finishVal}
                                 onChange={(n) => patch({ [metric.finish]: n })}
                               />

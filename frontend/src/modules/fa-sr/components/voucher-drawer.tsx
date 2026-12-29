@@ -16,6 +16,7 @@ import type {
   FaSrVoucherKind,
 } from "@/modules/fa-sr/types";
 import { SegmentedPillToggle } from "@/modules/fa-sr/components/segmented-pill-toggle";
+import { DecimalTextInput } from "@/modules/fa-sr/components/decimal-input";
 import {
   formatMoney,
   parseAmountInput,
@@ -744,12 +745,11 @@ export function VoucherDrawer({ kind, request, onClose, onSaved }: Props) {
                           />
                         </Field>
                         <Field label={amountCol} className="col-span-2" required errKey={`i${idx}.amount`} error={ferr(`i${idx}.amount`)}>
-                          <Input
+                          <DecimalTextInput
                             className={cn(inputCls, ferr(`i${idx}.amount`) && errCls)}
-                            inputMode="decimal"
                             value={it.amountText}
-                            onChange={(e) =>
-                              patchItem(idx, { amountText: e.target.value })
+                            onValue={(v) =>
+                              patchItem(idx, { amountText: v })
                             }
                             placeholder="0"
                           />

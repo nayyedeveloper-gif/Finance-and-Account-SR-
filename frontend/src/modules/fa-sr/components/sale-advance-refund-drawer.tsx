@@ -11,6 +11,7 @@ import type {
   FaSrSaleAdvanceVoucher,
 } from "@/modules/fa-sr/types";
 import { SegmentedPillToggle } from "@/modules/fa-sr/components/segmented-pill-toggle";
+import { DecimalInput } from "@/modules/fa-sr/components/decimal-input";
 import { formatMoney, parseAmountInput } from "@/modules/fa-sr/components/sales-invoice-model";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -273,19 +274,17 @@ export function SaleAdvanceRefundDrawer({ voucher, onClose, onSaved }: Props) {
                   <Label className="text-xs text-muted-foreground">
                     {trField("Refund Amount")} <span className="text-destructive">*</span>
                   </Label>
-                  <Input
+                  <DecimalInput
                     className={numCls}
-                    inputMode="decimal"
-                    value={line.amount ?? ""}
-                    onChange={(e) => {
-                      const raw = parseAmountInput(e.target.value);
+                    value={line.amount}
+                    onValue={(v) =>
                       patchLine(line.clientKey, {
                         amount:
-                          raw === null
+                          v === null
                             ? null
-                            : Math.min(raw, lineAvailable(line.clientKey)),
-                      });
-                    }}
+                            : Math.min(v, lineAvailable(line.clientKey)),
+                      })
+                    }
                   />
                   <p className="text-[10px] text-muted-foreground">
                     {trField("Available")}: {formatMoney(lineAvailable(line.clientKey))}

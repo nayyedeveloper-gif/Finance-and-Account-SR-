@@ -19,6 +19,7 @@ import {
   saleAdvanceJewelleryLabel,
 } from "@/modules/fa-sr/jewellery-type-config";
 import { SegmentedPillToggle } from "@/modules/fa-sr/components/segmented-pill-toggle";
+import { DecimalInput } from "@/modules/fa-sr/components/decimal-input";
 import {
   SalesInvoiceDrawer,
   type SalesInvoiceDrawerRequest,
@@ -650,7 +651,7 @@ export function SaleAdvanceVoucherDrawer({ request, onClose, onSaved }: Props) {
       />
       <aside
         className={cn(
-          "absolute inset-y-0 right-0 flex w-full max-w-5xl flex-col border-l border-border bg-background shadow-2xl transition-transform duration-200",
+          "absolute inset-y-0 right-0 flex w-full max-w-6xl flex-col border-l border-border bg-background shadow-2xl transition-transform duration-200",
           visible ? "translate-x-0" : "translate-x-full",
         )}
       >
@@ -1030,13 +1031,12 @@ export function SaleAdvanceVoucherDrawer({ request, onClose, onSaved }: Props) {
                         <div className="col-span-2 min-w-0">
                           <div className="mb-0.5 text-[10px] text-muted-foreground">{trField("ရွှေဈေး")}</div>
                           {editable ? (
-                            <Input
+                            <DecimalInput
                               className={numCls}
-                              inputMode="decimal"
-                              value={line.gold_price ?? ""}
-                              onChange={(e) =>
+                              value={line.gold_price}
+                              onValue={(v) =>
                                 patchLine(line.clientKey, {
-                                  gold_price: parseAmountInput(e.target.value),
+                                  gold_price: v,
                                 })
                               }
                             />
@@ -1074,13 +1074,12 @@ export function SaleAdvanceVoucherDrawer({ request, onClose, onSaved }: Props) {
                         <div className="col-span-2 min-w-0" data-ferr={`l.${line.clientKey}.amount`}>
                           <div className="mb-0.5 text-[10px] text-muted-foreground">{trField("Receipt Amount")}</div>
                           {editable ? (
-                            <Input
+                            <DecimalInput
                               className={cn(numCls, ferr(`l.${line.clientKey}.amount`) && errCls)}
-                              inputMode="decimal"
-                              value={line.receipt_amount || ""}
-                              onChange={(e) =>
+                              value={line.receipt_amount || null}
+                              onValue={(v) =>
                                 patchLine(line.clientKey, {
-                                  receipt_amount: parseAmountInput(e.target.value) ?? 0,
+                                  receipt_amount: v ?? 0,
                                 })
                               }
                             />

@@ -18,6 +18,7 @@ import { CrudRowActions } from "@/modules/fa-sr/components/crud-row-actions";
 import { ImportExportButtons } from "@/modules/fa-sr/components/import-export-buttons";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { DecimalTextInput } from "@/modules/fa-sr/components/decimal-input";
 import { Label } from "@/components/ui/label";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import {
@@ -551,12 +552,11 @@ export function ItemMasterWorkbench() {
               ).map(([key, label]) => (
                 <div key={key} className="space-y-1.5">
                   <Label htmlFor={`im-${key}`}>{label}</Label>
-                  <Input
-                    id={`im-${key}`}
+                  <DecimalTextInput
+                    integer={key === "dia_qty" || key === "gems_qty"}
                     className="tabular-nums"
-                    inputMode="decimal"
                     value={form[key]}
-                    onChange={(e) => setField(key, e.target.value)}
+                    onValue={(v) => setField(key, v)}
                   />
                 </div>
               ))}

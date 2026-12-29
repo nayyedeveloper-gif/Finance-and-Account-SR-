@@ -1,7 +1,7 @@
 import { toEnDigits } from "./nrc-data";
 
 /** Characters allowed while typing a phone number. */
-export const PHONE_CHARS = /[^0-9၀-၉+\s\-().]/g;
+export const PHONE_CHARS = /[^0-9၀-၉+\s\-()]/g;
 
 /** Subtle example shown under the phone input. */
 export const PHONE_HELPER = "09xxxxxxxxx သို့မဟုတ် +959xxxxxxxxx";

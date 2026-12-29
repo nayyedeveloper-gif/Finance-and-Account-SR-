@@ -1,10 +1,12 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import {
   useFaSrAccountingMasters,
   useFaSrBranches,
   useFaSrOpeningBalances,
+  useFaSrOpeningBalanceImportExport,
   useFaSrOpeningBalanceMutations,
   type OpeningBalanceFilters,
 } from "@/modules/fa-sr/hooks";
@@ -16,9 +18,12 @@ import type {
 import {
   OpeningBalanceDrawer,
   bookLabel,
+  openingAmount,
+  sideLabel,
   type OpeningBalanceDrawerRequest,
 } from "@/modules/fa-sr/components/opening-balance-drawer";
 import { formatMoney } from "@/modules/fa-sr/components/sales-invoice-model";
+import { ImportExportButtons } from "@/modules/fa-sr/components/import-export-buttons";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { FilterBar, FilterField } from "@/components/layout/filter-bar";
@@ -35,7 +40,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { Eye, Loader2, Pencil, Plus, RotateCcw, Trash2 } from "lucide-react";
+import { ArrowLeft, Eye, Loader2, Pencil, Plus, RotateCcw, Trash2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import {
   useInventoryBranchScope,
@@ -90,6 +95,7 @@ function Th({
 export function OpeningBalanceWorkbench() {
   const { lockedBranchId, isBranchLocked } = useInventoryBranchScope();
   const [filters, setFilters] = useState<OpeningBalanceFilters>({});
+  const [appliedFilters, setAppliedFilters] = useState<OpeningBalanceFilters>({});
   const [datePreset, setDatePreset] = useState<ReportDatePresetKey | null>(null);
   const [searchText, setSearchText] = useState("");
 
@@ -107,10 +113,22 @@ export function OpeningBalanceWorkbench() {
     return () => clearTimeout(t);
   }, [searchText]);
 
-  const { data, loading, refetch } = useFaSrOpeningBalances(filters);
+  const dateRangeError =
+    filters.dateFrom && filters.dateTo && filters.dateTo < filters.dateFrom
+      ? "To date cannot be earlier than From date."
+      : null;
+
+  useEffect(() => {
+    if (dateRangeError) return;
+    setAppliedFilters(filters);
+  }, [filters, dateRangeError]);
+
+  const { data, loading, refetch } = useFaSrOpeningBalances(appliedFilters);
   const { data: branches } = useFaSrBranches();
   const { data: coaRows } = useFaSrAccountingMasters("chart-of-accounts");
   const { deleteEntry } = useFaSrOpeningBalanceMutations();
+  const { downloadTemplate, exportRows, importRows, busy: ioBusy } =
+    useFaSrOpeningBalanceImportExport();
 
   const branchOptions = useScopedBranchOptions(
     useMemo(
@@ -153,7 +171,7 @@ export function OpeningBalanceWorkbench() {
       !(await confirm({
         title: "Delete opening balance?",
         description: `${bookLabel(r.book_type)} · ${r.entry_date ?? ""} · ${formatMoney(
-          (r.receipt_amount ?? 0) > 0 ? r.receipt_amount : r.payment_amount,
+          openingAmount(r),
         )} Ks — this will change the books' opening balance.`,
         confirmText: "Delete",
         cancelText: "Cancel",
@@ -165,21 +183,44 @@ export function OpeningBalanceWorkbench() {
     if (res !== null) refetch();
   };
 
-  const COLS = 11;
+  const COLS = 8;
 
   return (
     <div className="space-y-4 p-6">
+      <Link
+        href="/dashboard/fa-sr/master"
+        className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground"
+      >
+        <ArrowLeft className="h-4 w-4" />
+        Back to Master Data
+      </Link>
       <PageHeader
         title="Opening Balance"
-        subtitle="Go-live starting balances for the cash books — rows here become the books' Opening Balance automatically"
+        subtitle="Go-live starting balances for Cash Book and Director Office Book. Rows here become the books' Opening Balance automatically."
         actions={
-          <Button
-            size="sm"
-            onClick={() => setDrawerReq({ row: null, mode: "edit" })}
-          >
-            <Plus className="mr-1.5 h-3.5 w-3.5" />
-            New Opening Balance
-          </Button>
+          <div className="flex flex-wrap items-center justify-end gap-2">
+            <ImportExportButtons
+              disabled={ioBusy}
+              busy={ioBusy}
+              onDownloadTemplate={downloadTemplate}
+              onImportFile={async (file) => {
+                const result = await importRows(file);
+                if (!result) return false;
+                await refetch();
+              }}
+              onExport={() => {
+                if (dateRangeError) return;
+                return exportRows(appliedFilters);
+              }}
+            />
+            <Button
+              size="sm"
+              onClick={() => setDrawerReq({ row: null, mode: "edit" })}
+            >
+              <Plus className="mr-1.5 h-3.5 w-3.5" />
+              Add Opening Balance
+            </Button>
+          </div>
         }
       />
 
@@ -187,7 +228,7 @@ export function OpeningBalanceWorkbench() {
         <FilterField label="Search" className="lg:col-span-3">
           <Input
             className={inputCls}
-            placeholder="Description / COA / Bank / Remark"
+            placeholder="Account / Remark"
             value={searchText}
             onChange={(e) => setSearchText(e.target.value)}
           />
@@ -227,26 +268,31 @@ export function OpeningBalanceWorkbench() {
           <FilterField label="From">
             <Input
               type="date"
-              className={cn(inputCls, "min-w-[130px]")}
+              className={cn(inputCls, "min-w-[130px]", dateRangeError && "border-rose-500")}
               value={filters.dateFrom ?? ""}
+              max={filters.dateTo || undefined}
               onChange={(e) => {
                 setDatePreset(null);
-                setFilters((d) => ({ ...d, dateFrom: e.target.value }));
+                setFilters((d) => ({ ...d, dateFrom: e.target.value || undefined }));
               }}
             />
           </FilterField>
           <FilterField label="To">
             <Input
               type="date"
-              className={cn(inputCls, "min-w-[130px]")}
+              className={cn(inputCls, "min-w-[130px]", dateRangeError && "border-rose-500")}
               value={filters.dateTo ?? ""}
+              min={filters.dateFrom || undefined}
               onChange={(e) => {
                 setDatePreset(null);
-                setFilters((d) => ({ ...d, dateTo: e.target.value }));
+                setFilters((d) => ({ ...d, dateTo: e.target.value || undefined }));
               }}
             />
           </FilterField>
         </div>
+        {dateRangeError ? (
+          <p className="text-sm text-rose-500 lg:col-span-12">{dateRangeError}</p>
+        ) : null}
         <div className="lg:col-span-12">
           <DatePresetChips
             datePreset={datePreset}
@@ -302,16 +348,13 @@ export function OpeningBalanceWorkbench() {
         <Table>
           <TableHeader>
             <TableRow className="hover:bg-transparent">
+              <Th label="Book Type" />
+              <Th label="Account Name" />
+              <Th label="Side" />
+              <Th label="Opening Date" />
+              <Th label="Opening Amount" right />
+              <Th label="Remarks" />
               <Th label="Branch" />
-              <Th label="Book" />
-              <Th label="Date" />
-              <Th label="Description" />
-              <Th label="COA" />
-              <Th label="Method" />
-              <Th label="Bank" />
-              <Th label="Receipt" right />
-              <Th label="Payment" right />
-              <Th label="Remark" />
               <Th label="Actions" center sticky />
             </TableRow>
           </TableHeader>
@@ -332,9 +375,6 @@ export function OpeningBalanceWorkbench() {
               rows.map((r) => (
                 <TableRow key={r.id} className="group">
                   <TableCell className="whitespace-nowrap text-sm">
-                    {r.branch_name ?? "—"}
-                  </TableCell>
-                  <TableCell className="whitespace-nowrap text-sm">
                     <span
                       className={cn(
                         "rounded-full px-2.5 py-0.5 text-xs font-medium",
@@ -346,35 +386,32 @@ export function OpeningBalanceWorkbench() {
                       {bookLabel(r.book_type)}
                     </span>
                   </TableCell>
+                  <TableCell className="max-w-[200px]">
+                    <TruncatedText className="text-sm">
+                      {r.coa_name || r.coa_id || "—"}
+                    </TruncatedText>
+                  </TableCell>
+                  <TableCell className="whitespace-nowrap text-sm">
+                    {sideLabel(r)}
+                  </TableCell>
                   <TableCell className="whitespace-nowrap text-sm">
                     {r.entry_date ?? "—"}
                   </TableCell>
-                  <TableCell className="max-w-[220px]">
-                    <TruncatedText className="text-sm">
-                      {r.descriptions ?? "—"}
-                    </TruncatedText>
+                  <TableCell
+                    className={cn(
+                      "whitespace-nowrap text-right text-sm font-medium",
+                      sideLabel(r) === "Payment"
+                        ? "text-rose-600 dark:text-rose-400"
+                        : "text-emerald-600 dark:text-emerald-400",
+                    )}
+                  >
+                    {formatMoney(openingAmount(r) ?? 0)}
                   </TableCell>
                   <TableCell className="max-w-[180px]">
-                    <TruncatedText className="text-sm">
-                      {[r.coa_id, r.coa_name].filter(Boolean).join(" — ") || "—"}
-                    </TruncatedText>
+                    <TruncatedText className="text-sm">{r.remark ?? "—"}</TruncatedText>
                   </TableCell>
                   <TableCell className="whitespace-nowrap text-sm">
-                    {r.method ?? "—"}
-                  </TableCell>
-                  <TableCell className="max-w-[140px]">
-                    <TruncatedText className="text-sm">
-                      {[r.bank_code, r.bank_name].filter(Boolean).join(" — ") || "—"}
-                    </TruncatedText>
-                  </TableCell>
-                  <TableCell className="whitespace-nowrap text-right text-sm font-medium text-emerald-600 dark:text-emerald-400">
-                    {(r.receipt_amount ?? 0) > 0 ? formatMoney(r.receipt_amount) : "—"}
-                  </TableCell>
-                  <TableCell className="whitespace-nowrap text-right text-sm font-medium text-rose-600 dark:text-rose-400">
-                    {(r.payment_amount ?? 0) > 0 ? formatMoney(r.payment_amount) : "—"}
-                  </TableCell>
-                  <TableCell className="max-w-[160px]">
-                    <TruncatedText className="text-sm">{r.remark ?? "—"}</TruncatedText>
+                    {r.branch_name ?? "—"}
                   </TableCell>
                   <TableCell className="sticky right-0 bg-background">
                     <div className="flex items-center justify-center gap-1">

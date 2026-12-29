@@ -21,6 +21,7 @@ import {
 } from "@/modules/fa-sr/components/gold-adjustment-model";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { DecimalInput as SharedDecimalInput } from "@/modules/fa-sr/components/decimal-input";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import {
   Table,
@@ -81,42 +82,7 @@ function DecimalInput({
   disabled?: boolean;
   onChange: (n: number | null) => void;
 }) {
-  const [draft, setDraft] = useState<string | null>(null);
-  const formattedValue = formatNumericInput(
-    value == null || Number.isNaN(Number(value)) ? "" : String(value),
-  );
-
-  return (
-    <Input
-      type="text"
-      inputMode="decimal"
-      className="h-9 text-right tabular-nums"
-      disabled={disabled}
-      value={draft ?? formattedValue}
-      onFocus={() => setDraft(formattedValue)}
-      onChange={(event) => {
-        const input = event.target;
-        const raw = input.value.replace(/,/g, "");
-        if (!/^-?\d*(\.\d*)?$/.test(raw)) return;
-        const position = input.selectionStart ?? input.value.length;
-        const charactersBeforeCursor = input.value
-          .slice(0, position)
-          .replace(/,/g, "").length;
-        const formatted = formatNumericInput(raw);
-        let cursor = 0;
-        let characters = 0;
-        while (cursor < formatted.length && characters < charactersBeforeCursor) {
-          if (formatted[cursor] !== ",") characters++;
-          cursor++;
-        }
-        input.value = formatted;
-        setDraft(formatted);
-        onChange(parseNum(raw));
-        requestAnimationFrame(() => input.setSelectionRange(cursor, cursor));
-      }}
-      onBlur={() => setDraft(null)}
-    />
-  );
+  return <SharedDecimalInput className="h-9 bg-background" exact value={value} disabled={disabled} onValue={onChange} />;
 }
 
 const HEAD = "border-r text-center text-xs uppercase tracking-wide";

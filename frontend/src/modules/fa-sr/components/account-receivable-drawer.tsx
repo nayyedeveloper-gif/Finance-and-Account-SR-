@@ -18,6 +18,7 @@ import {
   type SalesInvoiceDrawerRequest,
 } from "@/modules/fa-sr/components/sales-invoice-drawer";
 import { SegmentedPillToggle } from "@/modules/fa-sr/components/segmented-pill-toggle";
+import { DecimalTextInput } from "@/modules/fa-sr/components/decimal-input";
 import {
   formatMoney,
   normalizePhone,
@@ -770,11 +771,10 @@ export function AccountReceivableDrawer({ request, onClose, onSaved }: Props) {
                   </Field>
                   <Field label={trField("Invoice Amount")}>
                     {editable && !invoiceLinked ? (
-                      <Input
+                      <DecimalTextInput
                         className={cn(inputCls, "text-right")}
-                        inputMode="decimal"
                         value={draft.invoiceAmountText}
-                        onChange={(e) => patch({ invoiceAmountText: e.target.value })}
+                        onValue={(v) => patch({ invoiceAmountText: v })}
                       />
                     ) : (
                       <ReadOnly value={row ? formatMoney(row.invoice_amount) : null} />
@@ -782,11 +782,10 @@ export function AccountReceivableDrawer({ request, onClose, onSaved }: Props) {
                   </Field>
                   <Field label={trField("Credit Sale")} required>
                     {editable && !invoiceLinked ? (
-                      <Input
+                      <DecimalTextInput
                         className={cn(inputCls, "text-right")}
-                        inputMode="decimal"
                         value={draft.creditText}
-                        onChange={(e) => patch({ creditText: e.target.value })}
+                        onValue={(v) => patch({ creditText: v })}
                       />
                     ) : (
                       <ReadOnly value={row ? formatMoney(row.credit_sale) : null} />
@@ -884,13 +883,11 @@ export function AccountReceivableDrawer({ request, onClose, onSaved }: Props) {
                             />
                           </Field>
                           <Field label={trField("Receipt Amount")} required errKey={`${k}.amount`} error={ferr(`${k}.amount`)}>
-                            <Input
+                            <DecimalTextInput
                               className={cn(inputCls, "text-right", ferr(`${k}.amount`) && "border-rose-500 text-rose-600 dark:text-rose-400")}
-                              inputMode="decimal"
                               value={line.amountText}
-                              onChange={(e) => {
-                                const text = e.target.value.replace(/[^\d.-]/g, "");
-                                const n = parseAmountInput(text);
+                              onValue={(v) => {
+                                const n = parseAmountInput(v);
                                 if (n !== null && n > remaining) {
                                   patchLine(line.clientKey, {
                                     amountText: String(Math.max(0, Math.min(n, remaining))),
@@ -898,7 +895,7 @@ export function AccountReceivableDrawer({ request, onClose, onSaved }: Props) {
                                   flashCapHit();
                                   return;
                                 }
-                                patchLine(line.clientKey, { amountText: text });
+                                patchLine(line.clientKey, { amountText: v });
                               }}
                             />
                             <div className="mt-0.5 flex items-center justify-between gap-2 text-[10px]">

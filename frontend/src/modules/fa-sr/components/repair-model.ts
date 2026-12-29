@@ -63,7 +63,7 @@ export function round2(value: number | null | undefined): number | null {
 
 export function gramOf(kyat?: number | null, pe?: number | null, ywe?: number | null): number | null {
   if (kyat == null && pe == null && ywe == null) return null;
-  return round2(((((ywe ?? 0) / 8) + (pe ?? 0)) / 16 + (kyat ?? 0)) * 16.329);
+  return ((((ywe ?? 0) / 8) + (pe ?? 0)) / 16 + (kyat ?? 0)) * 16.329;
 }
 
 export function kyatTotal(kyat?: number | null, pe?: number | null, ywe?: number | null): number | null {
@@ -188,12 +188,12 @@ export function withFinishedFormulas(
   const charges = payload.charges.map((line) => {
     const next: FaSrRepairChargeLine = {
       ...line,
-      gram: round2(line.gram),
+      gram: line.gram ?? null,
       gram_price: round2(line.gram_price),
       amount: round2(line.amount),
-      kyat: round2(line.kyat),
-      pe: round2(line.pe),
-      ywe: round2(line.ywe),
+      kyat: line.kyat ?? null,
+      pe: line.pe ?? null,
+      ywe: line.ywe ?? null,
       gold_price: round2(line.gold_price),
     };
     if (metal === "gold") {
@@ -208,24 +208,24 @@ export function withFinishedFormulas(
     return next;
   });
   const scrap = (payload.scrap ?? []).map((line) => {
-    const kyat = round2(line.kyat);
-    const pe = round2(line.pe);
-    const ywe = round2(line.ywe);
+    const kyat = line.kyat ?? null;
+    const pe = line.pe ?? null;
+    const ywe = line.ywe ?? null;
     return {
       ...line,
       kyat,
       pe,
       ywe,
-      gram: gramOf(kyat, pe, ywe) ?? round2(line.gram),
+      gram: gramOf(kyat, pe, ywe) ?? line.gram ?? null,
     };
   });
-  const wastage = (payload.wastage ?? []).map((line) => ({ ...line, gram: round2(line.gram) }));
+  const wastage = (payload.wastage ?? []).map((line) => ({ ...line, gram: line.gram ?? null }));
   return {
     charges,
     wastage,
     scrap,
     total_charges: round2(charges.reduce((sum, line) => sum + (line.amount ?? 0), 0)),
-    total_wastage: round2(wastage.reduce((sum, line) => sum + (line.gram ?? 0), 0)),
+    total_wastage: wastage.reduce((sum, line) => sum + (line.gram ?? 0), 0),
   };
 }
 

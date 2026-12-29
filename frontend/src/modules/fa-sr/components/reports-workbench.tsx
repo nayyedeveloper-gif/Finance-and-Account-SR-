@@ -1,5 +1,6 @@
 "use client";
 
+import { DecimalTextInput } from "@/modules/fa-sr/components/decimal-input";
 import {
   Fragment,
   useEffect,
@@ -1344,22 +1345,21 @@ export function ReportsWorkbench() {
                         <Coins className="h-3.5 w-3.5" />
                         1 Gram Price
                       </span>
-                      <input
-                        type="number"
-                        min={0}
-                        step="0.01"
-                        inputMode="decimal"
+                      <div
                         aria-label="Edit 1 Gram Price (Ks)"
                         title="Edit 1 Gram Price (Ks) — recalculates the table"
-                        value={gramPriceInput}
-                        onChange={(e) => {
-                          setGramPriceTouched(true);
-                          setGramPriceInput(e.target.value);
-                        }}
-                        onFocus={(e) => e.currentTarget.select()}
-                        placeholder="0"
-                        className="h-full min-w-[140px] flex-1 bg-transparent px-3 text-right text-base font-semibold text-foreground tabular-nums outline-none [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none xl:w-56 xl:flex-none"
-                      />
+                        className="flex h-full min-w-[140px] flex-1 items-stretch xl:w-56 xl:flex-none"
+                      >
+                        <DecimalTextInput
+                          className="h-full flex-1 rounded-none border-0 bg-transparent px-3 text-base font-semibold shadow-none focus-visible:ring-0"
+                          value={gramPriceInput}
+                          placeholder="0"
+                          onValue={(v) => {
+                            setGramPriceTouched(true);
+                            setGramPriceInput(v);
+                          }}
+                        />
+                      </div>
                       <span className="flex h-full shrink-0 select-none items-center whitespace-nowrap pr-3 text-xs font-medium text-muted-foreground">
                         Ks
                       </span>

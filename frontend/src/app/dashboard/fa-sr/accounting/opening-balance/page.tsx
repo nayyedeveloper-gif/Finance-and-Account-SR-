@@ -1,7 +1,5 @@
-"use client";
+import { redirect } from "next/navigation";
 
-import { OpeningBalanceWorkbench } from "@/modules/fa-sr/components/opening-balance-workbench";
-
-export default function OpeningBalancePage() {
-  return <OpeningBalanceWorkbench />;
+export default function AccountingOpeningBalancePage() {
+  redirect("/dashboard/fa-sr/master/opening-balance");
 }

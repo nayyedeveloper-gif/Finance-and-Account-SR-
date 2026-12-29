@@ -7,7 +7,20 @@ const VIEWPORT_PAD = 8;
 
 type Anchor = { rect: DOMRect; text: string };
 
+function textOf(el: HTMLElement): string {
+  if (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement) {
+    return el.value.trim();
+  }
+  return el.innerText?.trim() ?? "";
+}
+
 function isClipped(el: HTMLElement): boolean {
+  if (
+    (el instanceof HTMLInputElement && el.type !== "password") ||
+    el instanceof HTMLTextAreaElement
+  ) {
+    return el.scrollWidth > el.clientWidth + 1;
+  }
   const style = window.getComputedStyle(el);
   const clippedX =
     (style.overflowX === "hidden" || style.overflowX === "clip") &&
@@ -31,7 +44,7 @@ function findClipped(target: EventTarget | null): HTMLElement | null {
       return null;
     }
     if (isClipped(node)) {
-      const text = node.innerText?.trim();
+      const text = textOf(node);
       if (text) return node;
     }
     node = node.parentElement;
@@ -68,7 +81,7 @@ export function EllipsisTooltip() {
         return;
       }
       const rect = el.getBoundingClientRect();
-      const text = el.innerText.trim();
+      const text = textOf(el);
       timerRef.current = window.setTimeout(
         () => setAnchor({ rect, text }),
         SHOW_DELAY,

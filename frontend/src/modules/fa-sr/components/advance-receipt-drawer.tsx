@@ -14,6 +14,7 @@ import type {
   FaSrAdvanceReceiptLineInput,
 } from "@/modules/fa-sr/types";
 import { SegmentedPillToggle } from "@/modules/fa-sr/components/segmented-pill-toggle";
+import { DecimalTextInput } from "@/modules/fa-sr/components/decimal-input";
 import {
   formatMoney,
   parseAmountInput,
@@ -490,22 +491,21 @@ export function AdvanceReceiptDrawer({ request, onClose, onSaved }: Props) {
                         />
                       </Field>
                       <Field label="Advance Receipt Amount" error={ferr(`l${i}.amount`)} className="col-span-6 sm:col-span-3">
-                        <Input
-                          data-ferr={`l${i}.amount`}
+                        <DecimalTextInput
+                          dataFerr={`l${i}.amount`}
                           className={cn(inputCls, "w-full text-right", ferr(`l${i}.amount`) && errCls)}
-                          inputMode="decimal"
                           placeholder="0"
                           value={l.amountText}
-                          onChange={(e) => {
-                            let text = e.target.value;
+                          onValue={(v) => {
+                            let text = v;
                             // Real-time clamp: a single Cash line may not
                             // exceed the remaining Advance Payment Balance.
                             const otherTotal = draft.lines.reduce(
                               (s, x, xi) => xi === i ? s : s + (parseAmountInput(x.amountText) ?? 0),
                               0,
                             );
-                            const v = parseAmountInput(text);
-                            if (v !== null && v + otherTotal > balance && balance - otherTotal >= 0) {
+                            const n = parseAmountInput(text);
+                            if (n !== null && n + otherTotal > balance && balance - otherTotal >= 0) {
                               text = String(Math.max(balance - otherTotal, 0));
                             }
                             updateLine(i, { amountText: text });

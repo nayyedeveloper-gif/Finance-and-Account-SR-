@@ -23,6 +23,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Input } from "@/components/ui/input";
+import { DecimalTextInput } from "@/modules/fa-sr/components/decimal-input";
 import { Label } from "@/components/ui/label";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { Loader2, Pencil, Plus, Trash2, X } from "lucide-react";
@@ -84,9 +85,6 @@ function Field({
   type?: "text" | "date" | "number";
   onChange: (raw: string) => void;
 }) {
-  // While focused, show the raw draft so "0." isn't collapsed to "0"
-  // mid-typing; on blur the canonical parsed value re-renders.
-  const [draft, setDraft] = useState<string | null>(null);
   const display =
     value == null || (typeof value === "number" && Number.isNaN(value))
       ? ""
@@ -96,19 +94,22 @@ function Field({
       <Label className="text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
         {trField(label)}
       </Label>
-      <Input
-        type={type === "number" ? "text" : type}
-        inputMode={type === "number" ? "decimal" : undefined}
-        className={cn("h-9 bg-background", type === "number" && "text-right tabular-nums")}
-        disabled={disabled}
-        value={type === "number" && draft !== null ? draft : display}
-        onFocus={type === "number" ? () => setDraft(display) : undefined}
-        onChange={(e) => {
-          if (type === "number") setDraft(e.target.value);
-          onChange(e.target.value);
-        }}
-        onBlur={type === "number" ? () => setDraft(null) : undefined}
-      />
+      {type === "number" ? (
+        <DecimalTextInput
+          className="h-9 bg-background"
+          disabled={disabled}
+          value={display}
+          onValue={onChange}
+        />
+      ) : (
+        <Input
+          type={type}
+          className="h-9 bg-background"
+          disabled={disabled}
+          value={display}
+          onChange={(e) => onChange(e.target.value)}
+        />
+      )}
     </div>
   );
 }

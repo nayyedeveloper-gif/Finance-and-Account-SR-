@@ -32,6 +32,7 @@ import {
   wastageLabel,
   withFinishedFormulas,
 } from "@/modules/fa-sr/components/repair-model";
+import { EmployeeSearchSelect } from "@/modules/fa-sr/components/employee-search-select";
 import { RepairNumberInput } from "@/modules/fa-sr/components/repair-number-input";
 import { repairFinishedDocument, repairRegisterDocument } from "@/modules/fa-sr/components/repair-print";
 import { DeleteConfirmDialog } from "@/components/delete-confirm-dialog";
@@ -53,7 +54,7 @@ import {
 } from "@/components/ui/table";
 import { useInventoryBranchScope } from "@/modules/fa-sr/use-inventory-branch-scope";
 import { cn } from "@/lib/utils";
-import { CheckCircle2, Loader2, Pencil, Plus, Printer, Trash2, Wrench } from "lucide-react";
+import { CheckCircle2, Loader2, Pencil, Plus, Printer, Trash2, Wrench, X } from "lucide-react";
 import { toast } from "sonner";
 
 function isMetal(value: string | null): value is FaSrRepairJewellery {
@@ -386,7 +387,7 @@ function RepairEditor({
     setForm((prev) => {
       const next = { ...prev, [key]: value };
       if (next.jewellery_type === "gold" && (key === "kyat" || key === "pe" || key === "ywe")) {
-        next.gram = gramOf(round2(next.kyat), round2(next.pe), round2(next.ywe));
+        next.gram = gramOf(next.kyat, next.pe, next.ywe);
       }
       return next;
     });
@@ -433,13 +434,13 @@ function RepairEditor({
       gem_qty: round2(found.gem_qty),
       diamond_carat: round2(found.diamond_carat),
       gem_carat: round2(found.gem_carat),
-      total_gram: round2(found.total_gram),
+      total_gram: found.total_gram ?? null,
       ready_to_sale_price: round2(found.ready_to_sale_price),
-      ready_to_sale_gram: round2(found.ready_to_sale_gram),
-      kyat: round2(found.kyat),
-      pe: round2(found.pe),
-      ywe: round2(found.ywe),
-      gram: round2(found.gram),
+      ready_to_sale_gram: found.ready_to_sale_gram ?? null,
+      kyat: found.kyat ?? null,
+      pe: found.pe ?? null,
+      ywe: found.ywe ?? null,
+      gram: found.gram ?? null,
     }));
   };
 
@@ -455,13 +456,13 @@ function RepairEditor({
       gem_qty: round2(form.gem_qty),
       diamond_carat: round2(form.diamond_carat),
       gem_carat: round2(form.gem_carat),
-      total_gram: round2(form.total_gram),
+      total_gram: form.total_gram ?? null,
       ready_to_sale_price: round2(form.ready_to_sale_price),
-      ready_to_sale_gram: round2(form.ready_to_sale_gram),
-      kyat: round2(form.kyat),
-      pe: round2(form.pe),
-      ywe: round2(form.ywe),
-      gram: form.jewellery_type === "gold" ? gramOf(round2(form.kyat), round2(form.pe), round2(form.ywe)) : round2(form.gram),
+      ready_to_sale_gram: form.ready_to_sale_gram ?? null,
+      kyat: form.kyat ?? null,
+      pe: form.pe ?? null,
+      ywe: form.ywe ?? null,
+      gram: form.jewellery_type === "gold" ? gramOf(form.kyat, form.pe, form.ywe) : form.gram ?? null,
     };
     const saved = row ? await mutations.updateRepair(row.id, payload) : await mutations.createRepair(payload);
     if (!saved) return;
@@ -479,24 +480,56 @@ function RepairEditor({
     await onSaved();
   };
 
+  const [visible, setVisible] = useState(false);
+  useEffect(() => {
+    const t = requestAnimationFrame(() => setVisible(true));
+    return () => cancelAnimationFrame(t);
+  }, []);
+
+  const requestClose = () => {
+    setVisible(false);
+    window.setTimeout(onClose, 200);
+  };
+
   return (
-    <div className="fixed inset-0 z-50 flex items-start justify-center overflow-auto bg-black/40 p-2">
-      <div className={`my-1 w-full rounded-lg border bg-background shadow-lg ${mode === "finished" ? "max-w-7xl p-4" : "max-w-5xl p-4"}`}>
-        <div className="mb-4 flex items-center justify-between gap-3">
+    <div className="fixed inset-0 z-[80]">
+      <div
+        className={cn(
+          "absolute inset-0 bg-black/45 transition-opacity duration-200",
+          visible ? "opacity-100" : "opacity-0",
+        )}
+        onClick={requestClose}
+      />
+      <aside
+        className={cn(
+          "absolute right-0 top-0 flex h-full w-full flex-col bg-background shadow-2xl transition-transform duration-200 ease-out",
+          mode === "finished" ? "max-w-6xl" : "max-w-5xl",
+          visible ? "translate-x-0" : "translate-x-full",
+        )}
+      >
+        {/* Header */}
+        <div className="flex items-start justify-between gap-3 border-b border-border/80 px-5 py-4">
           <div>
-            <div className="flex items-center gap-2 text-lg font-semibold">
+            <p className="text-xs uppercase tracking-wide text-muted-foreground">
+              {mode === "finished" ? "Repair Finished" : "Repair Register"}
+            </p>
+            <h2 className="flex items-center gap-2 text-lg font-semibold text-foreground">
               <Wrench className="h-4 w-4" />
               {mode === "finished" ? FINISHED_TITLES[metal] : REPAIR_METALS.find((m) => m.key === metal)?.title}
-            </div>
-            <p className={`text-sm text-muted-foreground ${mode === "finished" ? "hidden" : ""}`}>
+            </h2>
+            <p className="mt-1 text-sm text-muted-foreground">
               {mode === "finished"
                 ? "Choose the SR voucher from the repair register. The repair number fills in automatically."
                 : "Shop repairs pick an item code from branch stock. Customer repairs are entered by hand."}
             </p>
           </div>
-          <Button variant="ghost" onClick={onClose}>Close</Button>
+          <Button type="button" variant="ghost" size="icon" className="h-8 w-8" onClick={requestClose}>
+            <X className="h-4 w-4" />
+          </Button>
         </div>
 
+        {/* Body */}
+        <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4">
         {mode === "register" ? (
           <div className="space-y-3">
             <div className="grid gap-4 md:grid-cols-4">
@@ -591,20 +624,20 @@ function RepairEditor({
                   <NumField label="Gem Qty" value={form.gem_qty} readOnly={shopLocked} onChange={(v) => setField("gem_qty", v)} />
                   <NumField label="Diamond Carat" value={form.diamond_carat} readOnly={shopLocked} onChange={(v) => setField("diamond_carat", v)} />
                   <NumField label="Gem Carat" value={form.gem_carat} readOnly={shopLocked} onChange={(v) => setField("gem_carat", v)} />
-                  <NumField label="Total Gram" value={form.total_gram} readOnly={shopLocked} onChange={(v) => setField("total_gram", v)} />
+                  <NumField label="Total Gram" exact value={form.total_gram} readOnly={shopLocked} onChange={(v) => setField("total_gram", v)} />
                   <NumField label="Ready to Sale Price" value={form.ready_to_sale_price} readOnly={shopLocked} onChange={(v) => setField("ready_to_sale_price", v)} />
                 </>
               ) : null}
               {metal === "platinum" ? (
-                <NumField label="Ready to Sale Gram" value={form.ready_to_sale_gram} readOnly={shopLocked} onChange={(v) => setField("ready_to_sale_gram", v)} />
+                <NumField label="Ready to Sale Gram" exact value={form.ready_to_sale_gram} readOnly={shopLocked} onChange={(v) => setField("ready_to_sale_gram", v)} />
               ) : null}
               {metal === "gold" ? (
                 <>
-                  <NumField label="ကျပ်" value={form.kyat} readOnly={shopLocked} onChange={(v) => setField("kyat", v)} />
-                  <NumField label="ပဲ" value={form.pe} readOnly={shopLocked} onChange={(v) => setField("pe", v)} />
-                  <NumField label="ရွေး" value={form.ywe} readOnly={shopLocked} onChange={(v) => setField("ywe", v)} />
-                  <NumField label="ဂရမ်" value={form.gram} readOnly onChange={() => undefined} />
-                  <NumField label="Ready to Sale Gram" value={form.ready_to_sale_gram} readOnly={shopLocked} onChange={(v) => setField("ready_to_sale_gram", v)} />
+                  <NumField label="ကျပ်" exact value={form.kyat} readOnly={shopLocked} onChange={(v) => setField("kyat", v)} />
+                  <NumField label="ပဲ" exact value={form.pe} readOnly={shopLocked} onChange={(v) => setField("pe", v)} />
+                  <NumField label="ရွေး" exact value={form.ywe} readOnly={shopLocked} onChange={(v) => setField("ywe", v)} />
+                  <NumField label="ဂရမ်" exact value={form.gram} readOnly onChange={() => undefined} />
+                  <NumField label="Ready to Sale Gram" exact value={form.ready_to_sale_gram} readOnly={shopLocked} onChange={(v) => setField("ready_to_sale_gram", v)} />
                 </>
               ) : null}
             </div>
@@ -612,12 +645,30 @@ function RepairEditor({
               <Field label="SR Voucher No"><Input value={form.sr_voucher_no ?? ""} onChange={(e) => setField("sr_voucher_no", e.target.value)} /></Field>
               <Field label="Due Date"><DatePicker value={form.due_date ?? ""} onChange={(value) => setField("due_date", value)} /></Field>
               <Field label="ပြင်ဆင်လိုသည့် အကြောင်းအရာ"><Input value={form.repair_reason ?? ""} onChange={(e) => setField("repair_reason", e.target.value)} /></Field>
-              <Field label="အရောင်းအမည်"><Input value={form.seller_name ?? ""} onChange={(e) => setField("seller_name", e.target.value)} /></Field>
-              <Field label="မန်နေဂျာအမည်"><Input value={form.manager_name ?? ""} onChange={(e) => setField("manager_name", e.target.value)} /></Field>
-              <Field label="စာရင်းဌာနသိရှိကြောင်း"><Input value={form.accounts_ack ?? ""} onChange={(e) => setField("accounts_ack", e.target.value)} /></Field>
+              <Field label="အရောင်းအမည်">
+                <EmployeeSearchSelect
+                  value={form.seller_name}
+                  placeholder="Search employee code or name…"
+                  onChange={(name) => setField("seller_name", name ?? "")}
+                />
+              </Field>
+              <Field label="မန်နေဂျာအမည်">
+                <EmployeeSearchSelect
+                  value={form.manager_name}
+                  placeholder="Search employee code or name…"
+                  onChange={(name) => setField("manager_name", name ?? "")}
+                />
+              </Field>
+              <Field label="စာရင်းဌာနသိရှိကြောင်း">
+                <EmployeeSearchSelect
+                  value={form.accounts_ack}
+                  placeholder="Search employee code or name…"
+                  onChange={(name) => setField("accounts_ack", name ?? "")}
+                />
+              </Field>
             </div>
             <div className="flex justify-end gap-2">
-              <Button variant="outline" onClick={onClose}>Cancel</Button>
+              <Button variant="outline" onClick={requestClose}>Cancel</Button>
               <Button disabled={saving} onClick={() => void saveRegister()}>{saving ? "Saving..." : "Save Register"}</Button>
             </div>
           </div>
@@ -649,12 +700,13 @@ function RepairEditor({
             </div>
             <FinishedTable metal={selected?.jewellery_type ?? metal} value={finished} onChange={setFinished} />
             <div className="flex justify-end gap-2">
-              <Button variant="outline" onClick={onClose}>Cancel</Button>
+              <Button variant="outline" onClick={requestClose}>Cancel</Button>
               <Button disabled={saving} onClick={() => void saveFinished()}>{saving ? "Saving..." : "Save Finished"}</Button>
             </div>
           </div>
         )}
-      </div>
+        </div>
+      </aside>
     </div>
   );
 }
@@ -700,14 +752,14 @@ function FinishedTable({
               <TableCell>{chargeLabel(metal, line.key)}</TableCell>
               <TableCell>
                 {gold ? formatNum(line.gram) : (
-                  <RepairNumberInput className="h-9" value={line.gram} onChange={(gram) => updateCharge(index, { gram })} />
+                  <RepairNumberInput className="h-9" exact value={line.gram} onChange={(gram) => updateCharge(index, { gram })} />
                 )}
               </TableCell>
               {gold ? (
                 <>
-                  <TableCell><RepairNumberInput className="h-9" value={line.kyat} onChange={(kyat) => updateCharge(index, { kyat })} /></TableCell>
-                  <TableCell><RepairNumberInput className="h-9" value={line.pe} onChange={(pe) => updateCharge(index, { pe })} /></TableCell>
-                  <TableCell><RepairNumberInput className="h-9" value={line.ywe} onChange={(ywe) => updateCharge(index, { ywe })} /></TableCell>
+                  <TableCell><RepairNumberInput className="h-9" exact value={line.kyat} onChange={(kyat) => updateCharge(index, { kyat })} /></TableCell>
+                  <TableCell><RepairNumberInput className="h-9" exact value={line.pe} onChange={(pe) => updateCharge(index, { pe })} /></TableCell>
+                  <TableCell><RepairNumberInput className="h-9" exact value={line.ywe} onChange={(ywe) => updateCharge(index, { ywe })} /></TableCell>
                   <TableCell><RepairNumberInput className="h-9" value={line.gold_price} onChange={(gold_price) => updateCharge(index, { gold_price })} /></TableCell>
                 </>
               ) : (
@@ -741,6 +793,7 @@ function FinishedTable({
                 <TableCell>
                   <RepairNumberInput
                     className="h-9"
+                    exact
                     value={line.gram}
                     onChange={(gram) => {
                       const wastage = value.wastage.map((item, i) => i === index ? { ...item, gram } : item);
@@ -786,6 +839,7 @@ function FinishedTable({
                   {field === "gram" ? formatNum(line.gram) : (
                     <RepairNumberInput
                       className="h-9"
+                      exact
                       value={line[field]}
                       onChange={(next) => {
                         const scrap = value.scrap.map((item, i) => i === index ? { ...item, [field]: next } : item);
@@ -817,16 +871,18 @@ function NumField({
   label,
   value,
   readOnly,
+  exact,
   onChange,
 }: {
   label: string;
   value: number | null | undefined;
   readOnly?: boolean;
+  exact?: boolean;
   onChange: (value: number | null) => void;
 }) {
   return (
     <Field label={label}>
-      <RepairNumberInput value={value} readOnly={readOnly} onChange={onChange} />
+      <RepairNumberInput value={value} readOnly={readOnly} exact={exact} onChange={onChange} />
     </Field>
   );
 }

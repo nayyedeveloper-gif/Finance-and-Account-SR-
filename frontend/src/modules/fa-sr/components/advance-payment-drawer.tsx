@@ -19,6 +19,7 @@ import type {
   FaSrLedgerBookType,
 } from "@/modules/fa-sr/types";
 import { SegmentedPillToggle } from "@/modules/fa-sr/components/segmented-pill-toggle";
+import { DecimalTextInput } from "@/modules/fa-sr/components/decimal-input";
 import {
   printAdvancePaymentVoucher,
   printAdvanceReceiptVoucher,
@@ -1027,13 +1028,12 @@ export function AdvancePaymentDrawer({ request, onClose, onSaved }: Props) {
                           : formatMoney(finePreview.previewFine)}
                       </span>
                     </div>
-                    <Input
+                    <DecimalTextInput
                       className={cn(inputCls, "text-right")}
-                      inputMode="decimal"
                       placeholder="Manual override (optional)"
                       value={draft.fine_override}
-                      onChange={(e) =>
-                        updateDraft({ fine_override: e.target.value })
+                      onValue={(v) =>
+                        updateDraft({ fine_override: v })
                       }
                     />
                     {finePreview.helper ? (
@@ -1106,13 +1106,12 @@ export function AdvancePaymentDrawer({ request, onClose, onSaved }: Props) {
                         />
                       </Field>
                       <Field label="Advance Payment Amount" error={ferr(`l${i}.amount`)} className="col-span-4 sm:col-span-3">
-                        <Input
-                          data-ferr={`l${i}.amount`}
+                        <DecimalTextInput
+                          dataFerr={`l${i}.amount`}
                           className={cn(inputCls, "w-full text-right", ferr(`l${i}.amount`) && errCls)}
-                          inputMode="decimal"
                           placeholder="0"
                           value={l.amountText}
-                          onChange={(e) => updateLine(i, { amountText: e.target.value })}
+                          onValue={(v) => updateLine(i, { amountText: v })}
                         />
                       </Field>
                       <Field label="Paid Type" className="col-span-6 sm:col-span-3">

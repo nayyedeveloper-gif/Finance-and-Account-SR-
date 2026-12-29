@@ -64,7 +64,7 @@ Route::middleware(['auth:sanctum', 'org.context'])->prefix('fa-sr')->group(funct
     });
 
     Route::get('employees/lookup', [EmployeeLookupController::class, 'lookup'])
-        ->middleware('permission:fa_sr.sales_invoices.view|fa_sr.purchase_vouchers.view');
+        ->middleware('permission:fa_sr.sales_invoices.view|fa_sr.purchase_vouchers.view|fa_sr.diamond_stock.view');
 
     Route::get('branches', [BranchController::class, 'index'])
         ->middleware('permission:fa_sr.diamond_stock.view');
@@ -756,6 +756,12 @@ Route::middleware(['auth:sanctum', 'org.context'])->prefix('fa-sr')->group(funct
     });
 
     Route::prefix('opening-balances')->group(function () {
+        Route::get('/template', [OpeningBalanceController::class, 'template'])
+            ->middleware('permission:fa_sr.opening_balance.view');
+        Route::get('/export', [OpeningBalanceController::class, 'export'])
+            ->middleware('permission:fa_sr.opening_balance.view');
+        Route::post('/import', [OpeningBalanceController::class, 'import'])
+            ->middleware('permission:fa_sr.opening_balance.create');
         Route::get('/', [OpeningBalanceController::class, 'index'])
             ->middleware('permission:fa_sr.opening_balance.view');
         Route::post('/', [OpeningBalanceController::class, 'store'])

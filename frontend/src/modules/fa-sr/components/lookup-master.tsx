@@ -17,6 +17,7 @@ import { ImportExportButtons } from "@/modules/fa-sr/components/import-export-bu
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { DecimalInput } from "@/modules/fa-sr/components/decimal-input";
 import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/native-select";
 import {
@@ -323,12 +324,11 @@ export function LookupMaster({
               </div>
               <div className="grid gap-1.5">
                 <Label htmlFor={`${kind}-sort`}>{t("faSr.sortOrder")}</Label>
-                <Input
-                  id={`${kind}-sort`}
-                  type="number"
+                <DecimalInput
+                  integer
                   value={form.sort_order}
-                  onChange={(e) =>
-                    setForm({ ...form, sort_order: Number(e.target.value) || 0 })
+                  onValue={(v) =>
+                    setForm({ ...form, sort_order: v ?? 0 })
                   }
                 />
               </div>

@@ -40,12 +40,9 @@ import {
   usesExactGoldGram,
   emptyDraft,
   emptyPayment,
-  formatAmountInput,
   formatMoney,
   fromApi,
   normalizePhone,
-  parseAmountInput,
-  round2,
   PHONE_CHARS,
   patchPayment,
   payloadOf,
@@ -698,13 +695,6 @@ export function SalesInvoiceDrawer({ request, onClose, onSaved }: Props) {
     setRow((prev) => (prev ? patchPayment(prev, key, partial) : prev));
   };
 
-  // Raw text while a money input is focused; comma format + round(2dp) on blur.
-  const [amountEdit, setAmountEdit] = useState<{
-    key: string;
-    field: "receipt" | "payment";
-    text: string;
-  } | null>(null);
-
   /** Flashes "Capped at available balance" under the input that hit the cap. */
   const [capFlash, setCapFlash] = useState<{
     key: string;
@@ -717,40 +707,6 @@ export function SalesInvoiceDrawer({ request, onClose, onSaved }: Props) {
     if (capFlashTimer.current) clearTimeout(capFlashTimer.current);
     capFlashTimer.current = setTimeout(() => setCapFlash(null), 2200);
   };
-
-  const amountInputProps = (
-    key: string,
-    field: "receipt" | "payment",
-    value: number | null,
-    max: number | null = null,
-  ) => ({
-    value:
-      amountEdit?.key === key && amountEdit.field === field
-        ? amountEdit.text
-        : formatAmountInput(value),
-    onFocus: () =>
-      setAmountEdit({ key, field, text: value == null ? "" : String(value) }),
-    onChange: (e: React.ChangeEvent<HTMLInputElement>) => {
-      const text = e.target.value.replace(/[^\d.-]/g, "");
-      let parsed = parseAmountInput(text);
-      let display = text;
-      if (max !== null && parsed !== null) {
-        const clamped = Math.max(0, Math.min(parsed, max));
-        if (clamped !== parsed) {
-          parsed = clamped;
-          display = String(clamped);
-          flashCap(key, field, max);
-        }
-      }
-      setAmountEdit({ key, field, text: display });
-      patchPay(key, { [field]: parsed } as Partial<PaymentDraft>);
-    },
-    onBlur: () => {
-      const capped = max !== null && value !== null ? Math.min(value, max) : value;
-      patchPay(key, { [field]: round2(capped) } as Partial<PaymentDraft>);
-      setAmountEdit(null);
-    },
-  });
 
   const onCoaSelect = (key: string, accountId: string) => {
     const coa = (coaRows ?? []).find((r) => r.account_id === accountId);
@@ -1205,7 +1161,7 @@ export function SalesInvoiceDrawer({ request, onClose, onSaved }: Props) {
       />
       <aside
         className={cn(
-          "absolute right-0 top-0 flex h-full w-full max-w-5xl flex-col bg-background shadow-2xl transition-transform duration-200 ease-out",
+          "absolute right-0 top-0 flex h-full w-full max-w-6xl flex-col bg-background shadow-2xl transition-transform duration-200 ease-out",
           visible ? "translate-x-0" : "translate-x-full",
         )}
       >
@@ -1612,9 +1568,9 @@ export function SalesInvoiceDrawer({ request, onClose, onSaved }: Props) {
                           <Field label={trField("အထည်ချိန်")}>
                             {editable && metal !== "gold-ac" ? (
                               <div className="grid grid-cols-4 gap-1.5">
-                                <DecimalInput className={numCls} integer placeholder={trField("ကျပ်")} value={row.item_kyat ?? null} onValue={(v) => patch({ item_kyat: v })} />
-                                <DecimalInput className={numCls} integer placeholder={trField("ပဲ")} value={row.item_pe ?? null} onValue={(v) => patch({ item_pe: v })} />
-                                <DecimalInput className={numCls} placeholder={trField("ရွေး")} value={row.item_ywe ?? null} onValue={(v) => patch({ item_ywe: v })} />
+                                <DecimalInput className={numCls} exact placeholder={trField("ကျပ်")} value={row.item_kyat ?? null} onValue={(v) => patch({ item_kyat: v })} />
+                                <DecimalInput className={numCls} exact placeholder={trField("ပဲ")} value={row.item_pe ?? null} onValue={(v) => patch({ item_pe: v })} />
+                                <DecimalInput className={numCls} exact placeholder={trField("ရွေး")} value={row.item_ywe ?? null} onValue={(v) => patch({ item_ywe: v })} />
                                 <div className="flex h-9 items-center justify-end rounded-md border border-border/60 bg-muted/30 px-2 text-sm tabular-nums">
                                   {formatGoldGram(d?.itemGram, metal)}
                                 </div>
@@ -1626,9 +1582,9 @@ export function SalesInvoiceDrawer({ request, onClose, onSaved }: Props) {
                           <Field label={trField("အလျော့တွက်")}>
                             {editable ? (
                               <div className="grid grid-cols-4 gap-1.5">
-                                <DecimalInput className={numCls} integer placeholder={trField("ကျပ်")} value={row.wastage_kyat ?? null} onValue={(v) => patch({ wastage_kyat: v })} />
-                                <DecimalInput className={numCls} integer placeholder={trField("ပဲ")} value={row.wastage_pe ?? null} onValue={(v) => patch({ wastage_pe: v })} />
-                                <DecimalInput className={numCls} placeholder={trField("ရွေး")} value={row.wastage_ywe ?? null} onValue={(v) => patch({ wastage_ywe: v })} />
+                                <DecimalInput className={numCls} exact placeholder={trField("ကျပ်")} value={row.wastage_kyat ?? null} onValue={(v) => patch({ wastage_kyat: v })} />
+                                <DecimalInput className={numCls} exact placeholder={trField("ပဲ")} value={row.wastage_pe ?? null} onValue={(v) => patch({ wastage_pe: v })} />
+                                <DecimalInput className={numCls} exact placeholder={trField("ရွေး")} value={row.wastage_ywe ?? null} onValue={(v) => patch({ wastage_ywe: v })} />
                                 <div className="flex h-9 items-center justify-end rounded-md border border-border/60 bg-muted/30 px-2 text-sm tabular-nums">
                                   {formatGoldGram(d?.wastageGram, metal)}
                                 </div>
@@ -1678,21 +1634,21 @@ export function SalesInvoiceDrawer({ request, onClose, onSaved }: Props) {
                           </Field>
                           <Field label={trField("အထည်ချိန် (Update)")}>
                             {editable ? (
-                              <DecimalInput className={numCls} value={row.item_weight_update ?? null} onValue={(v) => patch({ item_weight_update: v })} />
+                              <DecimalInput className={numCls} exact value={row.item_weight_update ?? null} onValue={(v) => patch({ item_weight_update: v })} />
                             ) : (
                               <ReadOnly value={row.item_weight_update} />
                             )}
                           </Field>
                           <Field label={trField("လက္ကားအလျော့")}>
                             {editable ? (
-                              <DecimalInput className={numCls} value={row.let_khar_wastage ?? null} onValue={(v) => patch({ let_khar_wastage: v })} />
+                              <DecimalInput className={numCls} exact value={row.let_khar_wastage ?? null} onValue={(v) => patch({ let_khar_wastage: v })} />
                             ) : (
                               <ReadOnly value={row.let_khar_wastage} />
                             )}
                           </Field>
                           <Field label={trField("လက်လီအလျော့")}>
                             {editable ? (
-                              <DecimalInput className={numCls} value={row.let_lee_wastage ?? null} onValue={(v) => patch({ let_lee_wastage: v })} />
+                              <DecimalInput className={numCls} exact value={row.let_lee_wastage ?? null} onValue={(v) => patch({ let_lee_wastage: v })} />
                             ) : (
                               <ReadOnly value={row.let_lee_wastage} />
                             )}
@@ -1747,6 +1703,7 @@ export function SalesInvoiceDrawer({ request, onClose, onSaved }: Props) {
                             {editable ? (
                               <DecimalInput
                                 className={numCls}
+                                exact
                                 value={row.ready_to_sale_gram ?? null}
                                 onValue={(v) =>
                                   patch({
@@ -1808,7 +1765,7 @@ export function SalesInvoiceDrawer({ request, onClose, onSaved }: Props) {
                         <tr className="border-b border-border/80 text-left text-xs text-muted-foreground">
                           <th className="px-2 py-1.5 font-medium">{trField("Descriptions")}</th>
                           <th className="px-2 py-1.5 text-right font-medium">{trField("Calculation")}</th>
-                          <th className="w-28 px-2 py-1.5 text-right font-medium">{trField("Voucher Amount")}</th>
+                          <th className="w-44 px-2 py-1.5 text-right font-medium">{trField("Voucher Amount")}</th>
                           <th className="px-2 py-1.5 text-right font-medium">{trField("Different")}</th>
                         </tr>
                       </thead>
@@ -2465,19 +2422,25 @@ export function SalesInvoiceDrawer({ request, onClose, onSaved }: Props) {
                         >
                           {editable ? (
                             <>
-                              <Input
+                              <DecimalInput
                                 className={cn(
                                   numCls,
                                   (advanceOver(p) || verr(`p.${p.clientKey}.receipt`)) &&
                                     "border-rose-500 text-rose-600 focus-visible:ring-rose-500/40 dark:text-rose-400",
                                 )}
-                                inputMode="decimal"
-                                {...amountInputProps(
-                                  p.clientKey,
-                                  "receipt",
-                                  p.receipt,
-                                  advanceMaxFor(p),
-                                )}
+                                value={p.receipt}
+                                onValue={(v) => {
+                                  let parsed = v;
+                                  const max = advanceMaxFor(p);
+                                  if (max !== null && parsed !== null) {
+                                    const clamped = Math.max(0, Math.min(parsed, max));
+                                    if (clamped !== parsed) {
+                                      parsed = clamped;
+                                      flashCap(p.clientKey, "receipt", max);
+                                    }
+                                  }
+                                  patchPay(p.clientKey, { receipt: parsed });
+                                }}
                               />
                               {advanceMaxFor(p) !== null ? (
                                 <div className="mt-0.5 flex items-center justify-between gap-2 text-[10px]">
@@ -2526,17 +2489,20 @@ export function SalesInvoiceDrawer({ request, onClose, onSaved }: Props) {
                           error={verr(`p.${p.clientKey}.payment`)}
                         >
                           {editable ? (
-                            <Input
-                              className={cn(numCls, verr(`p.${p.clientKey}.payment`) && errCls)}
-                              inputMode="decimal"
-                              disabled={p.paid_type === "Advance"}
+                            <span
                               title={
                                 p.paid_type === "Advance"
                                   ? trField("Advance redemption is a receipt, not a payment")
                                   : undefined
                               }
-                              {...amountInputProps(p.clientKey, "payment", p.payment)}
-                            />
+                            >
+                              <DecimalInput
+                                className={cn(numCls, verr(`p.${p.clientKey}.payment`) && errCls)}
+                                disabled={p.paid_type === "Advance"}
+                                value={p.payment}
+                                onValue={(v) => patchPay(p.clientKey, { payment: v })}
+                              />
+                            </span>
                           ) : (
                             <div className="px-1.5 py-1.5 text-right text-sm tabular-nums">
                               {formatMoney(p.payment)}

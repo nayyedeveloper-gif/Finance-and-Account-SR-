@@ -323,7 +323,7 @@ class RepairController extends Controller
                 $this->num($data['ywe'] ?? null),
             );
             if ($gram !== null) {
-                $data['gram'] = $this->round2($gram);
+                $data['gram'] = $gram;
             }
         }
 
@@ -332,9 +332,14 @@ class RepairController extends Controller
 
     private function roundRegisterNumbers(array $data): array
     {
-        foreach (['diamond_qty', 'gem_qty', 'diamond_carat', 'gem_carat', 'total_gram', 'ready_to_sale_price', 'ready_to_sale_gram', 'kyat', 'pe', 'ywe', 'gram'] as $field) {
+        foreach (['diamond_qty', 'gem_qty', 'diamond_carat', 'gem_carat', 'ready_to_sale_price'] as $field) {
             if (array_key_exists($field, $data)) {
                 $data[$field] = $this->round2($this->num($data[$field]));
+            }
+        }
+        foreach (['total_gram', 'ready_to_sale_gram', 'kyat', 'pe', 'ywe', 'gram'] as $field) {
+            if (array_key_exists($field, $data)) {
+                $data[$field] = $this->num($data[$field]);
             }
         }
 
@@ -495,15 +500,15 @@ class RepairController extends Controller
             if (! is_array($line)) {
                 continue;
             }
-            $gram = $this->round2($this->num($line['gram'] ?? null));
+            $gram = $this->num($line['gram'] ?? null);
             $price = $this->round2($this->num($line['gram_price'] ?? null));
             $amount = $this->round2($this->num($line['amount'] ?? null));
-            $kyat = $this->round2($this->num($line['kyat'] ?? null));
-            $pe = $this->round2($this->num($line['pe'] ?? null));
-            $ywe = $this->round2($this->num($line['ywe'] ?? null));
+            $kyat = $this->num($line['kyat'] ?? null);
+            $pe = $this->num($line['pe'] ?? null);
+            $ywe = $this->num($line['ywe'] ?? null);
             $goldPrice = $this->round2($this->num($line['gold_price'] ?? null));
             if ($type === 'gold' && ($kyat !== null || $pe !== null || $ywe !== null)) {
-                $gram = $this->round2(GoldWeight::gramOf($kyat, $pe, $ywe));
+                $gram = GoldWeight::gramOf($kyat, $pe, $ywe);
             }
             if (($line['formula'] ?? null) === 'gram_price' && $gram !== null && $price !== null) {
                 $amount = $this->round2($gram * $price);
@@ -534,7 +539,7 @@ class RepairController extends Controller
             }
             $wastage[] = [
                 'key' => (string) ($line['key'] ?? ''),
-                'gram' => $this->round2($this->num($line['gram'] ?? null)),
+                'gram' => $this->num($line['gram'] ?? null),
             ];
         }
 
@@ -543,10 +548,10 @@ class RepairController extends Controller
             if (! is_array($line)) {
                 continue;
             }
-            $kyat = $this->round2($this->num($line['kyat'] ?? null));
-            $pe = $this->round2($this->num($line['pe'] ?? null));
-            $ywe = $this->round2($this->num($line['ywe'] ?? null));
-            $gram = $this->round2($this->num($line['gram'] ?? null) ?? GoldWeight::gramOf($kyat, $pe, $ywe));
+            $kyat = $this->num($line['kyat'] ?? null);
+            $pe = $this->num($line['pe'] ?? null);
+            $ywe = $this->num($line['ywe'] ?? null);
+            $gram = $this->num($line['gram'] ?? null) ?? GoldWeight::gramOf($kyat, $pe, $ywe);
             $scrap[] = [
                 'label' => (string) ($line['label'] ?? ''),
                 'gram' => $gram,
@@ -570,7 +575,7 @@ class RepairController extends Controller
             'wastage' => $wastage,
             'scrap' => $scrap,
             'total_charges' => $this->round2($total),
-            'total_wastage' => $this->round2($wastageTotal),
+            'total_wastage' => $wastageTotal,
         ];
     }
 

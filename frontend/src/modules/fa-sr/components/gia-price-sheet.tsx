@@ -26,6 +26,7 @@ import {
 import { DeleteConfirmDialog } from "@/components/delete-confirm-dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { DecimalTextInput } from "@/modules/fa-sr/components/decimal-input";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import {
   Table,
@@ -90,26 +91,27 @@ function SheetInput({
   type?: "text" | "date" | "number";
   onChange: (raw: string) => void;
 }) {
-  // While focused, show the raw draft so partial input ("-" or "0.")
-  // isn't collapsed before the number is finished.
-  const [draft, setDraft] = useState<string | null>(null);
   const display =
     value == null || (typeof value === "number" && Number.isNaN(value))
       ? ""
       : String(value);
+  if (type === "number") {
+    return (
+      <DecimalTextInput
+        className="h-9"
+        disabled={disabled}
+        value={display}
+        onValue={onChange}
+      />
+    );
+  }
   return (
     <Input
-      type={type === "number" ? "text" : type}
-      inputMode={type === "number" ? "decimal" : undefined}
-      className={cn("h-9", type === "number" && "text-right tabular-nums")}
+      type={type}
+      className="h-9"
       disabled={disabled}
-      value={type === "number" && draft !== null ? draft : display}
-      onFocus={type === "number" ? () => setDraft(display) : undefined}
-      onChange={(e) => {
-        if (type === "number") setDraft(e.target.value);
-        onChange(e.target.value);
-      }}
-      onBlur={type === "number" ? () => setDraft(null) : undefined}
+      value={display}
+      onChange={(e) => onChange(e.target.value)}
     />
   );
 }

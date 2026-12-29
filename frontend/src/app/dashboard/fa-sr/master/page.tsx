@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { BookOpen, Building2, Factory, Gauge, Hammer, Landmark, Palette, Tags } from "lucide-react";
+import { Banknote, BookOpen, Building2, Factory, Gauge, Hammer, Landmark, Palette, Tags } from "lucide-react";
 import { useI18n } from "@/lib/i18n/i18n-store";
 
 const ITEMS = [
@@ -64,6 +64,12 @@ const ITEMS = [
     titleKey: "nav.faSrBankAccounts",
     descKey: "faSr.bankAccountsDesc",
     icon: Landmark,
+  },
+  {
+    href: "/dashboard/fa-sr/master/opening-balance",
+    titleKey: "nav.openingBalance",
+    descKey: "faSr.openingBalanceMasterDesc",
+    icon: Banknote,
   },
 ] as const;
 

@@ -1782,6 +1782,31 @@ export function useFaSrOpeningBalanceMutations() {
   return { createEntry, updateEntry, deleteEntry, loading };
 }
 
+export function useFaSrOpeningBalanceImportExport() {
+  const { downloadTemplate, exportFile, importFile, busy } = useMasterFileIo(
+    "/fa-sr/opening-balances",
+    "opening-balances",
+  );
+
+  const exportRows = (filters: OpeningBalanceFilters = {}) => {
+    const extra: Record<string, string> = {};
+    if (filters.search) extra.search = filters.search;
+    if (filters.branchId) extra.branch_id = filters.branchId;
+    if (filters.bookType && filters.bookType !== "all") extra.book_type = filters.bookType;
+    if (filters.coaId && filters.coaId !== "all") extra.coa_id = filters.coaId;
+    if (filters.dateFrom) extra.date_from = filters.dateFrom;
+    if (filters.dateTo) extra.date_to = filters.dateTo;
+    return exportFile("xlsx", extra);
+  };
+
+  return {
+    downloadTemplate,
+    exportRows,
+    importRows: (file: File) => importFile(file),
+    busy,
+  };
+}
+
 /* ---------- Sale Advance Voucher ---------- */
 
 export interface SaleAdvanceFilters {

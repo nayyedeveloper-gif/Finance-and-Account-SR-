@@ -86,7 +86,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { ArrowRightLeft, ChevronDown, ChevronUp, Eye, History, Loader2, MoreHorizontal, Pencil, Plus, RotateCcw, Trash2, X } from "lucide-react";
+import { ArrowRightLeft, Eye, History, Loader2, MoreHorizontal, Pencil, Plus, RotateCcw, Trash2, X } from "lucide-react";
 import { trField, tStatic } from "@/lib/i18n/i18n-store";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
@@ -327,29 +327,9 @@ function formatNumericInput(value: string): string {
   return fraction === undefined ? grouped : `${grouped}.${fraction}`;
 }
 
-function DecimalInput({ value, onChange, onBlur, step, min, max, className, unit, disabled, ...props }: React.ComponentProps<typeof Input> & { unit?: string }) {
+function DecimalInput({ value, onChange, onBlur, className, unit, disabled, ...props }: React.ComponentProps<typeof Input> & { unit?: string }) {
   const [draft, setDraft] = useState<string | null>(null);
   const formattedValue = formatNumericInput(String(value ?? ""));
-
-  const commitRaw = (raw: string) => {
-    const formatted = formatNumericInput(raw);
-    setDraft(formatted);
-    onChange?.({ target: { value: formatted } } as React.ChangeEvent<HTMLInputElement>);
-  };
-
-  // Native-type spinner arrows: the input stays text (comma grouping) but steps like type="number".
-  const adjust = (direction: 1 | -1) => {
-    const currentText = (draft ?? formattedValue).replace(/,/g, "");
-    const current = currentText === "" || currentText === "-" ? 0 : Number(currentText);
-    if (!Number.isFinite(current)) return;
-    const stepValue = Number(step) > 0 ? Number(step) : 1;
-    let next = Math.round((current + direction * stepValue) * 1e6) / 1e6;
-    const minNum = min != null ? Number(min) : NaN;
-    const maxNum = max != null ? Number(max) : NaN;
-    if (Number.isFinite(minNum)) next = Math.max(minNum, next);
-    if (Number.isFinite(maxNum)) next = Math.min(maxNum, next);
-    commitRaw(String(next));
-  };
 
   return (
     <div className="relative">
@@ -358,7 +338,7 @@ function DecimalInput({ value, onChange, onBlur, step, min, max, className, unit
         disabled={disabled}
         type="text"
         inputMode="decimal"
-        className={cn(className, unit ? "pr-14" : "pr-8")}
+        className={cn(className, unit ? "pr-10" : "pr-2")}
         value={draft ?? formattedValue}
         onFocus={() => setDraft(formattedValue)}
       onChange={(event) => {
@@ -385,34 +365,10 @@ function DecimalInput({ value, onChange, onBlur, step, min, max, className, unit
       }}
       />
       {unit ? (
-        <span className="pointer-events-none absolute inset-y-0 right-8 flex items-center text-[10px] font-medium uppercase tracking-wide text-muted-foreground">
+        <span className="pointer-events-none absolute inset-y-0 right-2 flex items-center text-[10px] font-medium uppercase tracking-wide text-muted-foreground">
           {unit}
         </span>
       ) : null}
-      <div className="absolute inset-y-0 right-0 flex w-7 flex-col justify-center gap-0.5 border-l border-border/70 pr-0.5">
-        <button
-          type="button"
-          tabIndex={-1}
-          disabled={disabled}
-          aria-label="Increase"
-          className="flex h-3.5 w-full items-center justify-center rounded-sm text-muted-foreground hover:text-foreground disabled:pointer-events-none disabled:opacity-40"
-          onMouseDown={(event) => event.preventDefault()}
-          onClick={() => adjust(1)}
-        >
-          <ChevronUp className="h-3 w-3" />
-        </button>
-        <button
-          type="button"
-          tabIndex={-1}
-          disabled={disabled}
-          aria-label="Decrease"
-          className="flex h-3.5 w-full items-center justify-center rounded-sm text-muted-foreground hover:text-foreground disabled:pointer-events-none disabled:opacity-40"
-          onMouseDown={(event) => event.preventDefault()}
-          onClick={() => adjust(-1)}
-        >
-          <ChevronDown className="h-3 w-3" />
-        </button>
-      </div>
     </div>
   );
 }

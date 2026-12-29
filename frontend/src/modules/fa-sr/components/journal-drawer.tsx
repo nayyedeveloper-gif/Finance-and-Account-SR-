@@ -21,6 +21,7 @@ import {
 } from "@/modules/fa-sr/components/sales-invoice-model";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { DecimalTextInput } from "@/modules/fa-sr/components/decimal-input";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { TruncatedText } from "@/components/ui/truncated-text";
@@ -616,33 +617,31 @@ export function JournalDrawer({ request, onClose, onSaved }: Props) {
                         </div>
                       </Field>
                       <Field label="Debit" error={ferr(`l${i}.debit`)} className="col-span-4 sm:col-span-3">
-                        <Input
-                          data-ferr={`l${i}.debit`}
+                        <DecimalTextInput
+                          dataFerr={`l${i}.debit`}
                           className={cn(numCls, "w-full", ferr(`l${i}.debit`) && errCls)}
                           value={l.debitText}
-                          inputMode="decimal"
                           placeholder="0"
-                          onChange={(e) =>
+                          onValue={(v) =>
                             updateLine(i, {
-                              debitText: e.target.value,
+                              debitText: v,
                               // Debit ↔ Credit are mutually exclusive.
                               creditText:
-                                (parseAmountInput(e.target.value) ?? 0) > 0 ? "" : l.creditText,
+                                (parseAmountInput(v) ?? 0) > 0 ? "" : l.creditText,
                             })
                           }
                         />
                       </Field>
                       <Field label="Credit" className="col-span-4 sm:col-span-3">
-                        <Input
+                        <DecimalTextInput
                           className={cn(numCls, "w-full")}
                           value={l.creditText}
-                          inputMode="decimal"
                           placeholder="0"
-                          onChange={(e) =>
+                          onValue={(v) =>
                             updateLine(i, {
-                              creditText: e.target.value,
+                              creditText: v,
                               debitText:
-                                (parseAmountInput(e.target.value) ?? 0) > 0 ? "" : l.debitText,
+                                (parseAmountInput(v) ?? 0) > 0 ? "" : l.debitText,
                             })
                           }
                         />

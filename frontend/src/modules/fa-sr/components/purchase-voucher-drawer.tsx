@@ -839,7 +839,7 @@ export function PurchaseVoucherDrawer({ request, onClose, onSaved }: Props) {
             {editable ? <Input className={inputCls} value={(item.density as string) ?? ""} onChange={(e) => patchItem("density", e.target.value)} /> : <ReadOnly value={item.density as string} />}
           </Field>
           <Field label="Gram">
-            {editable ? <DecimalInput className={inputCls} value={iNum("gram")} onValue={(v) => patchItem("gram", v)} /> : <ReadOnly value={item.gram as number} money />}
+            {editable ? <DecimalInput className={inputCls} exact value={iNum("gram")} onValue={(v) => patchItem("gram", v)} /> : <ReadOnly value={item.gram as number} />}
           </Field>
           <Field label="1 Gram Price">
             {editable ? <DecimalInput className={inputCls} value={iNum("one_gram_price")} onValue={(v) => patchItem("one_gram_price", v)} /> : <ReadOnly value={item.one_gram_price as number} money />}
@@ -870,7 +870,7 @@ export function PurchaseVoucherDrawer({ request, onClose, onSaved }: Props) {
           </Field>
           <Field label="Pay Amount"><ReadOnly value={dv?.pay_amount} money /></Field>
           <Field label="Update Gram">
-            {editable ? <DecimalInput className={inputCls} value={iNum("update_gram")} onValue={(v) => patchItem("update_gram", v)} /> : <ReadOnly value={item.update_gram as number} money />}
+            {editable ? <DecimalInput className={inputCls} exact value={iNum("update_gram")} onValue={(v) => patchItem("update_gram", v)} /> : <ReadOnly value={item.update_gram as number} />}
           </Field>
           <Field label="Update 1 Gram Price">
             {editable ? <DecimalInput className={inputCls} value={iNum("update_gram_price")} onValue={(v) => patchItem("update_gram_price", v)} /> : <ReadOnly value={item.update_gram_price as number} money />}
@@ -915,7 +915,7 @@ export function PurchaseVoucherDrawer({ request, onClose, onSaved }: Props) {
             {editable ? <DecimalInput className={inputCls} value={iNum("gem_carat")} onValue={(v) => patchItem("gem_carat", v)} /> : <ReadOnly value={item.gem_carat as number} />}
           </Field>
           <Field label="Total Gram">
-            {editable ? <DecimalInput className={inputCls} value={iNum("total_gram")} onValue={(v) => patchItem("total_gram", v)} /> : <ReadOnly value={item.total_gram as number} money />}
+            {editable ? <DecimalInput className={inputCls} exact value={iNum("total_gram")} onValue={(v) => patchItem("total_gram", v)} /> : <ReadOnly value={item.total_gram as number} />}
           </Field>
           <Field label="Sale Amount" className="col-span-2">
             {editable ? <DecimalInput className={inputCls} value={iNum("sale_amount")} onValue={(v) => patchItem("sale_amount", v)} /> : <ReadOnly value={item.sale_amount as number} money />}
@@ -1080,7 +1080,7 @@ export function PurchaseVoucherDrawer({ request, onClose, onSaved }: Props) {
           {metal === "Platinum" ? (
             <>
               <Field label="Gram">
-                {editable ? <DecimalInput className={inputCls} value={iNum("gram")} onValue={(v) => patchItem("gram", v)} /> : <ReadOnly value={item.gram as number} money />}
+                {editable ? <DecimalInput className={inputCls} exact value={iNum("gram")} onValue={(v) => patchItem("gram", v)} /> : <ReadOnly value={item.gram as number} />}
               </Field>
               <Field label="1 Gram Price">
                 {editable ? <DecimalInput className={inputCls} value={iNum("one_gram_price")} onValue={(v) => patchItem("one_gram_price", v)} /> : <ReadOnly value={item.one_gram_price as number} money />}
@@ -1121,7 +1121,7 @@ export function PurchaseVoucherDrawer({ request, onClose, onSaved }: Props) {
                 {editable ? <DecimalInput className={inputCls} value={iNum("dia_gem_qty")} onValue={(v) => patchItem("dia_gem_qty", v)} /> : <ReadOnly value={item.dia_gem_qty as number} />}
               </Field>
               <Field label="Gram">
-                {editable ? <DecimalInput className={inputCls} value={iNum("gram")} onValue={(v) => patchItem("gram", v)} /> : <ReadOnly value={item.gram as number} money />}
+                {editable ? <DecimalInput className={inputCls} exact value={iNum("gram")} onValue={(v) => patchItem("gram", v)} /> : <ReadOnly value={item.gram as number} />}
               </Field>
               {!isRepurchase ? (
                 <Field label="Sale Amount" className="col-span-2">
@@ -1390,7 +1390,7 @@ export function PurchaseVoucherDrawer({ request, onClose, onSaved }: Props) {
               <tr className="bg-muted/40 text-xs text-muted-foreground">
                 <th className="px-2 py-1.5 text-left font-medium">Descriptions</th>
                 <th className="px-2 py-1.5 text-right font-medium">Calculation</th>
-                <th className="px-2 py-1.5 text-right font-medium">Voucher Amount</th>
+                <th className="w-44 px-2 py-1.5 text-right font-medium">Voucher Amount</th>
                 <th className="px-2 py-1.5 text-right font-medium">Different</th>
               </tr>
             </thead>
@@ -1768,7 +1768,7 @@ export function PurchaseVoucherDrawer({ request, onClose, onSaved }: Props) {
       />
       <aside
         className={cn(
-          "absolute right-0 top-0 flex h-full w-full max-w-5xl flex-col bg-background shadow-2xl transition-transform duration-200 ease-out",
+          "absolute right-0 top-0 flex h-full w-full max-w-6xl flex-col bg-background shadow-2xl transition-transform duration-200 ease-out",
           visible ? "translate-x-0" : "translate-x-full",
         )}
       >

@@ -270,6 +270,7 @@
         "jobImportNoValidRows": "Valid row မတွေ့ပါ — job_set, name လိုအပ်သည်",
         "bankAccountsTitle": "Bank Accounts",
         "bankAccountsDesc": "ဘဏ်ကုဒ်၊ အကောင့်ပိုင်ရှင်နှင့် အကောင့်နံပါတ်များ စီမံရန်",
+        "openingBalanceMasterDesc": "ငွေစာရင်းနှင့် ဒါရိုက်တာရုံးစာရင်း အဖွင့်လက်ကျန် သတ်မှတ်ရန်",
         "bankCode": "ဘဏ်ကုဒ်",
         "bankName": "ဘဏ်အမည်",
         "holderName": "Holder Name",

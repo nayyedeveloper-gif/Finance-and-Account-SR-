@@ -1,13 +1,28 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
 import { DecimalInput } from "@/modules/fa-sr/components/decimal-input";
 import { decompose } from "@/modules/fa-sr/components/gold-adjustment-model";
 
 const numCls = "h-9 text-sm text-right tabular-nums";
 
+type WeightParts = { kyat: number; pe: number; ywe: number };
+
+function partsOf(gram: number | null | undefined): WeightParts {
+  return decompose(gram) ?? { kyat: 0, pe: 0, ywe: 0 };
+}
+
+function sameGram(left: number | null | undefined, right: number | null | undefined): boolean {
+  if (left == null && right == null) return true;
+  if (left == null || right == null) return false;
+  return Math.abs(left - right) < 1e-9;
+}
+
 /**
  * Editable weight row — kyat/pe/ywe ⇄ gram bi-directional (Excel-matched):
  * gram edits decompose via 1 ကျပ် = 16 ပဲ = 128 ရွေး = 16.329 ဂရမ်; part
- * edits recompose to gram rounded to 3 decimals.
+ * edits recompose to gram. Typed decimals are kept as entered.
  */
 export function ManualWeightRow({
   label,
@@ -28,16 +43,39 @@ export function ManualWeightRow({
   ) => number | null;
   formatGram?: (gram: number) => string;
 }) {
-  const parts = decompose(gram) ?? { kyat: 0, pe: 0, ywe: 0 };
-  const setParts = (k: number | null, p: number | null, y: number | null) =>
-    onGram(gramOf(k, p, y));
+  const [parts, setParts] = useState<WeightParts>(() => partsOf(gram));
+  const [gramValue, setGramValue] = useState<number | null>(gram ?? null);
+  const emittedGram = useRef<number | null | undefined>(undefined);
+
+  useEffect(() => {
+    if (emittedGram.current !== undefined && sameGram(gram, emittedGram.current)) return;
+    setParts(partsOf(gram));
+    setGramValue(gram ?? null);
+  }, [gram]);
+
+  const commitParts = (next: WeightParts) => {
+    const nextGram = gramOf(next.kyat || null, next.pe || null, next.ywe || null);
+    emittedGram.current = nextGram;
+    setParts(next);
+    setGramValue(nextGram);
+    onGram(nextGram);
+  };
+
+  const commitGram = (next: number | null) => {
+    emittedGram.current = next;
+    setGramValue(next);
+    setParts(partsOf(next));
+    onGram(next);
+  };
+
   if (!editable) {
+    const shown = partsOf(gram);
     return (
       <tr className="border-b border-border/50">
         <td className="px-2 py-1.5 text-sm">{label}</td>
-        <td className="px-2 py-1.5 text-right text-sm tabular-nums">{gram == null ? "—" : parts.kyat}</td>
-        <td className="px-2 py-1.5 text-right text-sm tabular-nums">{gram == null ? "—" : parts.pe}</td>
-        <td className="px-2 py-1.5 text-right text-sm tabular-nums">{gram == null ? "—" : parts.ywe}</td>
+        <td className="px-2 py-1.5 text-right text-sm tabular-nums">{gram == null ? "—" : shown.kyat}</td>
+        <td className="px-2 py-1.5 text-right text-sm tabular-nums">{gram == null ? "—" : shown.pe}</td>
+        <td className="px-2 py-1.5 text-right text-sm tabular-nums">{gram == null ? "—" : shown.ywe}</td>
         <td className="px-2 py-1.5 text-right text-sm tabular-nums">{gram == null ? "—" : formatGram(gram)}</td>
       </tr>
     );
@@ -45,31 +83,32 @@ export function ManualWeightRow({
   return (
     <tr className="border-b border-border/50">
       <td className="px-2 py-1.5 text-sm">{label}</td>
-      <td className="w-16 px-1 py-1">
+      <td className="w-20 px-1 py-1">
         <DecimalInput
           className={numCls}
-          integer
-          value={gram == null ? null : parts.kyat}
-          onValue={(v) => setParts(v, parts.pe || null, parts.ywe || null)}
+          exact
+          value={gramValue == null ? null : parts.kyat}
+          onValue={(v) => commitParts({ ...parts, kyat: v ?? 0 })}
         />
       </td>
-      <td className="w-16 px-1 py-1">
+      <td className="w-20 px-1 py-1">
         <DecimalInput
           className={numCls}
-          integer
-          value={gram == null ? null : parts.pe}
-          onValue={(v) => setParts(parts.kyat || null, v, parts.ywe || null)}
+          exact
+          value={gramValue == null ? null : parts.pe}
+          onValue={(v) => commitParts({ ...parts, pe: v ?? 0 })}
         />
       </td>
-      <td className="w-16 px-1 py-1">
+      <td className="w-20 px-1 py-1">
         <DecimalInput
           className={numCls}
-          value={gram == null ? null : parts.ywe}
-          onValue={(v) => setParts(parts.kyat || null, parts.pe || null, v)}
+          exact
+          value={gramValue == null ? null : parts.ywe}
+          onValue={(v) => commitParts({ ...parts, ywe: v ?? 0 })}
         />
       </td>
-      <td className="w-24 px-1 py-1">
-        <DecimalInput className={numCls} value={gram ?? null} onValue={onGram} />
+      <td className="w-28 px-1 py-1">
+        <DecimalInput className={numCls} exact value={gramValue} onValue={commitGram} />
       </td>
     </tr>
   );

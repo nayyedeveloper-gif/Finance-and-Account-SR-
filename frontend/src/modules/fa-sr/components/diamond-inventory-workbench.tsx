@@ -53,6 +53,7 @@ import { PageHeader } from "@/components/layout/page-header";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Input } from "@/components/ui/input";
+import { DecimalTextInput as SharedDecimalTextInput } from "@/modules/fa-sr/components/decimal-input";
 import { Label } from "@/components/ui/label";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import {
@@ -253,47 +254,28 @@ function formatNum(value: number | null | undefined, money = false): string {
   return Number(value).toLocaleString("en-US", { maximumFractionDigits: 2 });
 }
 
-/** Excel-like grouping while typing: 1000000.25 → 1,000,000.25 */
-function formatNumericInput(value: string): string {
-  const [integer, fraction] = value.replace(/,/g, "").split(".");
-  const grouped = integer.replace(/\B(?=(\d{3})+(?!\d))/g, ",");
-  return fraction === undefined ? grouped : `${grouped}.${fraction}`;
-}
-
-function DecimalInput({ value, onChange, onBlur, className, ...props }: React.ComponentProps<typeof Input>) {
-  const [draft, setDraft] = useState<string | null>(null);
-  const formattedValue = formatNumericInput(String(value ?? ""));
-
+function DecimalInput({
+  value,
+  onChange,
+  className,
+  disabled,
+  readOnly,
+  placeholder,
+  unit,
+  exact,
+}: React.ComponentProps<typeof Input> & { unit?: string; exact?: boolean }) {
   return (
-    <Input
-      {...props}
-      type="text"
-      inputMode="decimal"
+    <SharedDecimalTextInput
       className={className}
-      value={draft ?? formattedValue}
-      onFocus={() => setDraft(formattedValue)}
-      onChange={(event) => {
-        const input = event.target;
-        const raw = input.value.replace(/,/g, "");
-        if (!/^-?\d*(\.\d*)?$/.test(raw)) return;
-        const position = input.selectionStart ?? input.value.length;
-        const charactersBeforeCursor = input.value.slice(0, position).replace(/,/g, "").length;
-        const formatted = formatNumericInput(raw);
-        let cursor = 0;
-        let characters = 0;
-        while (cursor < formatted.length && characters < charactersBeforeCursor) {
-          if (formatted[cursor] !== ",") characters++;
-          cursor++;
-        }
-        input.value = formatted;
-        setDraft(formatted);
-        onChange?.(event);
-        requestAnimationFrame(() => input.setSelectionRange(cursor, cursor));
-      }}
-      onBlur={(event) => {
-        setDraft(null);
-        onBlur?.(event);
-      }}
+      value={String(value ?? "")}
+      disabled={disabled}
+      readOnly={readOnly}
+      placeholder={placeholder}
+      unit={unit}
+      exact={exact}
+      onValue={(v) =>
+        onChange?.({ target: { value: v } } as React.ChangeEvent<HTMLInputElement>)
+      }
     />
   );
 }
@@ -301,20 +283,9 @@ function DecimalInput({ value, onChange, onBlur, className, ...props }: React.Co
 /** Decimal input with a muted unit tag inside the right edge (ct / g / Ks). */
 function UnitDecimalInput({
   unit,
-  className,
   ...props
 }: React.ComponentProps<typeof DecimalInput> & { unit: string }) {
-  return (
-    <div className="relative">
-      <DecimalInput
-        {...props}
-        className={cn("pr-9 text-right tabular-nums", className)}
-      />
-      <span className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-[10px] font-medium uppercase tracking-wide text-muted-foreground">
-        {unit}
-      </span>
-    </div>
-  );
+  return <DecimalInput {...props} unit={unit} />;
 }
 
 /** Card shell shared by the inventory drawer sections. */
@@ -2066,6 +2037,7 @@ export function DiamondInventoryWorkbench() {
                     <FieldLabel>{label}</FieldLabel>
                     <UnitDecimalInput
                       unit={unit}
+                      exact={key === "total_gram"}
                       className={specsAutofilled ? "bg-slate-50 dark:bg-slate-800/40" : undefined}
                       disabled={editBusy}
                       value={

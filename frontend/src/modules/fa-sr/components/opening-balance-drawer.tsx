@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { createPortal } from "react-dom";
 import {
   useFaSrAccountingMasters,
   useFaSrBranches,
@@ -16,11 +15,19 @@ import type {
 import { formatMoney } from "@/modules/fa-sr/components/sales-invoice-model";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { NativeSelect } from "@/components/ui/native-select";
 import { DecimalInput } from "@/modules/fa-sr/components/decimal-input";
 import { SearchableSelect } from "@/components/ui/searchable-select";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
-import { SegmentedPillToggle } from "@/modules/fa-sr/components/segmented-pill-toggle";
-import { Loader2, Pencil, X } from "lucide-react";
+import {
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Loader2, Pencil } from "lucide-react";
 import { cn } from "@/lib/utils";
 import {
   useInventoryBranchScope,
@@ -55,11 +62,16 @@ const BOOK_OPTIONS = [
 export const bookLabel = (t: string | null | undefined) =>
   BOOK_OPTIONS.find((o) => o.value === t)?.label ?? t ?? "—";
 
+export const sideLabel = (row: Pick<FaSrOpeningBalance, "receipt_amount" | "payment_amount">) =>
+  (row.payment_amount ?? 0) > 0 ? "Payment" : "Receipt";
+
+export const openingAmount = (row: Pick<FaSrOpeningBalance, "receipt_amount" | "payment_amount">) =>
+  (row.payment_amount ?? 0) > 0 ? row.payment_amount : row.receipt_amount;
+
 type Draft = {
   book_type: FaSrLedgerBookType;
   entry_date: string;
   branch_id: string | null;
-  descriptions: string;
   coa_id: string;
   coa_name: string;
   direction: "receipt" | "payment";
@@ -77,7 +89,6 @@ const emptyDraft = (): Draft => ({
   book_type: "cash_book",
   entry_date: new Date().toISOString().slice(0, 10),
   branch_id: null,
-  descriptions: "Opening Balance",
   coa_id: "",
   coa_name: "",
   direction: "receipt",
@@ -95,7 +106,6 @@ const draftFromRow = (r: FaSrOpeningBalance): Draft => ({
   book_type: r.book_type ?? "cash_book",
   entry_date: r.entry_date ?? new Date().toISOString().slice(0, 10),
   branch_id: r.branch_id,
-  descriptions: r.descriptions ?? "",
   coa_id: r.coa_id ?? "",
   coa_name: r.coa_name ?? "",
   direction: (r.payment_amount ?? 0) > 0 ? "payment" : "receipt",
@@ -112,32 +122,7 @@ const draftFromRow = (r: FaSrOpeningBalance): Draft => ({
   remark: r.remark ?? "",
 });
 
-const Field = ({
-  label,
-  children,
-  error,
-  className,
-  required,
-}: {
-  label: string;
-  children: React.ReactNode;
-  error?: string;
-  className?: string;
-  required?: boolean;
-}) => (
-  <div className={className}>
-    <label className="mb-1 block text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
-      {label}
-      {required ? <span className="ml-0.5 text-rose-500">*</span> : null}
-    </label>
-    {children}
-    {error ? <p className="mt-1 text-[11px] text-rose-500">{error}</p> : null}
-  </div>
-);
-
 export function OpeningBalanceDrawer({ request, onClose, onSaved }: Props) {
-  const rendered = request !== null;
-  const [visible, setVisible] = useState(false);
   const [mode, setMode] = useState<"view" | "edit">("view");
   const [draft, setDraft] = useState<Draft | null>(null);
   const [confirmDiscard, setConfirmDiscard] = useState(false);
@@ -148,6 +133,7 @@ export function OpeningBalanceDrawer({ request, onClose, onSaved }: Props) {
   const row = request?.row ?? null;
   const isNew = request !== null && row === null;
   const editable = mode === "edit";
+  const open = request !== null;
 
   const { createEntry, updateEntry, loading: saving } =
     useFaSrOpeningBalanceMutations();
@@ -172,15 +158,7 @@ export function OpeningBalanceDrawer({ request, onClose, onSaved }: Props) {
     }
     setDirty(false);
     setFerrs({});
-    const t = requestAnimationFrame(() => setVisible(true));
-    return () => cancelAnimationFrame(t);
   }, [request, lockedBranchId]);
-
-  useEffect(() => {
-    if (visible) return;
-    const t = setTimeout(() => onClose(), 200);
-    return () => clearTimeout(t);
-  }, [visible, onClose]);
 
   useEffect(() => {
     if (!isBranchLocked || !lockedBranchId || !draft || !isNew) return;
@@ -206,7 +184,9 @@ export function OpeningBalanceDrawer({ request, onClose, onSaved }: Props) {
         .filter((r) => r.account_id)
         .map((r) => ({
           value: r.account_id!,
-          label: `${r.account_id} — ${r.account_name ?? ""}`,
+          label: r.account_name?.trim()
+            ? `${r.account_name} (${r.account_id})`
+            : r.account_id!,
           searchKeywords: `${r.account_id} ${r.account_name ?? ""}`,
         })),
     [coaRows],
@@ -232,20 +212,20 @@ export function OpeningBalanceDrawer({ request, onClose, onSaved }: Props) {
   const requestClose = () => {
     if (editable && dirty) {
       setConfirmDiscard(true);
-    } else {
-      setVisible(false);
+      return;
     }
+    onClose();
   };
 
   const save = async () => {
     if (!draft) return;
 
     const errors: Record<string, string> = {};
-    if (!draft.entry_date) errors.date = "Date is required.";
+    if (!draft.entry_date) errors.date = "Opening date is required.";
     if (!draft.amount || draft.amount <= 0)
-      errors.amount = "Amount must be greater than zero.";
-    if (draft.method === "Bank") {
-      if (!draft.bank_name.trim()) errors.bank = "Bank is required.";
+      errors.amount = "Opening amount must be greater than zero.";
+    if (draft.method === "Bank" && !draft.bank_name.trim()) {
+      errors.bank = "Bank is required.";
     }
     if (Object.keys(errors).length) {
       setFerrs(errors);
@@ -258,7 +238,7 @@ export function OpeningBalanceDrawer({ request, onClose, onSaved }: Props) {
       book_type: draft.book_type,
       entry_date: draft.entry_date,
       branch_id: draft.branch_id,
-      descriptions: draft.descriptions || null,
+      descriptions: draft.remark.trim() || "Opening Balance",
       coa_id: draft.coa_id || null,
       coa_name: draft.coa_name || null,
       method: draft.method,
@@ -267,8 +247,8 @@ export function OpeningBalanceDrawer({ request, onClose, onSaved }: Props) {
       holder_name: draft.method === "Bank" ? draft.holder_name || null : null,
       bank_account:
         draft.method === "Bank" ? draft.bank_account || null : null,
-      receipt_amount: isReceipt ? draft.amount : null,
-      payment_amount: isReceipt ? null : draft.amount,
+      receipt_amount: isReceipt ? draft.amount : 0,
+      payment_amount: isReceipt ? 0 : draft.amount,
       for_cash_flow: draft.for_cash_flow,
       remark: draft.remark || null,
     };
@@ -278,362 +258,243 @@ export function OpeningBalanceDrawer({ request, onClose, onSaved }: Props) {
       : await createEntry(input);
     if (!ok) return;
     setDirty(false);
-    if (row) {
-      setMode("view");
-      onSaved();
-    } else {
-      setVisible(false);
-      onSaved();
-    }
+    onSaved();
+    onClose();
   };
 
   const title = isNew
-    ? "+ New Opening Balance"
-    : `${editable ? "Edit" : "View"} — Opening Balance`;
+    ? "Add Opening Balance"
+    : editable
+      ? "Edit Opening Balance"
+      : "Opening Balance";
 
-  if (!rendered) return null;
+  const accountLabel =
+    [draft?.coa_name, draft?.coa_id].filter(Boolean).join(" — ") || "—";
+  const branchName =
+    branchOptions.find((b) => b.value === draft?.branch_id)?.label ??
+    lockedBranchLabel ??
+    "—";
 
-  return createPortal(
-    <div className="fixed inset-0 z-[80]">
-      <div
-        className={cn(
-          "absolute inset-0 bg-black/40 transition-opacity duration-200",
-          visible ? "opacity-100" : "opacity-0",
-        )}
-        onClick={requestClose}
-      />
-      <aside
-        className={cn(
-          "fixed inset-y-0 right-0 flex h-dvh max-h-dvh w-full max-w-xl flex-col overflow-hidden border-l border-border bg-background shadow-2xl transition-transform duration-200 ease-out",
-          visible ? "translate-x-0" : "translate-x-full",
-        )}
+  return (
+    <>
+      <Dialog
+        open={open}
+        onOpenChange={(next) => {
+          if (!next) requestClose();
+        }}
       >
-        {/* Header */}
-        <div className="shrink-0 flex items-center justify-between border-b border-border/80 px-5 py-4">
-          <div>
-            <p className="text-xs uppercase tracking-wide text-muted-foreground">
-              Opening Balance
-            </p>
-            <h2 className="text-lg font-semibold text-foreground">{title}</h2>
-          </div>
-          <div className="flex items-center gap-2">
+        <DialogContent className="bg-background sm:max-w-md" showCloseButton>
+          <DialogHeader>
+            <DialogTitle>{title}</DialogTitle>
+          </DialogHeader>
+
+          {!draft ? (
+            <div className="flex h-32 items-center justify-center text-muted-foreground">
+              <Loader2 className="h-5 w-5 animate-spin" />
+            </div>
+          ) : !editable ? (
+            <div className="grid gap-3 py-1 text-sm">
+              <StaffEditWindowNotice createdAt={row?.created_at} />
+              <ViewRow label="Book Type" value={bookLabel(draft.book_type)} />
+              <ViewRow label="Account Name" value={accountLabel} />
+              <div className="grid grid-cols-2 gap-3">
+                <ViewRow
+                  label="Side"
+                  value={draft.direction === "payment" ? "Payment" : "Receipt"}
+                />
+                <ViewRow label="Opening Date" value={draft.entry_date || "—"} />
+              </div>
+              <ViewRow
+                label="Opening Amount"
+                value={draft.amount ? `${formatMoney(draft.amount)} Ks` : "—"}
+              />
+              <ViewRow label="Remarks" value={draft.remark || "—"} />
+              <ViewRow label="Branch" value={branchName} />
+              <ViewRow label="Method" value={draft.method} />
+              {draft.method === "Bank" ? (
+                <ViewRow
+                  label="Bank"
+                  value={[draft.bank_code, draft.bank_name].filter(Boolean).join(" — ") || "—"}
+                />
+              ) : null}
+            </div>
+          ) : (
+            <div className="grid gap-3 py-1">
+              {!isNew ? <StaffEditWindowNotice createdAt={row?.created_at} /> : null}
+
+              <div className="grid gap-1.5">
+                <Label htmlFor="ob-book">Book Type *</Label>
+                <NativeSelect
+                  id="ob-book"
+                  className="h-9"
+                  value={draft.book_type}
+                  onChange={(e) =>
+                    updateDraft({ book_type: e.target.value as FaSrLedgerBookType })
+                  }
+                >
+                  {BOOK_OPTIONS.map((option) => (
+                    <option key={option.value} value={option.value}>
+                      {option.label}
+                    </option>
+                  ))}
+                </NativeSelect>
+              </div>
+
+              <div className="grid gap-1.5">
+                <Label>Account Name</Label>
+                <SearchableSelect
+                  value={draft.coa_id}
+                  onChange={(v) => {
+                    const account = (coaRows ?? []).find((r) => r.account_id === v);
+                    updateDraft({
+                      coa_id: v || "",
+                      coa_name: account?.account_name ?? "",
+                    });
+                  }}
+                  options={[{ value: "", label: "Select Account" }, ...coaOptions]}
+                  placeholder="Select Account"
+                  searchThreshold={6}
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div className="grid gap-1.5">
+                  <Label htmlFor="ob-side">Side *</Label>
+                  <NativeSelect
+                    id="ob-side"
+                    className="h-9"
+                    value={draft.direction}
+                    onChange={(e) =>
+                      updateDraft({
+                        direction: e.target.value as "receipt" | "payment",
+                      })
+                    }
+                  >
+                    <option value="receipt">Receipt</option>
+                    <option value="payment">Payment</option>
+                  </NativeSelect>
+                </div>
+                <div className="grid gap-1.5">
+                  <Label htmlFor="ob-date">Opening Date *</Label>
+                  <Input
+                    id="ob-date"
+                    type="date"
+                    className={cn(inputCls, ferr("date") && errCls)}
+                    value={draft.entry_date}
+                    onChange={(e) => updateDraft({ entry_date: e.target.value })}
+                  />
+                  {ferr("date") ? (
+                    <p className="text-[11px] text-rose-500">{ferr("date")}</p>
+                  ) : null}
+                </div>
+              </div>
+
+              <div className="grid gap-1.5">
+                <Label htmlFor="ob-amount">Opening Amount *</Label>
+                <DecimalInput
+                  className={cn(inputCls, ferr("amount") && errCls)}
+                  value={draft.amount}
+                  onValue={(v) => updateDraft({ amount: v })}
+                  placeholder="0.00"
+                />
+                {ferr("amount") ? (
+                  <p className="text-[11px] text-rose-500">{ferr("amount")}</p>
+                ) : null}
+              </div>
+
+              <div className="grid gap-1.5">
+                <Label htmlFor="ob-remark">Remarks</Label>
+                <Input
+                  id="ob-remark"
+                  className={inputCls}
+                  value={draft.remark}
+                  onChange={(e) => updateDraft({ remark: e.target.value })}
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div className="grid gap-1.5">
+                  <Label>Branch</Label>
+                  {!isBranchLocked ? (
+                    <SearchableSelect
+                      value={draft.branch_id ?? ""}
+                      onChange={(v) => updateDraft({ branch_id: v || null })}
+                      options={[{ value: "", label: "— Optional —" }, ...branchOptions]}
+                      placeholder="Optional"
+                      searchThreshold={6}
+                    />
+                  ) : (
+                    <div className="flex h-9 items-center text-sm font-medium">
+                      {branchName}
+                    </div>
+                  )}
+                </div>
+                <div className="grid gap-1.5">
+                  <Label htmlFor="ob-method">Method</Label>
+                  <NativeSelect
+                    id="ob-method"
+                    className="h-9"
+                    value={draft.method}
+                    onChange={(e) =>
+                      updateDraft({ method: e.target.value as "Cash" | "Bank" })
+                    }
+                  >
+                    <option value="Cash">Cash</option>
+                    <option value="Bank">Bank</option>
+                  </NativeSelect>
+                </div>
+              </div>
+
+              {draft.method === "Bank" ? (
+                <div className="grid gap-1.5">
+                  <Label>Bank *</Label>
+                  <SearchableSelect
+                    triggerClassName={ferr("bank") ? "border-rose-500" : undefined}
+                    value={draft.bank_code}
+                    onChange={(v) => {
+                      const bank = (bankRows ?? []).find((r) => r.bank_code === v);
+                      updateDraft({
+                        bank_code: v || "",
+                        bank_name: bank?.bank_name ?? "",
+                        holder_name: bank?.holder_name ?? "",
+                        bank_account: bank?.account_no ?? "",
+                      });
+                    }}
+                    options={bankOptions}
+                    placeholder="Select bank"
+                    searchThreshold={6}
+                  />
+                  {ferr("bank") ? (
+                    <p className="text-[11px] text-rose-500">{ferr("bank")}</p>
+                  ) : null}
+                </div>
+              ) : null}
+            </div>
+          )}
+
+          <DialogFooter>
             {!isNew && !editable && staffCanEdit ? (
               <Button
                 type="button"
                 variant="outline"
-                size="sm"
                 onClick={() => setMode("edit")}
               >
                 <Pencil className="mr-1.5 h-3.5 w-3.5" />
                 Edit
               </Button>
             ) : null}
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              className="h-8 w-8"
-              onClick={requestClose}
-            >
-              <X className="h-4 w-4" />
+            <Button variant="outline" onClick={requestClose}>
+              {editable ? "Cancel" : "Close"}
             </Button>
-          </div>
-        </div>
-
-        {/* Body */}
-        <div className="min-h-0 flex-1 space-y-5 overflow-y-auto overscroll-contain px-5 py-5">
-          {!draft ? (
-            <div className="flex h-40 items-center justify-center text-muted-foreground">
-              <Loader2 className="h-5 w-5 animate-spin" />
-            </div>
-          ) : !editable ? (
-            /* ------------------------- VIEW MODE ------------------------- */
-            <>
-              <StaffEditWindowNotice createdAt={row?.created_at} />
-              <div className="grid grid-cols-2 gap-x-6 gap-y-3 rounded-lg border border-border/70 p-4 text-sm">
-                <div>
-                  <p className="text-[11px] uppercase tracking-wide text-muted-foreground">Book</p>
-                  <p className="font-medium">{bookLabel(row?.book_type)}</p>
-                </div>
-                <div>
-                  <p className="text-[11px] uppercase tracking-wide text-muted-foreground">Branch</p>
-                  <p className="font-medium">
-                    {branches?.find((b) => b.id === row?.branch_id)
-                      ? branchLabel(branches.find((b) => b.id === row?.branch_id)!)
-                      : (row?.branch_name ?? "—")}
-                  </p>
-                </div>
-                <div>
-                  <p className="text-[11px] uppercase tracking-wide text-muted-foreground">Date</p>
-                  <p className="font-medium">{row?.entry_date ?? "—"}</p>
-                </div>
-                <div>
-                  <p className="text-[11px] uppercase tracking-wide text-muted-foreground">Method</p>
-                  <p className="font-medium">{row?.method ?? "—"}</p>
-                </div>
-                <div>
-                  <p className="text-[11px] uppercase tracking-wide text-muted-foreground">Receipt</p>
-                  <p className="font-medium text-emerald-600 dark:text-emerald-400">
-                    {(row?.receipt_amount ?? 0) > 0
-                      ? formatMoney(row!.receipt_amount)
-                      : "—"}
-                  </p>
-                </div>
-                <div>
-                  <p className="text-[11px] uppercase tracking-wide text-muted-foreground">Payment</p>
-                  <p className="font-medium text-rose-600 dark:text-rose-400">
-                    {(row?.payment_amount ?? 0) > 0
-                      ? formatMoney(row!.payment_amount)
-                      : "—"}
-                  </p>
-                </div>
-                <div className="col-span-2">
-                  <p className="text-[11px] uppercase tracking-wide text-muted-foreground">Description</p>
-                  <p className="font-medium">{row?.descriptions ?? "—"}</p>
-                </div>
-                {row?.coa_id || row?.coa_name ? (
-                  <div className="col-span-2">
-                    <p className="text-[11px] uppercase tracking-wide text-muted-foreground">COA</p>
-                    <p className="font-medium">
-                      {[row?.coa_id, row?.coa_name].filter(Boolean).join(" — ")}
-                    </p>
-                  </div>
-                ) : null}
-                {row?.method === "Bank" ? (
-                  <div className="col-span-2 grid grid-cols-2 gap-x-6 gap-y-3">
-                    <div>
-                      <p className="text-[11px] uppercase tracking-wide text-muted-foreground">Bank Code</p>
-                      <p className="font-medium">{row?.bank_code ?? "—"}</p>
-                    </div>
-                    <div>
-                      <p className="text-[11px] uppercase tracking-wide text-muted-foreground">Bank Name</p>
-                      <p className="font-medium">{row?.bank_name ?? "—"}</p>
-                    </div>
-                    <div>
-                      <p className="text-[11px] uppercase tracking-wide text-muted-foreground">Holder Name</p>
-                      <p className="font-medium">{row?.holder_name ?? "—"}</p>
-                    </div>
-                    <div>
-                      <p className="text-[11px] uppercase tracking-wide text-muted-foreground">Bank Account</p>
-                      <p className="font-medium">{row?.bank_account ?? "—"}</p>
-                    </div>
-                  </div>
-                ) : null}
-                {row?.remark ? (
-                  <div className="col-span-2">
-                    <p className="text-[11px] uppercase tracking-wide text-muted-foreground">Remark</p>
-                    <p className="font-medium">{row.remark}</p>
-                  </div>
-                ) : null}
-              </div>
-            </>
-          ) : (
-            /* ------------------------- EDIT MODE ------------------------- */
-            <>
-              {!isNew ? (
-                <StaffEditWindowNotice createdAt={row?.created_at} />
-              ) : null}
-              <Field label="Book" required>
-                <SegmentedPillToggle
-                  variant="wide"
-                  value={draft.book_type}
-                  onChange={(v) =>
-                    updateDraft({ book_type: v as FaSrLedgerBookType })
-                  }
-                  options={[...BOOK_OPTIONS]}
-                />
-              </Field>
-
-              <div className="grid grid-cols-2 gap-3">
-                <Field label="Branch" error={ferr("branch")}>
-                  {!isBranchLocked ? (
-                    <SearchableSelect
-                      value={draft.branch_id ?? ""}
-                      onChange={(v) => updateDraft({ branch_id: v || null })}
-                      options={branchOptions}
-                      placeholder="— Select —"
-                      searchThreshold={6}
-                    />
-                  ) : (
-                    <div className="flex h-9 items-center text-sm font-medium">
-                      {branchOptions.find((b) => b.value === draft.branch_id)
-                        ?.label ??
-                        lockedBranchLabel ??
-                        "—"}
-                    </div>
-                  )}
-                </Field>
-                <Field label="Date" required error={ferr("date")}>
-                  <Input
-                    type="date"
-                    className={cn(inputCls, ferr("date") && errCls)}
-                    value={draft.entry_date}
-                    onChange={(e) =>
-                      updateDraft({ entry_date: e.target.value })
-                    }
-                  />
-                </Field>
-              </div>
-
-              <Field label="Description">
-                <Input
-                  className={inputCls}
-                  value={draft.descriptions}
-                  onChange={(e) => updateDraft({ descriptions: e.target.value })}
-                  placeholder="Opening Balance"
-                />
-              </Field>
-
-              <Field label="COA">
-                <SearchableSelect
-                  value={draft.coa_id}
-                  onChange={(v) => {
-                    const c = (coaRows ?? []).find((r) => r.account_id === v);
-                    updateDraft({
-                      coa_id: v || "",
-                      coa_name: c?.account_name ?? "",
-                    });
-                  }}
-                  options={[{ value: "", label: "— None —" }, ...coaOptions]}
-                  placeholder="— Select —"
-                  searchThreshold={6}
-                />
-              </Field>
-
-              <div className="grid grid-cols-2 gap-3">
-                <Field label="Direction">
-                  <SegmentedPillToggle
-                    variant="wide"
-                    value={draft.direction}
-                    onChange={(v) =>
-                      updateDraft({
-                        direction: v as "receipt" | "payment",
-                      })
-                    }
-                    options={[
-                      { value: "receipt", label: "Receipt" },
-                      { value: "payment", label: "Payment" },
-                    ]}
-                  />
-                </Field>
-                <Field label="Amount" required error={ferr("amount")}>
-                  <DecimalInput
-                    className={cn(inputCls, ferr("amount") && errCls)}
-                    value={draft.amount}
-                    onValue={(v) => updateDraft({ amount: v })}
-                    placeholder="0.00"
-                  />
-                </Field>
-              </div>
-
-              <Field label="Method">
-                <SegmentedPillToggle
-                  variant="wide"
-                  value={draft.method}
-                  onChange={(v) =>
-                    updateDraft({ method: v as "Cash" | "Bank" })
-                  }
-                  options={[
-                    { value: "Cash", label: "Cash" },
-                    { value: "Bank", label: "Bank" },
-                  ]}
-                />
-              </Field>
-
-              {draft.method === "Bank" ? (
-                <div className="grid grid-cols-2 gap-3">
-                  <Field
-                    label="Bank"
-                    required
-                    error={ferr("bank")}
-                    className="col-span-2"
-                  >
-                    <SearchableSelect
-                      triggerClassName={ferr("bank") ? "border-rose-500" : undefined}
-                      value={draft.bank_code}
-                      onChange={(v) => {
-                        const b = (bankRows ?? []).find(
-                          (r) => r.bank_code === v,
-                        );
-                        updateDraft({
-                          bank_code: v || "",
-                          bank_name: b?.bank_name ?? draft.bank_name,
-                          holder_name: b?.holder_name ?? draft.holder_name,
-                          bank_account: b?.account_no ?? draft.bank_account,
-                        });
-                      }}
-                      options={bankOptions}
-                      placeholder="Select bank"
-                      searchThreshold={6}
-                    />
-                  </Field>
-                  <Field label="Bank Name">
-                    <Input
-                      className={inputCls}
-                      value={draft.bank_name}
-                      onChange={(e) => updateDraft({ bank_name: e.target.value })}
-                    />
-                  </Field>
-                  <Field label="Holder Name">
-                    <Input
-                      className={inputCls}
-                      value={draft.holder_name}
-                      onChange={(e) =>
-                        updateDraft({ holder_name: e.target.value })
-                      }
-                    />
-                  </Field>
-                  <Field label="Bank Account" className="col-span-2">
-                    <Input
-                      className={inputCls}
-                      value={draft.bank_account}
-                      onChange={(e) =>
-                        updateDraft({ bank_account: e.target.value })
-                      }
-                    />
-                  </Field>
-                </div>
-              ) : null}
-
-              <label className="flex items-center gap-2 text-sm">
-                <input
-                  type="checkbox"
-                  className="h-4 w-4 rounded border-input accent-primary"
-                  checked={draft.for_cash_flow}
-                  onChange={(e) =>
-                    updateDraft({ for_cash_flow: e.target.checked })
-                  }
-                />
-                For Cash Flow
-              </label>
-
-              <Field label="Remark">
-                <Input
-                  className={inputCls}
-                  value={draft.remark}
-                  onChange={(e) => updateDraft({ remark: e.target.value })}
-                  placeholder="Optional"
-                />
-              </Field>
-            </>
-          )}
-        </div>
-
-        {/* Footer */}
-        <div className="shrink-0 flex items-center justify-end gap-2 border-t border-border/80 px-5 py-3">
-          <Button variant="outline" size="sm" onClick={requestClose}>
-            {editable ? "Cancel" : "Close"}
-          </Button>
-          {editable ? (
-            <Button size="sm" onClick={save} disabled={saving}>
-              {saving ? (
-                <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
-              ) : null}
-              {isNew ? "Save" : "Save Changes"}
-            </Button>
-          ) : null}
-        </div>
-      </aside>
+            {editable ? (
+              <Button onClick={save} disabled={saving || !draft}>
+                {saving ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : null}
+                {isNew ? "Add Opening Balance" : "Save Changes"}
+              </Button>
+            ) : null}
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       <ConfirmDialog
         open={confirmDiscard}
@@ -645,11 +506,19 @@ export function OpeningBalanceDrawer({ request, onClose, onSaved }: Props) {
         onConfirm={() => {
           setConfirmDiscard(false);
           setDirty(false);
-          setVisible(false);
+          onClose();
         }}
         onCancel={() => setConfirmDiscard(false)}
       />
-    </div>,
-    document.body,
+    </>
+  );
+}
+
+function ViewRow({ label, value }: { label: string; value: string }) {
+  return (
+    <div>
+      <p className="text-[11px] uppercase tracking-wide text-muted-foreground">{label}</p>
+      <p className="font-medium">{value}</p>
+    </div>
   );
 }
