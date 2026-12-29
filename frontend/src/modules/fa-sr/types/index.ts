@@ -1293,6 +1293,25 @@ export interface FaSrLedgerEntryInput {
   remark?: string | null;
 }
 
+/* ---------- Opening Balance ---------- */
+
+export type FaSrOpeningBalance = FaSrLedgerEntry & {
+  created_at?: string;
+  updated_at?: string;
+};
+
+export interface FaSrOpeningBalanceList {
+  count: number;
+  summary: {
+    total_receipt: number;
+    total_payment: number;
+    net: number;
+  };
+  rows: FaSrOpeningBalance[];
+}
+
+export type FaSrOpeningBalanceInput = FaSrLedgerEntryInput;
+
 /* ---------- Sale Advance Voucher ---------- */
 
 export type FaSrSaleAdvanceStatus =

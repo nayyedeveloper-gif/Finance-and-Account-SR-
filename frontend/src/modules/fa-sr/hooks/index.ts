@@ -88,6 +88,9 @@ import type {
   FaSrLedgerBookType,
   FaSrLedgerEntryInput,
   FaSrLedgerRegister,
+  FaSrOpeningBalance,
+  FaSrOpeningBalanceInput,
+  FaSrOpeningBalanceList,
   FaSrInvoiceMetal,
   FaSrSaleItemLookup,
   FaSrSalesInvoice,
@@ -1737,6 +1740,46 @@ export async function exportFaSrLedgerEntries(
   } catch (e) {
     toast.error(e instanceof Error ? e.message : "Export failed");
   }
+}
+
+/* ---------- Opening Balance ---------- */
+
+export interface OpeningBalanceFilters {
+  search?: string;
+  branchId?: string;
+  bookType?: string;
+  coaId?: string;
+  dateFrom?: string;
+  dateTo?: string;
+}
+
+export function useFaSrOpeningBalances(filters: OpeningBalanceFilters = {}) {
+  const qs = new URLSearchParams();
+  if (filters.search) qs.set("search", filters.search);
+  if (filters.branchId) qs.set("branch_id", filters.branchId);
+  if (filters.bookType && filters.bookType !== "all") qs.set("book_type", filters.bookType);
+  if (filters.coaId && filters.coaId !== "all") qs.set("coa_id", filters.coaId);
+  if (filters.dateFrom) qs.set("date_from", filters.dateFrom);
+  if (filters.dateTo) qs.set("date_to", filters.dateTo);
+  const query = qs.toString();
+  return useApi<FaSrOpeningBalanceList>(
+    `/fa-sr/opening-balances${query ? `?${query}` : ""}`,
+  );
+}
+
+export function useFaSrOpeningBalanceMutations() {
+  const { mutate, loading } = useApiMutation();
+
+  const createEntry = (input: FaSrOpeningBalanceInput) =>
+    mutate<FaSrOpeningBalance>("/fa-sr/opening-balances", "POST", input, "Opening balance saved");
+
+  const updateEntry = (id: string, input: FaSrOpeningBalanceInput) =>
+    mutate<FaSrOpeningBalance>(`/fa-sr/opening-balances/${id}`, "PUT", input, "Opening balance updated");
+
+  const deleteEntry = (id: string) =>
+    mutate(`/fa-sr/opening-balances/${id}`, "DELETE", undefined, "Opening balance deleted");
+
+  return { createEntry, updateEntry, deleteEntry, loading };
 }
 
 /* ---------- Sale Advance Voucher ---------- */

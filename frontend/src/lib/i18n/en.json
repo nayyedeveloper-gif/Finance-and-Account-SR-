@@ -117,6 +117,7 @@
         "accountingManagement": "Accounting Management",
         "cashBook": "Cash Book",
         "directorOfficeBook": "Director Office Book",
+        "openingBalance": "Opening Balance",
         "pod": "POD",
         "distribution": "Distribution",
         "costing": "Costing & Barcode",

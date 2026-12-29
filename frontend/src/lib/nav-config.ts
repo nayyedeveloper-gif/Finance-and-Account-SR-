@@ -273,6 +273,14 @@ export const navItems: NavItem[] = [
             section: ["advance_payment", "advance_receipt"],
             i18nKey: "nav.advancePayment",
           },
+          {
+            label: "Opening Balance",
+            href: "/dashboard/fa-sr/accounting/opening-balance",
+            icon: Landmark,
+            module: "fa_sr",
+            section: "opening_balance",
+            i18nKey: "nav.openingBalance",
+          },
         ],
       },
       {

@@ -40,6 +40,10 @@ class FaSrServiceProvider extends ModuleServiceProvider
             'display' => 'Accounting Management',
             'actions' => ['view', 'create'],
         ],
+        'opening_balance' => [
+            'display' => 'Opening Balance',
+            'actions' => ['view', 'create', 'update', 'delete'],
+        ],
         'sale_advance' => [
             'display' => 'Sale Advance Voucher',
             'actions' => ['view', 'create', 'update', 'delete'],

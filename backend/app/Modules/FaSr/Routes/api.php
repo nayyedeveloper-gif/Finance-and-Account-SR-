@@ -32,6 +32,7 @@ use App\Modules\FaSr\Controllers\ItemTypeController;
 use App\Modules\FaSr\Controllers\JournalController;
 use App\Modules\FaSr\Controllers\LedgerEntryController;
 use App\Modules\FaSr\Controllers\MasterLookupController;
+use App\Modules\FaSr\Controllers\OpeningBalanceController;
 use App\Modules\FaSr\Controllers\PlatinumAdjustmentController;
 use App\Modules\FaSr\Controllers\PlatinumInventoryController;
 use App\Modules\FaSr\Controllers\PlatinumStockTransferController;
@@ -752,6 +753,17 @@ Route::middleware(['auth:sanctum', 'org.context'])->prefix('fa-sr')->group(funct
             ->middleware('permission:fa_sr.accounting_books.create');
         Route::post('/export', [LedgerEntryController::class, 'export'])
             ->middleware('permission:fa_sr.accounting_books.view');
+    });
+
+    Route::prefix('opening-balances')->group(function () {
+        Route::get('/', [OpeningBalanceController::class, 'index'])
+            ->middleware('permission:fa_sr.opening_balance.view');
+        Route::post('/', [OpeningBalanceController::class, 'store'])
+            ->middleware('permission:fa_sr.opening_balance.create');
+        Route::put('/{id}', [OpeningBalanceController::class, 'update'])
+            ->middleware('permission:fa_sr.opening_balance.update');
+        Route::delete('/{id}', [OpeningBalanceController::class, 'destroy'])
+            ->middleware('permission:fa_sr.opening_balance.delete');
     });
 
     // F&A (SR) User Management — isolated from global Auth users
