@@ -444,51 +444,31 @@ export function GoldNkTransferHistoryWorkbench() {
           </Select>
         </FilterField>
 
-        <div className="flex flex-wrap items-end justify-between gap-3 border-t border-slate-200/70 pt-3 dark:border-slate-800/70">
-          <div className="flex flex-wrap items-end gap-2">
-            <div className="flex min-w-0 flex-col gap-1.5">
-              <label
-                htmlFor="th-from"
-                className="block whitespace-nowrap text-[11px] font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-400"
-              >
-                {t("common.fromDate")}
-              </label>
-              <Input
-                id="th-from"
-                type="date"
-                className="h-9 w-[155px]"
-                value={fromDate}
-                onChange={(e) => {
-                  setDatePreset(null);
-                  setFromDate(e.target.value);
-                }}
-              />
-            </div>
-            <div className="flex min-w-0 flex-col gap-1.5">
-              <label
-                htmlFor="th-to"
-                className="block whitespace-nowrap text-[11px] font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-400"
-              >
-                {t("common.toDate")}
-              </label>
-              <Input
-                id="th-to"
-                type="date"
-                className="h-9 w-[155px]"
-                value={toDate}
-                onChange={(e) => {
-                  setDatePreset(null);
-                  setToDate(e.target.value);
-                }}
-              />
-            </div>
-            <DatePresetChips
-              datePreset={datePreset}
-              onPreset={applyDatePreset}
-              className="self-end pb-1"
-            />
-          </div>
-          <div className="flex items-center gap-3 self-center">
+        <FilterField label={t("common.fromDate")}>
+          <Input
+            id="th-from"
+            type="date"
+            value={fromDate}
+            onChange={(e) => {
+              setDatePreset(null);
+              setFromDate(e.target.value);
+            }}
+          />
+        </FilterField>
+        <FilterField label={t("common.toDate")}>
+          <Input
+            id="th-to"
+            type="date"
+            value={toDate}
+            onChange={(e) => {
+              setDatePreset(null);
+              setToDate(e.target.value);
+            }}
+          />
+        </FilterField>
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200/70 pt-3 dark:border-slate-800/70">
+          <DatePresetChips datePreset={datePreset} onPreset={applyDatePreset} />
+          <div className="flex items-center gap-3">
             <p className="whitespace-nowrap text-xs text-slate-500 dark:text-slate-400">
               {loading && !rows.length
                 ? t("faSr.searching")

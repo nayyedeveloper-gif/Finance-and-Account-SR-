@@ -50,7 +50,49 @@ const SM_SPANS: Record<number, string> = {
   2: "sm:col-span-2",
 };
 
-/** Flatten <>...</> so cloneElement never puts className on a Fragment. */
+function childNodes(node: ReactNode): ReactNode {
+  return isValidElement(node)
+    ? (node.props as { children?: ReactNode }).children
+    : undefined;
+}
+
+function nodeHasDateInput(node: ReactNode): boolean {
+  let found = false;
+  Children.forEach(node, (child) => {
+    if (found || child == null || typeof child === "boolean") return;
+    if (!isValidElement(child)) return;
+    const props = child.props as { type?: string; children?: ReactNode };
+    if (props.type === "date") {
+      found = true;
+      return;
+    }
+    if (nodeHasDateInput(props.children)) found = true;
+  });
+  return found;
+}
+
+/** True when a wrapper exists only to group labelled filter fields. */
+function containsFilterField(node: ReactNode): boolean {
+  let found = false;
+  Children.forEach(node, (child) => {
+    if (found || child == null || typeof child === "boolean") return;
+    if (!isValidElement(child)) return;
+    if (child.type === FilterField) {
+      found = true;
+      return;
+    }
+    if (child.type === Fragment || typeof child.type === "string") {
+      if (containsFilterField(childNodes(child))) found = true;
+    }
+  });
+  return found;
+}
+
+/**
+ * Flatten <>...</> so cloneElement never puts className on a Fragment.
+ * Also lift nested From/To groups into the parent grid, so each date field
+ * gets its own column instead of sharing one squeezed cell.
+ */
 function flattenFilterChildren(children: ReactNode): ReactNode[] {
   const out: ReactNode[] = [];
   Children.forEach(children, (child) => {
@@ -63,9 +105,94 @@ function flattenFilterChildren(children: ReactNode): ReactNode[] {
       );
       return;
     }
+    if (
+      isValidElement(child) &&
+      typeof child.type === "string" &&
+      containsFilterField(childNodes(child))
+    ) {
+      out.push(...flattenFilterChildren(childNodes(child)));
+      return;
+    }
     out.push(child);
   });
   return out;
+}
+
+function isDateField(child: ReactElement): boolean {
+  return (
+    child.type === FilterField &&
+    nodeHasDateInput((child.props as { children?: ReactNode }).children)
+  );
+}
+
+/** Keep From and To on the same mid-screen row instead of splitting the pair. */
+function smSpansForUnits(dateFlags: boolean[]): number[] {
+  const spans = dateFlags.map((_, index) => smSpanFor(dateFlags.length, index));
+  const firstDate = dateFlags.findIndex(Boolean);
+  const dateCount = dateFlags.filter(Boolean).length;
+  if (dateCount < 2 || firstDate < 0 || !dateFlags[firstDate + 1]) return spans;
+
+  let col = 0;
+  const starts: number[] = [];
+  for (let index = 0; index < spans.length; index += 1) {
+    const span = spans[index] >= 2 ? 2 : 1;
+    if (col > 0 && col + span > 2) col = 0;
+    starts[index] = col;
+    col = (col + span) % 2;
+  }
+
+  const secondDate = firstDate + 1;
+  const paired = starts[firstDate] === 0 && starts[secondDate] === 1;
+  if (!paired && firstDate > 0) spans[firstDate - 1] = 2;
+  spans[firstDate] = 1;
+  spans[secondDate] = 1;
+  return spans;
+}
+
+function lastRowUsed(spans: number[]): number {
+  let used = 0;
+  for (const span of spans) {
+    if (used > 0 && used + span > 12) used = 0;
+    used += span;
+    if (used > 12) used -= 12;
+  }
+  return used;
+}
+
+/**
+ * Date fields need about three columns for the full date. When the other
+ * filters already fill the row, From and To move to the next row at half width.
+ */
+function lgSpansForUnits(dateFlags: boolean[]): number[] {
+  const unitCount = dateFlags.length;
+  const dateCount = dateFlags.filter(Boolean).length;
+  if (dateCount === 0) {
+    return dateFlags.map((_, index) => lgSpanFor(unitCount, index));
+  }
+
+  const nonDateCount = unitCount - dateCount;
+  const nonDateSpans: number[] = [];
+  if (nonDateCount === 1 && dateCount === 2) {
+    nonDateSpans.push(6);
+  } else if (nonDateCount === 2 && dateCount === 2) {
+    nonDateSpans.push(3, 3);
+  } else {
+    for (let index = 0; index < nonDateCount; index += 1) {
+      nonDateSpans.push(lgSpanFor(nonDateCount, index));
+    }
+  }
+
+  const used = lastRowUsed(nonDateSpans);
+  const datesFit = nonDateCount === 0 || used + dateCount * 3 <= 12;
+  const dateSpan = datesFit ? 3 : dateCount === 1 ? 6 : Math.max(3, Math.floor(12 / dateCount));
+
+  let nonDateIndex = 0;
+  return dateFlags.map((isDate) => {
+    if (isDate) return dateSpan;
+    const span = nonDateSpans[nonDateIndex] ?? 2;
+    nonDateIndex += 1;
+    return span;
+  });
 }
 
 /** Shared filter section container: 12-col grid, fields stretch edge-to-edge. */
@@ -86,21 +213,24 @@ export function FilterBar({
     (c.type === FilterField ||
       (/lg:col-span-\d+/.test(classOf(c)) &&
         !/lg:col-span-12/.test(classOf(c))));
-  const unitCount = kids.filter(isUnit).length;
+  const units = kids.filter(isUnit);
+  const dateFlags = units.map(isDateField);
+  const smSpans = smSpansForUnits(dateFlags);
+  const lgSpans = lgSpansForUnits(dateFlags);
 
-  let unitIndex = -1;
   const mapped = kids.map((child, index) => {
     if (!isValidElement(child) || child.type === Fragment) return child;
     const cls = classOf(child).replace(COL_SPAN_RE, "");
     const key = child.key ?? `fb-${index}`;
     if (isUnit(child)) {
-      unitIndex += 1;
+      const unitIndex = kids.slice(0, index + 1).filter(isUnit).length - 1;
+      const lgSpan = lgSpans[unitIndex] ?? 2;
       return cloneElement(child as ReactElement<{ className?: string }>, {
         key,
         className: cn(
           cls,
-          SM_SPANS[smSpanFor(unitCount, unitIndex)],
-          LG_SPANS[lgSpanFor(unitCount, unitIndex)],
+          SM_SPANS[smSpans[unitIndex] ?? 1],
+          LG_SPANS[lgSpan] ?? "lg:col-span-3",
         ),
       });
     }
@@ -135,14 +265,28 @@ export function FilterField({
   children: ReactNode;
   className?: string;
 }) {
+  const dateField = nodeHasDateInput(children);
   return (
-    <div className={cn("flex min-w-0 flex-col gap-1.5", className)}>
+    <div
+      className={cn(
+        "flex flex-col gap-1.5",
+        dateField ? "min-w-[11.5rem]" : "min-w-0",
+        className,
+      )}
+    >
       {label ? (
         <label className="block whitespace-nowrap text-[11px] font-semibold uppercase tracking-wider text-slate-600 dark:text-slate-400">
           <TruncatedText>{label}</TruncatedText>
         </label>
       ) : null}
-      <div className="w-full min-w-0 [&>*]:w-full [&>*]:min-w-0 [&_input]:h-9 [&_button]:h-9">
+      <div
+        className={cn(
+          "w-full [&_input]:h-9 [&_button]:h-9",
+          dateField
+            ? "[&>*]:w-full [&_input[type=date]]:min-w-[11.5rem]"
+            : "min-w-0 [&>*]:w-full [&>*]:min-w-0",
+        )}
+      >
         {children}
       </div>
     </div>
