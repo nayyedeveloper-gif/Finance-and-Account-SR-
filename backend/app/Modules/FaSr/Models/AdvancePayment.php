@@ -32,6 +32,7 @@ class AdvancePayment extends Model
         'due_date',
         'fine_override',
         'status',
+        'is_opening',
         'cashier_name',
         'account_by',
         'approving_authority',
@@ -45,6 +46,7 @@ class AdvancePayment extends Model
         'advance_amount' => 'decimal:2',
         'receipt_amount' => 'decimal:2',
         'fine_override' => 'decimal:2',
+        'is_opening' => 'boolean',
     ];
 
     protected $appends = ['book_type', 'balance', 'overdue_days', 'fine_amount', 'effective_status'];

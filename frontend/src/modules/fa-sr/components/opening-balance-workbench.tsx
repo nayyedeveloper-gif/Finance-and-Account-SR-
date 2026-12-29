@@ -1,20 +1,15 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import {
-  useFaSrAccountingMasters,
   useFaSrBranches,
   useFaSrOpeningBalances,
   useFaSrOpeningBalanceImportExport,
   useFaSrOpeningBalanceMutations,
   type OpeningBalanceFilters,
 } from "@/modules/fa-sr/hooks";
-import type {
-  FaSrBranch,
-  FaSrLedgerBookType,
-  FaSrOpeningBalance,
-} from "@/modules/fa-sr/types";
+import type { FaSrOpeningBalance } from "@/modules/fa-sr/types";
 import {
   OpeningBalanceDrawer,
   bookLabel,
@@ -24,6 +19,11 @@ import {
 } from "@/modules/fa-sr/components/opening-balance-drawer";
 import { formatMoney } from "@/modules/fa-sr/components/sales-invoice-model";
 import { ImportExportButtons } from "@/modules/fa-sr/components/import-export-buttons";
+import {
+  OpeningTh,
+  openingBranchLabel,
+  openingInputCls,
+} from "@/modules/fa-sr/components/opening-setup-shared";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { FilterBar, FilterField } from "@/components/layout/filter-bar";
@@ -36,7 +36,6 @@ import {
   Table,
   TableBody,
   TableCell,
-  TableHead,
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
@@ -47,63 +46,126 @@ import {
   useLockedBranchFilters,
   useScopedBranchOptions,
 } from "@/modules/fa-sr/use-inventory-branch-scope";
-import { DatePresetChips } from "@/modules/fa-sr/components/date-preset-chips";
-import {
-  rangeForPreset,
-  type ReportDatePresetKey,
-} from "@/modules/fa-sr/components/report-filters";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { OpeningStockPanel } from "@/modules/fa-sr/components/opening-stock-panel";
+import { OpeningAdvancePanel } from "@/modules/fa-sr/components/opening-advance-panel";
+import { OpeningSaleAdvancePanel } from "@/modules/fa-sr/components/opening-sale-advance-panel";
 
-const inputCls =
-  "h-9 rounded-md border border-input bg-card px-3 text-sm shadow-sm dark:bg-input/30";
+type OpeningTab = "cash" | "stock" | "advance" | "sale";
 
-const branchLabel = (b: FaSrBranch) => b.mtl_shop_no?.trim() || b.name;
+type OpeningCashIo = {
+  downloadTemplate: () => void;
+  importRows: (file: File) => Promise<void>;
+  exportRows: () => void;
+};
 
-const BOOK_FILTERS = [
-  { value: "all", label: "All Books" },
-  { value: "cash_book", label: "Cash Book" },
-  { value: "director_office_book", label: "Director Office Book" },
-];
+const ADD_LABEL: Record<OpeningTab, string> = {
+  cash: "Add Opening Balance",
+  stock: "Add Stock Opening",
+  advance: "Add Advance Opening",
+  sale: "Add Sale Advance Opening",
+};
 
-function Th({
-  label,
-  right,
-  center,
-  sticky,
-  className,
-}: {
-  label: string;
-  right?: boolean;
-  center?: boolean;
-  sticky?: boolean;
-  className?: string;
-}) {
+export function OpeningBalanceWorkbench() {
+  const [tab, setTab] = useState<OpeningTab>("cash");
+  const [ioBusy, setIoBusy] = useState(false);
+  const cashIoRef = useRef<OpeningCashIo | null>(null);
+  const addHandlers = useRef<Partial<Record<OpeningTab, () => void>>>({});
+
+  const onCashIoReady = useCallback((io: OpeningCashIo) => {
+    cashIoRef.current = io;
+  }, []);
+
+  const registerAdd = useCallback((key: OpeningTab, open: () => void) => {
+    addHandlers.current[key] = open;
+  }, []);
+
+  const onTabChange = (value: string | number | null) => {
+    if (value === "cash" || value === "stock" || value === "advance" || value === "sale") {
+      setTab(value);
+    }
+  };
+
   return (
-    <TableHead
-      className={cn(
-        "whitespace-nowrap text-xs font-medium uppercase tracking-wide",
-        right && "text-right",
-        center && "text-center",
-        sticky && "sticky right-0 bg-background",
-        className,
-      )}
-    >
-      {label}
-    </TableHead>
+    <div className="space-y-4 p-6">
+      <Link
+        href="/dashboard/fa-sr/master"
+        className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground"
+      >
+        <ArrowLeft className="h-4 w-4" />
+        Back to Master Data
+      </Link>
+      <PageHeader
+        title="Opening Balance"
+        subtitle="Go-live starting balances"
+        actions={
+          <div className="flex flex-wrap items-center justify-end gap-2">
+            {tab === "cash" ? (
+              <ImportExportButtons
+                disabled={ioBusy}
+                busy={ioBusy}
+                onDownloadTemplate={() => cashIoRef.current?.downloadTemplate()}
+                onImportFile={async (file) => {
+                  await cashIoRef.current?.importRows(file);
+                }}
+                onExport={() => cashIoRef.current?.exportRows()}
+              />
+            ) : null}
+            <Button size="sm" onClick={() => addHandlers.current[tab]?.()}>
+              <Plus className="mr-1.5 h-3.5 w-3.5" />
+              {ADD_LABEL[tab]}
+            </Button>
+          </div>
+        }
+      />
+      <Tabs value={tab} onValueChange={onTabChange}>
+        <TabsList className="h-auto w-full flex-wrap justify-start">
+          <TabsTrigger value="cash">Cash</TabsTrigger>
+          <TabsTrigger value="stock">Stock</TabsTrigger>
+          <TabsTrigger value="advance">Advance Payment</TabsTrigger>
+          <TabsTrigger value="sale">Sale Advance</TabsTrigger>
+        </TabsList>
+        <TabsContent value="cash" className="pt-2">
+          <OpeningCashPanel
+            onAddReady={(open) => registerAdd("cash", open)}
+            onIoReady={onCashIoReady}
+            onIoBusy={setIoBusy}
+          />
+        </TabsContent>
+        <TabsContent value="stock" className="pt-2">
+          <OpeningStockPanel onAddReady={(open) => registerAdd("stock", open)} />
+        </TabsContent>
+        <TabsContent value="advance" className="pt-2">
+          <OpeningAdvancePanel onAddReady={(open) => registerAdd("advance", open)} />
+        </TabsContent>
+        <TabsContent value="sale" className="pt-2">
+          <OpeningSaleAdvancePanel onAddReady={(open) => registerAdd("sale", open)} />
+        </TabsContent>
+      </Tabs>
+    </div>
   );
 }
 
-export function OpeningBalanceWorkbench() {
+function OpeningCashPanel({
+  onAddReady,
+  onIoReady,
+  onIoBusy,
+}: {
+  onAddReady: (open: () => void) => void;
+  onIoReady: (io: OpeningCashIo) => void;
+  onIoBusy: (busy: boolean) => void;
+}) {
   const { lockedBranchId, isBranchLocked } = useInventoryBranchScope();
   const [filters, setFilters] = useState<OpeningBalanceFilters>({});
-  const [appliedFilters, setAppliedFilters] = useState<OpeningBalanceFilters>({});
-  const [datePreset, setDatePreset] = useState<ReportDatePresetKey | null>(null);
   const [searchText, setSearchText] = useState("");
 
   useLockedBranchFilters(setFilters);
-  const [drawerReq, setDrawerReq] = useState<OpeningBalanceDrawerRequest | null>(
-    null,
-  );
+  const [drawerReq, setDrawerReq] = useState<OpeningBalanceDrawerRequest | null>(null);
   const { confirm, confirmDialog } = useConfirm();
+
+  useEffect(() => {
+    onAddReady(() => setDrawerReq({ row: null, mode: "edit" }));
+  }, [onAddReady]);
 
   useEffect(() => {
     const t = setTimeout(
@@ -113,58 +175,46 @@ export function OpeningBalanceWorkbench() {
     return () => clearTimeout(t);
   }, [searchText]);
 
-  const dateRangeError =
-    filters.dateFrom && filters.dateTo && filters.dateTo < filters.dateFrom
-      ? "To date cannot be earlier than From date."
-      : null;
-
-  useEffect(() => {
-    if (dateRangeError) return;
-    setAppliedFilters(filters);
-  }, [filters, dateRangeError]);
-
-  const { data, loading, refetch } = useFaSrOpeningBalances(appliedFilters);
+  const { data, loading, refetch } = useFaSrOpeningBalances(filters);
   const { data: branches } = useFaSrBranches();
-  const { data: coaRows } = useFaSrAccountingMasters("chart-of-accounts");
   const { deleteEntry } = useFaSrOpeningBalanceMutations();
   const { downloadTemplate, exportRows, importRows, busy: ioBusy } =
     useFaSrOpeningBalanceImportExport();
+
+  useEffect(() => {
+    onIoBusy(ioBusy);
+  }, [ioBusy, onIoBusy]);
+
+  useEffect(() => {
+    onIoReady({
+      downloadTemplate: () => {
+        void downloadTemplate();
+      },
+      importRows: async (file) => {
+        const result = await importRows(file);
+        if (result) await refetch();
+      },
+      exportRows: () => {
+        void exportRows(filters);
+      },
+    });
+  }, [downloadTemplate, exportRows, filters, importRows, onIoReady, refetch]);
 
   const branchOptions = useScopedBranchOptions(
     useMemo(
       () =>
         (branches ?? []).map((b) => ({
           value: b.id,
-          label: branchLabel(b),
+          label: openingBranchLabel(b),
           searchKeywords: `${b.name} ${b.code ?? ""}`,
         })),
       [branches],
     ),
   );
 
-  const coaOptions = useMemo(
-    () =>
-      (coaRows ?? [])
-        .filter((r) => r.account_id)
-        .map((r) => ({
-          value: r.account_id!,
-          label: `${r.account_id} — ${r.account_name ?? ""}`,
-          searchKeywords: `${r.account_id} ${r.account_name ?? ""}`,
-        })),
-    [coaRows],
-  );
-
   const rows = data?.rows ?? [];
   const summary = data?.summary;
-
-  const hasFilters = !!(
-    searchText ||
-    filters.branchId ||
-    (filters.bookType && filters.bookType !== "all") ||
-    filters.coaId ||
-    filters.dateFrom ||
-    filters.dateTo
-  );
+  const hasFilters = !!(searchText || filters.branchId);
 
   const onDelete = async (r: FaSrOpeningBalance) => {
     if (
@@ -186,54 +236,17 @@ export function OpeningBalanceWorkbench() {
   const COLS = 8;
 
   return (
-    <div className="space-y-4 p-6">
-      <Link
-        href="/dashboard/fa-sr/master"
-        className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground"
-      >
-        <ArrowLeft className="h-4 w-4" />
-        Back to Master Data
-      </Link>
-      <PageHeader
-        title="Opening Balance"
-        subtitle="Go-live starting balances for Cash Book and Director Office Book. Rows here become the books' Opening Balance automatically."
-        actions={
-          <div className="flex flex-wrap items-center justify-end gap-2">
-            <ImportExportButtons
-              disabled={ioBusy}
-              busy={ioBusy}
-              onDownloadTemplate={downloadTemplate}
-              onImportFile={async (file) => {
-                const result = await importRows(file);
-                if (!result) return false;
-                await refetch();
-              }}
-              onExport={() => {
-                if (dateRangeError) return;
-                return exportRows(appliedFilters);
-              }}
-            />
-            <Button
-              size="sm"
-              onClick={() => setDrawerReq({ row: null, mode: "edit" })}
-            >
-              <Plus className="mr-1.5 h-3.5 w-3.5" />
-              Add Opening Balance
-            </Button>
-          </div>
-        }
-      />
-
+    <div className="space-y-4">
       <FilterBar>
-        <FilterField label="Search" className="lg:col-span-3">
+        <FilterField label="Search">
           <Input
-            className={inputCls}
+            className={openingInputCls}
             placeholder="Account / Remark"
             value={searchText}
             onChange={(e) => setSearchText(e.target.value)}
           />
         </FilterField>
-        <FilterField label="Branch" className="lg:col-span-2">
+        <FilterField label="Branch">
           <SearchableSelect
             value={filters.branchId ?? ""}
             onChange={(v) => setFilters((d) => ({ ...d, branchId: v || undefined }))}
@@ -243,66 +256,6 @@ export function OpeningBalanceWorkbench() {
             disabled={isBranchLocked}
           />
         </FilterField>
-        <FilterField label="Book" className="lg:col-span-2">
-          <SearchableSelect
-            value={filters.bookType ?? "all"}
-            onChange={(v) =>
-              setFilters((d) => ({
-                ...d,
-                bookType: v === "all" ? undefined : (v as FaSrLedgerBookType),
-              }))
-            }
-            options={BOOK_FILTERS}
-          />
-        </FilterField>
-        <FilterField label="COA" className="lg:col-span-2">
-          <SearchableSelect
-            value={filters.coaId ?? ""}
-            onChange={(v) => setFilters((d) => ({ ...d, coaId: v || undefined }))}
-            options={[{ value: "", label: "All" }, ...coaOptions]}
-            placeholder="All"
-            searchThreshold={6}
-          />
-        </FilterField>
-        <div className="grid grid-cols-2 items-end gap-3 sm:grid-cols-4 lg:col-span-3">
-          <FilterField label="From">
-            <Input
-              type="date"
-              className={cn(inputCls, "min-w-[130px]", dateRangeError && "border-rose-500")}
-              value={filters.dateFrom ?? ""}
-              max={filters.dateTo || undefined}
-              onChange={(e) => {
-                setDatePreset(null);
-                setFilters((d) => ({ ...d, dateFrom: e.target.value || undefined }));
-              }}
-            />
-          </FilterField>
-          <FilterField label="To">
-            <Input
-              type="date"
-              className={cn(inputCls, "min-w-[130px]", dateRangeError && "border-rose-500")}
-              value={filters.dateTo ?? ""}
-              min={filters.dateFrom || undefined}
-              onChange={(e) => {
-                setDatePreset(null);
-                setFilters((d) => ({ ...d, dateTo: e.target.value || undefined }));
-              }}
-            />
-          </FilterField>
-        </div>
-        {dateRangeError ? (
-          <p className="text-sm text-rose-500 lg:col-span-12">{dateRangeError}</p>
-        ) : null}
-        <div className="lg:col-span-12">
-          <DatePresetChips
-            datePreset={datePreset}
-            onPreset={(key) => {
-              const range = rangeForPreset(key);
-              setDatePreset(key);
-              setFilters((d) => ({ ...d, dateFrom: range.from, dateTo: range.to }));
-            }}
-          />
-        </div>
         {hasFilters ? (
           <div className="flex justify-end">
             <Button
@@ -311,7 +264,6 @@ export function OpeningBalanceWorkbench() {
               className="h-9 shrink-0"
               onClick={() => {
                 setSearchText("");
-                setDatePreset(null);
                 setFilters(lockedBranchId ? { branchId: lockedBranchId } : {});
               }}
             >
@@ -323,19 +275,6 @@ export function OpeningBalanceWorkbench() {
       </FilterBar>
 
       <KpiGrid columns={4}>
-        <KpiCard label="ENTRIES" value={String(data?.count ?? 0)} />
-        <KpiCard
-          label="TOTAL RECEIPT"
-          value={formatMoney(summary?.total_receipt ?? 0)}
-          unit="Ks"
-          tone="emerald"
-        />
-        <KpiCard
-          label="TOTAL PAYMENT"
-          value={formatMoney(summary?.total_payment ?? 0)}
-          unit="Ks"
-          tone="rose"
-        />
         <KpiCard
           label="NET OPENING"
           value={formatMoney(summary?.net ?? 0)}
@@ -348,14 +287,14 @@ export function OpeningBalanceWorkbench() {
         <Table>
           <TableHeader>
             <TableRow className="hover:bg-transparent">
-              <Th label="Book Type" />
-              <Th label="Account Name" />
-              <Th label="Side" />
-              <Th label="Opening Date" />
-              <Th label="Opening Amount" right />
-              <Th label="Remarks" />
-              <Th label="Branch" />
-              <Th label="Actions" center sticky />
+              <OpeningTh label="Book Type" />
+              <OpeningTh label="Account Name" />
+              <OpeningTh label="Side" />
+              <OpeningTh label="Opening Date" />
+              <OpeningTh label="Opening Amount" right />
+              <OpeningTh label="Remarks" />
+              <OpeningTh label="Branch" />
+              <OpeningTh label="Actions" center sticky />
             </TableRow>
           </TableHeader>
           <TableBody>

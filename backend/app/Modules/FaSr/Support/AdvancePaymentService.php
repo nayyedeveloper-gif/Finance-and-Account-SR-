@@ -62,6 +62,11 @@ class AdvancePaymentService
             ->where('source_id', $advance->id)
             ->forceDelete();
 
+        // Go-live outstanding advances were paid before opening cash was counted.
+        if ($advance->is_opening) {
+            return;
+        }
+
         foreach ($advance->lines as $line) {
             $amount = round((float) $line->amount, 2);
             if ($amount <= 0) {

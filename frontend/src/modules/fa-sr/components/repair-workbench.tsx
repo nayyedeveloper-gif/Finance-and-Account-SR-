@@ -372,11 +372,12 @@ function RepairEditor({
       label: item.item_code,
       searchKeywords: [item.item_code, item.item_name, item.item_group, item.item_category].filter(Boolean).join(" "),
     }));
-    if (selected && !options.some((option) => option.value === selected)) {
+    // Keep the saved code visible while editing a register whose item has since left stock.
+    if (row && selected && !options.some((option) => option.value === selected)) {
       options.unshift({ value: selected, label: selected, searchKeywords: selected });
     }
     return options;
-  }, [form.item_code, itemCodes]);
+  }, [form.item_code, itemCodes, row]);
 
   useEffect(() => {
     if (mode !== "register" || row) return;
@@ -422,25 +423,27 @@ function RepairEditor({
       return;
     }
     const found = await lookupFaSrRepairItem(form.jewellery_type, code, branchId);
-    if (!found) {
-      toast.error("Item code not found");
+    if (!found.item) {
+      toast.error(found.message || "Item code is not in stock");
+      clearShopItem();
       return;
     }
+    const item = found.item;
     setForm((prev) => ({
       ...prev,
-      ...found,
-      item_code: found.item_code,
-      diamond_qty: round2(found.diamond_qty),
-      gem_qty: round2(found.gem_qty),
-      diamond_carat: round2(found.diamond_carat),
-      gem_carat: round2(found.gem_carat),
-      total_gram: found.total_gram ?? null,
-      ready_to_sale_price: round2(found.ready_to_sale_price),
-      ready_to_sale_gram: found.ready_to_sale_gram ?? null,
-      kyat: found.kyat ?? null,
-      pe: found.pe ?? null,
-      ywe: found.ywe ?? null,
-      gram: found.gram ?? null,
+      ...item,
+      item_code: item.item_code,
+      diamond_qty: round2(item.diamond_qty),
+      gem_qty: round2(item.gem_qty),
+      diamond_carat: round2(item.diamond_carat),
+      gem_carat: round2(item.gem_carat),
+      total_gram: item.total_gram ?? null,
+      ready_to_sale_price: round2(item.ready_to_sale_price),
+      ready_to_sale_gram: item.ready_to_sale_gram ?? null,
+      kyat: item.kyat ?? null,
+      pe: item.pe ?? null,
+      ywe: item.ywe ?? null,
+      gram: item.gram ?? null,
     }));
   };
 
@@ -448,6 +451,15 @@ function RepairEditor({
     if (!form.branch_id) {
       toast.error("Select a branch");
       return;
+    }
+    if (form.repair_type === "shop") {
+      const code = form.item_code?.trim() ?? "";
+      const inStock = (itemCodes ?? []).some((item) => item.item_code === code);
+      const unchanged = !!row && row.item_code === code;
+      if (!code || (!inStock && !unchanged)) {
+        toast.error("Select an item code that is in stock");
+        return;
+      }
     }
     const payload = {
       ...form,
@@ -519,8 +531,8 @@ function RepairEditor({
             </h2>
             <p className="mt-1 text-sm text-muted-foreground">
               {mode === "finished"
-                ? "Choose the SR voucher from the repair register. The repair number fills in automatically."
-                : "Shop repairs pick an item code from branch stock. Customer repairs are entered by hand."}
+                ? "Choose the SR voucher from the repair register. Saving the finished weight updates the related stock item."
+                : "Shop repairs pick an item code that is in stock at the branch. Customer repairs are entered by hand."}
             </p>
           </div>
           <Button type="button" variant="ghost" size="icon" className="h-8 w-8" onClick={requestClose}>
@@ -577,7 +589,7 @@ function RepairEditor({
                   <SearchableSelect
                     value={form.item_code ?? ""}
                     disabled={!form.branch_id}
-                    placeholder={form.branch_id ? "Select item code…" : "Select branch first"}
+                    placeholder={form.branch_id ? "Select in-stock item code…" : "Select branch first"}
                     searchPlaceholder="Search item code / name…"
                     options={itemCodeOptions}
                     triggerClassName="h-9"

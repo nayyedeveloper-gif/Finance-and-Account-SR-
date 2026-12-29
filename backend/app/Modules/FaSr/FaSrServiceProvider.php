@@ -28,6 +28,10 @@ class FaSrServiceProvider extends ModuleServiceProvider
             'display' => 'Gold Stock',
             'actions' => ['view', 'create', 'update', 'delete'],
         ],
+        'accessories_stock' => [
+            'display' => 'Accessories Stock',
+            'actions' => ['view', 'create', 'update', 'delete'],
+        ],
         'sales_invoices' => [
             'display' => 'Sales Invoices',
             'actions' => ['view', 'create', 'update', 'delete'],

@@ -77,6 +77,10 @@ import type {
   FaSrRepair,
   FaSrRepairFinishedPayload,
   FaSrRepairInput,
+  FaSrAccessoryBalanceRow,
+  FaSrAccessoryDocument,
+  FaSrAccessoryDocumentInput,
+  FaSrAccessoryItem,
   FaSrRepairItemCode,
   FaSrRepairLookup,
   FaSrJewelleryType,
@@ -91,6 +95,15 @@ import type {
   FaSrOpeningBalance,
   FaSrOpeningBalanceInput,
   FaSrOpeningBalanceList,
+  FaSrOpeningStockList,
+  FaSrOpeningStockInput,
+  FaSrOpeningStockRow,
+  FaSrOpeningAdvance,
+  FaSrOpeningAdvanceInput,
+  FaSrOpeningAdvanceList,
+  FaSrOpeningSaleAdvance,
+  FaSrOpeningSaleAdvanceInput,
+  FaSrOpeningSaleAdvanceList,
   FaSrInvoiceMetal,
   FaSrSaleItemLookup,
   FaSrSalesInvoice,
@@ -1807,6 +1820,74 @@ export function useFaSrOpeningBalanceImportExport() {
   };
 }
 
+export function useFaSrOpeningStock(filters: {
+  metal: string;
+  search?: string;
+  branchId?: string;
+}) {
+  const qs = new URLSearchParams();
+  qs.set("metal", filters.metal);
+  if (filters.search) qs.set("search", filters.search);
+  if (filters.branchId) qs.set("branch_id", filters.branchId);
+  return useApi<FaSrOpeningStockList>(`/fa-sr/opening-balances/stock?${qs.toString()}`);
+}
+
+export function useFaSrOpeningStockMutations() {
+  const { mutate, loading } = useApiMutation();
+  const createRow = (input: FaSrOpeningStockInput) =>
+    mutate<FaSrOpeningStockRow>("/fa-sr/opening-balances/stock", "POST", input, "Stock opening saved");
+  const updateRow = (id: string, input: FaSrOpeningStockInput) =>
+    mutate<FaSrOpeningStockRow>(`/fa-sr/opening-balances/stock/${id}`, "PUT", input, "Stock opening updated");
+  const deleteRow = (id: string, metal: string, branchId?: string) => {
+    const qs = new URLSearchParams({ metal });
+    if (branchId) qs.set("branch_id", branchId);
+    return mutate(`/fa-sr/opening-balances/stock/${id}?${qs.toString()}`, "DELETE", undefined, "Stock opening removed");
+  };
+  return { createRow, updateRow, deleteRow, loading };
+}
+
+export function useFaSrOpeningAdvances(filters: { search?: string; branchId?: string } = {}) {
+  const qs = new URLSearchParams();
+  if (filters.search) qs.set("search", filters.search);
+  if (filters.branchId) qs.set("branch_id", filters.branchId);
+  const query = qs.toString();
+  return useApi<FaSrOpeningAdvanceList>(
+    `/fa-sr/opening-balances/advance-payments${query ? `?${query}` : ""}`,
+  );
+}
+
+export function useFaSrOpeningAdvanceMutations() {
+  const { mutate, loading } = useApiMutation();
+  const createRow = (input: FaSrOpeningAdvanceInput) =>
+    mutate<FaSrOpeningAdvance>("/fa-sr/opening-balances/advance-payments", "POST", input, "Opening advance saved");
+  const updateRow = (id: string, input: FaSrOpeningAdvanceInput) =>
+    mutate<FaSrOpeningAdvance>(`/fa-sr/opening-balances/advance-payments/${id}`, "PUT", input, "Opening advance updated");
+  const deleteRow = (id: string) =>
+    mutate(`/fa-sr/opening-balances/advance-payments/${id}`, "DELETE", undefined, "Opening advance deleted");
+  return { createRow, updateRow, deleteRow, loading };
+}
+
+export function useFaSrOpeningSaleAdvances(filters: { search?: string; branchId?: string } = {}) {
+  const qs = new URLSearchParams();
+  if (filters.search) qs.set("search", filters.search);
+  if (filters.branchId) qs.set("branch_id", filters.branchId);
+  const query = qs.toString();
+  return useApi<FaSrOpeningSaleAdvanceList>(
+    `/fa-sr/opening-balances/sale-advances${query ? `?${query}` : ""}`,
+  );
+}
+
+export function useFaSrOpeningSaleAdvanceMutations() {
+  const { mutate, loading } = useApiMutation();
+  const createRow = (input: FaSrOpeningSaleAdvanceInput) =>
+    mutate<FaSrOpeningSaleAdvance>("/fa-sr/opening-balances/sale-advances", "POST", input, "Opening sale advance saved");
+  const updateRow = (id: string, input: FaSrOpeningSaleAdvanceInput) =>
+    mutate<FaSrOpeningSaleAdvance>(`/fa-sr/opening-balances/sale-advances/${id}`, "PUT", input, "Opening sale advance updated");
+  const deleteRow = (id: string) =>
+    mutate(`/fa-sr/opening-balances/sale-advances/${id}`, "DELETE", undefined, "Opening sale advance deleted");
+  return { createRow, updateRow, deleteRow, loading };
+}
+
 /* ---------- Sale Advance Voucher ---------- */
 
 export interface SaleAdvanceFilters {
@@ -2693,16 +2774,16 @@ export async function lookupFaSrRepairItem(
   jewelleryType: string,
   itemCode: string,
   branchId?: string,
-): Promise<FaSrRepairLookup | null> {
+): Promise<{ item: FaSrRepairLookup | null; message: string | null }> {
   const code = itemCode.trim();
-  if (!code) return null;
+  if (!code) return { item: null, message: null };
   const qs = new URLSearchParams({ jewellery_type: jewelleryType, item_code: code });
   if (branchId) qs.set("branch_id", branchId);
   try {
     const res = await api.get<FaSrRepairLookup | null>(`/fa-sr/repairs/lookup?${qs.toString()}`);
-    return res.data ?? null;
+    return { item: res.data ?? null, message: res.message ?? null };
   } catch {
-    return null;
+    return { item: null, message: "Item code is not in stock" };
   }
 }
 
@@ -2720,6 +2801,100 @@ export async function previewFaSrRepairNo(
   try {
     const res = await api.get<{ repair_no: string }>(`/fa-sr/repairs/next-no?${qs.toString()}`);
     return res.data?.repair_no ?? null;
+  } catch {
+    return null;
+  }
+}
+
+export interface AccessoryStockFilters {
+  search?: string;
+  branchId?: string;
+  dateFrom?: string;
+  dateTo?: string;
+}
+
+export function useFaSrAccessoryBalance(filters: AccessoryStockFilters = {}) {
+  const qs = new URLSearchParams();
+  if (filters.search) qs.set("search", filters.search);
+  if (filters.branchId) qs.set("branch_id", filters.branchId);
+  if (filters.dateFrom) qs.set("date_from", filters.dateFrom);
+  if (filters.dateTo) qs.set("date_to", filters.dateTo);
+  const query = qs.toString();
+  return useApi<FaSrAccessoryBalanceRow[]>(`/fa-sr/accessory-stock${query ? `?${query}` : ""}`);
+}
+
+export function useFaSrAccessoryItems(params: { branchId?: string; inStock?: boolean } = {}) {
+  const qs = new URLSearchParams();
+  if (params.branchId) qs.set("branch_id", params.branchId);
+  if (params.inStock) qs.set("in_stock", "1");
+  const query = qs.toString();
+  return useApi<FaSrAccessoryItem[]>(`/fa-sr/accessory-items${query ? `?${query}` : ""}`);
+}
+
+export function useFaSrAccessoryDocuments(
+  filters: AccessoryStockFilters & { docType?: string } = {},
+) {
+  const qs = new URLSearchParams();
+  if (filters.docType) qs.set("doc_type", filters.docType);
+  if (filters.search) qs.set("search", filters.search);
+  if (filters.branchId) qs.set("branch_id", filters.branchId);
+  if (filters.dateFrom) qs.set("date_from", filters.dateFrom);
+  if (filters.dateTo) qs.set("date_to", filters.dateTo);
+  const query = qs.toString();
+  return useApi<FaSrAccessoryDocument[]>(`/fa-sr/accessory-documents${query ? `?${query}` : ""}`);
+}
+
+export function useFaSrAccessoryTransfers(filters: AccessoryStockFilters = {}) {
+  const qs = new URLSearchParams();
+  if (filters.search) qs.set("search", filters.search);
+  if (filters.branchId) qs.set("branch_id", filters.branchId);
+  if (filters.dateFrom) qs.set("date_from", filters.dateFrom);
+  if (filters.dateTo) qs.set("date_to", filters.dateTo);
+  const query = qs.toString();
+  return useApi<FaSrAccessoryDocument[]>(`/fa-sr/accessory-stock/transfers${query ? `?${query}` : ""}`);
+}
+
+export function useFaSrAccessoryStockFileIo() {
+  return useMasterFileIo("/fa-sr/accessory-stock", "accessories-stock");
+}
+
+export function useFaSrAccessoryMutations() {
+  const { mutate, loading } = useApiMutation();
+
+  const saveOpening = (input: {
+    item_code: string;
+    branch_id: string;
+    opening_balance: number;
+    price?: number | null;
+    opening_date?: string | null;
+  }) => mutate("/fa-sr/accessory-stock/opening", "POST", input, "Opening quantity saved");
+
+  const createDocument = (input: FaSrAccessoryDocumentInput) =>
+    mutate<FaSrAccessoryDocument>("/fa-sr/accessory-documents", "POST", input, "Document saved");
+
+  const updateDocument = (id: string, input: FaSrAccessoryDocumentInput) =>
+    mutate<FaSrAccessoryDocument>(`/fa-sr/accessory-documents/${id}`, "PUT", input, "Document updated");
+
+  const deleteDocument = (id: string) =>
+    mutate(`/fa-sr/accessory-documents/${id}`, "DELETE", undefined, "Document deleted");
+
+  const createTransfer = (input: {
+    doc_date: string;
+    from_branch_id: string;
+    to_branch_id: string;
+    remarks?: string | null;
+    lines: Array<{ item_code: string; quantity: number; unit_price?: number | null }>;
+  }) => mutate<FaSrAccessoryDocument>("/fa-sr/accessory-stock/transfer", "POST", input, "Transfer saved");
+
+  return { saveOpening, createDocument, updateDocument, deleteDocument, createTransfer, loading };
+}
+
+export async function fetchAccessoryDocNo(docType: string, docDate: string): Promise<string | null> {
+  if (!docType || !docDate) return null;
+  try {
+    const qs = new URLSearchParams({ doc_type: docType, doc_date: docDate });
+    const res = await api.get<{ doc_no: string }>(`/fa-sr/accessory-documents/next-no?${qs.toString()}`);
+    return res.data?.doc_no ?? null;
   } catch {
     return null;
   }

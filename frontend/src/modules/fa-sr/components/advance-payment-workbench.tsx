@@ -375,6 +375,11 @@ export function AdvancePaymentWorkbench() {
                     >
                       {r.advance_vr}
                     </button>
+                    {r.is_opening ? (
+                      <span className="ml-1.5 rounded-full bg-amber-500/10 px-1.5 py-px text-[10px] font-semibold text-amber-700 dark:text-amber-400">
+                        Opening
+                      </span>
+                    ) : null}
                   </TableCell>
                   <TableCell className="max-w-[160px]">
                     <TruncatedText className="text-sm">{r.name ?? "—"}</TruncatedText>

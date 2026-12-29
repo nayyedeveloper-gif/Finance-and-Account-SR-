@@ -573,6 +573,11 @@ export function SaleAdvanceWorkbench() {
                       >
                         {v.voucher_no}
                       </button>
+                      {v.is_opening ? (
+                        <span className="rounded-full bg-amber-500/10 px-1.5 py-px text-[10px] font-semibold text-amber-700 dark:text-amber-400">
+                          Opening
+                        </span>
+                      ) : null}
                       {expandable(v) ? (
                         <span className="rounded-full bg-rose-500/10 px-1.5 py-px text-[10px] font-semibold text-rose-600 dark:text-rose-400">
                           {v.refund_vouchers!.length}{" "}

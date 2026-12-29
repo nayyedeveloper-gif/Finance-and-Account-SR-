@@ -142,6 +142,11 @@ class SalesInvoice extends Model
         return $this->hasMany(SalesInvoicePayment::class, 'invoice_id')->orderBy('sort_order');
     }
 
+    public function accessoryLines(): HasMany
+    {
+        return $this->hasMany(AccessoryInvoiceLine::class, 'sales_invoice_id')->orderBy('sort_order');
+    }
+
     public function branch(): BelongsTo
     {
         return $this->belongsTo(\App\Modules\Core\Models\Branch::class, 'branch_id');

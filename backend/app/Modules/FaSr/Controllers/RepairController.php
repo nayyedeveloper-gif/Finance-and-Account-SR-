@@ -13,10 +13,12 @@ use App\Modules\FaSr\Models\PlatinumAdjustment;
 use App\Modules\FaSr\Models\PlatinumInventory;
 use App\Modules\FaSr\Models\Repair;
 use App\Modules\FaSr\Support\GoldWeight;
+use App\Modules\FaSr\Support\RepairStockSync;
 use App\Modules\FaSr\Support\StaffStockBranch;
 use App\Support\OrganizationContext;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
@@ -30,7 +32,10 @@ class RepairController extends Controller
         'gold' => 'GRPRS',
     ];
 
-    public function __construct(private OrganizationContext $context) {}
+    public function __construct(
+        private OrganizationContext $context,
+        private RepairStockSync $stockSync,
+    ) {}
 
     public function index(Request $request)
     {
@@ -100,23 +105,22 @@ class RepairController extends Controller
             $branchId = $locked;
         }
 
-        $query = match ($type) {
-            'platinum' => PlatinumInventory::query(),
-            'gold' => GoldInventory::query(),
-            default => DiamondInventory::query(),
-        };
-        $query->where('organization_id', $this->context->organizationId())
+        if ($branchId === '') {
+            return response()->json(['success' => true, 'data' => []]);
+        }
+
+        $orgId = $this->context->organizationId();
+        $query = $this->inventoryQuery($type)
+            ->where('organization_id', $orgId)
             ->whereNotNull('item_code')
             ->where('item_code', '!=', '');
-        if ($branchId !== '') {
-            $query->where(function ($q) use ($branchId) {
-                $q->where('stock_branch_id', $branchId)->orWhere('branch_id', $branchId);
-            });
-        }
+        StaffStockBranch::scopeInventoryQuery($query, $branchId, $orgId);
 
         $data = $query
             ->orderBy('item_code')
-            ->get(['item_code', 'item_name', 'item_group', 'item_category'])
+            ->orderByDesc('created_at')
+            ->get(['item_code', 'item_name', 'item_group', 'item_category', 'opening_qty', 'purchase_qty', 'out_qty'])
+            ->filter(fn ($row) => $this->inStock($row))
             ->unique(fn ($row) => trim((string) $row->item_code))
             ->values()
             ->map(fn ($row) => [
@@ -151,11 +155,11 @@ class RepairController extends Controller
 
         $stock = $this->stockRow($type, $orgId, $code, $branchId);
         $stock = $this->withCurrentStock($type, $orgId, $code, $stock);
-        if (! $stock && ! $master) {
+        if (! $stock) {
             return response()->json([
                 'success' => true,
                 'data' => null,
-                'message' => 'Item code not found',
+                'message' => $master ? 'Item code is not in stock' : 'Item code not found',
             ]);
         }
 
@@ -168,6 +172,7 @@ class RepairController extends Controller
     public function store(Request $request)
     {
         $data = $this->validatedRegister($request);
+        $data = $this->bindShopStock($data);
         $branch = $this->branchFor($request, $data['branch_id']);
         $data['organization_id'] = $this->context->organizationId();
         $data['status'] = 'registered';
@@ -194,6 +199,7 @@ class RepairController extends Controller
         }
 
         $data = $this->validatedRegister($request, $row);
+        $data = $this->bindShopStock($data, $row);
         unset($data['jewellery_type'], $data['branch_id']);
         $data = $this->normalizeWeights($data + ['jewellery_type' => $row->jewellery_type]);
         unset($data['jewellery_type']);
@@ -217,12 +223,15 @@ class RepairController extends Controller
         ]);
 
         $payload = $this->normalizeFinished($row->jewellery_type, $data['finished_payload']);
-        $row->update([
-            'status' => 'finished',
-            'finished_date' => $data['finished_date'],
-            'finished_payload' => $payload,
-            'total_charges' => $payload['total_charges'],
-        ]);
+        DB::transaction(function () use ($row, $data, $payload) {
+            $row->update([
+                'status' => 'finished',
+                'finished_date' => $data['finished_date'],
+                'finished_payload' => $payload,
+                'total_charges' => $payload['total_charges'],
+            ]);
+            $this->stockSync->apply($row->fresh());
+        });
 
         return response()->json([
             'success' => true,
@@ -234,7 +243,10 @@ class RepairController extends Controller
     {
         $row = $this->orgQuery()->findOrFail($id);
         $this->assertBranch($request, $row);
-        $row->delete();
+        DB::transaction(function () use ($row) {
+            $this->stockSync->revert($row);
+            $row->delete();
+        });
 
         return response()->json(['success' => true, 'data' => null]);
     }
@@ -389,21 +401,73 @@ class RepairController extends Controller
         return (int) $m[0];
     }
 
-    private function stockRow(string $type, string $orgId, string $code, string $branchId)
+    private function inventoryQuery(string $type)
     {
-        $query = match ($type) {
+        return match ($type) {
             'platinum' => PlatinumInventory::query(),
             'gold' => GoldInventory::query(),
             default => DiamondInventory::query(),
         };
-        $query->where('organization_id', $orgId)->where('item_code', $code);
+    }
+
+    /** In Stock on Stock Inventory: closing qty is present and above zero. */
+    private function inStock(DiamondInventory|GoldInventory|PlatinumInventory $row): bool
+    {
+        return $row->closing_qty !== null && (float) $row->closing_qty > 0;
+    }
+
+    private function stockRow(string $type, string $orgId, string $code, string $branchId)
+    {
+        $query = $this->inventoryQuery($type)
+            ->where('organization_id', $orgId)
+            ->where('item_code', $code);
         if ($branchId !== '') {
-            $query->where(function ($q) use ($branchId) {
-                $q->where('stock_branch_id', $branchId)->orWhere('branch_id', $branchId);
-            });
+            StaffStockBranch::scopeInventoryQuery($query, $branchId, $orgId);
         }
 
-        return $query->orderByDesc('created_at')->first();
+        return $query->orderByDesc('created_at')->get()->first(fn ($row) => $this->inStock($row));
+    }
+
+    /**
+     * Shop repairs may only use an item that is currently in stock at the repair branch.
+     * An existing register keeps its own item when that item has since left stock.
+     *
+     * @param  array<string, mixed>  $data
+     * @return array<string, mixed>
+     */
+    private function bindShopStock(array $data, ?Repair $existing = null): array
+    {
+        $repairType = $data['repair_type'] ?? $existing?->repair_type;
+        if ($repairType !== 'shop') {
+            return $data;
+        }
+
+        $type = (string) ($data['jewellery_type'] ?? $existing?->jewellery_type);
+        $code = trim((string) ($data['item_code'] ?? $existing?->item_code));
+        $branchId = (string) ($data['branch_id'] ?? $existing?->branch_id);
+        $sameItem = $existing
+            && $existing->repair_type === 'shop'
+            && trim((string) $existing->item_code) === $code
+            && (string) $existing->branch_id === $branchId;
+
+        if ($sameItem) {
+            $data['inventory_id'] = $existing->inventory_id;
+            $data['item_code'] = $existing->item_code;
+
+            return $data;
+        }
+
+        $stock = $this->stockRow($type, (string) $this->context->organizationId(), $code, $branchId);
+        if (! $stock) {
+            throw ValidationException::withMessages([
+                'item_code' => ['Select an item code that is in stock.'],
+            ]);
+        }
+
+        $data['inventory_id'] = $stock->id;
+        $data['item_code'] = trim((string) $stock->item_code);
+
+        return $data;
     }
 
     private function withCurrentStock(string $type, string $orgId, string $code, $stock)

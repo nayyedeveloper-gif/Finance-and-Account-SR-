@@ -88,6 +88,7 @@ class SaleAdvanceVoucher extends Model
         'refund_amount',
         'balance_amount',
         'status',
+        'is_opening',
         'use_date',
         'invoice_no',
         'cashier_by',
@@ -105,6 +106,7 @@ class SaleAdvanceVoucher extends Model
         'used_amount' => 'float',
         'refund_amount' => 'float',
         'balance_amount' => 'float',
+        'is_opening' => 'boolean',
     ];
 
     /** COA 2003 → Cash Book, 2037 → Director Office Book. */

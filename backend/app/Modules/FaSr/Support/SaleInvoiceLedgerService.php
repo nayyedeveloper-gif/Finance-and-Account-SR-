@@ -115,7 +115,7 @@ class SaleInvoiceLedgerService
             ]);
         }
 
-        [$saleCoaId, $saleCoaName] = StockTypes::saleCoa((string) $invoice->metal_type);
+        [$saleCoaId, $saleCoaName] = StockTypes::saleCoaFor((string) $invoice->metal_type);
         LedgerEntry::create($base + [
             'book_type' => $bookTarget,
             'coa_id' => $saleCoaId,

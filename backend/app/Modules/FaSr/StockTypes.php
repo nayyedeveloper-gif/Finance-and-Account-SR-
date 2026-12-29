@@ -23,7 +23,7 @@ final class StockTypes
             ['key' => 'gold_shan_shan', 'label' => 'Gold (Shan Shan) Stock', 'available' => true],
             ['key' => 'platinum', 'label' => 'Platinum Stock', 'available' => true],
             ['key' => 'ac', 'label' => 'AC Stock', 'available' => true],
-            ['key' => 'accessories', 'label' => 'Accessories & Promotion Gift Stock', 'available' => false],
+            ['key' => 'accessories', 'label' => 'Accessories & Promotion Gift Stock', 'available' => true],
         ];
     }
 
@@ -219,10 +219,29 @@ final class StockTypes
         return self::requireJewellery($metal)['adjustment_model'];
     }
 
+    public static function isAccessories(?string $metal): bool
+    {
+        return self::normalizeMetalKey($metal) === 'accessories';
+    }
+
     /** @return array{0: string, 1: string} [coa_id, coa_name] */
     public static function saleCoa(string $metal): array
     {
         return self::requireJewellery($metal)['sale_coa'];
+    }
+
+    /**
+     * Sale revenue COA for a sales invoice, including accessory invoices.
+     *
+     * @return array{0: string, 1: string} [coa_id, coa_name]
+     */
+    public static function saleCoaFor(?string $metal): array
+    {
+        if (self::isAccessories($metal)) {
+            return ['4000', 'Sale - Store'];
+        }
+
+        return self::saleCoa((string) $metal);
     }
 
     /** @return 'amount'|'gram' */

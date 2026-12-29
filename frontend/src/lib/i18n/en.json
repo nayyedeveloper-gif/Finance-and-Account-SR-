@@ -268,7 +268,7 @@
         "jobImportNoValidRows": "No valid rows found. Required: job_set, name.",
         "bankAccountsTitle": "Bank Accounts",
         "bankAccountsDesc": "Manage bank codes, account holders, and account numbers",
-        "openingBalanceMasterDesc": "Set Cash Book and Director Office Book go-live balances",
+        "openingBalanceMasterDesc": "Set go-live Cash, Stock, Advance Payment, and Sale Advance balances",
         "bankCode": "Bank Code",
         "bankName": "Bank Name",
         "holderName": "Holder Name",

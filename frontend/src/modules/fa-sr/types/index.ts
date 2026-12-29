@@ -835,7 +835,7 @@ export interface FaSrMasterLookupInput {
 }
 export type FaSrSalesInvoiceStatus = "draft" | "issued" | "paid" | "cancelled" | "void";
 
-export type FaSrInvoiceMetal = "diamond" | "gold" | "platinum" | "gold-nk" | "gold-ac";
+export type FaSrInvoiceMetal = "diamond" | "gold" | "platinum" | "gold-nk" | "gold-ac" | "accessories";
 
 export type FaSrInvoiceChannel = "online" | "offline";
 
@@ -959,6 +959,7 @@ export interface FaSrSalesInvoice {
   notes: string | null;
   created_by: string | null;
   payments?: FaSrSalesInvoicePayment[];
+  accessory_lines?: FaSrAccessoryInvoiceLine[];
   created_at: string;
   updated_at: string;
   deleted_at?: string | null;
@@ -1043,6 +1044,7 @@ export interface FaSrSalesInvoiceInput {
   status?: FaSrSalesInvoiceStatus;
   notes?: string | null;
   payments?: FaSrSalesInvoicePayment[];
+  lines?: FaSrAccessoryInvoiceLineInput[];
 }
 
 export interface FaSrSalesInvoiceSummary {
@@ -1310,6 +1312,126 @@ export interface FaSrOpeningBalanceList {
   rows: FaSrOpeningBalance[];
 }
 
+export type FaSrOpeningStockMetal =
+  | "diamond"
+  | "platinum"
+  | "gold"
+  | "gold-ac"
+  | "gold-nk"
+  | "accessories";
+
+export interface FaSrOpeningStockRow {
+  id: string;
+  metal: FaSrOpeningStockMetal;
+  item_code: string | null;
+  item_name: string | null;
+  branch_id: string | null;
+  branch_name: string | null;
+  opening_qty: number;
+  weight: number | null;
+  closing_qty: number | null;
+  can_delete: boolean;
+}
+
+export interface FaSrOpeningStockList {
+  metal: FaSrOpeningStockMetal;
+  branch_required: boolean;
+  rows: FaSrOpeningStockRow[];
+  summary: {
+    items: number;
+    opening_qty: number;
+  };
+}
+
+export interface FaSrOpeningStockInput {
+  metal: FaSrOpeningStockMetal;
+  item_code?: string | null;
+  item_name?: string | null;
+  branch_id: string;
+  opening_qty: number;
+  weight?: number | null;
+  opening_date?: string | null;
+}
+
+export interface FaSrOpeningAdvance {
+  id: string;
+  book_target: FaSrLedgerBookType;
+  book_type: string;
+  branch_id: string | null;
+  branch_name?: string | null;
+  advance_date: string | null;
+  advance_vr: string;
+  name: string;
+  descriptions: string | null;
+  advance_amount: number;
+  receipt_amount: number;
+  balance: number;
+  due_date: string | null;
+  remark: string | null;
+  status: string;
+  is_opening: boolean;
+}
+
+export interface FaSrOpeningAdvanceList {
+  rows: FaSrOpeningAdvance[];
+  summary: {
+    count: number;
+    total_amount: number;
+    total_balance: number;
+  };
+}
+
+export interface FaSrOpeningAdvanceInput {
+  book_target: FaSrLedgerBookType;
+  branch_id: string;
+  advance_date: string;
+  name: string;
+  amount: number;
+  due_date?: string | null;
+  descriptions?: string | null;
+  remark?: string | null;
+}
+
+export interface FaSrOpeningSaleAdvance {
+  id: string;
+  voucher_no: string;
+  coa_id: "2003" | "2037";
+  book_target: FaSrLedgerBookType;
+  jewellery_type: FaSrJewelleryType;
+  entry_date: string;
+  branch_id: string | null;
+  branch_name?: string | null;
+  customer_name: string | null;
+  phone: string | null;
+  total_receipt_amount: number;
+  used_amount: number;
+  refund_amount: number;
+  balance_amount: number;
+  status: string;
+  remark?: string | null;
+  is_opening: boolean;
+}
+
+export interface FaSrOpeningSaleAdvanceList {
+  rows: FaSrOpeningSaleAdvance[];
+  summary: {
+    count: number;
+    total_amount: number;
+    total_balance: number;
+  };
+}
+
+export interface FaSrOpeningSaleAdvanceInput {
+  coa_id: "2003" | "2037";
+  jewellery_type: FaSrJewelleryType;
+  entry_date: string;
+  branch_id: string;
+  customer_name: string;
+  phone?: string | null;
+  amount: number;
+  remark?: string | null;
+}
+
 export type FaSrOpeningBalanceInput = FaSrLedgerEntryInput;
 
 /* ---------- Sale Advance Voucher ---------- */
@@ -1383,6 +1505,7 @@ export interface FaSrSaleAdvanceVoucher {
   refund_amount: number;
   balance_amount: number;
   status: FaSrSaleAdvanceStatus;
+  is_opening?: boolean;
   use_date: string | null;
   invoice_no: string | null;
   cashier_by: string | null;
@@ -1782,6 +1905,7 @@ export interface FaSrAdvancePayment {
   due_date: string | null;
   fine_override: number | null;
   status: FaSrAdvanceStatus;
+  is_opening?: boolean;
   cashier_name: string | null;
   account_by: string | null;
   approving_authority: string | null;
@@ -2455,4 +2579,102 @@ export interface FaSrRepairLookup {
   pe?: number | null;
   ywe?: number | null;
   gram?: number | null;
+}
+
+export interface FaSrAccessoryItem {
+  id: string;
+  item_code: string;
+  item_name: string;
+  item_category?: string | null;
+  unit: string;
+  price: number;
+  closing_balance?: number | null;
+}
+
+export interface FaSrAccessoryBalanceRow {
+  id: string;
+  item_code: string;
+  item_name: string;
+  item_category: string;
+  unit: string;
+  opening_balance: number;
+  receipt: number;
+  issue: number;
+  damage: number;
+  closing_balance: number;
+  price: number;
+  closing_amount: number;
+}
+
+export interface FaSrAccessoryBalanceSummary {
+  opening_balance: number;
+  receipt: number;
+  issue: number;
+  damage: number;
+  closing_balance: number;
+  closing_amount: number;
+}
+
+export type FaSrAccessoryDocType = "grn" | "damage" | "issue" | "transfer";
+
+export interface FaSrAccessoryDocumentLine {
+  id?: string;
+  item_id?: string | null;
+  item_code: string;
+  item_name?: string | null;
+  unit?: string | null;
+  quantity: number;
+  unit_price: number;
+  amount: number;
+  remarks?: string | null;
+}
+
+export interface FaSrAccessoryDocument {
+  id: string;
+  doc_type: FaSrAccessoryDocType;
+  doc_no: string;
+  doc_date: string;
+  branch_id: string | null;
+  branch_name: string | null;
+  from_branch_id: string | null;
+  from_branch_name: string | null;
+  to_branch_id: string | null;
+  to_branch_name: string | null;
+  descriptions: string | null;
+  remarks: string | null;
+  received_by: string | null;
+  approved_by: string | null;
+  lines: FaSrAccessoryDocumentLine[];
+}
+
+export interface FaSrAccessoryDocumentInput {
+  doc_type: Exclude<FaSrAccessoryDocType, "transfer">;
+  doc_no: string;
+  doc_date: string;
+  branch_id: string;
+  from_branch_id?: string | null;
+  to_branch_id?: string | null;
+  descriptions?: string | null;
+  remarks?: string | null;
+  received_by?: string | null;
+  approved_by?: string | null;
+  lines: FaSrAccessoryDocumentLine[];
+}
+
+export interface FaSrAccessoryInvoiceLine {
+  id?: string;
+  item_id?: string | null;
+  item_code: string;
+  item_name?: string | null;
+  unit?: string | null;
+  quantity: number;
+  unit_price: number;
+  amount: number;
+}
+
+export interface FaSrAccessoryInvoiceLineInput {
+  item_code: string;
+  quantity: number;
+  unit_price?: number | null;
+  unit?: string | null;
 }

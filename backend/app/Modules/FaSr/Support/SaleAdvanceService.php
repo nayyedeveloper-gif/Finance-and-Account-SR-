@@ -141,6 +141,11 @@ class SaleAdvanceService
             ->where('payment_amount', '<=', 0)
             ->forceDelete();
 
+        // Go-live customer deposits are already inside the Cash opening balance.
+        if ($voucher->is_opening) {
+            return;
+        }
+
         $lines = $voucher->lines()->get();
         foreach ($lines->groupBy(fn ($l) => $l->method ?: 'Cash') as $method => $group) {
             // Bank detail only fits the row when every line uses one account.

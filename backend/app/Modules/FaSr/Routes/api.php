@@ -1,5 +1,7 @@
 <?php
 
+use App\Modules\FaSr\Controllers\AccessoryDocumentController;
+use App\Modules\FaSr\Controllers\AccessoryStockController;
 use App\Modules\FaSr\Controllers\AccountReceivableController;
 use App\Modules\FaSr\Controllers\AccountingMasterController;
 use App\Modules\FaSr\Controllers\AdvancePaymentController;
@@ -33,6 +35,7 @@ use App\Modules\FaSr\Controllers\JournalController;
 use App\Modules\FaSr\Controllers\LedgerEntryController;
 use App\Modules\FaSr\Controllers\MasterLookupController;
 use App\Modules\FaSr\Controllers\OpeningBalanceController;
+use App\Modules\FaSr\Controllers\OpeningSetupController;
 use App\Modules\FaSr\Controllers\PlatinumAdjustmentController;
 use App\Modules\FaSr\Controllers\PlatinumInventoryController;
 use App\Modules\FaSr\Controllers\PlatinumStockTransferController;
@@ -515,6 +518,42 @@ Route::middleware(['auth:sanctum', 'org.context'])->prefix('fa-sr')->group(funct
                 ->middleware('permission:fa_sr.diamond_stock.delete');
         });
 
+    Route::get('accessory-items', [AccessoryStockController::class, 'items'])
+        ->middleware('permission:fa_sr.accessories_stock.view');
+    Route::put('accessory-items/{id}', [AccessoryStockController::class, 'updateItem'])
+        ->middleware('permission:fa_sr.accessories_stock.update');
+    Route::get('accessory-stock', [AccessoryStockController::class, 'balance'])
+        ->middleware('permission:fa_sr.accessories_stock.view');
+    Route::get('accessory-stock/export', [AccessoryStockController::class, 'export'])
+        ->middleware('permission:fa_sr.accessories_stock.view');
+    Route::get('accessory-stock/template', [AccessoryStockController::class, 'template'])
+        ->middleware('permission:fa_sr.accessories_stock.view');
+    Route::post('accessory-stock/import', [AccessoryStockController::class, 'import'])
+        ->middleware('permission:fa_sr.accessories_stock.create');
+    Route::post('accessory-stock/opening', [AccessoryStockController::class, 'setOpening'])
+        ->middleware('permission:fa_sr.accessories_stock.update');
+    Route::get('accessory-stock/transfers', [AccessoryStockController::class, 'transfers'])
+        ->middleware('permission:fa_sr.accessories_stock.view');
+    Route::get('accessory-stock/transfers/export', [AccessoryStockController::class, 'exportTransfers'])
+        ->middleware('permission:fa_sr.accessories_stock.view');
+    Route::post('accessory-stock/transfer', [AccessoryStockController::class, 'transfer'])
+        ->middleware('permission:fa_sr.accessories_stock.update');
+
+    Route::get('accessory-documents', [AccessoryDocumentController::class, 'index'])
+        ->middleware('permission:fa_sr.accessories_stock.view');
+    Route::get('accessory-documents/next-no', [AccessoryDocumentController::class, 'nextNo'])
+        ->middleware('permission:fa_sr.accessories_stock.view');
+    Route::get('accessory-documents/export', [AccessoryDocumentController::class, 'export'])
+        ->middleware('permission:fa_sr.accessories_stock.view');
+    Route::post('accessory-documents', [AccessoryDocumentController::class, 'store'])
+        ->middleware('permission:fa_sr.accessories_stock.create');
+    Route::get('accessory-documents/{id}', [AccessoryDocumentController::class, 'show'])
+        ->middleware('permission:fa_sr.accessories_stock.view');
+    Route::put('accessory-documents/{id}', [AccessoryDocumentController::class, 'update'])
+        ->middleware('permission:fa_sr.accessories_stock.update');
+    Route::delete('accessory-documents/{id}', [AccessoryDocumentController::class, 'destroy'])
+        ->middleware('permission:fa_sr.accessories_stock.delete');
+
     Route::prefix('sales-invoices')->group(function () {
         Route::get('/', [SalesInvoiceController::class, 'index'])
             ->middleware('permission:fa_sr.sales_invoices.view');
@@ -762,6 +801,34 @@ Route::middleware(['auth:sanctum', 'org.context'])->prefix('fa-sr')->group(funct
             ->middleware('permission:fa_sr.opening_balance.view');
         Route::post('/import', [OpeningBalanceController::class, 'import'])
             ->middleware('permission:fa_sr.opening_balance.create');
+
+        Route::get('/stock', [OpeningSetupController::class, 'stockIndex'])
+            ->middleware('permission:fa_sr.opening_balance.view');
+        Route::post('/stock', [OpeningSetupController::class, 'stockStore'])
+            ->middleware('permission:fa_sr.opening_balance.create');
+        Route::put('/stock/{id}', [OpeningSetupController::class, 'stockUpdate'])
+            ->middleware('permission:fa_sr.opening_balance.update');
+        Route::delete('/stock/{id}', [OpeningSetupController::class, 'stockDestroy'])
+            ->middleware('permission:fa_sr.opening_balance.delete');
+
+        Route::get('/advance-payments', [OpeningSetupController::class, 'advanceIndex'])
+            ->middleware('permission:fa_sr.opening_balance.view');
+        Route::post('/advance-payments', [OpeningSetupController::class, 'advanceStore'])
+            ->middleware('permission:fa_sr.opening_balance.create');
+        Route::put('/advance-payments/{id}', [OpeningSetupController::class, 'advanceUpdate'])
+            ->middleware('permission:fa_sr.opening_balance.update');
+        Route::delete('/advance-payments/{id}', [OpeningSetupController::class, 'advanceDestroy'])
+            ->middleware('permission:fa_sr.opening_balance.delete');
+
+        Route::get('/sale-advances', [OpeningSetupController::class, 'saleAdvanceIndex'])
+            ->middleware('permission:fa_sr.opening_balance.view');
+        Route::post('/sale-advances', [OpeningSetupController::class, 'saleAdvanceStore'])
+            ->middleware('permission:fa_sr.opening_balance.create');
+        Route::put('/sale-advances/{id}', [OpeningSetupController::class, 'saleAdvanceUpdate'])
+            ->middleware('permission:fa_sr.opening_balance.update');
+        Route::delete('/sale-advances/{id}', [OpeningSetupController::class, 'saleAdvanceDestroy'])
+            ->middleware('permission:fa_sr.opening_balance.delete');
+
         Route::get('/', [OpeningBalanceController::class, 'index'])
             ->middleware('permission:fa_sr.opening_balance.view');
         Route::post('/', [OpeningBalanceController::class, 'store'])

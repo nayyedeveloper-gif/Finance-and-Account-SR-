@@ -55,6 +55,7 @@ import {
   useScopedBranchOptions,
 } from "@/modules/fa-sr/use-inventory-branch-scope";
 import { INVOICE_METAL_TABS } from "@/modules/fa-sr/jewellery-type-config";
+import { AccessorySalesInvoiceDrawer } from "@/modules/fa-sr/components/accessory-sales-invoice-drawer";
 import type { FaSrInvoiceMetal } from "@/modules/fa-sr/types";
 import { DatePresetChips } from "@/modules/fa-sr/components/date-preset-chips";
 import {
@@ -62,7 +63,7 @@ import {
   type ReportDatePresetKey,
 } from "@/modules/fa-sr/components/report-filters";
 
-const METAL_TABS = INVOICE_METAL_TABS;
+const METAL_TABS = [...INVOICE_METAL_TABS, { key: "accessories" as const, label: "Accessories" }];
 
 const ALL_BRANCHES = "__all__";
 
@@ -200,6 +201,7 @@ export function SalesInvoicesWorkbench() {
     if (filters.channel && filters.channel !== "all") q.channel = filters.channel;
     if (filters.dateFrom) q.date_from = filters.dateFrom;
     if (filters.dateTo) q.date_to = filters.dateTo;
+    if (filters.metal) q.metal = filters.metal;
     return q;
   };
 
@@ -247,7 +249,10 @@ export function SalesInvoicesWorkbench() {
           <button
             key={m.key}
             type="button"
-            onClick={() => setTab(m.key)}
+            onClick={() => {
+              setTab(m.key);
+              setDrawerReq(null);
+            }}
             className={cn(
               "flex items-center gap-2 rounded-full border px-4 py-1.5 text-sm font-medium transition-colors",
               tab === m.key
@@ -271,13 +276,15 @@ export function SalesInvoicesWorkbench() {
         subtitle={t("vouchers.salesInvoicesDesc")}
         actions={
           <>
-            <ImportExportButtons
-              disabled={mutating}
-              busy={ioBusy}
-              onDownloadTemplate={() => downloadTemplate()}
-              onImportFile={onImportFile}
-              onExport={() => exportFile("xlsx", exportQuery())}
-            />
+            {tab !== "accessories" ? (
+              <ImportExportButtons
+                disabled={mutating}
+                busy={ioBusy}
+                onDownloadTemplate={() => downloadTemplate()}
+                onImportFile={onImportFile}
+                onExport={() => exportFile("xlsx", exportQuery())}
+              />
+            ) : null}
             <Button onClick={() => setDrawerReq({ id: null, mode: "edit", metal: tab as FaSrInvoiceMetal })}>
               <Plus className="mr-1 h-4 w-4" />
               {trField("New Sale Invoice")}
@@ -509,11 +516,19 @@ export function SalesInvoicesWorkbench() {
         </>
       )}
 
-      <SalesInvoiceDrawer
-        request={drawerReq}
-        onClose={() => setDrawerReq(null)}
-        onSaved={() => void refetch()}
-      />
+      {tab === "accessories" ? (
+        <AccessorySalesInvoiceDrawer
+          request={drawerReq}
+          onClose={() => setDrawerReq(null)}
+          onSaved={() => void refetch()}
+        />
+      ) : (
+        <SalesInvoiceDrawer
+          request={drawerReq}
+          onClose={() => setDrawerReq(null)}
+          onSaved={() => void refetch()}
+        />
+      )}
 
       {canBulk ? (
         <InventoryBulkActionBar

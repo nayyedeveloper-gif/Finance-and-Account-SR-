@@ -12,6 +12,8 @@ import { GoldTransferHistoryWorkbench } from "@/modules/fa-sr/components/gold-tr
 import { GoldAcTransferHistoryWorkbench } from "@/modules/fa-sr/components/gold-ac-transfer-history-workbench";
 import { GoldNkInventoryWorkbench } from "@/modules/fa-sr/components/gold-nk-inventory-workbench";
 import { GoldNkTransferHistoryWorkbench } from "@/modules/fa-sr/components/gold-nk-transfer-history-workbench";
+import { AccessoriesStockWorkbench } from "@/modules/fa-sr/components/accessories-stock-workbench";
+import { AccessoriesTransferHistoryWorkbench } from "@/modules/fa-sr/components/accessories-transfer-history-workbench";
 import { cn } from "@/lib/utils";
 
 export const STOCK_METAL_TABS = [
@@ -20,6 +22,7 @@ export const STOCK_METAL_TABS = [
   { key: "gold", label: "Gold" },
   { key: "gold-ac", label: "AC Gold" },
   { key: "gold-nk", label: "Shan Shan NK" },
+  { key: "accessories", label: "Accessories" },
 ] as const;
 
 export type StockMetalTab = (typeof STOCK_METAL_TABS)[number]["key"];
@@ -90,6 +93,7 @@ export function StockInventoryHub() {
       {metal === "gold" ? <GoldInventoryWorkbench key="gold" /> : null}
       {metal === "gold-ac" ? <GoldAcInventoryWorkbench key="gold-ac" /> : null}
       {metal === "gold-nk" ? <GoldNkInventoryWorkbench key="gold-nk" /> : null}
+      {metal === "accessories" ? <AccessoriesStockWorkbench key="accessories" /> : null}
     </div>
   );
 }
@@ -105,6 +109,7 @@ export function TransferHistoryHub() {
       {metal === "gold" ? <GoldTransferHistoryWorkbench key="gold" /> : null}
       {metal === "gold-ac" ? <GoldAcTransferHistoryWorkbench key="gold-ac" /> : null}
       {metal === "gold-nk" ? <GoldNkTransferHistoryWorkbench key="gold-nk" /> : null}
+      {metal === "accessories" ? <AccessoriesTransferHistoryWorkbench key="accessories" /> : null}
     </div>
   );
 }

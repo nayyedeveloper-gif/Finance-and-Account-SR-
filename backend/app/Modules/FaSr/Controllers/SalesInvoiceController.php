@@ -11,6 +11,8 @@ use App\Modules\FaSr\StockTypes;
 use App\Modules\FaSr\Support\GoldAcInvoiceSnapshot;
 use App\Modules\FaSr\Support\Nrc;
 use App\Modules\FaSr\Support\PhoneNumber;
+use App\Modules\FaSr\Support\AccessorySaleService;
+use App\Modules\FaSr\Support\AccessoryStockService;
 use App\Modules\FaSr\Support\SaleInvoiceLedgerService;
 use App\Modules\FaSr\Support\StaffEditWindow;
 use App\Modules\FaSr\Support\StaffStockBranch;
@@ -63,6 +65,8 @@ class SalesInvoiceController extends Controller
         private SaleInvoiceLedgerService $ledger,
         private \App\Modules\FaSr\Support\SaleAdvanceService $advance,
         private \App\Modules\FaSr\Support\AccountReceivableService $receivable,
+        private AccessorySaleService $accessorySales,
+        private AccessoryStockService $accessoryStock,
     ) {}
 
     public function index(Request $request)
@@ -88,7 +92,7 @@ class SalesInvoiceController extends Controller
     public function show(string $id)
     {
         $row = $this->orgQuery()
-            ->with(['payments.saleAdvanceVoucher:id,voucher_no', 'branch:id,name,code'])
+            ->with(['payments.saleAdvanceVoucher:id,voucher_no', 'branch:id,name,code', 'accessoryLines'])
             ->findOrFail($id);
 
         return response()->json([
@@ -99,6 +103,10 @@ class SalesInvoiceController extends Controller
 
     public function store(Request $request)
     {
+        if (StockTypes::isAccessories($request->input('metal_type'))) {
+            return $this->storeAccessory($request);
+        }
+
         $orgId = $this->context->organizationId();
         $validated = $this->validatePayload($request, $orgId);
         if (($validated['metal_type'] ?? '') === 'gold-ac') {
@@ -163,6 +171,14 @@ class SalesInvoiceController extends Controller
             abort(403, 'You can only edit sale invoices for your assigned branch.');
         }
         StaffEditWindow::assertEditable($request, $row->created_at);
+        if (StockTypes::isAccessories($row->metal_type)) {
+            return $this->updateAccessory($request, $row);
+        }
+        if (StockTypes::isAccessories($request->input('metal_type'))) {
+            throw ValidationException::withMessages([
+                'metal_type' => ['Jewellery invoices cannot be changed into accessory invoices.'],
+            ]);
+        }
         $validated = $this->validatePayload($request, $orgId, $row->id, $row->customer_phone);
         if (($row->metal_type ?: ($validated['metal_type'] ?? '')) === 'gold-ac') {
             $validated = GoldAcInvoiceSnapshot::preserve($row, $validated);
@@ -223,6 +239,7 @@ class SalesInvoiceController extends Controller
                 ->whereNotNull('sale_advance_voucher_id')
                 ->pluck('sale_advance_voucher_id');
             $this->restoreItemSale($row);
+            $row->accessoryLines()->delete();
             $this->ledger->unsync($row);
             $row->payments()->delete();
             $this->advance->recomputeUsageFor($row->organization_id, $oldAdvanceIds);
@@ -251,6 +268,7 @@ class SalesInvoiceController extends Controller
                     ->whereNotNull('sale_advance_voucher_id')
                     ->pluck('sale_advance_voucher_id');
                 $this->restoreItemSale($row);
+                $row->accessoryLines()->delete();
                 $this->ledger->unsync($row);
                 $row->payments()->delete();
                 $this->advance->recomputeUsageFor($row->organization_id, $oldAdvanceIds);
@@ -294,6 +312,26 @@ class SalesInvoiceController extends Controller
 
         $orgId = $this->context->organizationId();
         $metal = StockTypes::normalizeMetalKey((string) $request->query('metal', 'diamond'));
+        if (StockTypes::isAccessories($metal)) {
+            $item = $this->accessoryStock->itemByCode($orgId, $code);
+            $branchId = StaffStockBranch::lockedId($request) ?: $request->query('branch_id');
+            $closing = $branchId
+                ? $this->accessoryStock->closingQty($orgId, $item->id, (string) $branchId)
+                : null;
+
+            return response()->json([
+                'success' => true,
+                'data' => [
+                    'inventory_id' => $item->id,
+                    'item_code' => $item->item_code,
+                    'item_category' => $item->item_name,
+                    'item_name' => $item->item_name,
+                    'unit' => $item->unit,
+                    'price' => $item->price,
+                    'closing_balance' => $closing,
+                ],
+            ]);
+        }
         if (! StockTypes::isJewelleryMetal($metal)) {
             return response()->json([
                 'success' => true,
@@ -620,9 +658,11 @@ class SalesInvoiceController extends Controller
     public function template(Request $request): StreamedResponse
     {
         $metal = StockTypes::normalizeMetalKey((string) $request->query('metal', 'diamond'));
-        $label = StockTypes::isJewelleryMetal($metal)
-            ? StockTypes::label($metal)
-            : 'Diamond';
+        $label = StockTypes::isAccessories($metal)
+            ? 'Accessories'
+            : (StockTypes::isJewelleryMetal($metal)
+                ? StockTypes::label($metal)
+                : 'Diamond');
 
         return $this->streamSheet("{$label} Sale Invoice Template.xlsx", [
             array_values(self::EXPORT_FIELDS),
@@ -636,9 +676,11 @@ class SalesInvoiceController extends Controller
         abort_unless(in_array($format, ['xlsx', 'csv'], true), 422, 'format must be xlsx or csv');
 
         $metal = StockTypes::normalizeMetalKey((string) $request->query('metal', 'diamond'));
-        $label = StockTypes::isJewelleryMetal($metal)
-            ? StockTypes::label($metal)
-            : 'Sale';
+        $label = StockTypes::isAccessories($metal)
+            ? 'Accessories'
+            : (StockTypes::isJewelleryMetal($metal)
+                ? StockTypes::label($metal)
+                : 'Sale');
 
         $rows = [array_values(self::EXPORT_FIELDS)];
         $query = $this->filtered($request);
@@ -883,6 +925,11 @@ class SalesInvoiceController extends Controller
         $orgId = $invoice->organization_id;
         $inventoryId = $invoice->inventory_id;
         $metal = StockTypes::normalizeMetalKey((string) ($invoice->metal_type ?: ''));
+        if (StockTypes::isAccessories($metal)) {
+            $this->accessoryStock->syncSaleIssue($invoice);
+
+            return;
+        }
         if (! StockTypes::isJewelleryMetal($metal)) {
             throw ValidationException::withMessages([
                 'metal_type' => ['Unknown jewellery metal for stock sync.'],
@@ -973,6 +1020,12 @@ class SalesInvoiceController extends Controller
     /** Return the item(s) sold by this invoice to stock (on delete/void/cancel). */
     private function restoreItemSale(SalesInvoice $invoice): void
     {
+        if (StockTypes::isAccessories($invoice->metal_type)) {
+            $this->accessoryStock->restoreSaleIssue($invoice);
+
+            return;
+        }
+
         StockMovement::query()
             ->where('organization_id', $invoice->organization_id)
             ->where('movement_type', 'sale')
@@ -1154,6 +1207,104 @@ class SalesInvoiceController extends Controller
         if ($errors) {
             throw ValidationException::withMessages($errors);
         }
+    }
+
+    private function storeAccessory(Request $request)
+    {
+        $orgId = $this->context->organizationId();
+        $built = $this->accessorySales->validate($request, $orgId);
+        $validated = $built['invoice'];
+        $this->assertStaffSaleScope($request, $orgId, $validated);
+        $payments = $this->validatedPayments($request) ?? $this->defaultPayments();
+        if (count($payments) === 0) {
+            throw ValidationException::withMessages([
+                'payments' => ['At least one payment row is required.'],
+            ]);
+        }
+        $this->validatePaymentRows($payments, $validated['total_due_voucher'] ?? null);
+        $this->advance->validateAdvanceLines(
+            $orgId,
+            $payments,
+            $validated['branch_id'] ?? null,
+            $validated['metal_type'] ?? null,
+        );
+
+        $row = DB::transaction(function () use ($orgId, $validated, $built, $payments, $request) {
+            $invoice = SalesInvoice::create([
+                ...$validated,
+                'organization_id' => $orgId,
+                'created_by' => $request->user()?->id,
+                'status' => $validated['status'] ?? 'issued',
+            ]);
+            $this->accessoryStock->replaceInvoiceLines($invoice, $built['lines']);
+            $this->replacePayments($invoice, $payments);
+            $this->advance->recomputeUsageFor(
+                $orgId,
+                collect($payments)->pluck('sale_advance_voucher_id'),
+            );
+            $this->syncItemSale($invoice);
+            $this->ledger->sync($invoice);
+            $this->receivable->syncInvoice($invoice);
+
+            return $invoice;
+        });
+
+        return response()->json([
+            'success' => true,
+            'data' => $this->orgQuery()->with(['payments.saleAdvanceVoucher:id,voucher_no', 'accessoryLines'])->findOrFail($row->id),
+            'message' => 'Sale invoice created',
+        ], 201);
+    }
+
+    private function updateAccessory(Request $request, SalesInvoice $row)
+    {
+        $orgId = $this->context->organizationId();
+        $built = $this->accessorySales->validate($request, $orgId, $row->id, $row->customer_phone);
+        $validated = $built['invoice'];
+        $this->assertStaffSaleScope($request, $orgId, $validated);
+        $payments = $this->validatedPayments($request);
+        if ($payments !== null && count($payments) === 0) {
+            throw ValidationException::withMessages([
+                'payments' => ['At least one payment row is required.'],
+            ]);
+        }
+        if ($payments !== null) {
+            $this->validatePaymentRows($payments, $validated['total_due_voucher'] ?? null);
+            $this->advance->validateAdvanceLines(
+                $orgId,
+                $payments,
+                $validated['branch_id'] ?? $row->branch_id,
+                'accessories',
+            );
+        }
+
+        DB::transaction(function () use ($row, $validated, $built, $payments, $orgId) {
+            $oldAdvanceIds = $row->payments()
+                ->whereNotNull('sale_advance_voucher_id')
+                ->pluck('sale_advance_voucher_id');
+            $this->accessoryStock->restoreSaleIssue($row);
+            $row->update($validated);
+            $this->accessoryStock->replaceInvoiceLines($row, $built['lines']);
+            if ($payments !== null) {
+                $this->replacePayments($row, $payments);
+            }
+            $this->advance->recomputeUsageFor(
+                $orgId,
+                $oldAdvanceIds->merge(
+                    $row->payments()->whereNotNull('sale_advance_voucher_id')
+                        ->pluck('sale_advance_voucher_id')
+                ),
+            );
+            $this->syncItemSale($row->refresh());
+            $this->ledger->sync($row->refresh());
+            $this->receivable->syncInvoice($row);
+        });
+
+        return response()->json([
+            'success' => true,
+            'data' => $this->orgQuery()->with(['payments.saleAdvanceVoucher:id,voucher_no', 'accessoryLines'])->findOrFail($row->id),
+            'message' => 'Sale invoice updated',
+        ]);
     }
 
     private function validatePayload(
