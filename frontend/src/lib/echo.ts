@@ -1,6 +1,6 @@
 import Echo from "laravel-echo";
 import Pusher from "pusher-js";
-import { API_URL } from "@/lib/api-url";
+import { getApiUrl } from "@/lib/api-url";
 import { getAuthToken } from "@/lib/auth-token";
 
 let echoInstance: Echo<any> | null = null;
@@ -35,13 +35,13 @@ export function getEcho(): Echo<any> | null {
       disableStats: true,
       enabledTransports: ["ws", "wss"],
       channelAuthorization: {
-        endpoint: `${API_URL}/broadcasting/auth`,
+        endpoint: `${getApiUrl()}/broadcasting/auth`,
         transport: "ajax",
         headers: {},
       },
     }),
     broadcaster: "reverb",
-    authEndpoint: `${API_URL}/broadcasting/auth`,
+    authEndpoint: `${getApiUrl()}/broadcasting/auth`,
     auth: {
       headers: {
         Authorization: `Bearer ${token ?? ""}`,

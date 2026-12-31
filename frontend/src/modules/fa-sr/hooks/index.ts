@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useState } from "react";
 import { api, ApiError } from "@/lib/api";
-import { API_URL } from "@/lib/api-url";
+import { getApiUrl } from "@/lib/api-url";
 import { getAuthToken } from "@/lib/auth-token";
 import { useApi, useApiMutation } from "@/lib/use-api";
 import { useInventoryBranchScope } from "@/modules/fa-sr/use-inventory-branch-scope";
@@ -154,7 +154,7 @@ function useMasterFileIo(path: string, fallbackName: string) {
       setBusy(true);
       try {
         const token = getAuthToken();
-        const res = await fetch(`${API_URL}${endpoint}`, {
+        const res = await fetch(`${getApiUrl()}${endpoint}`, {
           headers: {
             Accept: "application/octet-stream",
             ...(token ? { Authorization: `Bearer ${token}` } : {}),
@@ -274,7 +274,7 @@ export function useFaSrExport() {
       setBusy(true);
       try {
         const token = getAuthToken();
-        const res = await fetch(`${API_URL}${endpoint}?${qs.toString()}`, {
+        const res = await fetch(`${getApiUrl()}${endpoint}?${qs.toString()}`, {
           headers: {
             Accept: "application/octet-stream",
             ...(token ? { Authorization: `Bearer ${token}` } : {}),
@@ -1735,7 +1735,7 @@ export async function exportFaSrLedgerEntries(
 ): Promise<void> {
   try {
     const token = getAuthToken();
-    const res = await fetch(`${API_URL}/fa-sr/ledger-entries/export`, {
+    const res = await fetch(`${getApiUrl()}/fa-sr/ledger-entries/export`, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",

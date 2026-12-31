@@ -12,4 +12,19 @@ export function normalizeApiUrl(raw?: string | null): string {
   return value;
 }
 
-export const API_URL = normalizeApiUrl(process.env.NEXT_PUBLIC_API_URL);
+function isLocalHost(hostname: string): boolean {
+  return hostname === "localhost" || hostname === "127.0.0.1";
+}
+
+/** Browser calls on a deployed host use that host's own /api/v1. Local dev keeps NEXT_PUBLIC_API_URL. */
+export function getApiUrl(): string {
+  const configured = normalizeApiUrl(process.env.NEXT_PUBLIC_API_URL);
+  if (typeof window === "undefined") return configured;
+
+  const { protocol, hostname, origin } = window.location;
+  if (isLocalHost(hostname)) return configured;
+  if (protocol !== "http:" && protocol !== "https:") return configured;
+  if (!origin || origin === "null") return configured;
+
+  return `${origin}/api/v1`;
+}

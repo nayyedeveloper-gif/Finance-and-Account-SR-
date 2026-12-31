@@ -4,7 +4,7 @@ import { useState, useMemo } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { useRouter, usePathname, useSearchParams } from "next/navigation";
-import { API_URL } from "@/lib/api-url";
+import { getApiUrl } from "@/lib/api-url";
 import { useAuthStore } from "@/lib/auth-store";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -86,7 +86,7 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
     if (dbDownloading) return;
     setDbDownloading(true);
     try {
-      const base = API_URL;
+      const base = getApiUrl();
       const token = typeof window !== "undefined" ? getAuthToken() : null;
       const res = await fetch(`${base}/admin/database/download`, {
         headers: {

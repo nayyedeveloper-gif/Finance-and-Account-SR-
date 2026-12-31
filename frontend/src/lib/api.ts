@@ -1,5 +1,5 @@
 import { getAuthToken } from "@/lib/auth-token";
-import { API_URL } from "@/lib/api-url";
+import { getApiUrl } from "@/lib/api-url";
 
 export interface ApiResponse<T = any> {
   success: boolean;
@@ -70,7 +70,7 @@ async function request<T>(
     }
   }
 
-  const res = await fetch(`${API_URL}${endpoint}`, {
+  const res = await fetch(`${getApiUrl()}${endpoint}`, {
     ...options,
     headers,
     cache: "no-store",

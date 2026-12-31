@@ -12,6 +12,7 @@ use App\Modules\FaSr\Models\StockMovement;
 use App\Modules\FaSr\Support\GoldWeight;
 use App\Modules\FaSr\Support\GoldWeightRules;
 use App\Modules\FaSr\Support\InventoryMasterData;
+use App\Modules\FaSr\Support\InventorySheetReader;
 use App\Modules\FaSr\Support\StaffEditWindow;
 use App\Support\OrganizationContext;
 use Carbon\CarbonInterface;
@@ -21,7 +22,6 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
-use PhpOffice\PhpSpreadsheet\IOFactory;
 use PhpOffice\PhpSpreadsheet\Shared\Date as ExcelDate;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
 use PhpOffice\PhpSpreadsheet\Writer\Csv as CsvWriter;
@@ -1153,9 +1153,7 @@ class GoldInventoryController extends Controller
             'file' => ['required', 'file', 'mimes:xlsx,xls,csv,txt', 'max:10240'],
         ]);
 
-        $rows = IOFactory::load($request->file('file')->getRealPath())
-            ->getActiveSheet()
-            ->toArray(null, true, true, false);
+        $rows = InventorySheetReader::activeRows($request->file('file')->getRealPath());
 
         if ($rows === []) {
             return response()->json(['success' => true, 'data' => ['imported' => 0]]);

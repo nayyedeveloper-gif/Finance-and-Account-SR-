@@ -7,6 +7,7 @@ use App\Modules\FaSr\Models\GoldAcInventory;
 use App\Modules\FaSr\Models\GoldAcTransfer;
 use App\Modules\FaSr\Support\GoldAcWeightRules;
 use App\Modules\FaSr\Support\InventoryMasterData;
+use App\Modules\FaSr\Support\InventorySheetReader;
 use App\Modules\FaSr\Support\StaffEditWindow;
 use App\Modules\FaSr\Support\StaffStockBranch;
 use App\Support\OrganizationContext;
@@ -16,7 +17,6 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
-use PhpOffice\PhpSpreadsheet\IOFactory;
 use PhpOffice\PhpSpreadsheet\Shared\Date as ExcelDate;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
 use PhpOffice\PhpSpreadsheet\Writer\Csv as CsvWriter;
@@ -769,19 +769,28 @@ class GoldAcInventoryController extends Controller
     /** @return list<list<mixed>> */
     private function loadImportRows(string $path): array
     {
-        $workbook = IOFactory::load($path);
-        $fallback = $workbook->getActiveSheet()->toArray(null, true, true, false);
+        $sheets = InventorySheetReader::workbookSheets($path);
+        $fallback = [];
+        foreach ($sheets as $sheet) {
+            if ($sheet['active']) {
+                $fallback = $sheet['rows'];
+                break;
+            }
+        }
+        if ($fallback === [] && $sheets !== []) {
+            $fallback = $sheets[0]['rows'];
+        }
         $bestRows = null;
         $bestScore = -1;
 
-        foreach ($workbook->getWorksheetIterator() as $sheet) {
-            $rows = $sheet->toArray(null, true, true, false);
+        foreach ($sheets as $sheet) {
+            $rows = $sheet['rows'];
             if ($this->findHeaderRow($rows) === null) {
                 continue;
             }
 
             $score = 0;
-            $title = (string) $sheet->getTitle();
+            $title = $sheet['title'];
             if (stripos($title, 'Inventory') !== false) {
                 $score += 20;
             }

@@ -1,6 +1,6 @@
 import { clsx, type ClassValue } from "clsx"
 import { twMerge } from "tailwind-merge"
-import { API_URL } from "@/lib/api-url"
+import { getApiUrl } from "@/lib/api-url"
 
 export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs))
@@ -17,7 +17,7 @@ export function storageUrl(path?: string | null): string | null {
   if (trimmed.startsWith("blob:") || trimmed.startsWith("data:")) return trimmed;
   if (/\/storage\/?$/i.test(trimmed)) return null;
 
-  const api = API_URL;
+  const api = getApiUrl();
   const origin = api.replace(/\/api\/v\d+\/?$/i, "").replace(/\/$/, "");
 
   const storageMatch = trimmed.match(/\/storage\/(.+)$/i);
