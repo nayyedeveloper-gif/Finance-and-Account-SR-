@@ -574,13 +574,17 @@ class RepairController extends Controller
             if ($type === 'gold' && ($kyat !== null || $pe !== null || $ywe !== null)) {
                 $gram = GoldWeight::gramOf($kyat, $pe, $ywe);
             }
-            if (($line['formula'] ?? null) === 'gram_price' && $gram !== null && $price !== null) {
+            if ($type !== 'gold' && $gram !== null && $price !== null) {
                 $amount = $this->round2($gram * $price);
+            } elseif (($line['formula'] ?? null) === 'gram_price') {
+                $amount = null;
             }
-            if ($type === 'gold' && ($line['formula'] ?? null) === 'gold_price') {
+            if ($type === 'gold') {
                 $kyatTotal = GoldWeight::kyatTotalOf($kyat, $pe, $ywe);
                 if ($kyatTotal !== null && $goldPrice !== null) {
                     $amount = $this->round2($kyatTotal * $goldPrice);
+                } elseif (($line['formula'] ?? null) === 'gold_price') {
+                    $amount = null;
                 }
             }
             $charges[] = [

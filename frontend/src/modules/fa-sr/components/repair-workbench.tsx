@@ -27,6 +27,7 @@ import {
   finishedFromRepair,
   formatNum,
   gramOf,
+  kyatTotal,
   registerFromRepair,
   round2,
   wastageLabel,
@@ -352,6 +353,8 @@ function RepairEditor({
   );
   const [selectedId, setSelectedId] = useState(row?.id ?? "");
   const selected = openRepairs.find((item) => item.id === selectedId) ?? (row?.status === "finished" ? row : null);
+  const finishedView = withFinishedFormulas(selected?.jewellery_type ?? metal, finished);
+  const finishedMetal = selected?.jewellery_type ?? metal;
   const shopLocked = form.repair_type === "shop";
   const { data: itemCodes } = useFaSrRepairItemCodes(form.jewellery_type, form.branch_id, shopLocked && mode === "register");
   const { data: itemGroups } = useFaSrItemGroups();
@@ -710,17 +713,35 @@ function RepairEditor({
               <Field label="Repair No"><Input value={selected?.repair_no ?? row?.repair_no ?? ""} readOnly /></Field>
               <Field label="Repair Finished Date"><DatePicker value={finishedDate} onChange={setFinishedDate} /></Field>
             </div>
-            <FinishedTable metal={selected?.jewellery_type ?? metal} value={finished} onChange={setFinished} />
-            <div className="flex justify-end gap-2">
+            <FinishedTable metal={finishedMetal} value={finishedView} onChange={setFinished} />
+          </div>
+        )}
+        </div>
+
+        {mode === "finished" ? (
+          <div className="flex items-center justify-between gap-3 border-t border-border/80 px-5 py-3">
+            <div>
+              <p className="text-xs uppercase tracking-wide text-muted-foreground">Total Amount</p>
+              <p className="text-lg font-semibold tabular-nums">{formatNum(finishedView.total_charges ?? 0) || "0"}</p>
+            </div>
+            <div className="flex gap-2">
               <Button variant="outline" onClick={requestClose}>Cancel</Button>
               <Button disabled={saving} onClick={() => void saveFinished()}>{saving ? "Saving..." : "Save Finished"}</Button>
             </div>
           </div>
-        )}
-        </div>
+        ) : null}
       </aside>
     </div>
   );
+}
+
+function amountLocked(
+  gold: boolean,
+  line: FaSrRepairFinishedPayload["charges"][number],
+): boolean {
+  if (line.formula) return true;
+  if (gold) return kyatTotal(line.kyat, line.pe, line.ywe) != null && line.gold_price != null;
+  return line.gram != null && line.gram_price != null;
 }
 
 function FinishedTable({
@@ -778,7 +799,9 @@ function FinishedTable({
                 <TableCell><RepairNumberInput className="h-9" value={line.gram_price} onChange={(gram_price) => updateCharge(index, { gram_price })} /></TableCell>
               )}
               <TableCell>
-                {line.formula ? formatNum(line.amount) : (
+                {amountLocked(gold, line) ? (
+                  <span className="block text-right tabular-nums">{formatNum(line.amount)}</span>
+                ) : (
                   <RepairNumberInput className="h-9" value={line.amount} onChange={(amount) => updateCharge(index, { amount })} />
                 )}
               </TableCell>
@@ -787,7 +810,7 @@ function FinishedTable({
           <TableRow>
             <TableCell className="font-semibold">စုစုပေါင်း ကုန်ကျစရိတ်</TableCell>
             <TableCell colSpan={gold ? 5 : 2} />
-            <TableCell className="whitespace-nowrap font-semibold">{formatNum(value.total_charges)}</TableCell>
+            <TableCell className="whitespace-nowrap text-right font-semibold tabular-nums">{formatNum(value.total_charges ?? 0) || "0"}</TableCell>
           </TableRow>
         </TableBody>
       </Table>

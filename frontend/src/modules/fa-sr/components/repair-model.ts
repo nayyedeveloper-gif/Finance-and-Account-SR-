@@ -198,12 +198,16 @@ export function withFinishedFormulas(
     };
     if (metal === "gold") {
       next.gram = gramOf(next.kyat, next.pe, next.ywe) ?? next.gram ?? null;
-      if (next.formula === "gold_price") {
-        const kyat = kyatTotal(next.kyat, next.pe, next.ywe);
-        next.amount = kyat != null && next.gold_price != null ? round2(kyat * next.gold_price) : next.amount ?? null;
+      const kyat = kyatTotal(next.kyat, next.pe, next.ywe);
+      if (kyat != null && next.gold_price != null) {
+        next.amount = round2(kyat * next.gold_price);
+      } else if (next.formula === "gold_price") {
+        next.amount = null;
       }
+    } else if (next.gram != null && next.gram_price != null) {
+      next.amount = round2(next.gram * next.gram_price);
     } else if (next.formula === "gram_price") {
-      next.amount = next.gram != null && next.gram_price != null ? round2(next.gram * next.gram_price) : null;
+      next.amount = null;
     }
     return next;
   });
