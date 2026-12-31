@@ -11,8 +11,18 @@ import type {
   FaSrBranch,
   FaSrSalesPerformanceMetal,
   FaSrSalesPerformancePayload,
+  FaSrSalesPerformanceReport,
+  FaSrSalesPerformanceSection,
   FaSrSalesPerformanceUnit,
 } from "@/modules/fa-sr/types";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { FilterBar, FilterField } from "@/components/layout/filter-bar";
 import { printSalesPerformanceReport } from "@/modules/fa-sr/components/reports-print";
 import { formatMoney } from "@/modules/fa-sr/components/sales-invoice-model";
 import {
@@ -40,7 +50,10 @@ import {
 import { Download, Loader2, Printer } from "lucide-react";
 import { cn } from "@/lib/utils";
 
+const ALL_BRANCHES_TAB = "All Branches";
+
 const METALS: Array<{ tab: string; key: FaSrSalesPerformanceMetal }> = [
+  { tab: ALL_BRANCHES_TAB, key: "all" },
   { tab: "Diamond", key: "diamond" },
   { tab: "Platinum", key: "platinum" },
   { tab: "Gold", key: "gold" },
@@ -48,10 +61,24 @@ const METALS: Array<{ tab: string; key: FaSrSalesPerformanceMetal }> = [
   { tab: "Shan Shan NK", key: "gold-nk" },
 ];
 
-const REPORT_TABS: Array<{ no: 1 | 2; label: string }> = [
-  { no: 1, label: "New & Return" },
-  { no: 2, label: "Net Sales" },
+const REPORT_TABS: Array<{ key: FaSrSalesPerformanceReport; label: string }> = [
+  { key: "all-net", label: "All Net Sales" },
+  { key: "ns-density", label: "NS (Density)" },
+  { key: "sale", label: "Sale report" },
+  { key: "key-account", label: "Key Account Sale Report" },
 ];
+
+const OPERATION_GROUPS = [
+  { value: "all", label: "All" },
+  { value: "Operation Sale", label: "Operation Sale" },
+  { value: "Key Account Sale", label: "Key Account Sale" },
+];
+
+const reportFromParam = (value: string | null): FaSrSalesPerformanceReport => {
+  if (value === "2" || value === "all-net") return "all-net";
+  if (value === "ns-density" || value === "sale" || value === "key-account") return value;
+  return "all-net";
+};
 
 const SIGS = ["Prepared By", "Checked By", "Reviewed By", "Approved By"];
 
@@ -73,6 +100,23 @@ const cellText = (n: number | undefined, unit: FaSrSalesPerformanceUnit) => {
   const v = Number(n || 0);
   if (v === 0) return "";
   return unit === "amount" ? fmtAmt(v) : fmtQty(v);
+};
+
+const groupUnits = (
+  group: { units?: FaSrSalesPerformanceUnit[] },
+  units: FaSrSalesPerformanceUnit[],
+) => (group.units?.length ? group.units : units);
+
+const parentSpans = (groups: Array<{ parent?: string; label: string; units?: FaSrSalesPerformanceUnit[] }>, units: FaSrSalesPerformanceUnit[]) => {
+  const spans: Array<{ label: string; span: number }> = [];
+  for (const group of groups) {
+    const span = groupUnits(group, units).length;
+    const label = group.parent?.trim() || group.label;
+    const last = spans[spans.length - 1];
+    if (last && last.label === label && group.parent) last.span += span;
+    else spans.push({ label, span });
+  }
+  return spans;
 };
 
 const THEAD = "[&_tr]:border-b [&_tr]:hover:bg-transparent";
@@ -149,10 +193,11 @@ function ReportSectionBar({
   extra?: ReactNode;
 }) {
   return (
-    <div className="mb-3 flex flex-col gap-2 lg:flex-row lg:items-center lg:justify-between">
-      <h3 className="min-w-0 text-sm font-semibold leading-snug">{title}</h3>
-      <div className="flex shrink-0 items-center gap-2 self-end lg:self-auto">
-        {extra}
+    <div className="mb-3 flex flex-col gap-2">
+      {extra ? <div className="flex justify-end">{extra}</div> : null}
+      <div className="flex flex-col gap-2.5 lg:flex-row lg:items-center lg:justify-between">
+        <h3 className="min-w-0 text-sm font-semibold leading-snug">{title}</h3>
+        <div className="flex shrink-0 items-center gap-2 self-end lg:self-auto">
         <Button
           type="button"
           size="sm"
@@ -173,23 +218,43 @@ function ReportSectionBar({
           <Printer className="mr-1.5 h-3.5 w-3.5" />
           Print
         </Button>
+        </div>
       </div>
     </div>
   );
 }
 
-function SalesPerformanceTable({ payload }: { payload: FaSrSalesPerformancePayload }) {
+function SalesPerformanceTable({
+  payload,
+}: {
+  payload: Pick<
+    FaSrSalesPerformanceSection,
+    "units" | "groups" | "rows" | "grand_total" | "by_density" | "layout" | "name_label" | "show_grand_total" | "footer"
+  >;
+}) {
   const { units, groups, rows, grand_total } = payload;
+  const layout = payload.layout ?? "branch";
+  const byDensity = layout === "branch" && (!!payload.by_density || rows.some((r) => r.density));
+  const flatHeaders = groups.length === 1 && !groups[0]?.label;
+  const hasParent = groups.some((g) => !!g.parent);
+  const headerRows = flatHeaders ? 1 : hasParent ? 3 : 2;
+  const leadSpan = layout === "branch" ? (byDensity ? 4 : 3) : 1;
+  const showGrand = payload.show_grand_total !== false && layout !== "measure" ? true : !!payload.show_grand_total;
+  const branchSpan = (index: number) => {
+    let span = 1;
+    while (rows[index + span]?.branch_id === rows[index]?.branch_id) span += 1;
+    return span;
+  };
 
   const cellsFor = (map: Record<string, Record<string, number | undefined>>, derived = false) =>
     groups.map((g) =>
-      units.map((u) => (
+      groupUnits(g, units).map((u) => (
         <TableCell
           key={`${g.key}-${u}`}
           className={cn(
             TD_BASE,
             "text-right tabular-nums",
-            (derived || isDerivedGroup(g.key)) && TD_TOTAL,
+            (derived || isDerivedGroup(g.key) || g.key.endsWith("_net")) && TD_TOTAL,
           )}
         >
           {cellText(map[g.key]?.[u], u)}
@@ -198,41 +263,91 @@ function SalesPerformanceTable({ payload }: { payload: FaSrSalesPerformancePaylo
     );
 
   return (
-    <Table containerClassName="max-h-none border-border/70">
+    <Table containerClassName="max-h-none overflow-x-auto border-border/70">
       <thead className={THEAD}>
         <TableRow className="h-9 hover:bg-transparent">
-          <TableHead rowSpan={2} className={cn(TH_BASE, "text-xs font-medium uppercase tracking-wide")}>
-            Branch
-          </TableHead>
-          <TableHead rowSpan={2} className={cn(TH_BASE, "text-xs font-medium uppercase tracking-wide")}>
-            Township
-          </TableHead>
-          <TableHead rowSpan={2} className={cn(TH_BASE, "text-center text-xs font-medium uppercase tracking-wide")}>
-            Type
-          </TableHead>
-          {groups.map((g) => (
-            <TableHead
-              key={g.key}
-              colSpan={units.length}
-              className={cn(
-                TH_BASE,
-                "text-center text-xs font-medium uppercase tracking-wide",
-                isDerivedGroup(g.key) && TH_TOTAL,
-              )}
-            >
-              {g.label}
+          {layout === "branch" ? (
+            <>
+              <TableHead rowSpan={headerRows} className={cn(TH_BASE, "text-xs font-medium uppercase tracking-wide")}>
+                Branch
+              </TableHead>
+              <TableHead rowSpan={headerRows} className={cn(TH_BASE, "text-xs font-medium uppercase tracking-wide")}>
+                Township
+              </TableHead>
+              <TableHead rowSpan={headerRows} className={cn(TH_BASE, "text-center text-xs font-medium uppercase tracking-wide")}>
+                Type
+              </TableHead>
+            </>
+          ) : (
+            <TableHead rowSpan={headerRows} className={cn(TH_BASE, "text-xs font-medium uppercase tracking-wide")}>
+              {payload.name_label || "Name"}
             </TableHead>
-          ))}
+          )}
+          {byDensity ? (
+            <TableHead rowSpan={headerRows} className={cn(TH_BASE, "text-xs font-medium uppercase tracking-wide")}>
+              Density
+            </TableHead>
+          ) : null}
+          {flatHeaders
+            ? groupUnits(groups[0] ?? {}, units).map((u) => (
+                <TableHead
+                  key={u}
+                  className={cn(TH_BASE, "text-center text-xs font-medium uppercase tracking-wide")}
+                >
+                  {UNIT_LABELS[u]}
+                </TableHead>
+              ))
+            : hasParent
+              ? parentSpans(groups, units).map((span) => (
+                  <TableHead
+                    key={span.label}
+                    colSpan={span.span}
+                    className={cn(TH_BASE, "text-center text-xs font-medium uppercase tracking-wide")}
+                  >
+                    {span.label}
+                  </TableHead>
+                ))
+              : groups.map((g) => (
+                  <TableHead
+                    key={g.key}
+                    colSpan={groupUnits(g, units).length}
+                    className={cn(
+                      TH_BASE,
+                      "text-center text-xs font-medium uppercase tracking-wide",
+                      (isDerivedGroup(g.key) || g.key.endsWith("_net")) && TH_TOTAL,
+                    )}
+                  >
+                    {g.label}
+                  </TableHead>
+                ))}
         </TableRow>
+        {flatHeaders ? null : hasParent ? (
+          <TableRow className="h-9 hover:bg-transparent">
+            {groups.map((g) => (
+              <TableHead
+                key={g.key}
+                colSpan={groupUnits(g, units).length}
+                className={cn(
+                  TH_BASE,
+                  "text-center text-xs font-medium uppercase tracking-wide",
+                  (isDerivedGroup(g.key) || g.key.endsWith("_net")) && TH_TOTAL,
+                )}
+              >
+                {g.label}
+              </TableHead>
+            ))}
+          </TableRow>
+        ) : null}
+        {flatHeaders ? null : (
         <TableRow className="h-9 hover:bg-transparent">
           {groups.map((g) =>
-            units.map((u) => (
+            groupUnits(g, units).map((u) => (
               <TableHead
                 key={`${g.key}-${u}`}
                 className={cn(
                   TH_BASE,
                   "text-center text-[11px] font-medium uppercase tracking-wide",
-                  isDerivedGroup(g.key) && TH_TOTAL,
+                  (isDerivedGroup(g.key) || g.key.endsWith("_net")) && TH_TOTAL,
                 )}
               >
                 {UNIT_LABELS[u]}
@@ -240,36 +355,56 @@ function SalesPerformanceTable({ payload }: { payload: FaSrSalesPerformancePaylo
             )),
           )}
         </TableRow>
+        )}
       </thead>
       <TableBody>
         {rows.map((r, i) => {
-          const pairedOnline = rows[i + 1]?.branch_id === r.branch_id && rows[i + 1]?.type === "Online";
-          const showBranch = i === 0 || rows[i - 1]?.branch_id !== r.branch_id;
+          const showBranch = layout !== "branch" || i === 0 || rows[i - 1]?.branch_id !== r.branch_id;
+          const span = layout === "branch" && showBranch ? branchSpan(i) : 1;
           return (
-          <TableRow key={`${r.branch_id}-${r.type}`} className="hover:bg-transparent">
-            {showBranch ? (
-              <Fragment>
-                <TableCell rowSpan={pairedOnline ? 2 : 1} className={cn(TD_BASE, "align-middle font-medium")}>
-                  {r.branch}
-                </TableCell>
-                <TableCell rowSpan={pairedOnline ? 2 : 1} className={cn(TD_BASE, "align-middle text-muted-foreground")}>
-                  {r.township ?? ""}
-                </TableCell>
-              </Fragment>
+          <TableRow key={`${r.branch_id}-${r.type}-${r.density ?? ""}-${i}`} className="hover:bg-transparent">
+            {layout === "branch" ? (
+              showBranch ? (
+                <Fragment>
+                  <TableCell rowSpan={span} className={cn(TD_BASE, "align-middle font-medium")}>
+                    {r.branch}
+                  </TableCell>
+                  <TableCell rowSpan={span} className={cn(TD_BASE, "align-middle text-muted-foreground")}>
+                    {r.township ?? ""}
+                  </TableCell>
+                </Fragment>
+              ) : null
+            ) : (
+              <TableCell className={cn(TD_BASE, "font-medium")}>{r.branch}</TableCell>
+            )}
+            {layout === "branch" ? (
+              <TableCell className={cn(TD_BASE, "text-center text-muted-foreground")}>
+                {r.type}
+              </TableCell>
             ) : null}
-            <TableCell className={cn(TD_BASE, "text-center text-muted-foreground")}>
-              {r.type}
-            </TableCell>
-            {cellsFor(r.groups)}
+            {byDensity ? (
+              <TableCell className={cn(TD_BASE, "text-muted-foreground")}>{r.density ?? ""}</TableCell>
+            ) : null}
+            {cellsFor(r.groups, r.branch_id === "net")}
           </TableRow>
           );
         })}
-        <TableRow className={GT_ROW}>
-          <TableCell colSpan={3} className={cn(TD_BASE, "font-semibold")}>
-            Grand Total
-          </TableCell>
-          {cellsFor(grand_total, true)}
-        </TableRow>
+        {showGrand ? (
+          <TableRow className={GT_ROW}>
+            <TableCell colSpan={leadSpan} className={cn(TD_BASE, "font-semibold")}>
+              Grand Total
+            </TableCell>
+            {cellsFor(grand_total, true)}
+          </TableRow>
+        ) : null}
+        {payload.footer ? (
+          <TableRow className={GT_ROW}>
+            <TableCell colSpan={leadSpan} className={cn(TD_BASE, "font-semibold")}>
+              {payload.footer.label}
+            </TableCell>
+            {cellsFor(payload.footer.groups, true)}
+          </TableRow>
+        ) : null}
       </TableBody>
     </Table>
   );
@@ -300,11 +435,16 @@ export function SalesPerformanceWorkbench() {
 
   const [metal, setMetal] = useState<string>(() => {
     const m = searchParams.get("metal");
-    return METALS.some((x) => x.tab === m) ? m! : "Diamond";
+    if (m && METALS.some((x) => x.tab === m)) return m;
+    return lockedBranchId ? "Diamond" : ALL_BRANCHES_TAB;
   });
-  const [report, setReport] = useState<1 | 2>(() =>
-    Number(searchParams.get("report")) === 2 ? 2 : 1,
+  const [report, setReport] = useState<FaSrSalesPerformanceReport>(() =>
+    reportFromParam(searchParams.get("report")),
   );
+  const [operationGroup, setOperationGroup] = useState(() => {
+    const value = searchParams.get("operation_group");
+    return value === "Operation Sale" || value === "Key Account Sale" ? value : "all";
+  });
   const [branchId, setBranchId] = useState<string>(
     () => lockedBranchId ?? (searchParams.get("branch_id") === "all" ? "" : searchParams.get("branch_id") ?? ""),
   );
@@ -323,12 +463,17 @@ export function SalesPerformanceWorkbench() {
     else qs.delete("preset");
     qs.set("branch_id", branchId || "all");
     qs.set("metal", metal);
-    qs.set("report", String(report));
+    qs.set("report", report);
+    if ((report === "all-net" || report === "ns-density") && operationGroup !== "all") {
+      qs.set("operation_group", operationGroup);
+    } else {
+      qs.delete("operation_group");
+    }
     const next = qs.toString();
     if (next !== searchParams.toString()) {
       router.replace(`${pathname}?${next}`, { scroll: false });
     }
-  }, [branchId, datePreset, fromDate, toDate, metal, report, pathname, router, searchParams]);
+  }, [branchId, datePreset, fromDate, toDate, metal, report, operationGroup, pathname, router, searchParams]);
 
   const applyPreset = (key: ReportDatePresetKey) => {
     const range = rangeForPreset(key);
@@ -343,13 +488,16 @@ export function SalesPerformanceWorkbench() {
     setDatePreset("today");
     setFromDate(today);
     setToDate(today);
+    setOperationGroup("all");
   };
 
+  const showOperationGroup = report === "all-net" || report === "ns-density";
   const filtersActive =
     (!isBranchLocked && !!branchId) ||
     datePreset !== "today" ||
     fromDate !== yangonIsoDate() ||
-    toDate !== yangonIsoDate();
+    toDate !== yangonIsoDate() ||
+    (showOperationGroup && operationGroup !== "all");
 
   const onFromChange = (value: string) => {
     const next = value || yangonIsoDate();
@@ -365,13 +513,15 @@ export function SalesPerformanceWorkbench() {
     if (next < fromDate) setFromDate(next);
   };
 
-  const metalKey = METALS.find((m) => m.tab === metal)?.key ?? "diamond";
+  const metalTabs = isBranchLocked ? METALS.filter((m) => m.key !== "all") : METALS;
+  const metalKey = metalTabs.find((m) => m.tab === metal)?.key ?? (isBranchLocked ? "diamond" : "all");
 
   const { data: branches } = useFaSrBranches();
   const perf = useFaSrSalesPerformance(metalKey, report, {
     branchId: branchId || "all",
     fromDate,
     toDate,
+    operationGroup: showOperationGroup ? operationGroup : undefined,
   });
   const { exportFile, busy: exportBusy } = useFaSrExport();
 
@@ -415,32 +565,54 @@ export function SalesPerformanceWorkbench() {
   const meta = payload?.meta;
   const exportRangeSlug = fromDate === toDate ? toDate : `${fromDate}_to_${toDate}`;
 
-  const onExport = () => {
+  const exportQuery = {
+    branch_id: branchId || "all",
+    from_date: fromDate,
+    to_date: toDate,
+    operation_group: showOperationGroup && operationGroup !== "all" ? operationGroup : undefined,
+  };
+
+  const onExport = (section?: FaSrSalesPerformanceSection) => {
+    const label = section?.title || meta?.metal_label || metal;
     void exportFile(
       `/fa-sr/sales-performance/${metalKey}/${report}/export`,
-      `${metal}_Sales-Performance_${exportRangeSlug}`,
-      {
-        branch_id: branchId || "all",
-        from_date: fromDate,
-        to_date: toDate,
-      },
+      `${label}_Sales-Performance_${exportRangeSlug}`,
+      { ...exportQuery, section: section?.id },
     );
   };
 
-  const onPrint = () => {
-    if (payload) printSalesPerformanceReport(payload);
+  const onPrint = (section?: FaSrSalesPerformanceSection) => {
+    if (!payload) return;
+    if (!section) {
+      printSalesPerformanceReport(payload);
+      return;
+    }
+    printSalesPerformanceReport({
+      ...payload,
+      meta: {
+        ...payload.meta,
+        metal: section.metal,
+        metal_label: section.metal_label,
+        report_title: section.title || payload.meta.report_title,
+      },
+      units: section.units,
+      groups: section.groups,
+      rows: section.rows,
+      grand_total: section.grand_total,
+      sections: [section],
+    });
   };
 
   return (
     <div className="space-y-4 p-6">
       <PillTabs
-        tabs={METALS.map((m) => ({ key: m.tab, label: m.tab }))}
-        active={metal}
+        tabs={metalTabs.map((m) => ({ key: m.tab, label: m.tab }))}
+        active={metalTabs.some((m) => m.tab === metal) ? metal : metalTabs[0].tab}
         onChange={setMetal}
       />
 
       <PillTabs
-        tabs={REPORT_TABS.map((t) => ({ key: t.no as 1 | 2, label: t.label }))}
+        tabs={REPORT_TABS}
         active={report}
         onChange={setReport}
       />
@@ -462,20 +634,52 @@ export function SalesPerformanceWorkbench() {
 
       <ReportFilterBar {...reportFilters} />
 
+      {showOperationGroup ? (
+        <FilterBar>
+          <FilterField label="Operation Group" className="lg:col-span-3">
+            <Select value={operationGroup} onValueChange={setOperationGroup}>
+              <SelectTrigger id="sp-operation-group" className="w-full bg-background">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {OPERATION_GROUPS.map((o) => (
+                  <SelectItem key={o.value} value={o.value}>
+                    {o.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </FilterField>
+        </FilterBar>
+      ) : null}
+
       {perf.loading ? (
         <div className="flex h-40 items-center justify-center text-muted-foreground">
           <Loader2 className="h-5 w-5 animate-spin" />
         </div>
       ) : !payload ? null : (
-        <div>
-          <ReportSectionBar
-            title={meta?.report_title ?? ""}
-            onExport={onExport}
-            onPrint={onPrint}
-            exportBusy={exportBusy}
-            disabled={perf.loading || !payload}
-          />
-          <SalesPerformanceTable payload={payload} />
+        <div className="space-y-8">
+          {(payload.sections?.length ?? 0) > 1 ? (
+            <ReportSectionBar
+              title={meta?.report_title ?? ""}
+              onExport={() => onExport()}
+              onPrint={() => onPrint()}
+              exportBusy={exportBusy}
+              disabled={perf.loading || !payload}
+            />
+          ) : null}
+          {(payload.sections?.length ? payload.sections : [{ ...payload, id: "report", metal_label: meta?.metal_label ?? "", title: meta?.report_title ?? meta?.metal_label ?? "", metal: meta?.metal ?? "diamond" }]).map((section) => (
+            <div key={section.id ?? section.title}>
+              <ReportSectionBar
+                title={section.title || meta?.report_title || section.metal_label}
+                onExport={() => onExport(section)}
+                onPrint={() => onPrint(section)}
+                exportBusy={exportBusy}
+                disabled={perf.loading || !payload}
+              />
+              <SalesPerformanceTable payload={section} />
+            </div>
+          ))}
           <SignatureFooter labels={SIGS} />
         </div>
       )}

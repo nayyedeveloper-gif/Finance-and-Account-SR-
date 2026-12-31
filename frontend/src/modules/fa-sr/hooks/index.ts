@@ -1518,6 +1518,7 @@ export interface SalesInvoiceFilters {
   search?: string;
   branchId?: string;
   channel?: string;
+  operationGroup?: string;
   dateFrom?: string;
   dateTo?: string;
   metal?: FaSrInvoiceMetal;
@@ -1529,6 +1530,9 @@ export function useFaSrSalesInvoices(filters: SalesInvoiceFilters = {}) {
   if (filters.search) qs.set("search", filters.search);
   if (filters.branchId) qs.set("branch_id", filters.branchId);
   if (filters.channel && filters.channel !== "all") qs.set("channel", filters.channel);
+  if (filters.operationGroup && filters.operationGroup !== "all") {
+    qs.set("operation_group", filters.operationGroup);
+  }
   if (filters.dateFrom) qs.set("date_from", filters.dateFrom);
   if (filters.dateTo) qs.set("date_to", filters.dateTo);
   const query = qs.toString();
@@ -1587,6 +1591,7 @@ export interface PurchaseVoucherFilters {
   metal?: FaSrPurchaseJewelleryType;
   purchaseMode?: string;
   onlineOffline?: string;
+  operationGroup?: string;
   dateFrom?: string;
   dateTo?: string;
 }
@@ -1600,6 +1605,9 @@ export function useFaSrPurchaseVouchers(filters: PurchaseVoucherFilters = {}) {
     qs.set("purchase_mode", filters.purchaseMode);
   if (filters.onlineOffline && filters.onlineOffline !== "all")
     qs.set("online_offline", filters.onlineOffline);
+  if (filters.operationGroup && filters.operationGroup !== "all") {
+    qs.set("operation_group", filters.operationGroup);
+  }
   if (filters.dateFrom) qs.set("date_from", filters.dateFrom);
   if (filters.dateTo) qs.set("date_to", filters.dateTo);
   const query = qs.toString();
@@ -2401,6 +2409,7 @@ export interface FaSrReportFilters {
   /** @deprecated Prefer fromDate/toDate; kept as toDate fallback. */
   date?: string;
   gramPrice?: number | string;
+  operationGroup?: string;
   enabled?: boolean;
 }
 
@@ -2676,14 +2685,17 @@ export function useFaSrGoldReport(report: 1 | 2 | 3, filters: FaSrReportFilters 
   );
 }
 
-/** Sales Performance (BOD) — report 1 New & Return, report 2 Net Sales. */
+/** Sales Performance (BOD) — sale, all-net, ns-density, key-account. */
 export function useFaSrSalesPerformance(
   metal: string,
-  report: 1 | 2,
+  report: string,
   filters: FaSrReportFilters = {},
 ) {
   const qs = new URLSearchParams();
   if (filters.branchId) qs.set("branch_id", filters.branchId);
+  if (filters.operationGroup && filters.operationGroup !== "all") {
+    qs.set("operation_group", filters.operationGroup);
+  }
   appendReportDateParams(qs, filters);
   const query = qs.toString();
   const enabled = filters.enabled !== false;

@@ -67,6 +67,11 @@ const METAL_TABS = [...INVOICE_METAL_TABS, { key: "accessories" as const, label:
 
 const ALL_BRANCHES = "__all__";
 
+const OPERATION_GROUP_OPTIONS = [
+  { value: "Operation Sale", label: "Operation Sale" },
+  { value: "Key Account Sale", label: "Key Account Sale" },
+];
+
 const fmtMoney = (n: number | null | undefined) =>
   n == null
     ? "—"
@@ -81,6 +86,7 @@ export function SalesInvoicesWorkbench() {
   const [search, setSearch] = useState("");
   const [branchId, setBranchId] = useState(lockedBranchId ?? "");
   const [channel, setChannel] = useState("all");
+  const [operationGroup, setOperationGroup] = useState("all");
   const [dateFrom, setDateFrom] = useState("");
   const [dateTo, setDateTo] = useState("");
   const [datePreset, setDatePreset] = useState<ReportDatePresetKey | null>(null);
@@ -96,10 +102,11 @@ export function SalesInvoicesWorkbench() {
       search: search.trim() || undefined,
       branchId: branchId || undefined,
       channel,
+      operationGroup: tab === "accessories" ? undefined : operationGroup,
       dateFrom: dateFrom || undefined,
       dateTo: dateTo || undefined,
     }),
-    [tab, search, branchId, channel, dateFrom, dateTo],
+    [tab, search, branchId, channel, operationGroup, dateFrom, dateTo],
   );
 
   const { data, loading, initialLoading, refetch } = useFaSrSalesInvoices(filters);
@@ -176,12 +183,20 @@ export function SalesInvoicesWorkbench() {
     return { count: rows.length, sale, payable, net };
   }, [rows]);
 
-  const hasFilters = !!(search || branchId || channel !== "all" || dateFrom || dateTo);
+  const hasFilters = !!(
+    search ||
+    branchId ||
+    channel !== "all" ||
+    (tab !== "accessories" && operationGroup !== "all") ||
+    dateFrom ||
+    dateTo
+  );
 
   const resetFilters = () => {
     setSearch("");
     setBranchId(lockedBranchId ?? "");
     setChannel("all");
+    setOperationGroup("all");
     setDateFrom("");
     setDateTo("");
     setDatePreset(null);
@@ -199,6 +214,9 @@ export function SalesInvoicesWorkbench() {
     if (filters.search) q.search = filters.search;
     if (filters.branchId) q.branch_id = filters.branchId;
     if (filters.channel && filters.channel !== "all") q.channel = filters.channel;
+    if (filters.operationGroup && filters.operationGroup !== "all") {
+      q.operation_group = filters.operationGroup;
+    }
     if (filters.dateFrom) q.date_from = filters.dateFrom;
     if (filters.dateTo) q.date_to = filters.dateTo;
     if (filters.metal) q.metal = filters.metal;
@@ -338,6 +356,23 @@ export function SalesInvoicesWorkbench() {
                 </SelectContent>
               </Select>
             </FilterField>
+            {tab !== "accessories" ? (
+              <FilterField label={trField("Operation Group")}>
+                <Select value={operationGroup} onValueChange={setOperationGroup}>
+                  <SelectTrigger id="si-operation-group" className="w-full bg-background">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">{trField("All")}</SelectItem>
+                    {OPERATION_GROUP_OPTIONS.map((o) => (
+                      <SelectItem key={o.value} value={o.value}>
+                        {trField(o.label)}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </FilterField>
+            ) : null}
             <FilterField label={trField("From")}>
               <Input
                 id="si-date-from"

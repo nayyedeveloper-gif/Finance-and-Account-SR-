@@ -864,6 +864,20 @@ class SalesInvoiceController extends Controller
             $query->where('channel', $request->query('channel'));
         }
 
+        // Blank operation_group is treated as the form default, Operation Sale.
+        $operationGroup = trim((string) $request->query('operation_group', ''));
+        if ($operationGroup !== '' && $operationGroup !== 'all') {
+            if ($operationGroup === 'Operation Sale') {
+                $query->where(function (Builder $q) {
+                    $q->where('operation_group', 'Operation Sale')
+                        ->orWhereNull('operation_group')
+                        ->orWhere('operation_group', '');
+                });
+            } else {
+                $query->where('operation_group', $operationGroup);
+            }
+        }
+
         if ($request->filled('date_from')) {
             $query->whereDate('invoice_date', '>=', $request->query('date_from'));
         }

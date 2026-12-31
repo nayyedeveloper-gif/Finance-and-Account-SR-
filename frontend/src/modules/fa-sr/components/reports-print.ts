@@ -453,47 +453,107 @@ const SP_UNIT_LABELS: Record<string, string> = {
   amount: "Amount",
 };
 
-function salesPerformanceTable(payload: FaSrSalesPerformancePayload): string {
-  const { units, groups, rows, grand_total } = payload;
-  const colspan = units.length;
-  const groupHead = groups.map((g) => `<th colspan="${colspan}">${esc(g.label)}</th>`).join("");
-  const measureHead = groups
-    .map(() => units.map((u) => `<th>${esc(SP_UNIT_LABELS[u] ?? u)}</th>`).join(""))
-    .join("");
+function salesPerformanceTable(
+  section: Pick<FaSrSalesPerformancePayload, "units" | "groups" | "rows" | "grand_total"> & {
+    by_density?: boolean;
+    layout?: "branch" | "name" | "measure";
+    name_label?: string;
+    show_grand_total?: boolean;
+    footer?: { label: string; groups: Record<string, { [k: string]: number | undefined }> };
+  },
+): string {
+  const { units, groups, rows, grand_total } = section;
+  const layout = section.layout ?? "branch";
+  const byDensity = layout === "branch" && (!!section.by_density || rows.some((r) => r.density));
+  const flatHeaders = groups.length === 1 && !groups[0]?.label;
+  const hasParent = groups.some((g) => !!g.parent);
+  const headerRows = flatHeaders ? 1 : hasParent ? 3 : 2;
+  const unitsOf = (group: { units?: string[] }) => (group.units?.length ? group.units : units);
+  const groupHead = flatHeaders
+    ? unitsOf(groups[0] ?? {}).map((u) => `<th rowspan="${headerRows}">${esc(SP_UNIT_LABELS[u] ?? u)}</th>`).join("")
+    : hasParent
+      ? (() => {
+          const spans: Array<{ label: string; span: number }> = [];
+          for (const group of groups) {
+            const span = unitsOf(group).length;
+            const label = group.parent?.trim() || group.label;
+            const last = spans[spans.length - 1];
+            if (last && group.parent && last.label === label) last.span += span;
+            else spans.push({ label, span });
+          }
+          return spans.map((span) => `<th colspan="${span.span}">${esc(span.label)}</th>`).join("");
+        })()
+      : groups.map((g) => `<th colspan="${unitsOf(g).length}">${esc(g.label)}</th>`).join("");
+  const parentMid = hasParent
+    ? `<tr>${groups.map((g) => `<th colspan="${unitsOf(g).length}">${esc(g.label)}</th>`).join("")}</tr>`
+    : "";
+  const measureHead = flatHeaders
+    ? ""
+    : groups.map((g) => unitsOf(g).map((u) => `<th>${esc(SP_UNIT_LABELS[u] ?? u)}</th>`).join("")).join("");
   const cells = (map: Record<string, { [k: string]: number | undefined }>) =>
     groups
-      .map((g) => units.map((u) => `<td class="num">${fmt(map[g.key]?.[u])}</td>`).join(""))
+      .map((g) => unitsOf(g).map((u) => `<td class="num">${fmt(map[g.key]?.[u])}</td>`).join(""))
       .join("");
+  const branchSpan = (index: number) => {
+    let span = 1;
+    while (rows[index + span]?.branch_id === rows[index]?.branch_id) span += 1;
+    return span;
+  };
   const body = rows
     .map((r, i) => {
-      const pairedOnline = rows[i + 1]?.branch_id === r.branch_id && rows[i + 1]?.type === "Online";
+      if (layout !== "branch") {
+        return `<tr><td class="cat">${esc(r.branch)}</td>${cells(r.groups)}</tr>`;
+      }
       const showBranch = i === 0 || rows[i - 1]?.branch_id !== r.branch_id;
-      const span = pairedOnline ? 2 : 1;
+      const span = showBranch ? branchSpan(i) : 1;
       return (
         `<tr>` +
         (showBranch
           ? `<td class="cat" rowspan="${span}">${esc(r.branch)}</td><td class="cat" rowspan="${span}">${esc(r.township ?? "")}</td>`
           : "") +
-        `<td>${esc(r.type)}</td>${cells(r.groups)}</tr>`
+        `<td>${esc(r.type)}</td>` +
+        (byDensity ? `<td class="cat">${esc(r.density ?? "")}</td>` : "") +
+        `${cells(r.groups)}</tr>`
       );
     })
     .join("");
+  const lead = layout === "branch" ? (byDensity ? 4 : 3) : 1;
+  const leadHead = layout === "branch"
+    ? `<th class="cat" rowspan="${headerRows}">Branch</th><th class="cat" rowspan="${headerRows}">Township</th><th rowspan="${headerRows}">Type</th>${byDensity ? `<th class="cat" rowspan="${headerRows}">Density</th>` : ""}`
+    : `<th class="cat" rowspan="${headerRows}">${esc(section.name_label || "Name")}</th>`;
+  const showGrand = section.show_grand_total ?? layout !== "measure";
   return `<table>
     <thead>
-      <tr><th class="cat" rowspan="2">Branch</th><th class="cat" rowspan="2">Township</th><th rowspan="2">Type</th>${groupHead}</tr>
-      <tr>${measureHead}</tr>
+      <tr>${leadHead}${groupHead}</tr>
+      ${parentMid}
+      ${flatHeaders ? "" : `<tr>${measureHead}</tr>`}
     </thead>
     <tbody>${body}
-      <tr class="total"><td class="cat" colspan="3">Grand Total</td>${cells(grand_total)}</tr>
+      ${showGrand ? `<tr class="total"><td class="cat" colspan="${lead}">Grand Total</td>${cells(grand_total)}</tr>` : ""}
+      ${section.footer ? `<tr class="total"><td class="cat" colspan="${lead}">${esc(section.footer.label)}</td>${cells(section.footer.groups)}</tr>` : ""}
     </tbody></table>`;
 }
 
 /** Opens a print window for the active Sales Performance report. */
 export function printSalesPerformanceReport(payload: FaSrSalesPerformancePayload): void {
   const { meta } = payload;
+  const sections = payload.sections?.length
+    ? payload.sections
+    : [{ ...payload, metal_label: meta.metal_label, title: meta.metal_label, metal: meta.metal }];
+  const title = sections.length === 1
+    ? (sections[0].title || meta.report_title)
+    : meta.report_title;
   const content =
-    head(meta, meta.report_title)
-    + salesPerformanceTable(payload)
+    head(meta, title)
+    + (meta.operation_group ? `<div class="note">Operation Group: ${esc(meta.operation_group)}</div>` : "")
+    + sections
+      .map((section) => {
+        const heading = sections.length > 1
+          ? `<div class="section-title">${esc(section.title || section.metal_label)}</div>`
+          : "";
+        return heading + salesPerformanceTable(section);
+      })
+      .join("")
     + signatures(["Prepared By", "Checked By", "Reviewed By", "Approved By"]);
   openPrint(meta, content, "@page { size: A4 landscape; } table { font-size: 9px; } th, td { padding: 2px 3px; }");
 }

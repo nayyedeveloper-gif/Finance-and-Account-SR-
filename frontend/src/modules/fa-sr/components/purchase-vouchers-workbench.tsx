@@ -67,6 +67,12 @@ const CHANNEL_OPTIONS = [
   { value: "Offline", label: "Offline" },
 ];
 
+const OPERATION_GROUP_OPTIONS = [
+  { value: "all", label: "All" },
+  { value: "Operation Sale", label: "Operation Sale" },
+  { value: "Key Account Sale", label: "Key Account Sale" },
+];
+
 const ALL_BRANCHES = "__all__";
 
 const fmtMoney = (n: number | null | undefined) =>
@@ -81,6 +87,7 @@ export function PurchaseVouchersWorkbench() {
   const [branchId, setBranchId] = useState(lockedBranchId ?? "");
   const [mode, setMode] = useState("all");
   const [channel, setChannel] = useState("all");
+  const [operationGroup, setOperationGroup] = useState("all");
   const [dateFrom, setDateFrom] = useState("");
   const [dateTo, setDateTo] = useState("");
   const [datePreset, setDatePreset] = useState<ReportDatePresetKey | null>(null);
@@ -94,10 +101,11 @@ export function PurchaseVouchersWorkbench() {
       branchId: branchId || undefined,
       purchaseMode: mode,
       onlineOffline: channel,
+      operationGroup,
       dateFrom: dateFrom || undefined,
       dateTo: dateTo || undefined,
     }),
-    [tab, search, branchId, mode, channel, dateFrom, dateTo],
+    [tab, search, branchId, mode, channel, operationGroup, dateFrom, dateTo],
   );
 
   const { data, loading, initialLoading, refetch } = useFaSrPurchaseVouchers(filters);
@@ -133,13 +141,22 @@ export function PurchaseVouchersWorkbench() {
     return { count: rows.length, due, payable, net };
   }, [rows]);
 
-  const hasFilters = !!(search || branchId || mode !== "all" || channel !== "all" || dateFrom || dateTo);
+  const hasFilters = !!(
+    search ||
+    branchId ||
+    mode !== "all" ||
+    channel !== "all" ||
+    operationGroup !== "all" ||
+    dateFrom ||
+    dateTo
+  );
 
   const resetFilters = () => {
     setSearch("");
     setBranchId(lockedBranchId ?? "");
     setMode("all");
     setChannel("all");
+    setOperationGroup("all");
     setDateFrom("");
     setDateTo("");
     setDatePreset(null);
@@ -158,6 +175,7 @@ export function PurchaseVouchersWorkbench() {
     if (filters.branchId) q.branch_id = filters.branchId;
     if (mode !== "all") q.purchase_mode = mode;
     if (channel !== "all") q.online_offline = channel;
+    if (operationGroup !== "all") q.operation_group = operationGroup;
     if (filters.dateFrom) q.date_from = filters.dateFrom;
     if (filters.dateTo) q.date_to = filters.dateTo;
     return q;
@@ -278,6 +296,20 @@ export function PurchaseVouchersWorkbench() {
             </SelectTrigger>
             <SelectContent>
               {CHANNEL_OPTIONS.map((o) => (
+                <SelectItem key={o.value} value={o.value}>
+                  {o.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </FilterField>
+        <FilterField label="OPERATION GROUP">
+          <Select value={operationGroup} onValueChange={setOperationGroup}>
+            <SelectTrigger id="pv-operation-group" className="w-full bg-background">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {OPERATION_GROUP_OPTIONS.map((o) => (
                 <SelectItem key={o.value} value={o.value}>
                   {o.label}
                 </SelectItem>

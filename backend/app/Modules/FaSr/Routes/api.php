@@ -750,12 +750,12 @@ Route::middleware(['auth:sanctum', 'org.context'])->prefix('fa-sr')->group(funct
 
     Route::prefix('sales-performance')->group(function () {
         Route::get('/{metal}/{report}', [SalesPerformanceController::class, 'show'])
-            ->whereIn('metal', ['diamond', 'platinum', 'gold', 'gold-ac', 'gold-nk'])
-            ->whereIn('report', ['1', '2'])
+            ->whereIn('metal', ['all', 'diamond', 'platinum', 'gold', 'gold-ac', 'gold-nk'])
+            ->whereIn('report', ['1', '2', 'sale', 'all-net', 'ns-density', 'key-account'])
             ->middleware('permission:fa_sr.sales_performance.view');
         Route::get('/{metal}/{report}/export', [SalesPerformanceController::class, 'export'])
-            ->whereIn('metal', ['diamond', 'platinum', 'gold', 'gold-ac', 'gold-nk'])
-            ->whereIn('report', ['1', '2'])
+            ->whereIn('metal', ['all', 'diamond', 'platinum', 'gold', 'gold-ac', 'gold-nk'])
+            ->whereIn('report', ['1', '2', 'sale', 'all-net', 'ns-density', 'key-account'])
             ->middleware('permission:fa_sr.sales_performance.view');
     });
 

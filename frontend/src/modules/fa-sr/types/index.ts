@@ -2400,11 +2400,14 @@ export interface FaSrUserInput {
 /* ---------------------------------------------------------------- */
 
 export type FaSrSalesPerformanceMetal =
+  | "all"
   | "diamond"
   | "platinum"
   | "gold"
   | "gold-ac"
   | "gold-nk";
+
+export type FaSrSalesPerformanceReport = "sale" | "all-net" | "ns-density" | "key-account";
 
 export type FaSrSalesPerformanceUnit =
   | "qty"
@@ -2426,6 +2429,8 @@ export type FaSrSalesPerformanceCell = {
 export interface FaSrSalesPerformanceGroup {
   key: string;
   label: string;
+  parent?: string;
+  units?: FaSrSalesPerformanceUnit[];
 }
 
 export interface FaSrSalesPerformanceRow {
@@ -2433,7 +2438,26 @@ export interface FaSrSalesPerformanceRow {
   branch: string;
   township: string | null;
   type: "Offline" | "Online" | string;
+  density?: string | null;
   groups: Record<string, FaSrSalesPerformanceCell>;
+}
+
+export type FaSrSalesPerformanceLayout = "branch" | "name" | "measure";
+
+export interface FaSrSalesPerformanceSection {
+  id?: string;
+  metal: FaSrSalesPerformanceMetal;
+  metal_label: string;
+  title: string;
+  layout?: FaSrSalesPerformanceLayout;
+  name_label?: string;
+  show_grand_total?: boolean;
+  units: FaSrSalesPerformanceUnit[];
+  groups: FaSrSalesPerformanceGroup[];
+  rows: FaSrSalesPerformanceRow[];
+  grand_total: Record<string, FaSrSalesPerformanceCell>;
+  footer?: { label: string; groups: Record<string, FaSrSalesPerformanceCell> };
+  by_density?: boolean;
 }
 
 export interface FaSrSalesPerformancePayload {
@@ -2441,8 +2465,9 @@ export interface FaSrSalesPerformancePayload {
     company: string;
     metal: FaSrSalesPerformanceMetal;
     metal_label: string;
-    report: 1 | 2;
+    report: FaSrSalesPerformanceReport | 1 | 2;
     report_title: string;
+    operation_group?: string | null;
     from_date: string;
     to_date: string;
     date_label: string;
@@ -2453,6 +2478,7 @@ export interface FaSrSalesPerformancePayload {
   groups: FaSrSalesPerformanceGroup[];
   rows: FaSrSalesPerformanceRow[];
   grand_total: Record<string, FaSrSalesPerformanceCell>;
+  sections?: FaSrSalesPerformanceSection[];
 }
 
 export type FaSrRepairJewellery = "diamond" | "platinum" | "gold";
