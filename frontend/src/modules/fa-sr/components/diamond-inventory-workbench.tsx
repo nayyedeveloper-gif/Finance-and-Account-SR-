@@ -693,6 +693,16 @@ export function DiamondInventoryWorkbench() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [branchScopedRows, stockView]);
 
+  const searchTotals = useMemo(() => {
+    let qty = 0;
+    let amount = 0;
+    for (const row of visibleRows) {
+      qty += Number(row.closing_qty ?? 0);
+      amount += Number(row.closing_amount ?? 0);
+    }
+    return { qty, amount };
+  }, [visibleRows]);
+
   const isDeletedView = stockView === "deleted";
 
   // Bulk selection — live rows in normal views; archived rows in the deleted
@@ -1384,11 +1394,29 @@ export function DiamondInventoryWorkbench() {
             </Select>
           </FilterField>
         <div className="mt-1 flex items-center justify-between border-t border-slate-200 pt-3 sm:col-span-2 md:col-span-3 lg:col-span-12 dark:border-slate-800/80">
-          <p className="text-xs text-slate-500 dark:text-slate-400">
-            {loading && !visibleRows.length
-              ? t("faSr.searching")
-              : t("faSr.filterFoundCount", { count: visibleRows.length })}
-          </p>
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-slate-500 dark:text-slate-400">
+            <p>
+              {loading && !visibleRows.length
+                ? t("faSr.searching")
+                : t("faSr.filterFoundCount", { count: visibleRows.length })}
+            </p>
+            {search ? (
+              <>
+                <p>
+                  {t("faSr.searchTotalQty")}:{" "}
+                  <span className="font-medium text-foreground tabular-nums">
+                    {formatNum(searchTotals.qty) || "0"}
+                  </span>
+                </p>
+                <p>
+                  {t("faSr.searchTotalAmount")}:{" "}
+                  <span className="font-medium text-foreground tabular-nums">
+                    {formatNum(searchTotals.amount, true) || "0"}
+                  </span>
+                </p>
+              </>
+            ) : null}
+          </div>
           {filtersActive ? (
             <button
               type="button"

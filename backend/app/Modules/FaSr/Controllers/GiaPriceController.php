@@ -145,6 +145,7 @@ class GiaPriceController extends Controller
         });
 
         $this->hydrateCardParents($row);
+        $this->syncInventoryOriginalPrice($row);
 
         return response()->json([
             'success' => true,
@@ -197,6 +198,7 @@ class GiaPriceController extends Controller
 
         $fresh = $row->fresh();
         $this->hydrateCardParents($fresh);
+        $this->syncInventoryOriginalPrice($fresh);
 
         return response()->json([
             'success' => true,
@@ -274,6 +276,36 @@ class GiaPriceController extends Controller
         foreach ($row->cards as $card) {
             $card->setRelation('giaPrice', $row);
         }
+    }
+
+    /**
+     * GIA lookup fills ဘေးစိန်ဖိုး from Item Master. Inventory rows imported
+     * without Original Price should pick that amount up when the GIA row is saved,
+     * so Ready to Sale and Closing Amount include it.
+     */
+    private function syncInventoryOriginalPrice(GiaPrice $row): void
+    {
+        $code = trim((string) ($row->item_code ?? ''));
+        if ($code === '') {
+            return;
+        }
+
+        $price = $row->side_diamond_value;
+        if ($price === null) {
+            $price = ItemMaster::query()
+                ->where('organization_id', $this->context->organizationId())
+                ->where('item_code', $code)
+                ->value('original_price');
+        }
+        if ($price === null) {
+            return;
+        }
+
+        DiamondInventory::query()
+            ->where('organization_id', $this->context->organizationId())
+            ->where('item_code', $code)
+            ->whereNull('original_price')
+            ->update(['original_price' => $price]);
     }
 
     private function validatePayload(Request $request): array

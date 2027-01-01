@@ -46,9 +46,9 @@ class GiaPrice extends Model
     }
 
     /**
-     * Excel AA = Σ(Q + W − X + Z)
-     * Q = GIA စိန်ဖိုး, W = ရွှေဖိုး, X = ရွှေဖိုး (−) = −W (auto),
-     * Z = Other Plus. With X = −W, W − X adds gold twice (sheet behavior).
+     * Excel AA = Σ(Q + W + X + Z)
+     * Q = GIA စိန်ဖိုး, W = ရွှေဖိုး, X = ရွှေဖိုး (−) typed by the user,
+     * Z = Other Plus. An empty X stays empty and is not auto-filled with −W.
      * Y (ဘေးစိန်ဖိုး) is not part of Price.
      *
      * Feeds Diamond Inventory "GIA Price"

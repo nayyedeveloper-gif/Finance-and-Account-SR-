@@ -90,7 +90,7 @@ export function withCardFormulas(
     goldGram == null && gramPrice == null
       ? null
       : Number(goldGram ?? 0) * Number(gramPrice ?? 0);
-  // Excel column X (ရွှေဖိုး −): manually typed signed value, summed as-is into the price.
+  // Excel column X (ရွှေဖိုး −): only the typed value is kept. Empty stays empty.
   const goldValueMinus = card.gold_value_minus ?? null;
 
   return {

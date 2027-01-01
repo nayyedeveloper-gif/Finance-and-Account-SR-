@@ -524,6 +524,8 @@
         "downloadTemplate": "Template ဒေါင်းလုဒ်",
         "exportExcel": "Excel Export",
         "filterFoundCount": "{count} row(s) တွေ့သည်",
+        "searchTotalQty": "စုစုပေါင်း အရေအတွက်",
+        "searchTotalAmount": "စုစုပေါင်း ငွေပမာဏ",
         "importExcelAction": "Import လုပ်မည်",
         "importExcelFileTitle": "Excel \/ CSV ဖိုင် Import",
         "importFileHint": ".xlsx, .xls, .csv, .txt (max 5 MB) များကိုသာ လက်ခံပါမည်။",

@@ -522,6 +522,8 @@
         "branchSectionShop": "Shop details",
         "downloadTemplate": "Download Template",
         "filterFoundCount": "{count} row(s) found",
+        "searchTotalQty": "Total Qty",
+        "searchTotalAmount": "Total Amount",
         "importExcelAction": "Import",
         "importExcelFileTitle": "Import Excel \/ CSV File",
         "importFileHint": "Accepted: .xlsx, .xls, .csv, .txt (max 5 MB).",

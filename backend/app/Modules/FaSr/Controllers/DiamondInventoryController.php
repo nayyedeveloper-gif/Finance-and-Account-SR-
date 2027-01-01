@@ -73,7 +73,9 @@ class DiamondInventoryController extends Controller
         $query = $this->filteredQuery($request);
 
         $rows = $query->get();
-        $giaSums = $this->giaPriceSums($rows->pluck('item_code')->all());
+        $codes = $rows->pluck('item_code')->all();
+        $giaSums = $this->giaPriceSums($codes);
+        $masterOriginals = $this->masterOriginalPrices($codes);
         $adjustments = $this->latestAdjustmentsForRows($rows);
 
         $stockView = $this->stockViewMode($request);
@@ -81,9 +83,10 @@ class DiamondInventoryController extends Controller
             $rows->pluck('id')->all(),
             in_array($stockView, ['all', 'transferred', 'sold_out'], true),
         );
-        $data = $rows->map(function (DiamondInventory $row) use ($giaSums, $adjustments) {
+        $data = $rows->map(function (DiamondInventory $row) use ($giaSums, $adjustments, $masterOriginals) {
             $code = trim((string) ($row->item_code ?? ''));
             $sum = $code !== '' ? ($giaSums[$code] ?? null) : null;
+            $this->fillMissingOriginalPrice($row, $masterOriginals);
 
             return $row->withAdjustment($adjustments[(string) $row->id] ?? null)->withGiaPrice($sum);
         })->filter(fn (DiamondInventory $row) => $this->visibleInStockView($row, $stockView, $transferredIds))->values();
@@ -992,7 +995,9 @@ class DiamondInventoryController extends Controller
         }
 
         $rows = $this->filteredQuery($request)->get();
-        $giaSums = $this->giaPriceSums($rows->pluck('item_code')->all());
+        $codes = $rows->pluck('item_code')->all();
+        $giaSums = $this->giaPriceSums($codes);
+        $masterOriginals = $this->masterOriginalPrices($codes);
         $adjustments = $this->latestAdjustmentsForRows($rows);
 
         $stockView = $this->stockViewMode($request);
@@ -1003,6 +1008,7 @@ class DiamondInventoryController extends Controller
         $data = [self::EXPORT_HEADERS];
         foreach ($rows as $row) {
             $code = trim((string) ($row->item_code ?? ''));
+            $this->fillMissingOriginalPrice($row, $masterOriginals);
             $enriched = $row->withAdjustment($adjustments[(string) $row->id] ?? null)
                 ->withGiaPrice($code !== '' ? ($giaSums[$code] ?? null) : null);
             if (! $this->visibleInStockView($enriched, $stockView, $transferredIds)) {
@@ -1763,6 +1769,52 @@ class DiamondInventoryController extends Controller
         }
 
         return $sums;
+    }
+
+    /**
+     * @param  array<int, mixed>  $codes
+     * @return array<string, float|null>
+     */
+    private function masterOriginalPrices(array $codes): array
+    {
+        $normalized = [];
+        foreach ($codes as $code) {
+            $c = trim((string) $code);
+            if ($c !== '') {
+                $normalized[$c] = true;
+            }
+        }
+        if ($normalized === []) {
+            return [];
+        }
+
+        $prices = [];
+        $masters = ItemMaster::query()
+            ->where('organization_id', $this->context->organizationId())
+            ->whereIn('item_code', array_keys($normalized))
+            ->get(['item_code', 'original_price']);
+        foreach ($masters as $master) {
+            $code = trim((string) ($master->item_code ?? ''));
+            if ($code === '') {
+                continue;
+            }
+            $prices[$code] = $master->original_price !== null ? (float) $master->original_price : null;
+        }
+
+        return $prices;
+    }
+
+    /** @param  array<string, float|null>  $masterOriginals */
+    private function fillMissingOriginalPrice(DiamondInventory $row, array $masterOriginals): void
+    {
+        if ($row->original_price !== null) {
+            return;
+        }
+        $code = trim((string) ($row->item_code ?? ''));
+        if ($code === '' || ! array_key_exists($code, $masterOriginals) || $masterOriginals[$code] === null) {
+            return;
+        }
+        $row->original_price = $masterOriginals[$code];
     }
 
     private function validatePayload(Request $request): array
