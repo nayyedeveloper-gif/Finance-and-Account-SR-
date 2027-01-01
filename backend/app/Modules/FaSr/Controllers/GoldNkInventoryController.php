@@ -101,6 +101,7 @@ class GoldNkInventoryController extends Controller
 
     public function index(Request $request)
     {
+        $this->allowLargeInventoryList();
         $query = $this->filteredQuery($request);
         $stockView = $this->stockViewMode($request);
         $rows = $query->get()->filter(fn (GoldNkInventory $row) => $this->visibleInStockView($row, $stockView))->values();
@@ -1067,6 +1068,15 @@ class GoldNkInventoryController extends Controller
             ->get();
 
         return $matches->count() === 1 ? $matches->first() : null;
+    }
+
+    private function allowLargeInventoryList(): void
+    {
+        if (ini_get('memory_limit') === '-1') {
+            return;
+        }
+
+        ini_set('memory_limit', '512M');
     }
 
     private function abortUnlessRowAllowed(Request $request, GoldNkInventory $row): void

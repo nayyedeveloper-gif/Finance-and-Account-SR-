@@ -1497,6 +1497,10 @@ class SalesInvoiceController extends Controller
             (string) ($validated['metal_type'] ?? $metal),
         );
 
+        // tax_percent is a NOT NULL column (default 5) — an explicit null from
+        // the client would violate the constraint on insert/update.
+        $validated['tax_percent'] = $validated['tax_percent'] ?? 5;
+
         return $validated;
     }
 

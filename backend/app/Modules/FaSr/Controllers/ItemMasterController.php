@@ -39,6 +39,7 @@ class ItemMasterController extends Controller
 
     public function index(Request $request)
     {
+        $this->allowLargeList();
         $query = $this->orgQuery();
 
         if ($request->filled('search')) {
@@ -159,6 +160,7 @@ class ItemMasterController extends Controller
             abort(422, 'format must be xlsx or csv');
         }
 
+        $this->allowLargeList();
         $data = [self::HEADERS];
         foreach ($this->orgQuery()->get() as $row) {
             $data[] = [
@@ -248,6 +250,16 @@ class ItemMasterController extends Controller
         return ItemMaster::query()
             ->where('organization_id', $this->context->organizationId())
             ->orderBy('item_code');
+    }
+
+    /** The master list is unbounded (tens of thousands of codes) — lift the cap like the inventory lists. */
+    private function allowLargeList(): void
+    {
+        if (ini_get('memory_limit') === '-1') {
+            return;
+        }
+
+        ini_set('memory_limit', '512M');
     }
 
     private function nullableStr(mixed $raw, int $max): ?string

@@ -63,6 +63,7 @@ class PlatinumInventoryController extends Controller
 
     public function index(Request $request)
     {
+        $this->allowLargeInventoryList();
         $query = $this->filteredQuery($request);
 
         $rows = $query->get();
@@ -496,6 +497,15 @@ class PlatinumInventoryController extends Controller
 
         return (bool) $user->is_super_admin
             || $this->permissions->hasPermission($user, 'fa_sr.platinum_stock.delete');
+    }
+
+    private function allowLargeInventoryList(): void
+    {
+        if (ini_get('memory_limit') === '-1') {
+            return;
+        }
+
+        ini_set('memory_limit', '512M');
     }
 
     /**
