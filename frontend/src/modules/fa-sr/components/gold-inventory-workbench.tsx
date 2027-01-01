@@ -2606,7 +2606,7 @@ export function GoldInventoryWorkbench() {
         onOpenChange={setBulkDeleteOpen}
         ids={selectedVisible}
         busy={bulkBusy}
-        canForce={!!authUser?.is_super_admin}
+        canForce={canManageDeleted}
         check={(ids) => fetchFaSrInventoryBulkDeleteCheck("gold", ids)}
         onConfirm={confirmBulkDelete}
       />
@@ -2629,7 +2629,7 @@ export function GoldInventoryWorkbench() {
         }}
         itemCode={deleteTarget?.item_code}
         busy={deleteBusy}
-        canForce={!!authUser?.is_super_admin}
+        canForce={canManageDeleted}
         check={() =>
           deleteTarget?.id
             ? fetchFaSrInventoryDeleteCheck("gold", deleteTarget.id)

@@ -221,11 +221,16 @@ class PlatinumInventoryController extends Controller
     public function destroy(Request $request, string $id)
     {
         $row = $this->orgQuery()->findOrFail($id);
+        \App\Modules\FaSr\Support\StaffStockBranch::abortUnlessInventoryAllowed(
+            $row,
+            \App\Modules\FaSr\Support\StaffStockBranch::lockedId($request),
+            $this->context->organizationId(),
+        );
         $deps = $this->deleteDependencies($row);
 
-        // Super Admin can force-delete: rows are only soft-deleted (restorable)
-        // and linked movements / adjustments / GIA records are never touched.
-        if (! $deps['deletable'] && ! $request->user()?->is_super_admin) {
+        // Delete-permission holders can force-delete: rows are only soft-deleted
+        // (restorable) and linked movements / adjustments / GIA records are never touched.
+        if (! $deps['deletable'] && ! $this->canManageDeleted($request)) {
             return response()->json([
                 'success' => false,
                 'message' => 'Cannot delete: linked transfers, sales, adjustments, or GIA records exist.',
@@ -316,11 +321,13 @@ class PlatinumInventoryController extends Controller
         ]);
 
         $user = $request->user();
-        $force = $request->boolean('force') && (bool) $user?->is_super_admin;
+        $force = $request->boolean('force') && $this->canManageDeleted($request);
+        $locked = \App\Modules\FaSr\Support\StaffStockBranch::lockedId($request);
+        $orgId = $this->context->organizationId();
         $deleted = [];
         $skipped = [];
 
-        DB::transaction(function () use ($validated, $force, $user, &$deleted, &$skipped) {
+        DB::transaction(function () use ($validated, $force, $locked, $orgId, $user, &$deleted, &$skipped) {
             $rows = $this->orgQuery()
                 ->whereIn('id', $validated['ids'])
                 ->get()
@@ -330,6 +337,11 @@ class PlatinumInventoryController extends Controller
                 $row = $rows->get((string) $id);
                 if (! $row) {
                     continue; // missing / other org / already deleted
+                }
+
+                if ($locked && ! \App\Modules\FaSr\Support\StaffStockBranch::inventoryMatches($row, $locked, $orgId)) {
+                    $skipped[] = ['id' => $row->id, 'item_code' => $row->item_code, 'reason' => 'outside_assigned_branch'];
+                    continue;
                 }
 
                 // Re-verify per row inside the transaction — the modal's

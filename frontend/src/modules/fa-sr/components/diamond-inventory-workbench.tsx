@@ -2325,7 +2325,7 @@ export function DiamondInventoryWorkbench() {
         onOpenChange={setBulkDeleteOpen}
         ids={selectedVisible}
         busy={bulkBusy}
-        canForce={!!authUser?.is_super_admin}
+        canForce={canManageDeleted}
         check={(ids) => fetchFaSrInventoryBulkDeleteCheck("diamond", ids)}
         onConfirm={confirmBulkDelete}
       />
@@ -2348,7 +2348,7 @@ export function DiamondInventoryWorkbench() {
         }}
         itemCode={deleteTarget?.item_code}
         busy={deleteBusy}
-        canForce={!!authUser?.is_super_admin}
+        canForce={canManageDeleted}
         check={() =>
           deleteTarget?.id
             ? fetchFaSrInventoryDeleteCheck("diamond", deleteTarget.id)

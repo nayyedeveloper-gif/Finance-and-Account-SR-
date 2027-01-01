@@ -2,6 +2,7 @@
 
 namespace App\Modules\FaSr\Controllers;
 
+use App\Modules\Auth\Services\PermissionService;
 use App\Modules\Core\Models\Branch;
 use App\Modules\FaSr\Models\GoldNkInventory;
 use App\Modules\FaSr\Models\GoldNkTransfer;
@@ -96,7 +97,7 @@ class GoldNkInventoryController extends Controller
         'Item Code' => ['item_code', 'str'],
     ];
 
-    public function __construct(private OrganizationContext $context) {}
+    public function __construct(private OrganizationContext $context, private PermissionService $permissions) {}
 
     public function index(Request $request)
     {
@@ -171,7 +172,7 @@ class GoldNkInventoryController extends Controller
         $row = $this->orgQuery()->findOrFail($id);
         $this->abortUnlessRowAllowed($request, $row);
         $deps = $this->deleteDependencies($row);
-        if (! $deps['deletable'] && ! $request->user()?->is_super_admin) {
+        if (! $deps['deletable'] && ! $this->canManageDeleted($request)) {
             return response()->json([
                 'success' => false,
                 'message' => 'Cannot delete: linked transfers exist.',
@@ -253,7 +254,7 @@ class GoldNkInventoryController extends Controller
         ]);
 
         $user = $request->user();
-        $force = $request->boolean('force') && (bool) $user?->is_super_admin;
+        $force = $request->boolean('force') && $this->canManageDeleted($request);
         $deleted = [];
         $skipped = [];
 
@@ -1078,6 +1079,18 @@ class GoldNkInventoryController extends Controller
             return;
         }
         abort(403, 'You can only work with stock at your assigned branch.');
+    }
+
+    /** Super Admin or a user holding this module's delete permission. */
+    private function canManageDeleted(Request $request): bool
+    {
+        $user = $request->user();
+        if (! $user) {
+            return false;
+        }
+
+        return (bool) $user->is_super_admin
+            || $this->permissions->hasPermission($user, 'fa_sr.gold_stock.delete');
     }
 
     private function assertStaffBranch(Request $request, ?string $branchId, ?string $branchName): void

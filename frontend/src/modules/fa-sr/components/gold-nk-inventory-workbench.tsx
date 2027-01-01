@@ -1296,7 +1296,7 @@ export function GoldNkInventoryWorkbench() {
         onOpenChange={setBulkDeleteOpen}
         ids={selectedVisible}
         busy={bulkBusy}
-        canForce={!!authUser?.is_super_admin}
+        canForce={canManageDeleted}
         check={(ids) => fetchFaSrInventoryBulkDeleteCheck("gold-nk", ids)}
         onConfirm={confirmBulkDelete}
       />

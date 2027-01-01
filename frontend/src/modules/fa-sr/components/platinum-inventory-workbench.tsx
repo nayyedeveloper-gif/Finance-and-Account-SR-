@@ -2229,7 +2229,7 @@ export function PlatinumInventoryWorkbench() {
         onOpenChange={setBulkDeleteOpen}
         ids={selectedVisible}
         busy={bulkBusy}
-        canForce={!!authUser?.is_super_admin}
+        canForce={canManageDeleted}
         check={(ids) => fetchFaSrInventoryBulkDeleteCheck("platinum", ids)}
         onConfirm={confirmBulkDelete}
       />
@@ -2252,7 +2252,7 @@ export function PlatinumInventoryWorkbench() {
         }}
         itemCode={deleteTarget?.item_code}
         busy={deleteBusy}
-        canForce={!!authUser?.is_super_admin}
+        canForce={canManageDeleted}
         check={() =>
           deleteTarget?.id
             ? fetchFaSrInventoryDeleteCheck("platinum", deleteTarget.id)
