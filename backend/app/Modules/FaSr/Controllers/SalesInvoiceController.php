@@ -421,9 +421,10 @@ class SalesInvoiceController extends Controller
             ->where('item_code', $code);
         if ($locked) {
             StaffStockBranch::scopeInventoryQuery($query, $locked, $orgId);
-            $query->where('closing_qty', '>=', 1);
+            $row = $this->firstInStockInventory($query);
+        } else {
+            $row = $query->orderByDesc('created_at')->first();
         }
-        $row = $query->orderByDesc('created_at')->first();
 
         if (! $row) {
             return response()->json([
@@ -596,6 +597,19 @@ class SalesInvoiceController extends Controller
     }
 
     /**
+     * Diamond, gold, and platinum closing qty is calculated from opening,
+     * purchase, and out. Those tables have no closing_qty column, so locked
+     * staff lookups must filter in PHP.
+     */
+    private function firstInStockInventory(Builder $query): ?Model
+    {
+        return $query
+            ->orderByDesc('created_at')
+            ->get()
+            ->first(fn (Model $row) => $row->closing_qty !== null && (float) $row->closing_qty >= 1);
+    }
+
+    /**
      * Shared lookup for non-diamond metals — same shape as the diamond
      * lookup plus metal-specific fields for the invoice item block.
      */
@@ -613,9 +627,10 @@ class SalesInvoiceController extends Controller
             ->where('item_code', $code);
         if ($lockedBranchId) {
             StaffStockBranch::scopeInventoryQuery($query, $lockedBranchId, $orgId);
-            $query->where('closing_qty', '>=', 1);
+            $row = $this->firstInStockInventory($query);
+        } else {
+            $row = $query->orderByDesc('created_at')->first();
         }
-        $row = $query->orderByDesc('created_at')->first();
 
         if (! $row) {
             return response()->json([
