@@ -135,8 +135,18 @@ class GoldReportController extends Controller
         }, $filename, ['Content-Type' => $format === 'csv' ? 'text/csv' : 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet']);
     }
 
+    private function allowLargeInventoryList(): void
+    {
+        if (ini_get('memory_limit') === '-1') {
+            return;
+        }
+
+        ini_set('memory_limit', '512M');
+    }
+
     private function resolveContext(Request $request): array
     {
+        $this->allowLargeInventoryList();
         $orgId = $this->context->organizationId();
         [$fromDate, $toDate] = $this->resolveDateRange($request);
 

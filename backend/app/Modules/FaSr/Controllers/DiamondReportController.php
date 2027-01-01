@@ -127,8 +127,18 @@ class DiamondReportController extends Controller
      * and compute per-row balances. Closing snapshots use to_date; Report-2
      * movements sum within [from_date, to_date]; opening is strictly before from_date.
      */
+    private function allowLargeInventoryList(): void
+    {
+        if (ini_get('memory_limit') === '-1') {
+            return;
+        }
+
+        ini_set('memory_limit', '512M');
+    }
+
     private function resolveContext(Request $request): array
     {
+        $this->allowLargeInventoryList();
         $orgId = $this->context->organizationId();
         [$fromDate, $toDate] = $this->resolveDateRange($request);
 
