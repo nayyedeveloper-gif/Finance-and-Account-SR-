@@ -70,9 +70,11 @@ class DiamondInventoryController extends Controller
 
     public function index(Request $request)
     {
-        $query = $this->filteredQuery($request);
+        // All-branch lists serialize every live diamond row. PHP-FPM's 128M
+        // limit is exhausted while Laravel reads model attributes for JSON.
+        $this->allowLargeInventoryList();
 
-        $rows = $query->get();
+        $rows = $this->filteredQuery($request)->get();
         $codes = $rows->pluck('item_code')->all();
         $giaSums = $this->giaPriceSums($codes);
         $masterOriginals = $this->masterOriginalPrices($codes);
@@ -83,34 +85,23 @@ class DiamondInventoryController extends Controller
             $rows->pluck('id')->all(),
             in_array($stockView, ['all', 'transferred', 'sold_out'], true),
         );
-        $data = $rows->map(function (DiamondInventory $row) use ($giaSums, $adjustments, $masterOriginals) {
+        $data = [];
+        foreach ($rows as $row) {
             $code = trim((string) ($row->item_code ?? ''));
             $sum = $code !== '' ? ($giaSums[$code] ?? null) : null;
             $this->fillMissingOriginalPrice($row, $masterOriginals);
-
-            return $row->withAdjustment($adjustments[(string) $row->id] ?? null)->withGiaPrice($sum);
-        })->filter(fn (DiamondInventory $row) => $this->visibleInStockView($row, $stockView, $transferredIds))->values();
-
-        $branches = DiamondInventory::query()
-            ->where('organization_id', $this->context->organizationId())
-            ->where(function ($q) {
-                $q->where(function ($stock) {
-                    $stock->whereNotNull('stock_branch')->where('stock_branch', '!=', '');
-                })->orWhere(function ($purchase) {
-                    $purchase->whereNotNull('internal_purchase')->where('internal_purchase', '!=', '');
-                });
-            })
-            ->get(['stock_branch', 'internal_purchase'])
-            ->map(fn (DiamondInventory $row) => trim((string) ($row->stock_branch ?: $row->internal_purchase)))
-            ->filter()
-            ->unique()
-            ->sort()
-            ->values();
+            $enriched = $row->withAdjustment($adjustments[(string) $row->id] ?? null)->withGiaPrice($sum);
+            if (! $this->visibleInStockView($enriched, $stockView, $transferredIds)) {
+                continue;
+            }
+            $data[] = $enriched->toArray();
+        }
+        unset($rows, $giaSums, $masterOriginals, $adjustments, $transferredIds);
 
         return response()->json([
             'success' => true,
             'data' => $data,
-            'available_branches' => $branches,
+            'available_branches' => $this->availableBranches(),
         ]);
     }
 
@@ -994,6 +985,8 @@ class DiamondInventoryController extends Controller
             abort(422, 'format must be xlsx or csv');
         }
 
+        $this->allowLargeInventoryList();
+
         $rows = $this->filteredQuery($request)->get();
         $codes = $rows->pluck('item_code')->all();
         $giaSums = $this->giaPriceSums($codes);
@@ -1419,6 +1412,32 @@ class DiamondInventoryController extends Controller
             ->where('organization_id', $this->context->organizationId())
             ->orderBy('sort_order')
             ->orderBy('created_at');
+    }
+
+    /** All-branch diamond lists currently need more than PHP-FPM's 128M default. */
+    private function allowLargeInventoryList(): void
+    {
+        if (ini_get('memory_limit') === '-1') {
+            return;
+        }
+
+        ini_set('memory_limit', '512M');
+    }
+
+    /** @return \Illuminate\Support\Collection<int, string> */
+    private function availableBranches()
+    {
+        $label = "TRIM(COALESCE(NULLIF(TRIM(stock_branch), ''), NULLIF(TRIM(internal_purchase), '')))";
+
+        return DiamondInventory::query()
+            ->where('organization_id', $this->context->organizationId())
+            ->whereRaw("{$label} IS NOT NULL AND {$label} != ''")
+            ->selectRaw("{$label} as branch_name")
+            ->distinct()
+            ->orderBy('branch_name')
+            ->pluck('branch_name')
+            ->filter()
+            ->values();
     }
 
     private function filteredQuery(Request $request)
