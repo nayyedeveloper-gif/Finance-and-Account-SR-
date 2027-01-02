@@ -11,9 +11,11 @@ use App\Modules\FaSr\Models\GiaPrice;
 use App\Modules\FaSr\Models\GiaPriceCard;
 use App\Modules\FaSr\Models\ItemMaster;
 use App\Modules\FaSr\Models\StockMovement;
+use App\Modules\FaSr\Support\DiamondInventoryStockScope;
 use App\Modules\FaSr\Support\InventoryMasterData;
 use App\Modules\FaSr\Support\InventorySheetReader;
 use App\Modules\FaSr\Support\StaffEditWindow;
+use App\Modules\FaSr\Support\StaffRecordAccess;
 use App\Support\OrganizationContext;
 use Carbon\CarbonInterface;
 use Illuminate\Http\Request;
@@ -74,33 +76,40 @@ class DiamondInventoryController extends Controller
         // limit is exhausted while Laravel reads model attributes for JSON.
         $this->allowLargeInventoryList();
 
-        $rows = $this->filteredQuery($request)->get();
-        $codes = $rows->pluck('item_code')->all();
-        $giaSums = $this->giaPriceSums($codes);
-        $masterOriginals = $this->masterOriginalPrices($codes);
-        $adjustments = $this->latestAdjustmentsForRows($rows);
-
         $stockView = $this->stockViewMode($request);
-        $transferredIds = $this->transferredInventoryIds(
-            $rows->pluck('id')->all(),
-            in_array($stockView, ['all', 'transferred', 'sold_out'], true),
+        $stockViewCounts = DiamondInventoryStockScope::counts(
+            clone $this->filteredQuery($request, applyStockView: false),
+            $this->context->organizationId(),
         );
-        $data = [];
-        foreach ($rows as $row) {
-            $code = trim((string) ($row->item_code ?? ''));
-            $sum = $code !== '' ? ($giaSums[$code] ?? null) : null;
-            $this->fillMissingOriginalPrice($row, $masterOriginals);
-            $enriched = $row->withAdjustment($adjustments[(string) $row->id] ?? null)->withGiaPrice($sum);
-            if (! $this->visibleInStockView($enriched, $stockView, $transferredIds)) {
-                continue;
-            }
-            $data[] = $enriched->toArray();
+
+        $listQuery = $this->filteredQuery($request);
+        $perPage = (int) $request->query('per_page', 0);
+        $pagination = null;
+
+        if ($perPage > 0) {
+            $perPage = min(500, max(25, $perPage));
+            $page = max(1, (int) $request->query('page', 1));
+            $paginator = $listQuery->paginate($perPage, ['*'], 'page', $page);
+            $rows = $paginator->getCollection();
+            $pagination = [
+                'current_page' => $paginator->currentPage(),
+                'per_page' => $paginator->perPage(),
+                'total' => $paginator->total(),
+                'last_page' => $paginator->lastPage(),
+            ];
+        } else {
+            $rows = $listQuery->get();
         }
-        unset($rows, $giaSums, $masterOriginals, $adjustments, $transferredIds);
+
+        $data = $this->serializeInventoryRows($rows, $stockView);
 
         return response()->json([
             'success' => true,
             'data' => $data,
+            'meta' => array_filter([
+                'stock_view_counts' => $stockViewCounts,
+                'pagination' => $pagination,
+            ]),
             'available_branches' => $this->availableBranches(),
         ]);
     }
@@ -509,16 +518,9 @@ class DiamondInventoryController extends Controller
         }
     }
 
-    /** Super Admin or a user holding this module's delete permission. */
     private function canManageDeleted(Request $request): bool
     {
-        $user = $request->user();
-        if (! $user) {
-            return false;
-        }
-
-        return (bool) $user->is_super_admin
-            || $this->permissions->hasPermission($user, 'fa_sr.diamond_stock.delete');
+        return StaffRecordAccess::canMutateModuleRequest($request, $this->permissions, 'diamond_stock');
     }
 
     /**
@@ -1434,6 +1436,9 @@ class DiamondInventoryController extends Controller
         }
 
         ini_set('memory_limit', '512M');
+        if (ini_get('max_execution_time') !== '0') {
+            @set_time_limit(300);
+        }
     }
 
     /** @return \Illuminate\Support\Collection<int, string> */
@@ -1452,7 +1457,7 @@ class DiamondInventoryController extends Controller
             ->values();
     }
 
-    private function filteredQuery(Request $request)
+    private function filteredQuery(Request $request, bool $applyStockView = true)
     {
         $query = $this->orgQuery();
 
@@ -1521,13 +1526,16 @@ class DiamondInventoryController extends Controller
             });
         }
 
-        if ($this->stockViewMode($request) === 'deleted') {
+        $stockView = $this->stockViewMode($request);
+        if ($stockView === 'deleted') {
             abort_unless(
                 $this->canManageDeleted($request),
                 403,
                 'You do not have permission to view deleted rows'
             );
             $query->onlyTrashed();
+        } elseif ($applyStockView) {
+            DiamondInventoryStockScope::apply($query, $stockView, $this->context->organizationId());
         }
 
         return $query;
@@ -1677,6 +1685,37 @@ class DiamondInventoryController extends Controller
             'all' => $inStock || $soldOut || $transferredOut,
             default => $inStock,
         };
+    }
+
+    /**
+     * @param  \Illuminate\Support\Collection<int, DiamondInventory>  $rows
+     * @return list<array<string, mixed>>
+     */
+    private function serializeInventoryRows($rows, string $stockView): array
+    {
+        $codes = $rows->pluck('item_code')->all();
+        $giaSums = $this->giaPriceSums($codes);
+        $masterOriginals = $this->masterOriginalPrices($codes);
+        $adjustments = $this->latestAdjustmentsForRows($rows);
+
+        $transferredIds = $this->transferredInventoryIds(
+            $rows->pluck('id')->all(),
+            in_array($stockView, ['all', 'transferred', 'sold_out'], true),
+        );
+        $data = [];
+        foreach ($rows as $row) {
+            $code = trim((string) ($row->item_code ?? ''));
+            $sum = $code !== '' ? ($giaSums[$code] ?? null) : null;
+            $this->fillMissingOriginalPrice($row, $masterOriginals);
+            $enriched = $row->withAdjustment($adjustments[(string) $row->id] ?? null)->withGiaPrice($sum);
+            if (! $this->visibleInStockView($enriched, $stockView, $transferredIds)) {
+                continue;
+            }
+            $data[] = $enriched->toArray();
+        }
+        unset($giaSums, $masterOriginals, $adjustments, $transferredIds);
+
+        return $data;
     }
 
     private function enrich(DiamondInventory $row): DiamondInventory

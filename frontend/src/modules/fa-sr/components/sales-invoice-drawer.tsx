@@ -600,8 +600,12 @@ export function SalesInvoiceDrawer({ request, onClose, onSaved }: Props) {
   const onItemCode = async (code: string) => {
     patch({ item_code: code || null });
     if (!code) return;
-    const info = await lookupSaleInvoiceItem(code, metal);
-    if (!info) {
+    const lookup = await lookupSaleInvoiceItem(code, metal);
+    if (!lookup.ok) {
+      if (lookup.reason === "server_error") {
+        toast.error(lookup.message ?? "Could not look up item — server error. Try again.");
+        return;
+      }
       toast.error(
         isBranchLocked
           ? "Item code is not in stock at your assigned branch"
@@ -609,6 +613,7 @@ export function SalesInvoiceDrawer({ request, onClose, onSaved }: Props) {
       );
       return;
     }
+    const info = lookup.data;
     if (
       isBranchLocked &&
       lockedBranchId &&

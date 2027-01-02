@@ -63,6 +63,23 @@ function excelNum(...parts: Array<number | null | undefined>): number | null {
   return parts.reduce<number>((sum, p) => sum + Number(p ?? 0), 0);
 }
 
+/**
+ * Excel column X (ရွှေဖိုး −). Typed amounts are subtracted from the card total.
+ * When empty, Excel default is X = −W (full gold_value deduction).
+ */
+export function goldValueMinusContribution(
+  goldValue: number | null | undefined,
+  goldValueMinus: number | null | undefined,
+): number | null {
+  if (goldValueMinus != null) {
+    return -Math.abs(Number(goldValueMinus));
+  }
+  if (goldValue != null) {
+    return -Number(goldValue);
+  }
+  return null;
+}
+
 export function withCardFormulas(
   card: DraftCard,
   totalGram: number | null,
@@ -107,12 +124,12 @@ export function withCardFormulas(
   };
 }
 
-/** Per-card contribution to the item price (Excel: Q + W + X + Z). */
+/** Per-card contribution to the item price (Excel: Q + W + X + Z, X is a deduction). */
 export function cardSubtotal(card: DraftCard): number | null {
   return excelNum(
     card.gia_diamond_value,
     card.gold_value,
-    card.gold_value_minus == null ? null : Number(card.gold_value_minus),
+    goldValueMinusContribution(card.gold_value, card.gold_value_minus),
     card.other_plus,
   );
 }

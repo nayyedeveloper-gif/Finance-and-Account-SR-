@@ -12,6 +12,7 @@ use App\Modules\FaSr\Models\StockMovement;
 use App\Modules\FaSr\Support\InventoryMasterData;
 use App\Modules\FaSr\Support\InventorySheetReader;
 use App\Modules\FaSr\Support\StaffEditWindow;
+use App\Modules\FaSr\Support\StaffRecordAccess;
 use App\Support\OrganizationContext;
 use Carbon\CarbonInterface;
 use Illuminate\Http\Request;
@@ -490,13 +491,7 @@ class PlatinumInventoryController extends Controller
     /** Super Admin or a user holding this module's delete permission. */
     private function canManageDeleted(Request $request): bool
     {
-        $user = $request->user();
-        if (! $user) {
-            return false;
-        }
-
-        return (bool) $user->is_super_admin
-            || $this->permissions->hasPermission($user, 'fa_sr.platinum_stock.delete');
+        return StaffRecordAccess::canMutateModuleRequest($request, $this->permissions, 'platinum_stock');
     }
 
     private function allowLargeInventoryList(): void

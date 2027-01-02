@@ -49,6 +49,7 @@ import { Loader2, Plus, ReceiptText } from "lucide-react";
 import { trField, tStatic } from "@/lib/i18n/i18n-store";
 import { TruncatedText } from "@/components/ui/truncated-text";
 import { cn } from "@/lib/utils";
+import { useFaSrCanMutate } from "@/modules/fa-sr/use-fa-sr-mutation-access";
 import {
   useInventoryBranchScope,
   useLockedBranchSelection,
@@ -113,9 +114,7 @@ export function SalesInvoicesWorkbench() {
   const { deleteInvoice, bulkDeleteInvoices, loading: mutating } =
     useFaSrSalesInvoiceMutations();
   const authUser = useAuthStore((s) => s.user);
-  const canBulk =
-    !!authUser?.is_super_admin ||
-    (authUser?.permissions ?? []).includes("fa_sr.sales_invoices.delete");
+  const canBulk = useFaSrCanMutate("sales_invoices");
   const { downloadTemplate, exportFile, importFile, busy: ioBusy } =
     useFaSrSalesInvoiceFileIo();
   const { data: branches } = useFaSrBranches();

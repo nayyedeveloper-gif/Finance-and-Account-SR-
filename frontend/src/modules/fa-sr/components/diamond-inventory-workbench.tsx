@@ -8,7 +8,6 @@ import {
   useFaSrDiamondInventories,
   useFaSrDiamondInventoryImportExport,
   useFaSrDiamondInventoryMutations,
-  useFaSrGiaPrices,
   useFaSrDensities,
   useFaSrDensityMutations,
   useFaSrItemCategories,
@@ -48,6 +47,8 @@ import {
 } from "@/modules/fa-sr/components/movement-history";
 import { useAuthStore } from "@/lib/auth-store";
 import { useInventoryBranchScope } from "@/modules/fa-sr/use-inventory-branch-scope";
+import { useFaSrCanMutate } from "@/modules/fa-sr/use-fa-sr-mutation-access";
+import { ListPagination } from "@/components/list-pagination";
 import { FilterBar, FilterField } from "@/components/layout/filter-bar";
 import { PageHeader } from "@/components/layout/page-header";
 import { Button } from "@/components/ui/button";
@@ -567,15 +568,28 @@ export function DiamondInventoryWorkbench() {
   const [inlineMasterKey, setInlineMasterKey] = useState<InlineMasterField | null>(null);
   const [inlineMasterForm, setInlineMasterForm] = useState({ name: "", prefix: "" });
   const [inlineMasterSaving, setInlineMasterSaving] = useState(false);
+  const [page, setPage] = useState(1);
 
   const effectiveBranchKey = lockedBranchId ?? branchKey;
   const activeBranch = effectiveBranchKey === ALL_BRANCHES ? "" : effectiveBranchKey;
-  const { data, loading, initialLoading, refetch } = useFaSrDiamondInventories({
+  const {
+    data,
+    loading,
+    initialLoading,
+    refetch,
+    stockViewCounts: apiStockViewCounts,
+    pagination,
+  } = useFaSrDiamondInventories({
     search,
     branchId: activeBranch,
-    stockView: stockView === "deleted" ? "deleted" : "all",
+    page,
+    stockView:
+      stockView === "deleted"
+        ? "deleted"
+        : stockView === "transferred_out"
+          ? "transferred_out"
+          : stockView,
   });
-  const { data: giaPrices, refetch: refetchGiaPrices } = useFaSrGiaPrices();
   const { data: masterBranches } = useFaSrBranches({ active: "yes" });
   const { data: itemGroupRows, refetch: refetchItemGroups } = useFaSrItemGroups();
   const { data: itemTypeRows, refetch: refetchItemTypes } = useFaSrItemTypes();
@@ -598,9 +612,7 @@ export function DiamondInventoryWorkbench() {
     loading: mutating,
   } = useFaSrDiamondInventoryMutations();
   const authUser = useAuthStore((s) => s.user);
-  const canManageDeleted =
-    !!authUser?.is_super_admin ||
-    (authUser?.permissions ?? []).includes("fa_sr.diamond_stock.delete");
+  const canManageDeleted = useFaSrCanMutate("diamond_stock");
   const {
     downloadTemplate,
     exportInventories,
@@ -628,8 +640,8 @@ export function DiamondInventoryWorkbench() {
   };
 
   const rows = useMemo(
-    () => (data ?? []).map((row) => fromApi(row, giaPrices ?? undefined)),
-    [data, giaPrices],
+    () => (data ?? []).map((row) => fromApi(row)),
+    [data],
   );
 
   // Branch identity is the UUID. Names may repeat (ဆိုင်အမှတ်-၇ × 2), so
@@ -673,14 +685,15 @@ export function DiamondInventoryWorkbench() {
     isZeroClosing(r) && r.out_type === "Transferred";
 
   const stockViewCounts = useMemo(
-    () => ({
-      in_stock: branchScopedRows.filter((r) => !isZeroClosing(r)).length,
-      sold_out: branchScopedRows.filter(isSoldOut).length,
-      transferred: branchScopedRows.filter(isMoved).length,
-      transferred_out: branchScopedRows.filter(isTransferredOut).length,
-    }),
+    () =>
+      apiStockViewCounts ?? {
+        in_stock: branchScopedRows.filter((r) => !isZeroClosing(r)).length,
+        sold_out: branchScopedRows.filter(isSoldOut).length,
+        transferred: branchScopedRows.filter(isMoved).length,
+        transferred_out: branchScopedRows.filter(isTransferredOut).length,
+      },
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [branchScopedRows],
+    [apiStockViewCounts, branchScopedRows],
   );
 
   const visibleRows = useMemo(() => {
@@ -776,6 +789,10 @@ export function DiamondInventoryWorkbench() {
     return () => window.clearTimeout(timer);
   }, [draftSearch]);
 
+  useEffect(() => {
+    setPage(1);
+  }, [search, activeBranch, stockView]);
+
   const editBusy = editSaving || !!lookingUp;
   const busy = mutating || ioBusy || editBusy;
 
@@ -785,7 +802,7 @@ export function DiamondInventoryWorkbench() {
     setInlineMasterKey(null);
     setInlineMasterForm({ name: "", prefix: "" });
     {
-      const next = withFormulas({ ...row }, giaPrices ?? undefined);
+      const next = withFormulas({ ...row });
       editInitialRef.current = JSON.stringify(next);
       setEditRow(next);
     }
@@ -793,7 +810,7 @@ export function DiamondInventoryWorkbench() {
 
   const patchEdit = (patch: Partial<DraftRow>) => {
     setEditRow((prev) =>
-      prev ? withFormulas({ ...prev, ...patch }, giaPrices ?? undefined) : prev,
+      prev ? withFormulas({ ...prev, ...patch }) : prev,
     );
   };
 
@@ -810,7 +827,7 @@ export function DiamondInventoryWorkbench() {
     if (!editRow) return;
     const next = await applyLookup(editRow, itemCode);
     setEditRow((current) => current?.clientKey === next.clientKey
-      ? withFormulas(next, giaPrices ?? undefined)
+      ? withFormulas(next)
       : current);
   };
 
@@ -879,7 +896,6 @@ export function DiamondInventoryWorkbench() {
           gia_price: null,
           adjustment: null,
         },
-        giaPrices ?? undefined,
       );
       return cleared;
     }
@@ -889,7 +905,7 @@ export function DiamondInventoryWorkbench() {
       const found = await lookupDiamondInventoryItem(code);
       if (!found) {
         toast.message(`No prior specs found for "${code}"`);
-        return withFormulas({ ...row, item_code: code }, giaPrices ?? undefined);
+        return withFormulas({ ...row, item_code: code });
       }
 
       const hasSpecs =
@@ -926,7 +942,6 @@ export function DiamondInventoryWorkbench() {
           gia_price: found.gia_price ?? null,
           adjustment: found.adjustment ?? row.adjustment ?? null,
         },
-        giaPrices ?? undefined,
       );
     } finally {
       setLookingUp(null);
@@ -1120,7 +1135,7 @@ export function DiamondInventoryWorkbench() {
     const result = await importInventories(file, {}, resolutions);
     // Import can seed placeholder GIA cards — refresh the shared list so the
     // client-side GIA Price column sees them without a page remount.
-    if (result) await Promise.all([refetch(), refetchGiaPrices()]);
+    if (result) await refetch();
     return !!result;
   };
 
@@ -1726,6 +1741,16 @@ export function DiamondInventoryWorkbench() {
           )}
         </TableBody>
       </Table>
+      {pagination ? (
+        <ListPagination
+          page={pagination.current_page}
+          lastPage={pagination.last_page}
+          total={pagination.total}
+          perPage={pagination.per_page}
+          disabled={loading}
+          onPageChange={setPage}
+        />
+      ) : null}
 
       <InventoryBulkActionBar
         count={selectedVisible.length}

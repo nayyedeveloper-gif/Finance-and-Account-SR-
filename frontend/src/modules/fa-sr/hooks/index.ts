@@ -838,26 +838,65 @@ export async function bulkPermanentDeleteFaSrInventories(
   }
 }
 
+export type FaSrStockViewCounts = {
+  in_stock: number;
+  sold_out: number;
+  transferred: number;
+  transferred_out: number;
+};
+
+export type FaSrListPagination = {
+  current_page: number;
+  per_page: number;
+  total: number;
+  last_page: number;
+};
+
+export const FA_SR_INVENTORY_PAGE_SIZE = 150;
+
 export function useFaSrDiamondInventories(
   params: {
     search?: string;
     branch?: string;
     branchId?: string;
-    stockView?: "all" | "in_stock" | "sold_out" | "transferred" | "deleted";
+    stockView?: "all" | "in_stock" | "sold_out" | "transferred" | "transferred_out" | "deleted";
+    page?: number;
+    perPage?: number;
+    paginate?: boolean;
   } = {},
 ) {
   const qs = new URLSearchParams();
   if (params.search) qs.set("search", params.search);
   if (params.branch) qs.set("branch", params.branch);
   if (params.branchId) qs.set("branch_id", params.branchId);
-  if (params.stockView && params.stockView !== "in_stock") {
-    qs.set("stock_view", params.stockView);
+  const apiView =
+    params.stockView === "transferred_out"
+      ? "all"
+      : params.stockView && params.stockView !== "in_stock"
+        ? params.stockView
+        : "in_stock";
+  qs.set("stock_view", apiView);
+  if (params.paginate !== false) {
+    qs.set("per_page", String(params.perPage ?? FA_SR_INVENTORY_PAGE_SIZE));
+    qs.set("page", String(Math.max(1, params.page ?? 1)));
   }
   const query = qs.toString();
 
-  return useApi<FaSrDiamondInventory[]>(
-    `/fa-sr/diamond-inventories${query ? `?${query}` : ""}`,
+  const state = useApi<FaSrDiamondInventory[]>(
+    `/fa-sr/diamond-inventories?${query}`,
   );
+  const rawCounts = state.meta?.stock_view_counts;
+  const stockViewCounts =
+    rawCounts && typeof rawCounts === "object"
+      ? (rawCounts as FaSrStockViewCounts)
+      : null;
+  const rawPage = state.meta?.pagination;
+  const pagination =
+    rawPage && typeof rawPage === "object"
+      ? (rawPage as FaSrListPagination)
+      : null;
+
+  return { ...state, stockViewCounts, pagination };
 }
 
 /** In-stock rows from the metal's own inventory (item-code pickers on invoices). */
@@ -1547,19 +1586,27 @@ export function useFaSrSalesInvoiceBookTypes() {
   return useApi<string[]>("/fa-sr/sales-invoices/book-types");
 }
 
+export type SaleInvoiceItemLookupResult =
+  | { ok: true; data: FaSrSaleItemLookup }
+  | { ok: false; reason: "empty" | "not_found" | "server_error"; message?: string };
+
 export async function lookupSaleInvoiceItem(
   itemCode: string,
   metal: FaSrInvoiceMetal = "diamond",
-): Promise<FaSrSaleItemLookup | null> {
+): Promise<SaleInvoiceItemLookupResult> {
   const code = itemCode.trim();
-  if (!code) return null;
+  if (!code) return { ok: false, reason: "empty" };
   try {
     const res = await api.get<FaSrSaleItemLookup | null>(
       `/fa-sr/sales-invoices/lookup-item/${encodeURIComponent(code)}?metal=${metal}`,
     );
-    return res.data ?? null;
-  } catch {
-    return null;
+    const row = res.data ?? null;
+    if (!row) return { ok: false, reason: "not_found" };
+    return { ok: true, data: row };
+  } catch (err) {
+    const message =
+      err instanceof Error && err.message.trim() !== "" ? err.message : undefined;
+    return { ok: false, reason: "server_error", message };
   }
 }
 

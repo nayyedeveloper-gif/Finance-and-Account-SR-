@@ -7,6 +7,7 @@ import { toast } from "sonner";
 
 interface UseApiState<T> {
   data: T | null;
+  meta: Record<string, unknown> | null;
   loading: boolean;
   /** True only on the first load (no data yet). Use for full-page skeletons. */
   initialLoading: boolean;
@@ -17,6 +18,7 @@ interface UseApiState<T> {
 
 export function useApi<T>(endpoint: string | null): UseApiState<T> {
   const [data, setData] = useState<T | null>(null);
+  const [meta, setMeta] = useState<Record<string, unknown> | null>(null);
   const [loading, setLoading] = useState(!!endpoint);
   const [error, setError] = useState<string | null>(null);
   const hasLoadedRef = useRef(false);
@@ -47,6 +49,11 @@ export function useApi<T>(endpoint: string | null): UseApiState<T> {
       const res = await api.get<T>(endpoint);
       if (requestId !== requestIdRef.current) return;
       setData(res.data);
+      setMeta(
+        res.meta && typeof res.meta === "object"
+          ? (res.meta as Record<string, unknown>)
+          : null,
+      );
       hasLoadedRef.current = true;
     } catch (err: any) {
       if (requestId !== requestIdRef.current) return;
@@ -66,6 +73,7 @@ export function useApi<T>(endpoint: string | null): UseApiState<T> {
 
   return {
     data,
+    meta,
     loading,
     initialLoading: loading && !hasLoadedRef.current && data === null,
     error,

@@ -7,9 +7,7 @@ use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
 
 /**
- * Staff may edit a record through the calendar day after it was created
- * (created on the 17th → editable all of the 18th; locked from the 19th).
- * Super-admins are unrestricted.
+ * Staff edit/delete time window (disabled — access is governed by permissions only).
  */
 final class StaffEditWindow
 {
@@ -30,18 +28,7 @@ final class StaffEditWindow
 
     public static function isEditable(Request $request, Carbon|string|null $createdAt): bool
     {
-        $user = $request->user();
-        if (! $user || $user->is_super_admin) {
-            return true;
-        }
-        if ($createdAt === null || $createdAt === '') {
-            return true;
-        }
-        $tz = (string) config('app.timezone', 'UTC');
-        $last = Carbon::parse(self::lastEditableDate($createdAt))->timezone($tz)->startOfDay();
-        $today = Carbon::now($tz)->startOfDay();
-
-        return $today->lte($last);
+        return (bool) $request->user();
     }
 
     /** Abort with a validation error when the staff edit window has closed. */

@@ -152,4 +152,20 @@ class GiaPriceCard extends Model
 
         return (float) ($this->gold_gram ?? 0) * (float) ($this->gram_price ?? 0);
     }
+
+    /**
+     * Signed amount for Excel column X in card price (Q + W + X + Z).
+     * Manual entry is stored positive and subtracted; empty column defaults to −W.
+     */
+    public function goldValueMinusContribution(): ?float
+    {
+        $stored = $this->attributes['gold_value_minus'] ?? null;
+        if ($stored !== null) {
+            return -abs((float) $stored);
+        }
+
+        $gold = $this->gold_value;
+
+        return $gold === null ? null : -1 * (float) $gold;
+    }
 }

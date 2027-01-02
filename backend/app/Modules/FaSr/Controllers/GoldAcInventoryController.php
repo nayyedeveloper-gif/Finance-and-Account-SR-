@@ -10,6 +10,7 @@ use App\Modules\FaSr\Support\GoldAcWeightRules;
 use App\Modules\FaSr\Support\InventoryMasterData;
 use App\Modules\FaSr\Support\InventorySheetReader;
 use App\Modules\FaSr\Support\StaffEditWindow;
+use App\Modules\FaSr\Support\StaffRecordAccess;
 use App\Modules\FaSr\Support\StaffStockBranch;
 use App\Support\OrganizationContext;
 use Illuminate\Http\Request;
@@ -1057,13 +1058,7 @@ class GoldAcInventoryController extends Controller
     /** Super Admin or a user holding this module's delete permission. */
     private function canManageDeleted(Request $request): bool
     {
-        $user = $request->user();
-        if (! $user) {
-            return false;
-        }
-
-        return (bool) $user->is_super_admin
-            || $this->permissions->hasPermission($user, 'fa_sr.gold_stock.delete');
+        return StaffRecordAccess::canMutateModuleRequest($request, $this->permissions, 'gold_stock');
     }
 
     private function assertStaffBranch(Request $request, ?string $branchId, ?string $branchName): void

@@ -72,6 +72,7 @@ import { tStatic, trField } from "@/lib/i18n/i18n-store";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 import { useInventoryBranchScope } from "@/modules/fa-sr/use-inventory-branch-scope";
+import { useFaSrCanMutate } from "@/modules/fa-sr/use-fa-sr-mutation-access";
 import { densitySelectOptions } from "@/modules/fa-sr/density-options";
 
 const ALL = "__all__";
@@ -398,9 +399,7 @@ export function GoldAcInventoryWorkbench() {
   const [bulkBusy, setBulkBusy] = useState(false);
   const headerCheckRef = useRef<HTMLInputElement>(null);
   const authUser = useAuthStore((s) => s.user);
-  const canManageDeleted =
-    !!authUser?.is_super_admin ||
-    (authUser?.permissions ?? []).includes("fa_sr.gold_stock.delete");
+  const canManageDeleted = useFaSrCanMutate("gold_stock");
   const [inlineMasterKey, setInlineMasterKey] = useState<
     "item_group" | "item_type" | "item_category" | "density" | null
   >(null);

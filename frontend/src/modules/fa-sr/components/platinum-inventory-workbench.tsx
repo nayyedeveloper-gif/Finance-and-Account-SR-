@@ -48,6 +48,7 @@ import {
 } from "@/modules/fa-sr/components/movement-history";
 import { useAuthStore } from "@/lib/auth-store";
 import { useInventoryBranchScope } from "@/modules/fa-sr/use-inventory-branch-scope";
+import { useFaSrCanMutate } from "@/modules/fa-sr/use-fa-sr-mutation-access";
 import { FilterBar, FilterField } from "@/components/layout/filter-bar";
 import { PageHeader } from "@/components/layout/page-header";
 import { Button } from "@/components/ui/button";
@@ -608,9 +609,7 @@ export function PlatinumInventoryWorkbench() {
     loading: mutating,
   } = useFaSrPlatinumInventoryMutations();
   const authUser = useAuthStore((s) => s.user);
-  const canManageDeleted =
-    !!authUser?.is_super_admin ||
-    (authUser?.permissions ?? []).includes("fa_sr.platinum_stock.delete");
+  const canManageDeleted = useFaSrCanMutate("platinum_stock");
   const {
     downloadTemplate,
     exportInventories,

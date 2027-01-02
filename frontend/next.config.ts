@@ -19,6 +19,25 @@ const nextConfig: NextConfig = {
         images: { unoptimized: true },
       }
     : {}),
+  async redirects() {
+    return [
+      {
+        source: "/dashboard/vouchers/sales-invoices",
+        destination: "/dashboard/fa-sr/vouchers/sales-invoices",
+        permanent: false,
+      },
+      {
+        source: "/dashboard/vouchers",
+        destination: "/dashboard/fa-sr/vouchers/sales-invoices",
+        permanent: false,
+      },
+      {
+        source: "/dashboard/fa-sr/sales-invoices",
+        destination: "/dashboard/fa-sr/vouchers/sales-invoices",
+        permanent: false,
+      },
+    ];
+  },
 };
 
 export default nextConfig;

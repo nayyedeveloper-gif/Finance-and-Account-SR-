@@ -66,7 +66,7 @@ class GiaPrice extends Model
         foreach ($cards as $card) {
             $q = $card->gia_diamond_value;
             $w = $card->gold_value;
-            $x = $card->gold_value_minus;
+            $x = $card->goldValueMinusContribution();
             $z = $card->other_plus;
             if ($q === null && $w === null && $x === null && $z === null) {
                 continue;

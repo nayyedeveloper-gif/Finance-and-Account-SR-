@@ -63,7 +63,7 @@ Route::middleware(['auth:sanctum', 'org.context'])->prefix('fa-sr')->group(funct
         Route::put('/{id}', [AccountingMasterController::class, 'update'])
             ->middleware('permission:fa_sr.diamond_stock.update');
         Route::delete('/{id}', [AccountingMasterController::class, 'destroy'])
-            ->middleware('permission:fa_sr.diamond_stock.delete');
+            ->middleware('permission:fa_sr.diamond_stock.view|fa_sr.diamond_stock.update|fa_sr.diamond_stock.delete');
     });
 
     Route::get('employees/lookup', [EmployeeLookupController::class, 'lookup'])
@@ -82,7 +82,7 @@ Route::middleware(['auth:sanctum', 'org.context'])->prefix('fa-sr')->group(funct
     Route::put('branches/{id}', [BranchController::class, 'update'])
         ->middleware('permission:fa_sr.diamond_stock.update');
     Route::delete('branches/{id}', [BranchController::class, 'destroy'])
-        ->middleware('permission:fa_sr.diamond_stock.delete');
+        ->middleware('permission:fa_sr.diamond_stock.view|fa_sr.diamond_stock.update|fa_sr.diamond_stock.delete');
 
     Route::get('item-categories', [ItemCategoryController::class, 'index'])
         ->middleware('permission:fa_sr.diamond_stock.view');
@@ -97,7 +97,7 @@ Route::middleware(['auth:sanctum', 'org.context'])->prefix('fa-sr')->group(funct
     Route::put('item-categories/{id}', [ItemCategoryController::class, 'update'])
         ->middleware('permission:fa_sr.diamond_stock.update');
     Route::delete('item-categories/{id}', [ItemCategoryController::class, 'destroy'])
-        ->middleware('permission:fa_sr.diamond_stock.delete');
+        ->middleware('permission:fa_sr.diamond_stock.view|fa_sr.diamond_stock.update|fa_sr.diamond_stock.delete');
 
     Route::get('item-types', [ItemTypeController::class, 'index'])
         ->middleware('permission:fa_sr.diamond_stock.view');
@@ -112,7 +112,7 @@ Route::middleware(['auth:sanctum', 'org.context'])->prefix('fa-sr')->group(funct
     Route::put('item-types/{id}', [ItemTypeController::class, 'update'])
         ->middleware('permission:fa_sr.diamond_stock.update');
     Route::delete('item-types/{id}', [ItemTypeController::class, 'destroy'])
-        ->middleware('permission:fa_sr.diamond_stock.delete');
+        ->middleware('permission:fa_sr.diamond_stock.view|fa_sr.diamond_stock.update|fa_sr.diamond_stock.delete');
 
     Route::get('item-groups', [ItemGroupController::class, 'index'])
         ->middleware('permission:fa_sr.diamond_stock.view');
@@ -127,7 +127,7 @@ Route::middleware(['auth:sanctum', 'org.context'])->prefix('fa-sr')->group(funct
     Route::put('item-groups/{id}', [ItemGroupController::class, 'update'])
         ->middleware('permission:fa_sr.diamond_stock.update');
     Route::delete('item-groups/{id}', [ItemGroupController::class, 'destroy'])
-        ->middleware('permission:fa_sr.diamond_stock.delete');
+        ->middleware('permission:fa_sr.diamond_stock.view|fa_sr.diamond_stock.update|fa_sr.diamond_stock.delete');
 
     Route::get('densities', [DensityController::class, 'index'])
         ->middleware('permission:fa_sr.diamond_stock.view');
@@ -142,7 +142,7 @@ Route::middleware(['auth:sanctum', 'org.context'])->prefix('fa-sr')->group(funct
     Route::put('densities/{id}', [DensityController::class, 'update'])
         ->middleware('permission:fa_sr.diamond_stock.update');
     Route::delete('densities/{id}', [DensityController::class, 'destroy'])
-        ->middleware('permission:fa_sr.diamond_stock.delete');
+        ->middleware('permission:fa_sr.diamond_stock.view|fa_sr.diamond_stock.update|fa_sr.diamond_stock.delete');
 
     Route::get('production-types', [ProductionTypeController::class, 'index'])
         ->middleware('permission:fa_sr.diamond_stock.view');
@@ -157,7 +157,7 @@ Route::middleware(['auth:sanctum', 'org.context'])->prefix('fa-sr')->group(funct
     Route::put('production-types/{id}', [ProductionTypeController::class, 'update'])
         ->middleware('permission:fa_sr.diamond_stock.update');
     Route::delete('production-types/{id}', [ProductionTypeController::class, 'destroy'])
-        ->middleware('permission:fa_sr.diamond_stock.delete');
+        ->middleware('permission:fa_sr.diamond_stock.view|fa_sr.diamond_stock.update|fa_sr.diamond_stock.delete');
 
     Route::get('color-types', [ColorTypeController::class, 'index'])
         ->middleware('permission:fa_sr.diamond_stock.view');
@@ -172,7 +172,7 @@ Route::middleware(['auth:sanctum', 'org.context'])->prefix('fa-sr')->group(funct
     Route::put('color-types/{id}', [ColorTypeController::class, 'update'])
         ->middleware('permission:fa_sr.diamond_stock.update');
     Route::delete('color-types/{id}', [ColorTypeController::class, 'destroy'])
-        ->middleware('permission:fa_sr.diamond_stock.delete');
+        ->middleware('permission:fa_sr.diamond_stock.view|fa_sr.diamond_stock.update|fa_sr.diamond_stock.delete');
 
     Route::get('smith-names', [SmithNameController::class, 'index'])
         ->middleware('permission:fa_sr.diamond_stock.view');
@@ -187,7 +187,7 @@ Route::middleware(['auth:sanctum', 'org.context'])->prefix('fa-sr')->group(funct
     Route::put('smith-names/{id}', [SmithNameController::class, 'update'])
         ->middleware('permission:fa_sr.diamond_stock.update');
     Route::delete('smith-names/{id}', [SmithNameController::class, 'destroy'])
-        ->middleware('permission:fa_sr.diamond_stock.delete');
+        ->middleware('permission:fa_sr.diamond_stock.view|fa_sr.diamond_stock.update|fa_sr.diamond_stock.delete');
 
     Route::get('item-masters', [ItemMasterController::class, 'index'])
         ->middleware('permission:fa_sr.diamond_stock.view');
@@ -204,7 +204,7 @@ Route::middleware(['auth:sanctum', 'org.context'])->prefix('fa-sr')->group(funct
     Route::put('item-masters/{id}', [ItemMasterController::class, 'update'])
         ->middleware('permission:fa_sr.diamond_stock.update');
     Route::delete('item-masters/{id}', [ItemMasterController::class, 'destroy'])
-        ->middleware('permission:fa_sr.diamond_stock.delete');
+        ->middleware('permission:fa_sr.diamond_stock.view|fa_sr.diamond_stock.update|fa_sr.diamond_stock.delete');
 
     Route::get('gia-prices', [GiaPriceController::class, 'index'])
         ->middleware('permission:fa_sr.diamond_stock.view');
@@ -217,7 +217,7 @@ Route::middleware(['auth:sanctum', 'org.context'])->prefix('fa-sr')->group(funct
     Route::put('gia-prices/{id}', [GiaPriceController::class, 'update'])
         ->middleware('permission:fa_sr.diamond_stock.update');
     Route::delete('gia-prices/{id}', [GiaPriceController::class, 'destroy'])
-        ->middleware('permission:fa_sr.diamond_stock.delete');
+        ->middleware('permission:fa_sr.diamond_stock.view|fa_sr.diamond_stock.update|fa_sr.diamond_stock.delete');
 
     Route::get('repairs', [RepairController::class, 'index'])
         ->middleware('permission:fa_sr.diamond_stock.view');
@@ -236,7 +236,7 @@ Route::middleware(['auth:sanctum', 'org.context'])->prefix('fa-sr')->group(funct
     Route::post('repairs/{id}/finish', [RepairController::class, 'finish'])
         ->middleware('permission:fa_sr.diamond_stock.update');
     Route::delete('repairs/{id}', [RepairController::class, 'destroy'])
-        ->middleware('permission:fa_sr.diamond_stock.delete');
+        ->middleware('permission:fa_sr.diamond_stock.view|fa_sr.diamond_stock.update|fa_sr.diamond_stock.delete');
 
     Route::get('diamond-adjustments', [DiamondAdjustmentController::class, 'index'])
         ->middleware('permission:fa_sr.diamond_stock.view');
@@ -255,7 +255,7 @@ Route::middleware(['auth:sanctum', 'org.context'])->prefix('fa-sr')->group(funct
     Route::put('diamond-adjustments/{id}', [DiamondAdjustmentController::class, 'update'])
         ->middleware('permission:fa_sr.diamond_stock.update');
     Route::delete('diamond-adjustments/{id}', [DiamondAdjustmentController::class, 'destroy'])
-        ->middleware('permission:fa_sr.diamond_stock.delete');
+        ->middleware('permission:fa_sr.diamond_stock.view|fa_sr.diamond_stock.update|fa_sr.diamond_stock.delete');
 
     Route::get('diamond-stock-transfers', [DiamondStockTransferController::class, 'index'])
         ->middleware('permission:fa_sr.diamond_stock.view');
@@ -287,19 +287,19 @@ Route::middleware(['auth:sanctum', 'org.context'])->prefix('fa-sr')->group(funct
     Route::put('diamond-inventories/{id}', [DiamondInventoryController::class, 'update'])
         ->middleware('permission:fa_sr.diamond_stock.update');
     Route::delete('diamond-inventories/{id}', [DiamondInventoryController::class, 'destroy'])
-        ->middleware('permission:fa_sr.diamond_stock.delete');
+        ->middleware('permission:fa_sr.diamond_stock.view|fa_sr.diamond_stock.update|fa_sr.diamond_stock.delete');
     Route::get('diamond-inventories/{id}/delete-check', [DiamondInventoryController::class, 'deleteCheck'])
         ->middleware('permission:fa_sr.diamond_stock.view');
     Route::post('diamond-inventories/{id}/restore', [DiamondInventoryController::class, 'restore'])
-        ->middleware('permission:fa_sr.diamond_stock.delete');
+        ->middleware('permission:fa_sr.diamond_stock.view|fa_sr.diamond_stock.update|fa_sr.diamond_stock.delete');
     Route::post('diamond-inventories/bulk-delete-check', [DiamondInventoryController::class, 'bulkDeleteCheck'])
         ->middleware('permission:fa_sr.diamond_stock.view');
     Route::post('diamond-inventories/bulk-delete', [DiamondInventoryController::class, 'bulkDestroy'])
-        ->middleware('permission:fa_sr.diamond_stock.delete');
+        ->middleware('permission:fa_sr.diamond_stock.view|fa_sr.diamond_stock.update|fa_sr.diamond_stock.delete');
     Route::delete('diamond-inventories/{id}/permanent', [DiamondInventoryController::class, 'permanentDestroy'])
-        ->middleware('permission:fa_sr.diamond_stock.delete');
+        ->middleware('permission:fa_sr.diamond_stock.view|fa_sr.diamond_stock.update|fa_sr.diamond_stock.delete');
     Route::post('diamond-inventories/bulk-permanent', [DiamondInventoryController::class, 'bulkPermanentDestroy'])
-        ->middleware('permission:fa_sr.diamond_stock.delete');
+        ->middleware('permission:fa_sr.diamond_stock.view|fa_sr.diamond_stock.update|fa_sr.diamond_stock.delete');
 
     Route::get('platinum-adjustments', [PlatinumAdjustmentController::class, 'index'])
         ->middleware('permission:fa_sr.platinum_stock.view');
@@ -318,7 +318,7 @@ Route::middleware(['auth:sanctum', 'org.context'])->prefix('fa-sr')->group(funct
     Route::put('platinum-adjustments/{id}', [PlatinumAdjustmentController::class, 'update'])
         ->middleware('permission:fa_sr.platinum_stock.update');
     Route::delete('platinum-adjustments/{id}', [PlatinumAdjustmentController::class, 'destroy'])
-        ->middleware('permission:fa_sr.platinum_stock.delete');
+        ->middleware('permission:fa_sr.platinum_stock.view|fa_sr.platinum_stock.update|fa_sr.platinum_stock.delete');
 
     Route::get('platinum-stock-transfers', [PlatinumStockTransferController::class, 'index'])
         ->middleware('permission:fa_sr.platinum_stock.view');
@@ -350,19 +350,19 @@ Route::middleware(['auth:sanctum', 'org.context'])->prefix('fa-sr')->group(funct
     Route::put('platinum-inventories/{id}', [PlatinumInventoryController::class, 'update'])
         ->middleware('permission:fa_sr.platinum_stock.update');
     Route::delete('platinum-inventories/{id}', [PlatinumInventoryController::class, 'destroy'])
-        ->middleware('permission:fa_sr.platinum_stock.delete');
+        ->middleware('permission:fa_sr.platinum_stock.view|fa_sr.platinum_stock.update|fa_sr.platinum_stock.delete');
     Route::get('platinum-inventories/{id}/delete-check', [PlatinumInventoryController::class, 'deleteCheck'])
         ->middleware('permission:fa_sr.platinum_stock.view');
     Route::post('platinum-inventories/{id}/restore', [PlatinumInventoryController::class, 'restore'])
-        ->middleware('permission:fa_sr.platinum_stock.delete');
+        ->middleware('permission:fa_sr.platinum_stock.view|fa_sr.platinum_stock.update|fa_sr.platinum_stock.delete');
     Route::post('platinum-inventories/bulk-delete-check', [PlatinumInventoryController::class, 'bulkDeleteCheck'])
         ->middleware('permission:fa_sr.platinum_stock.view');
     Route::post('platinum-inventories/bulk-delete', [PlatinumInventoryController::class, 'bulkDestroy'])
-        ->middleware('permission:fa_sr.platinum_stock.delete');
+        ->middleware('permission:fa_sr.platinum_stock.view|fa_sr.platinum_stock.update|fa_sr.platinum_stock.delete');
     Route::delete('platinum-inventories/{id}/permanent', [PlatinumInventoryController::class, 'permanentDestroy'])
-        ->middleware('permission:fa_sr.platinum_stock.delete');
+        ->middleware('permission:fa_sr.platinum_stock.view|fa_sr.platinum_stock.update|fa_sr.platinum_stock.delete');
     Route::post('platinum-inventories/bulk-permanent', [PlatinumInventoryController::class, 'bulkPermanentDestroy'])
-        ->middleware('permission:fa_sr.platinum_stock.delete');
+        ->middleware('permission:fa_sr.platinum_stock.view|fa_sr.platinum_stock.update|fa_sr.platinum_stock.delete');
 
     Route::get('gold-adjustments', [GoldAdjustmentController::class, 'index'])
         ->middleware('permission:fa_sr.gold_stock.view');
@@ -381,7 +381,7 @@ Route::middleware(['auth:sanctum', 'org.context'])->prefix('fa-sr')->group(funct
     Route::put('gold-adjustments/{id}', [GoldAdjustmentController::class, 'update'])
         ->middleware('permission:fa_sr.gold_stock.update');
     Route::delete('gold-adjustments/{id}', [GoldAdjustmentController::class, 'destroy'])
-        ->middleware('permission:fa_sr.gold_stock.delete');
+        ->middleware('permission:fa_sr.gold_stock.view|fa_sr.gold_stock.update|fa_sr.gold_stock.delete');
 
     Route::get('gold-stock-transfers', [GoldStockTransferController::class, 'index'])
         ->middleware('permission:fa_sr.gold_stock.view');
@@ -413,19 +413,19 @@ Route::middleware(['auth:sanctum', 'org.context'])->prefix('fa-sr')->group(funct
     Route::put('gold-inventories/{id}', [GoldInventoryController::class, 'update'])
         ->middleware('permission:fa_sr.gold_stock.update');
     Route::delete('gold-inventories/{id}', [GoldInventoryController::class, 'destroy'])
-        ->middleware('permission:fa_sr.gold_stock.delete');
+        ->middleware('permission:fa_sr.gold_stock.view|fa_sr.gold_stock.update|fa_sr.gold_stock.delete');
     Route::get('gold-inventories/{id}/delete-check', [GoldInventoryController::class, 'deleteCheck'])
         ->middleware('permission:fa_sr.gold_stock.view');
     Route::post('gold-inventories/{id}/restore', [GoldInventoryController::class, 'restore'])
-        ->middleware('permission:fa_sr.gold_stock.delete');
+        ->middleware('permission:fa_sr.gold_stock.view|fa_sr.gold_stock.update|fa_sr.gold_stock.delete');
     Route::post('gold-inventories/bulk-delete-check', [GoldInventoryController::class, 'bulkDeleteCheck'])
         ->middleware('permission:fa_sr.gold_stock.view');
     Route::post('gold-inventories/bulk-delete', [GoldInventoryController::class, 'bulkDestroy'])
-        ->middleware('permission:fa_sr.gold_stock.delete');
+        ->middleware('permission:fa_sr.gold_stock.view|fa_sr.gold_stock.update|fa_sr.gold_stock.delete');
     Route::delete('gold-inventories/{id}/permanent', [GoldInventoryController::class, 'permanentDestroy'])
-        ->middleware('permission:fa_sr.gold_stock.delete');
+        ->middleware('permission:fa_sr.gold_stock.view|fa_sr.gold_stock.update|fa_sr.gold_stock.delete');
     Route::post('gold-inventories/bulk-permanent', [GoldInventoryController::class, 'bulkPermanentDestroy'])
-        ->middleware('permission:fa_sr.gold_stock.delete');
+        ->middleware('permission:fa_sr.gold_stock.view|fa_sr.gold_stock.update|fa_sr.gold_stock.delete');
 
     Route::get('gold-ac-stock-transfers', [GoldAcStockTransferController::class, 'index'])
         ->middleware('permission:fa_sr.gold_stock.view');
@@ -453,15 +453,15 @@ Route::middleware(['auth:sanctum', 'org.context'])->prefix('fa-sr')->group(funct
     Route::put('gold-ac-inventories/{id}', [GoldAcInventoryController::class, 'update'])
         ->middleware('permission:fa_sr.gold_stock.update');
     Route::delete('gold-ac-inventories/{id}', [GoldAcInventoryController::class, 'destroy'])
-        ->middleware('permission:fa_sr.gold_stock.delete');
+        ->middleware('permission:fa_sr.gold_stock.view|fa_sr.gold_stock.update|fa_sr.gold_stock.delete');
     Route::get('gold-ac-inventories/{id}/delete-check', [GoldAcInventoryController::class, 'deleteCheck'])
         ->middleware('permission:fa_sr.gold_stock.view');
     Route::post('gold-ac-inventories/{id}/restore', [GoldAcInventoryController::class, 'restore'])
-        ->middleware('permission:fa_sr.gold_stock.delete');
+        ->middleware('permission:fa_sr.gold_stock.view|fa_sr.gold_stock.update|fa_sr.gold_stock.delete');
     Route::post('gold-ac-inventories/bulk-delete-check', [GoldAcInventoryController::class, 'bulkDeleteCheck'])
         ->middleware('permission:fa_sr.gold_stock.view');
     Route::post('gold-ac-inventories/bulk-delete', [GoldAcInventoryController::class, 'bulkDestroy'])
-        ->middleware('permission:fa_sr.gold_stock.delete');
+        ->middleware('permission:fa_sr.gold_stock.view|fa_sr.gold_stock.update|fa_sr.gold_stock.delete');
 
     Route::get('gold-nk-stock-transfers', [GoldNkStockTransferController::class, 'index'])
         ->middleware('permission:fa_sr.gold_stock.view');
@@ -489,15 +489,15 @@ Route::middleware(['auth:sanctum', 'org.context'])->prefix('fa-sr')->group(funct
     Route::put('gold-nk-inventories/{id}', [GoldNkInventoryController::class, 'update'])
         ->middleware('permission:fa_sr.gold_stock.update');
     Route::delete('gold-nk-inventories/{id}', [GoldNkInventoryController::class, 'destroy'])
-        ->middleware('permission:fa_sr.gold_stock.delete');
+        ->middleware('permission:fa_sr.gold_stock.view|fa_sr.gold_stock.update|fa_sr.gold_stock.delete');
     Route::get('gold-nk-inventories/{id}/delete-check', [GoldNkInventoryController::class, 'deleteCheck'])
         ->middleware('permission:fa_sr.gold_stock.view');
     Route::post('gold-nk-inventories/{id}/restore', [GoldNkInventoryController::class, 'restore'])
-        ->middleware('permission:fa_sr.gold_stock.delete');
+        ->middleware('permission:fa_sr.gold_stock.view|fa_sr.gold_stock.update|fa_sr.gold_stock.delete');
     Route::post('gold-nk-inventories/bulk-delete-check', [GoldNkInventoryController::class, 'bulkDeleteCheck'])
         ->middleware('permission:fa_sr.gold_stock.view');
     Route::post('gold-nk-inventories/bulk-delete', [GoldNkInventoryController::class, 'bulkDestroy'])
-        ->middleware('permission:fa_sr.gold_stock.delete');
+        ->middleware('permission:fa_sr.gold_stock.view|fa_sr.gold_stock.update|fa_sr.gold_stock.delete');
 
     Route::prefix('{lookupType}')
         ->whereIn('lookupType', ['transaction-types'])
@@ -515,7 +515,7 @@ Route::middleware(['auth:sanctum', 'org.context'])->prefix('fa-sr')->group(funct
             Route::put('/{id}', [MasterLookupController::class, 'update'])
                 ->middleware('permission:fa_sr.diamond_stock.update');
             Route::delete('/{id}', [MasterLookupController::class, 'destroy'])
-                ->middleware('permission:fa_sr.diamond_stock.delete');
+                ->middleware('permission:fa_sr.diamond_stock.view|fa_sr.diamond_stock.update|fa_sr.diamond_stock.delete');
         });
 
     Route::get('accessory-items', [AccessoryStockController::class, 'items'])
@@ -552,7 +552,7 @@ Route::middleware(['auth:sanctum', 'org.context'])->prefix('fa-sr')->group(funct
     Route::put('accessory-documents/{id}', [AccessoryDocumentController::class, 'update'])
         ->middleware('permission:fa_sr.accessories_stock.update');
     Route::delete('accessory-documents/{id}', [AccessoryDocumentController::class, 'destroy'])
-        ->middleware('permission:fa_sr.accessories_stock.delete');
+        ->middleware('permission:fa_sr.accessories_stock.view|fa_sr.accessories_stock.update|fa_sr.accessories_stock.delete');
 
     Route::prefix('sales-invoices')->group(function () {
         Route::get('/', [SalesInvoiceController::class, 'index'])
@@ -568,7 +568,7 @@ Route::middleware(['auth:sanctum', 'org.context'])->prefix('fa-sr')->group(funct
         Route::post('/import', [SalesInvoiceController::class, 'import'])
             ->middleware('permission:fa_sr.sales_invoices.create');
         Route::post('/bulk-delete', [SalesInvoiceController::class, 'bulkDestroy'])
-            ->middleware('permission:fa_sr.sales_invoices.delete');
+            ->middleware('permission:fa_sr.sales_invoices.view|fa_sr.sales_invoices.update|fa_sr.sales_invoices.delete');
         Route::post('/', [SalesInvoiceController::class, 'store'])
             ->middleware('permission:fa_sr.sales_invoices.create');
         Route::get('/{id}', [SalesInvoiceController::class, 'show'])
@@ -576,7 +576,7 @@ Route::middleware(['auth:sanctum', 'org.context'])->prefix('fa-sr')->group(funct
         Route::put('/{id}', [SalesInvoiceController::class, 'update'])
             ->middleware('permission:fa_sr.sales_invoices.update');
         Route::delete('/{id}', [SalesInvoiceController::class, 'destroy'])
-            ->middleware('permission:fa_sr.sales_invoices.delete');
+            ->middleware('permission:fa_sr.sales_invoices.view|fa_sr.sales_invoices.update|fa_sr.sales_invoices.delete');
     });
 
     Route::prefix('purchase-vouchers')->group(function () {
@@ -593,7 +593,7 @@ Route::middleware(['auth:sanctum', 'org.context'])->prefix('fa-sr')->group(funct
         Route::post('/import', [PurchaseVoucherController::class, 'import'])
             ->middleware('permission:fa_sr.purchase_vouchers.create');
         Route::post('/bulk-delete', [PurchaseVoucherController::class, 'bulkDestroy'])
-            ->middleware('permission:fa_sr.purchase_vouchers.delete');
+            ->middleware('permission:fa_sr.purchase_vouchers.view|fa_sr.purchase_vouchers.update|fa_sr.purchase_vouchers.delete');
         Route::post('/', [PurchaseVoucherController::class, 'store'])
             ->middleware('permission:fa_sr.purchase_vouchers.create');
         Route::get('/{id}', [PurchaseVoucherController::class, 'show'])
@@ -601,7 +601,7 @@ Route::middleware(['auth:sanctum', 'org.context'])->prefix('fa-sr')->group(funct
         Route::put('/{id}', [PurchaseVoucherController::class, 'update'])
             ->middleware('permission:fa_sr.purchase_vouchers.update');
         Route::delete('/{id}', [PurchaseVoucherController::class, 'destroy'])
-            ->middleware('permission:fa_sr.purchase_vouchers.delete');
+            ->middleware('permission:fa_sr.purchase_vouchers.view|fa_sr.purchase_vouchers.update|fa_sr.purchase_vouchers.delete');
     });
 
     Route::prefix('sale-advance-vouchers')->group(function () {
@@ -624,7 +624,7 @@ Route::middleware(['auth:sanctum', 'org.context'])->prefix('fa-sr')->group(funct
         Route::put('/{id}', [SaleAdvanceVoucherController::class, 'update'])
             ->middleware('permission:fa_sr.sale_advance.update');
         Route::delete('/{id}', [SaleAdvanceVoucherController::class, 'destroy'])
-            ->middleware('permission:fa_sr.sale_advance.delete');
+            ->middleware('permission:fa_sr.sale_advance.view|fa_sr.sale_advance.update|fa_sr.sale_advance.delete');
         Route::post('/{id}/refund', [SaleAdvanceVoucherController::class, 'refund'])
             ->middleware('permission:fa_sr.sale_advance.update');
         Route::delete('/{id}/refund-vouchers/{vr}', [SaleAdvanceVoucherController::class, 'deleteRefundVoucher'])
@@ -641,7 +641,7 @@ Route::middleware(['auth:sanctum', 'org.context'])->prefix('fa-sr')->group(funct
         Route::post('/import', [AccountReceivableController::class, 'import'])
             ->middleware('permission:fa_sr.account_receivable.create');
         Route::post('/bulk-delete', [AccountReceivableController::class, 'bulkDestroy'])
-            ->middleware('permission:fa_sr.account_receivable.delete');
+            ->middleware('permission:fa_sr.account_receivable.view|fa_sr.account_receivable.update|fa_sr.account_receivable.delete');
         Route::post('/', [AccountReceivableController::class, 'store'])
             ->middleware('permission:fa_sr.account_receivable.create');
         Route::get('/{id}', [AccountReceivableController::class, 'show'])
@@ -649,7 +649,7 @@ Route::middleware(['auth:sanctum', 'org.context'])->prefix('fa-sr')->group(funct
         Route::put('/{id}', [AccountReceivableController::class, 'update'])
             ->middleware('permission:fa_sr.account_receivable.update');
         Route::delete('/{id}', [AccountReceivableController::class, 'destroy'])
-            ->middleware('permission:fa_sr.account_receivable.delete');
+            ->middleware('permission:fa_sr.account_receivable.view|fa_sr.account_receivable.update|fa_sr.account_receivable.delete');
         Route::post('/{id}/receipts', [AccountReceivableController::class, 'receive'])
             ->middleware('permission:fa_sr.account_receivable.update');
         Route::delete('/{id}/receipts/{receiptId}', [AccountReceivableController::class, 'deleteReceipt'])
@@ -670,7 +670,7 @@ Route::middleware(['auth:sanctum', 'org.context'])->prefix('fa-sr')->group(funct
         Route::post('/import', [JournalController::class, 'import'])
             ->middleware('permission:fa_sr.journal.create');
         Route::post('/bulk-delete', [JournalController::class, 'bulkDestroy'])
-            ->middleware('permission:fa_sr.journal.delete');
+            ->middleware('permission:fa_sr.journal.view|fa_sr.journal.update|fa_sr.journal.delete');
         Route::post('/', [JournalController::class, 'store'])
             ->middleware('permission:fa_sr.journal.create');
         Route::get('/{id}', [JournalController::class, 'show'])
@@ -678,7 +678,7 @@ Route::middleware(['auth:sanctum', 'org.context'])->prefix('fa-sr')->group(funct
         Route::put('/{id}', [JournalController::class, 'update'])
             ->middleware('permission:fa_sr.journal.update');
         Route::delete('/{id}', [JournalController::class, 'destroy'])
-            ->middleware('permission:fa_sr.journal.delete');
+            ->middleware('permission:fa_sr.journal.view|fa_sr.journal.update|fa_sr.journal.delete');
     });
 
     Route::prefix('advance-payments')->group(function () {
@@ -698,7 +698,7 @@ Route::middleware(['auth:sanctum', 'org.context'])->prefix('fa-sr')->group(funct
         Route::post('/import', [AdvancePaymentController::class, 'import'])
             ->middleware('permission:fa_sr.advance_payment.create');
         Route::post('/bulk-delete', [AdvancePaymentController::class, 'bulkDestroy'])
-            ->middleware('permission:fa_sr.advance_payment.delete');
+            ->middleware('permission:fa_sr.advance_payment.view|fa_sr.advance_payment.update|fa_sr.advance_payment.delete');
         Route::post('/', [AdvancePaymentController::class, 'store'])
             ->middleware('permission:fa_sr.advance_payment.create');
         Route::get('/{id}', [AdvancePaymentController::class, 'show'])
@@ -708,7 +708,7 @@ Route::middleware(['auth:sanctum', 'org.context'])->prefix('fa-sr')->group(funct
         Route::put('/{id}', [AdvancePaymentController::class, 'update'])
             ->middleware('permission:fa_sr.advance_payment.update');
         Route::delete('/{id}', [AdvancePaymentController::class, 'destroy'])
-            ->middleware('permission:fa_sr.advance_payment.delete');
+            ->middleware('permission:fa_sr.advance_payment.view|fa_sr.advance_payment.update|fa_sr.advance_payment.delete');
         Route::post('/{id}/receipt-vouchers', [AdvancePaymentController::class, 'settle'])
             ->middleware('permission:fa_sr.advance_payment.update|fa_sr.advance_receipt.create');
         Route::delete('/{id}/receipt-vouchers/{voucherId}', [AdvancePaymentController::class, 'deleteReceiptVoucher'])
@@ -809,7 +809,7 @@ Route::middleware(['auth:sanctum', 'org.context'])->prefix('fa-sr')->group(funct
         Route::put('/stock/{id}', [OpeningSetupController::class, 'stockUpdate'])
             ->middleware('permission:fa_sr.opening_balance.update');
         Route::delete('/stock/{id}', [OpeningSetupController::class, 'stockDestroy'])
-            ->middleware('permission:fa_sr.opening_balance.delete');
+            ->middleware('permission:fa_sr.opening_balance.view|fa_sr.opening_balance.update|fa_sr.opening_balance.delete');
 
         Route::get('/advance-payments', [OpeningSetupController::class, 'advanceIndex'])
             ->middleware('permission:fa_sr.opening_balance.view');
@@ -818,7 +818,7 @@ Route::middleware(['auth:sanctum', 'org.context'])->prefix('fa-sr')->group(funct
         Route::put('/advance-payments/{id}', [OpeningSetupController::class, 'advanceUpdate'])
             ->middleware('permission:fa_sr.opening_balance.update');
         Route::delete('/advance-payments/{id}', [OpeningSetupController::class, 'advanceDestroy'])
-            ->middleware('permission:fa_sr.opening_balance.delete');
+            ->middleware('permission:fa_sr.opening_balance.view|fa_sr.opening_balance.update|fa_sr.opening_balance.delete');
 
         Route::get('/sale-advances', [OpeningSetupController::class, 'saleAdvanceIndex'])
             ->middleware('permission:fa_sr.opening_balance.view');
@@ -827,7 +827,7 @@ Route::middleware(['auth:sanctum', 'org.context'])->prefix('fa-sr')->group(funct
         Route::put('/sale-advances/{id}', [OpeningSetupController::class, 'saleAdvanceUpdate'])
             ->middleware('permission:fa_sr.opening_balance.update');
         Route::delete('/sale-advances/{id}', [OpeningSetupController::class, 'saleAdvanceDestroy'])
-            ->middleware('permission:fa_sr.opening_balance.delete');
+            ->middleware('permission:fa_sr.opening_balance.view|fa_sr.opening_balance.update|fa_sr.opening_balance.delete');
 
         Route::get('/', [OpeningBalanceController::class, 'index'])
             ->middleware('permission:fa_sr.opening_balance.view');
@@ -836,7 +836,7 @@ Route::middleware(['auth:sanctum', 'org.context'])->prefix('fa-sr')->group(funct
         Route::put('/{id}', [OpeningBalanceController::class, 'update'])
             ->middleware('permission:fa_sr.opening_balance.update');
         Route::delete('/{id}', [OpeningBalanceController::class, 'destroy'])
-            ->middleware('permission:fa_sr.opening_balance.delete');
+            ->middleware('permission:fa_sr.opening_balance.view|fa_sr.opening_balance.update|fa_sr.opening_balance.delete');
     });
 
     // F&A (SR) User Management — isolated from global Auth users
